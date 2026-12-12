@@ -130,5 +130,5 @@ python crypt_rooms.py --render out/ --samples 40 --size 1280 # three seeds per r
 
 The renderer builds the room the way the client does (`room.gd`, `MeshProp.fit`): floor tiles
 fitted to a square and sunk by their top, KayKit walls at 1/4, torches by lighting preset.
-That sinking is why the decorated and rocky floor tiles sit higher than plain ones on TILED
-and CRACKED_STONE floors in the game too.
+That sinking is why the decorated and rocky floor tiles sit lower than the plain ones beside
+them on TILED and CRACKED_STONE floors, in the game as well as here.
