@@ -15,6 +15,19 @@ the game's ~0.8 figure height stands in each scene for scale.
 
 These are sketches. They exist to be reacted to and then thrown away or refined, not shipped.
 
+### Round 2: settings the kits don't cover
+
+`settings.py` builds a hillside village and a worked mine in the chosen style: chunky
+bevel's flat shading and chamfers, with terraced height, kept close to KayKit. Ground is the
+square grid in tiers of half a wall (`TIER`).
+
+```bash
+python settings.py --scene all --render out/ --export out/glb
+```
+
+`--scene` is `village`, `mine` or `all`. `--export` writes `cottage`, `cottage_tall`,
+`well`, `stairs`, `mine_support`, `mine_rails`, `mine_cart`, `crystal` and `rock_wall`.
+
 ## Run it headless
 
 Either a Blender install:
