@@ -546,6 +546,8 @@ assumes one body; the classes have to be fun alone first; the second body is its
 death saves and a downed state attached.
 *Pushback:* reactions like Protection, the Cleric's healing and flanking are at their best with an
 ally. Is solo the game you want, or a step on the way to a party?
+**Settled 2026-12-12:** one hero, one of four pregens picked on the title screen. A party is its
+own later milestone, with death saves and a downed state.
 
 **Q3. Which fixed level?**
 *Recommendation:* level 3. Every class has its subclass, 2nd-level spells exist, a Wizard has enough
