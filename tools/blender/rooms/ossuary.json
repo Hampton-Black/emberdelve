@@ -1,0 +1,330 @@
+{
+  "templateId": "ossuary",
+  "scatter": {
+    "looks": [
+      "bone_a",
+      "bone_b",
+      "bone_c",
+      "skull",
+      "kaykit_halloween/skull",
+      "ruins/Brick"
+    ],
+    "count": 24,
+    "near": "walls"
+  },
+  "name": "The Ossuary",
+  "width": 10,
+  "height": 8,
+  "floorType": "CRACKED_STONE",
+  "wallType": "CARVED",
+  "lighting": "DIM",
+  "props": [
+    {
+      "type": "REMAINS",
+      "x": 2,
+      "y": 7,
+      "rotation": 180,
+      "hidden": false,
+      "description": "Long bones stacked against the north wall like cordwood.",
+      "appearance": "bone_a"
+    },
+    {
+      "type": "REMAINS",
+      "x": 7,
+      "y": 7,
+      "rotation": 180,
+      "hidden": false,
+      "description": "More bones, sorted by someone patient: thighs with thighs.",
+      "appearance": "bone_b"
+    },
+    {
+      "type": "REMAINS",
+      "x": 8,
+      "y": 7,
+      "rotation": 180,
+      "hidden": false,
+      "description": "A row of skulls on the stack, every jaw missing.",
+      "appearance": "skull"
+    },
+    {
+      "type": "SCENERY",
+      "x": 9,
+      "y": 1,
+      "rotation": 270,
+      "hidden": false,
+      "description": "A cobweb thick enough to hold dust in drifts.",
+      "appearance": "cobweb"
+    }
+  ],
+  "doorSockets": [
+    {
+      "id": "south",
+      "x": 5,
+      "y": 0,
+      "direction": "SOUTH"
+    },
+    {
+      "id": "east",
+      "x": 9,
+      "y": 4,
+      "direction": "EAST"
+    },
+    {
+      "id": "west",
+      "x": 0,
+      "y": 4,
+      "direction": "WEST"
+    },
+    {
+      "id": "north",
+      "x": 4,
+      "y": 7,
+      "direction": "NORTH"
+    }
+  ],
+  "slots": [
+    {
+      "id": "niche",
+      "about": "the north wall between the bone stacks",
+      "options": [
+        {
+          "name": "candle shrine",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 5,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A shrine of guttered candles set into the bones.",
+              "appearance": "shrine_candles"
+            },
+            {
+              "type": "SCENERY",
+              "x": 6,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "Candle stubs pressed into a skull's eye.",
+              "appearance": "candles2"
+            }
+          ]
+        },
+        {
+          "name": "plaque",
+          "props": [
+            {
+              "type": "SCENERY",
+              "x": 5,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A bronze plaque, its names worn smooth by fingers.",
+              "appearance": "plaque_candles"
+            },
+            {
+              "type": "REMAINS",
+              "x": 6,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A spill of small bones from the stack.",
+              "appearance": "bone_c"
+            }
+          ]
+        },
+        {
+          "name": "hidden alcove",
+          "props": [
+            {
+              "type": "ALCOVE",
+              "x": 5,
+              "y": 7,
+              "rotation": 180,
+              "hidden": true,
+              "description": "A gap behind a skull, holding a votive lamp still faintly warm.",
+              "revealHint": "A skull in the north stack sits proud of the others."
+            },
+            {
+              "type": "REMAINS",
+              "x": 6,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A skull set apart from the rest, facing outward.",
+              "appearance": "skull"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "floor",
+      "about": "the middle of the room",
+      "options": [
+        {
+          "name": "bone heap",
+          "props": [
+            {
+              "type": "REMAINS",
+              "x": 5,
+              "y": 4,
+              "rotation": 30,
+              "hidden": false,
+              "description": "A ribcage on the floor, half sorted.",
+              "appearance": "ribcage"
+            },
+            {
+              "type": "REMAINS",
+              "x": 4,
+              "y": 3,
+              "rotation": 70,
+              "hidden": false,
+              "description": "Bones waiting to be stacked.",
+              "appearance": "bone_a"
+            },
+            {
+              "type": "REMAINS",
+              "x": 6,
+              "y": 3,
+              "rotation": 200,
+              "hidden": false,
+              "description": "A skull, face down.",
+              "appearance": "skull"
+            }
+          ]
+        },
+        {
+          "name": "two coffins",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 4,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A plain coffin, lid shifted.",
+              "appearance": "coffin"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 6,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A carved coffin, lid nailed fast.",
+              "appearance": "coffin_decorated"
+            }
+          ]
+        },
+        {
+          "name": "sorting table",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 5,
+              "y": 4,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A trestle table scattered with finger bones.",
+              "appearance": "table_big"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 6,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A bucket of teeth.",
+              "appearance": "bucket"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 4,
+              "y": 4,
+              "rotation": 270,
+              "hidden": false,
+              "description": "A stool pulled up to the table.",
+              "appearance": "chair"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corner",
+      "about": "the south-west corner",
+      "options": [
+        {
+          "name": "stores",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 1,
+              "y": 1,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A barrel of lime.",
+              "appearance": "barrel"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 2,
+              "y": 1,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Another, its lid split.",
+              "appearance": "barrel2"
+            }
+          ]
+        },
+        {
+          "name": "collapse",
+          "props": [
+            {
+              "type": "RUBBLE",
+              "x": 1,
+              "y": 1,
+              "rotation": 20,
+              "hidden": false,
+              "description": "The corner of the ceiling, now on the floor.",
+              "appearance": "rubble_large"
+            },
+            {
+              "type": "RUBBLE",
+              "x": 2,
+              "y": 1,
+              "rotation": 80,
+              "hidden": false,
+              "description": "Loose stone from the fall.",
+              "appearance": "rubble_half"
+            }
+          ]
+        },
+        {
+          "name": "cobwebs",
+          "props": [
+            {
+              "type": "SCENERY",
+              "x": 0,
+              "y": 1,
+              "rotation": 90,
+              "hidden": false,
+              "description": "Webs strung corner to corner.",
+              "appearance": "cobweb2"
+            },
+            {
+              "type": "REMAINS",
+              "x": 1,
+              "y": 1,
+              "rotation": 10,
+              "hidden": false,
+              "description": "Bones under the webs.",
+              "appearance": "bone_b"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

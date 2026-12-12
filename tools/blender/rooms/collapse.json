@@ -1,0 +1,279 @@
+{
+  "templateId": "collapse",
+  "scatter": {
+    "looks": [
+      "ruins/Brick",
+      "ruins/Bricks",
+      "kaykit_dungeon/rubble_half",
+      "bone_c",
+      "ruins/Pot2_Broken"
+    ],
+    "count": 27,
+    "near": "anywhere"
+  },
+  "name": "The Fallen Tomb",
+  "width": 10,
+  "height": 10,
+  "floorType": "CRACKED_STONE",
+  "wallType": "STONE",
+  "lighting": "DIM",
+  "props": [
+    {
+      "type": "RUBBLE",
+      "x": 8,
+      "y": 8,
+      "rotation": 30,
+      "hidden": false,
+      "description": "The roof, come down in the north-east corner.",
+      "appearance": "rubble_large"
+    },
+    {
+      "type": "RUBBLE",
+      "x": 7,
+      "y": 8,
+      "rotation": 110,
+      "hidden": false,
+      "description": "More of it.",
+      "appearance": "rubble_large"
+    },
+    {
+      "type": "RUBBLE",
+      "x": 8,
+      "y": 7,
+      "rotation": 0,
+      "hidden": false,
+      "description": "Loose stone.",
+      "appearance": "rubble_half"
+    }
+  ],
+  "doorSockets": [
+    {
+      "id": "south",
+      "x": 3,
+      "y": 0,
+      "direction": "SOUTH"
+    },
+    {
+      "id": "west",
+      "x": 0,
+      "y": 5,
+      "direction": "WEST"
+    },
+    {
+      "id": "north",
+      "x": 2,
+      "y": 9,
+      "direction": "NORTH"
+    }
+  ],
+  "slots": [
+    {
+      "id": "fall",
+      "about": "the edge of the collapse",
+      "options": [
+        {
+          "name": "buried",
+          "props": [
+            {
+              "type": "RUBBLE",
+              "x": 6,
+              "y": 7,
+              "rotation": 60,
+              "hidden": false,
+              "description": "Stone spilling into the room.",
+              "appearance": "rubble_half"
+            },
+            {
+              "type": "REMAINS",
+              "x": 7,
+              "y": 6,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A skull in the dust at the edge of the fall.",
+              "appearance": "skull"
+            }
+          ]
+        },
+        {
+          "name": "dug out",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 6,
+              "y": 7,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A bucket of spoil.",
+              "appearance": "bucket"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 7,
+              "y": 6,
+              "rotation": 20,
+              "hidden": false,
+              "description": "A crate of tools.",
+              "appearance": "crate"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 6,
+              "y": 6,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A lantern left by whoever was digging.",
+              "appearance": "lantern_standing"
+            }
+          ]
+        },
+        {
+          "name": "crushed coffin",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 6,
+              "y": 7,
+              "rotation": 30,
+              "hidden": false,
+              "description": "A coffin, its end under the fall.",
+              "appearance": "coffin_decorated"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "centre",
+      "about": "the middle of the room",
+      "options": [
+        {
+          "name": "sarcophagus",
+          "props": [
+            {
+              "type": "SARCOPHAGUS",
+              "x": 4,
+              "y": 4,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A sarcophagus with a crack across the lid.",
+              "contains": ""
+            }
+          ]
+        },
+        {
+          "name": "broken pillar",
+          "props": [
+            {
+              "type": "PILLAR",
+              "x": 4,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "The stump of a pillar.",
+              "appearance": "column"
+            },
+            {
+              "type": "RUBBLE",
+              "x": 5,
+              "y": 4,
+              "rotation": 40,
+              "hidden": false,
+              "description": "The rest of it.",
+              "appearance": "rubble_half"
+            }
+          ]
+        },
+        {
+          "name": "standing pillar",
+          "props": [
+            {
+              "type": "PILLAR",
+              "x": 4,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "The one pillar still holding.",
+              "appearance": "pillar"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "south-west",
+      "about": "the south-west corner",
+      "options": [
+        {
+          "name": "pots",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 1,
+              "y": 1,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A clay pot.",
+              "appearance": "pot1"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 2,
+              "y": 1,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Another.",
+              "appearance": "pot2"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 1,
+              "y": 2,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A tall pot.",
+              "appearance": "pot3"
+            }
+          ]
+        },
+        {
+          "name": "bones",
+          "props": [
+            {
+              "type": "REMAINS",
+              "x": 1,
+              "y": 1,
+              "rotation": 30,
+              "hidden": false,
+              "description": "Scattered bones.",
+              "appearance": "bone_c"
+            },
+            {
+              "type": "REMAINS",
+              "x": 1,
+              "y": 2,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A ribcage.",
+              "appearance": "ribcage"
+            }
+          ]
+        },
+        {
+          "name": "chest",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 1,
+              "y": 1,
+              "rotation": 90,
+              "hidden": true,
+              "description": "A chest half under the dust, its lock rusted through.",
+              "appearance": "chest_gold",
+              "revealHint": "Something boxy under the dust in the south-west corner."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,270 @@
+{
+  "templateId": "embalmer",
+  "scatter": {
+    "looks": [
+      "ruins/Pot1_Broken",
+      "ruins/Candles_2",
+      "dungeon_props/Bucket",
+      "bone_b",
+      "dungeon_props/Bag_Coins",
+      "dungeon_props/Cobweb2"
+    ],
+    "count": 18,
+    "near": "walls"
+  },
+  "name": "The Embalmer's Room",
+  "width": 9,
+  "height": 8,
+  "floorType": "STONE",
+  "wallType": "CARVED",
+  "lighting": "TORCHLIT",
+  "props": [
+    {
+      "type": "FURNITURE",
+      "x": 4,
+      "y": 4,
+      "rotation": 0,
+      "hidden": false,
+      "description": "A stone table with channels cut in it.",
+      "appearance": "table_big"
+    },
+    {
+      "type": "FURNITURE",
+      "x": 2,
+      "y": 7,
+      "rotation": 180,
+      "hidden": false,
+      "description": "Shelves of jars, most of them empty.",
+      "appearance": "bookcase"
+    }
+  ],
+  "doorSockets": [
+    {
+      "id": "south",
+      "x": 4,
+      "y": 0,
+      "direction": "SOUTH"
+    },
+    {
+      "id": "west",
+      "x": 0,
+      "y": 3,
+      "direction": "WEST"
+    },
+    {
+      "id": "east",
+      "x": 8,
+      "y": 5,
+      "direction": "EAST"
+    }
+  ],
+  "slots": [
+    {
+      "id": "table",
+      "about": "around the table",
+      "options": [
+        {
+          "name": "at work",
+          "props": [
+            {
+              "type": "REMAINS",
+              "x": 5,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A ribcage beside the table.",
+              "appearance": "ribcage"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 3,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A bucket under the drain channel.",
+              "appearance": "bucket"
+            }
+          ]
+        },
+        {
+          "name": "jars",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 5,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A tall jar.",
+              "appearance": "vase"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 3,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A canopic pot.",
+              "appearance": "pot1"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 4,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Another.",
+              "appearance": "pot3"
+            }
+          ]
+        },
+        {
+          "name": "cleared",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 4,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A chair pushed back from the table.",
+              "appearance": "chair"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "north-wall",
+      "about": "the rest of the north wall",
+      "options": [
+        {
+          "name": "more shelves",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 6,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "More shelves.",
+              "appearance": "bookcase"
+            }
+          ]
+        },
+        {
+          "name": "plaques",
+          "props": [
+            {
+              "type": "SCENERY",
+              "x": 5,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A plaque of rules for the dead.",
+              "appearance": "plaque"
+            },
+            {
+              "type": "SCENERY",
+              "x": 7,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A plaque with a candle.",
+              "appearance": "plaque_candles"
+            }
+          ]
+        },
+        {
+          "name": "banner",
+          "props": [
+            {
+              "type": "SCENERY",
+              "x": 6,
+              "y": 7,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A banner of the embalmers' guild.",
+              "appearance": "banner"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stores",
+      "about": "the east wall",
+      "options": [
+        {
+          "name": "barrels",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 8,
+              "y": 1,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A barrel of salt.",
+              "appearance": "barrel"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 8,
+              "y": 2,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Another.",
+              "appearance": "barrel2"
+            }
+          ]
+        },
+        {
+          "name": "crates",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 8,
+              "y": 1,
+              "rotation": 15,
+              "hidden": false,
+              "description": "A crate of linen.",
+              "appearance": "crate"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 7,
+              "y": 1,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A sack of natron.",
+              "appearance": "bag"
+            }
+          ]
+        },
+        {
+          "name": "chest",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 8,
+              "y": 1,
+              "rotation": 270,
+              "hidden": false,
+              "description": "A locked chest.",
+              "appearance": "chest"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 8,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A coffin waiting for its occupant.",
+              "appearance": "coffin"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

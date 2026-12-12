@@ -1,0 +1,358 @@
+{
+  "templateId": "tomb",
+  "scatter": {
+    "looks": [
+      "ruins/Candles_1",
+      "kaykit_halloween/bone_A",
+      "dungeon_props/Cobweb2",
+      "ruins/Brick",
+      "ruins/Pot2_Broken"
+    ],
+    "count": 18,
+    "near": "walls"
+  },
+  "name": "The Founder's Tomb",
+  "width": 9,
+  "height": 10,
+  "floorType": "STONE",
+  "wallType": "CARVED",
+  "lighting": "BRAZIERLIT",
+  "props": [
+    {
+      "type": "SARCOPHAGUS",
+      "x": 4,
+      "y": 6,
+      "rotation": 0,
+      "hidden": false,
+      "description": "A great sarcophagus on a dais.",
+      "contains": ""
+    },
+    {
+      "type": "BRAZIER",
+      "x": 2,
+      "y": 6,
+      "rotation": 0,
+      "hidden": false,
+      "description": "A brazier burning green.",
+      "appearance": "lit"
+    },
+    {
+      "type": "BRAZIER",
+      "x": 6,
+      "y": 6,
+      "rotation": 0,
+      "hidden": false,
+      "description": "Its twin.",
+      "appearance": "lit"
+    },
+    {
+      "type": "SCENERY",
+      "x": 2,
+      "y": 9,
+      "rotation": 180,
+      "hidden": false,
+      "description": "A banner with the founder's arms.",
+      "appearance": "banner"
+    },
+    {
+      "type": "SCENERY",
+      "x": 6,
+      "y": 9,
+      "rotation": 180,
+      "hidden": false,
+      "description": "Its twin, torn.",
+      "appearance": "banner"
+    }
+  ],
+  "doorSockets": [
+    {
+      "id": "south",
+      "x": 4,
+      "y": 0,
+      "direction": "SOUTH"
+    },
+    {
+      "id": "east",
+      "x": 8,
+      "y": 4,
+      "direction": "EAST"
+    },
+    {
+      "id": "west",
+      "x": 0,
+      "y": 4,
+      "direction": "WEST"
+    }
+  ],
+  "slots": [
+    {
+      "id": "head",
+      "about": "behind the sarcophagus",
+      "options": [
+        {
+          "name": "horse",
+          "props": [
+            {
+              "type": "STATUE",
+              "x": 4,
+              "y": 8,
+              "rotation": 180,
+              "hidden": false,
+              "description": "The founder's horse in stone.",
+              "appearance": "horse"
+            }
+          ]
+        },
+        {
+          "name": "shrine",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 4,
+              "y": 9,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A shrine, still tended by someone.",
+              "appearance": "shrine_candles"
+            },
+            {
+              "type": "SCENERY",
+              "x": 3,
+              "y": 9,
+              "rotation": 180,
+              "hidden": false,
+              "description": "Candles.",
+              "appearance": "candles"
+            },
+            {
+              "type": "SCENERY",
+              "x": 5,
+              "y": 9,
+              "rotation": 180,
+              "hidden": false,
+              "description": "Candles.",
+              "appearance": "candles"
+            }
+          ]
+        },
+        {
+          "name": "hidden alcove",
+          "props": [
+            {
+              "type": "ALCOVE",
+              "x": 4,
+              "y": 9,
+              "rotation": 180,
+              "hidden": true,
+              "description": "An alcove behind the founder's name, holding a lamp and a ring.",
+              "revealHint": "The founder's name on the north wall is cut on a separate stone."
+            },
+            {
+              "type": "SCENERY",
+              "x": 3,
+              "y": 9,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A plaque with the founder's name.",
+              "appearance": "plaque"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rows",
+      "about": "both side walls",
+      "options": [
+        {
+          "name": "coffins",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 0,
+              "y": 2,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A coffin in the row.",
+              "appearance": "coffin_decorated"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 0,
+              "y": 7,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A coffin in the row.",
+              "appearance": "coffin"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 8,
+              "y": 2,
+              "rotation": 270,
+              "hidden": false,
+              "description": "A coffin in the row.",
+              "appearance": "coffin_decorated"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 8,
+              "y": 7,
+              "rotation": 270,
+              "hidden": false,
+              "description": "A coffin in the row.",
+              "appearance": "coffin"
+            }
+          ]
+        },
+        {
+          "name": "pillars",
+          "props": [
+            {
+              "type": "PILLAR",
+              "x": 2,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A carved pillar.",
+              "appearance": "pillar_decorated"
+            },
+            {
+              "type": "PILLAR",
+              "x": 2,
+              "y": 8,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A carved pillar.",
+              "appearance": "pillar_decorated"
+            },
+            {
+              "type": "PILLAR",
+              "x": 6,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A carved pillar.",
+              "appearance": "pillar_decorated"
+            },
+            {
+              "type": "PILLAR",
+              "x": 6,
+              "y": 8,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A carved pillar.",
+              "appearance": "pillar_decorated"
+            }
+          ]
+        },
+        {
+          "name": "statues",
+          "props": [
+            {
+              "type": "STATUE",
+              "x": 1,
+              "y": 8,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A fox.",
+              "appearance": "fox"
+            },
+            {
+              "type": "STATUE",
+              "x": 7,
+              "y": 8,
+              "rotation": 270,
+              "hidden": false,
+              "description": "Its mate.",
+              "appearance": "fox"
+            },
+            {
+              "type": "STATUE",
+              "x": 1,
+              "y": 3,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A stag.",
+              "appearance": "stag"
+            },
+            {
+              "type": "STATUE",
+              "x": 7,
+              "y": 3,
+              "rotation": 270,
+              "hidden": false,
+              "description": "Its mate.",
+              "appearance": "stag"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foot",
+      "about": "the way in",
+      "options": [
+        {
+          "name": "lanterns",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 3,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A lantern.",
+              "appearance": "lantern_standing"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 5,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Another.",
+              "appearance": "lantern_standing"
+            }
+          ]
+        },
+        {
+          "name": "grave goods",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 4,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A chest of grave goods.",
+              "appearance": "chest"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 3,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A vase.",
+              "appearance": "vase"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 5,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A pot.",
+              "appearance": "pot1"
+            }
+          ]
+        },
+        {
+          "name": "empty",
+          "props": []
+        }
+      ]
+    }
+  ]
+}

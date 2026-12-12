@@ -106,3 +106,29 @@ run it in; the lighting is a rough match for the Blender render, not tuned.
 with no squares in it, its height and colour drifting by value noise, and a rough rock face on
 every drop the camera can see (`cave_floor`, `cliff`). The ledge is three tiers up, reached by a
 three-flight stair cut into the face, with taller walls and stalagmites.
+
+## Round 4: crypt room templates
+
+`crypt_rooms.py` holds six hand-laid crypt rooms as **templates**: the game's room JSON
+(size, floorType, wallType, lighting, props in the server's prop format) plus
+
+- `slots`: three spots per room, each with two or three options; an option is a small group of
+  props, using only types and appearances in `content/appearances.json`;
+- `doorSockets`: places a door may be cut; a seed opens `south` and one other;
+- `scatter`: looks, a count and `walls`/`anywhere`, for small dressing that nothing addresses.
+
+`resolve(template, seed)` turns one into a room: an option per slot, door props and exits at the
+chosen sockets, and a `dressing` list. Hidden options (ossuary and tomb alcove, collapse chest)
+carry a `revealHint`, so a generated room has something to find. `dressing` is new data the
+client does not draw today.
+
+```bash
+python crypt_rooms.py --templates rooms/                     # write each template as JSON
+python crypt_rooms.py --resolve tomb --seed 3                # print one resolved room
+python crypt_rooms.py --render out/ --samples 40 --size 1280 # three seeds per room + summary.json
+```
+
+The renderer builds the room the way the client does (`room.gd`, `MeshProp.fit`): floor tiles
+fitted to a square and sunk by their top, KayKit walls at 1/4, torches by lighting preset.
+That sinking is why the decorated and rocky floor tiles sit higher than plain ones on TILED
+and CRACKED_STONE floors in the game too.

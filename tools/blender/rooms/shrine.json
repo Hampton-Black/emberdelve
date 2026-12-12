@@ -1,0 +1,278 @@
+{
+  "templateId": "shrine",
+  "scatter": {
+    "looks": [
+      "ruins/Candles_1",
+      "ruins/Candles_2",
+      "ruins/Pot1_Broken",
+      "ruins/Pot2_Broken",
+      "dungeon_props/Cobweb2",
+      "kaykit_halloween/bone_A"
+    ],
+    "count": 16,
+    "near": "walls"
+  },
+  "name": "The Shrine",
+  "width": 9,
+  "height": 9,
+  "floorType": "STONE",
+  "wallType": "CARVED",
+  "lighting": "BRAZIERLIT",
+  "props": [
+    {
+      "type": "BRAZIER",
+      "x": 2,
+      "y": 6,
+      "rotation": 0,
+      "hidden": false,
+      "description": "A brazier burning green.",
+      "appearance": "lit"
+    },
+    {
+      "type": "BRAZIER",
+      "x": 6,
+      "y": 6,
+      "rotation": 0,
+      "hidden": false,
+      "description": "Its twin.",
+      "appearance": "lit"
+    }
+  ],
+  "doorSockets": [
+    {
+      "id": "south",
+      "x": 4,
+      "y": 0,
+      "direction": "SOUTH"
+    },
+    {
+      "id": "west",
+      "x": 0,
+      "y": 2,
+      "direction": "WEST"
+    },
+    {
+      "id": "east",
+      "x": 8,
+      "y": 2,
+      "direction": "EAST"
+    }
+  ],
+  "slots": [
+    {
+      "id": "altar",
+      "about": "the head of the room",
+      "options": [
+        {
+          "name": "candle shrine",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 4,
+              "y": 8,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A shrine, every candle in it lit.",
+              "appearance": "shrine_candles"
+            },
+            {
+              "type": "SCENERY",
+              "x": 3,
+              "y": 8,
+              "rotation": 180,
+              "hidden": false,
+              "description": "Candles.",
+              "appearance": "candles"
+            },
+            {
+              "type": "SCENERY",
+              "x": 5,
+              "y": 8,
+              "rotation": 180,
+              "hidden": false,
+              "description": "More candles.",
+              "appearance": "candles2"
+            }
+          ]
+        },
+        {
+          "name": "sarcophagus",
+          "props": [
+            {
+              "type": "SARCOPHAGUS",
+              "x": 4,
+              "y": 6,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A sarcophagus on a dais, the lid carved with a sleeping knight.",
+              "contains": ""
+            }
+          ]
+        },
+        {
+          "name": "stag",
+          "props": [
+            {
+              "type": "STATUE",
+              "x": 4,
+              "y": 8,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A stone stag with its head lowered.",
+              "appearance": "stag"
+            },
+            {
+              "type": "SCENERY",
+              "x": 3,
+              "y": 8,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A plaque with candles.",
+              "appearance": "plaque_candles"
+            },
+            {
+              "type": "SCENERY",
+              "x": 5,
+              "y": 8,
+              "rotation": 180,
+              "hidden": false,
+              "description": "Another.",
+              "appearance": "plaque_candles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flanks",
+      "about": "either side of the nave",
+      "options": [
+        {
+          "name": "foxes",
+          "props": [
+            {
+              "type": "STATUE",
+              "x": 1,
+              "y": 4,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A stone fox, watching the door.",
+              "appearance": "fox"
+            },
+            {
+              "type": "STATUE",
+              "x": 7,
+              "y": 4,
+              "rotation": 270,
+              "hidden": false,
+              "description": "Its mate.",
+              "appearance": "fox"
+            }
+          ]
+        },
+        {
+          "name": "lanterns",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 1,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A standing lantern.",
+              "appearance": "lantern_standing"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 7,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Another.",
+              "appearance": "lantern_standing"
+            }
+          ]
+        },
+        {
+          "name": "columns",
+          "props": [
+            {
+              "type": "PILLAR",
+              "x": 2,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A broken column.",
+              "appearance": "column"
+            },
+            {
+              "type": "PILLAR",
+              "x": 6,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Another.",
+              "appearance": "column"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "approach",
+      "about": "the way in",
+      "options": [
+        {
+          "name": "empty",
+          "props": []
+        },
+        {
+          "name": "pilgrim",
+          "props": [
+            {
+              "type": "REMAINS",
+              "x": 4,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A skull, facing the altar.",
+              "appearance": "skull"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 3,
+              "y": 2,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A pilgrim's bag.",
+              "appearance": "bag"
+            }
+          ]
+        },
+        {
+          "name": "offerings",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 3,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "An offering vase.",
+              "appearance": "vase"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 5,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A sealed pot.",
+              "appearance": "pot2"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

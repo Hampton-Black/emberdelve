@@ -1,0 +1,328 @@
+{
+  "templateId": "hall",
+  "scatter": {
+    "looks": [
+      "ruins/Brick",
+      "ruins/Bricks",
+      "dungeon_props/Cobweb",
+      "ruins/Candles_1",
+      "kaykit_dungeon/rubble_half"
+    ],
+    "count": 15,
+    "near": "walls"
+  },
+  "name": "The Pillared Hall",
+  "width": 12,
+  "height": 9,
+  "floorType": "STONE",
+  "wallType": "CARVED",
+  "lighting": "TORCHLIT",
+  "props": [
+    {
+      "type": "PILLAR",
+      "x": 3,
+      "y": 2,
+      "rotation": 0,
+      "hidden": false,
+      "description": "A plain pillar.",
+      "appearance": "pillar"
+    },
+    {
+      "type": "PILLAR",
+      "x": 3,
+      "y": 6,
+      "rotation": 0,
+      "hidden": false,
+      "description": "A carved pillar.",
+      "appearance": "pillar_decorated"
+    },
+    {
+      "type": "PILLAR",
+      "x": 8,
+      "y": 2,
+      "rotation": 0,
+      "hidden": false,
+      "description": "A carved pillar.",
+      "appearance": "pillar_decorated"
+    },
+    {
+      "type": "PILLAR",
+      "x": 8,
+      "y": 6,
+      "rotation": 0,
+      "hidden": false,
+      "description": "A plain pillar.",
+      "appearance": "pillar"
+    },
+    {
+      "type": "SCENERY",
+      "x": 3,
+      "y": 8,
+      "rotation": 180,
+      "hidden": false,
+      "description": "A faded banner, the device worn to a stain.",
+      "appearance": "banner"
+    },
+    {
+      "type": "SCENERY",
+      "x": 8,
+      "y": 8,
+      "rotation": 180,
+      "hidden": false,
+      "description": "Its twin, torn at the hem.",
+      "appearance": "banner"
+    }
+  ],
+  "doorSockets": [
+    {
+      "id": "south",
+      "x": 6,
+      "y": 0,
+      "direction": "SOUTH"
+    },
+    {
+      "id": "north",
+      "x": 6,
+      "y": 8,
+      "direction": "NORTH"
+    },
+    {
+      "id": "west",
+      "x": 0,
+      "y": 4,
+      "direction": "WEST"
+    },
+    {
+      "id": "east",
+      "x": 11,
+      "y": 4,
+      "direction": "EAST"
+    }
+  ],
+  "slots": [
+    {
+      "id": "aisle",
+      "about": "the aisle between the pillars",
+      "options": [
+        {
+          "name": "horse statue",
+          "props": [
+            {
+              "type": "STATUE",
+              "x": 6,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A horse statue, its rider long since knocked away.",
+              "appearance": "horse"
+            }
+          ]
+        },
+        {
+          "name": "feast table",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 5,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A long table, set for nobody.",
+              "appearance": "table_big"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 6,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "The rest of the table.",
+              "appearance": "table_big"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 5,
+              "y": 3,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A chair.",
+              "appearance": "chair"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 6,
+              "y": 5,
+              "rotation": 180,
+              "hidden": false,
+              "description": "A chair, facing its neighbour.",
+              "appearance": "chair"
+            }
+          ]
+        },
+        {
+          "name": "braziers",
+          "props": [
+            {
+              "type": "BRAZIER",
+              "x": 5,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "An iron brazier burning green.",
+              "appearance": "lit"
+            },
+            {
+              "type": "BRAZIER",
+              "x": 6,
+              "y": 4,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Its twin.",
+              "appearance": "lit"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "east-bay",
+      "about": "the east wall",
+      "options": [
+        {
+          "name": "library",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 11,
+              "y": 2,
+              "rotation": 270,
+              "hidden": false,
+              "description": "A bookcase of rotted ledgers.",
+              "appearance": "bookcase"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 11,
+              "y": 6,
+              "rotation": 270,
+              "hidden": false,
+              "description": "Another, one shelf collapsed.",
+              "appearance": "bookcase"
+            }
+          ]
+        },
+        {
+          "name": "lanterns",
+          "props": [
+            {
+              "type": "FURNITURE",
+              "x": 10,
+              "y": 2,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A standing lantern, cold.",
+              "appearance": "lantern_standing"
+            },
+            {
+              "type": "FURNITURE",
+              "x": 10,
+              "y": 6,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Another, its glass cracked.",
+              "appearance": "lantern_standing"
+            }
+          ]
+        },
+        {
+          "name": "fallen",
+          "props": [
+            {
+              "type": "RUBBLE",
+              "x": 10,
+              "y": 6,
+              "rotation": 40,
+              "hidden": false,
+              "description": "A fall of stone from the east wall.",
+              "appearance": "rubble_large"
+            },
+            {
+              "type": "REMAINS",
+              "x": 10,
+              "y": 5,
+              "rotation": 0,
+              "hidden": false,
+              "description": "Something caught under the fall.",
+              "appearance": "ribcage"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "west-bay",
+      "about": "the west wall",
+      "options": [
+        {
+          "name": "coffins on end",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 0,
+              "y": 2,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A coffin stood on end.",
+              "appearance": "coffin"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 0,
+              "y": 6,
+              "rotation": 90,
+              "hidden": false,
+              "description": "Another, lid still nailed.",
+              "appearance": "coffin"
+            }
+          ]
+        },
+        {
+          "name": "stores",
+          "props": [
+            {
+              "type": "CONTAINER",
+              "x": 1,
+              "y": 2,
+              "rotation": 10,
+              "hidden": false,
+              "description": "A crate of candles gone to tallow.",
+              "appearance": "crate"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 1,
+              "y": 6,
+              "rotation": 0,
+              "hidden": false,
+              "description": "A barrel.",
+              "appearance": "barrel"
+            },
+            {
+              "type": "CONTAINER",
+              "x": 1,
+              "y": 7,
+              "rotation": 90,
+              "hidden": false,
+              "description": "A chest.",
+              "appearance": "chest"
+            }
+          ]
+        },
+        {
+          "name": "empty",
+          "props": []
+        }
+      ]
+    }
+  ]
+}
