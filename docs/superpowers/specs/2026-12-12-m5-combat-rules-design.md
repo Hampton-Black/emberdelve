@@ -489,8 +489,9 @@ delve each as two different classes.
 `StanceSet`. *Gate:* a fight that reads as coordinated, and the same fight with stance switched off
 still playable.
 
-**Phase 5 — Terrain, as a seam for the generator.** Cover and difficult terrain read off the room
-definition, which is where terrain already lives (`RoomDefinition.isObstructed`). Built only if the
+**Phase 5 — Terrain, as a seam for the generator.** Cover, difficult terrain and hazards read off
+the room definition, which is where terrain already lives (`RoomDefinition.isObstructed`), and props
+that an existing action can tip into a hazard (§14 Q7). Built only if the
 generator's room templates are ready to place it.
 
 **The milestone gate** is played after phase 4, in the real client, two sessions, two classes:
@@ -603,6 +604,15 @@ him"* is Grapple, through one mechanics-phase tool with a closed enum of combat 
 improvised effects; anything else stays narration and the turn is not spent.
 *Pushback:* rule-of-cool stunts (the brazier into the ghoul) are what a human DM is for. Is a closed
 list a betrayal of the AI-DM premise, or the governing principle doing its job?
+**Settled 2026-12-12:** map onto existing actions only, through one mechanics-phase tool with a
+closed enum. Anything else is narration and spends no turn.
+
+**The seam this leaves for stunts** (Hampton's point, out of scope here): the brazier is not a new
+rule, it is an existing action aimed at a prop. A prop gains a closed-enum interaction in its room
+data — `TOPPLE` with a hazard it leaves behind (fire, an area, damage dice, a duration) — and Shove
+becomes legal against it. The engine computes the area and the damage like any other effect; the
+model only maps *"I kick the brazier"* onto Shove-the-prop. That fits the `Effect` interpreter
+unchanged and arrives with phase 5's hazards, where room templates already place props.
 
 **Q8. Can a monster flee through a door?**
 *Recommendation:* yes, monsters only, under `FLEE`. A fled monster leaves the fight and is marked,
