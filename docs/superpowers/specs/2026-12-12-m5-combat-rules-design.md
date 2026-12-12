@@ -4,7 +4,8 @@
 until one side stops: close the distance, swing, end turn. This milestone asks whether a condensed
 5e ruleset, adjudicated by the engine, gives the player a reason to do something else.
 
-**Status:** Draft, 2026-12-12. Not approved. Nothing here is built. The milestone number is a
+**Status:** Draft, 2026-12-12. All twelve open questions in §14 settled the same day; not yet
+marked approved. Nothing here is built. The milestone number is a
 working name: its rules land after M1's generated site, and only phase 0 runs alongside M1
 (§14 Q1, settled).
 
@@ -319,7 +320,8 @@ nothing behind it is the hotdog (design §17 risk 3), and `assert_fact` is the o
 record it.
 
 **Free text in combat** still reaches the DM without consuming the turn (`PlayerAction.FreeText`).
-Whether *"I kick the brazier into the ghoul"* can become an action is §14 Q7.
+It maps onto an existing action or stays narration; *"I kick the brazier into the ghoul"* becomes
+Shove aimed at a prop, a phase 5 seam (§14 Q7, settled).
 
 ---
 
@@ -664,3 +666,5 @@ phase; before it, no monster runs.
 saves, durations and save-ends in one stat block, and it lives in a crypt.
 *Pushback:* the owlbear is the art pipeline's first build. Should the rules milestone pull its first
 monster from the art milestone's, so both land together?
+**Settled 2026-12-12:** the ghoul. Until the art pipeline builds one it stands on the humanoid body
+with a placeholder mesh; the rules do not wait on the model. The owlbear follows when its art lands.
