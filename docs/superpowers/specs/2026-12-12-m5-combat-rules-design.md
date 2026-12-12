@@ -559,9 +559,9 @@ redone by the harness (§9).
 
 **Q4. SRD 5.1 or SRD 5.2?**
 *Recommendation:* SRD 5.2, for weapon mastery — Topple, Push, Vex and friends give martial classes a
-choice every turn with no spell slots and almost no new engine. *Assumption:* SRD 5.2 was released
-under CC-BY-4.0 in 2025 and includes weapon mastery and the four subclasses above; check the
-licence text and the contents before transcribing anything. Design §14 names 5.1.
+choice every turn with no spell slots and almost no new engine. *Checked 2026-12-12* on D&D Beyond's SRD
+page: SRD 5.2.1 is CC-BY-4.0 and lists weapon masteries as an addition. *Still an assumption:* that
+it keeps the four subclasses above; check the PDF's contents before transcribing anything. Design §14 names 5.1.
 *Pushback:* 5.1 has years of open JSON dumps to transcribe from; 5.2's may be thinner. Is weapon
 mastery worth hand-transcription?
 
