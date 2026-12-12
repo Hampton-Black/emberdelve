@@ -123,12 +123,12 @@ The rule is design §6's: **full-SRD-shaped engine, trimmed content.** The engin
 13. **Four classes at level 3** (§14 Q3, settled): Fighter (Champion), Rogue (Thief), Cleric (Life),
     Wizard (Evocation) — transcribed from SRD 5.2 (§14 Q4, settled) — with the spells and features
    those builds have.
-17. **Weapon mastery** (SRD 5.2): each weapon's mastery property — Topple, Push, Vex and the rest —
-    as an `Effect` on hit or miss. The cheapest source of a per-turn choice for the Fighter and
-    Rogue.
 14. **A roster of ~12 monsters, CR 0–3**, grown toward design §6's ~30 as sites need them.
 15. **Monster roles** replacing `GoblinAi`'s one behaviour, and the **stance layer** above them.
 16. **Rest recharges short-rest features.** M4's rest stays a fixed heal and a clock tick (§7).
+17. **Weapon mastery** (SRD 5.2): each weapon's mastery property — Topple, Push, Vex and the rest —
+    as an `Effect` on hit or miss. The cheapest source of a per-turn choice for the Fighter and
+    Rogue.
 
 ### Out — and why
 
