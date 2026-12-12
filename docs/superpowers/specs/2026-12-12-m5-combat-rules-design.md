@@ -334,9 +334,10 @@ new resource is spent by a rule or by the player, never by the narrator.
 - **Short-rest features** (Second Wind, Action Surge, Channel Divinity) recharge on M4's rest, and
   Arcane Recovery is spent there, once a delve. **The rest stays a fixed heal and a clock tick, never a roll** (M4 §5b); hit dice are
   out because they would make it one.
-- **Potions stay exploration-only** unless §14 Q6 says otherwise. M4 §5c found that a mid-fight
-  potion invalidates the tuning that made the gate sentence true. The new Cleric heals in combat by
-  design, which is the same problem in a robe; the sim (§9) has to measure it.
+- **Potions work in combat as a bonus action** (§14 Q6, settled), reversing M4 §5c. That section
+  found a mid-fight potion invalidates the tuning that made the gate sentence true, so the harness
+  (§9) has to re-establish a doubt window with potions, Second Wind and the Cleric's healing all in
+  the fight. A potion still restores a fixed 8 (*assumption*).
 - **Turn Undead in a crypt** is a deliberate fit: a site full of skeletons and zombies gives the
   Cleric's Channel Divinity a job every delve.
 
@@ -523,7 +524,7 @@ These are operational rules this spec contradicts. Nothing here changes until th
 - **Anti-goal** *do not build a character sheet UI* — kept, with §10a's test written next to it.
 - **Hardcoded shortcuts:** the Fighter, Goblin and Brute rows and *attack resolution* move to content;
   *skill check DCs* stay.
-- **LLM tools:** `spawn_entity`'s kind enum grows to the site's roster; the stance call is added as a
+- **LLM tools:** `use_item` is offered in combat for a potion (§14 Q6); `spawn_entity`'s kind enum grows to the site's roster; the stance call is added as a
   separate call, not a twelfth tool on the mechanics pass.
 - **Combat section:** *no reach, no cover, no opportunity attacks, no conditions* is replaced.
 - **Current milestone and Next** lines, and the milestones table.
@@ -590,6 +591,11 @@ to measure that first, and a bonus-action potion would move every class's number
 Revisit once the harness has measured in-combat healing.
 *Pushback:* "I drink a potion mid-fight" is one of the most natural things a player types. Does
 refusing it read as the game being stingy?
+**Settled 2026-12-12:** yes, as a bonus action, per SRD 5.2. This reverses M4 §5c's exploration-only
+rule: `use_item` is no longer withheld in combat for a potion, and the combat bar gets the potion
+button. The harness (§9) tunes every class with mid-fight potions in it from the start.
+*Assumption:* a potion still restores M4's fixed 8, not a roll, for the legibility reason M4 §5a
+gives; flag it if you want SRD's dice.
 
 **Q7. Can free text in combat become an action?**
 *Recommendation:* only by mapping onto an existing action. *"I kick him over"* is Shove, *"I grab
