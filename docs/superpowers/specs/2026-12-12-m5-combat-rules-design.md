@@ -1,0 +1,612 @@
+# M5 — The rules engine: is a fight a decision?
+
+**Gate question: is a fight a decision, or a dice race?** Today every fight is the same turn played
+until one side stops: close the distance, swing, end turn. This milestone asks whether a condensed
+5e ruleset, adjudicated by the engine, gives the player a reason to do something else.
+
+**Status:** Draft, 2026-12-12. Not approved. Nothing here is built. The milestone number is a
+working name (*assumption*: it follows M1's generated site; §14 Q1 asks whether it should).
+
+This is the first spec for the engine `docs/ai-dm-system-design.md` §6 describes and every milestone
+so far has deferred. It plans the **condensed ruleset** — the trimmed, SRD-shaped engine of §6 — and
+not the whole of 5e. Where this document and that section disagree, this one is the newer reading of
+the same intent; where either disagrees with `AGENTS.md`, `AGENTS.md` wins until this spec is
+approved and §13 is applied to it.
+
+Section numbers are this document's unless named otherwise (*design §6*, *M4 §5a*).
+
+---
+
+## 1. Why now, and what it is for
+
+Design §17 risk 10 is the one this project exists to beat: *"Combat is the reason this project
+exists. If encounters are four goblins in an empty room, the whole thing fails at the part that
+matters most."* M4 proved a delve can be lost and that losing stings. It did that with one attack,
+one action per turn, and no conditions. The fights work as a cost. They do not work as a puzzle.
+
+Three findings from play say where the depth is missing:
+
+- **Every fight is to the death, and every turn is the same turn.** `GoblinAi` closes and swings;
+  the player closes and swings. M4 §5a's greed decision is *"do I open this door", never "do I
+  finish this fight"*. That was the right scope for M4. It leaves nothing to decide once the door is
+  open.
+- **The action economy is the only lever, and it points one way.** Against a party of one, N weak
+  enemies are always harder than one strong one, because each takes a full turn (M4 §5a). Nothing
+  the player can do changes that ratio: no Disengage to break contact, no area to hit two at once,
+  no condition to take an enemy out of the order.
+- **The narrator has nothing new to say.** Combat beats are hit, miss, kill. A goblin knocked prone,
+  a ghoul's claws locking a limb, a wizard's shield flaring at the last moment: those are the beats
+  a spoken DM is good at, and the engine produces none of them.
+
+Design §6 already says what the answer is and when it arrives: *"When the content it adjudicates
+exists — more than one enemy kind, more than one attack, a spell list. An effect interpreter with one
+attack to interpret is a tax; the same interpreter with four classes and thirty monsters is the
+thing that makes them cheap."* And design §15 puts the engine, the content and the stance layer in
+**one milestone**, because each is overhead without the others. This spec plans that milestone.
+
+### The success criterion
+
+> **In a played fight, the best move is often not "close and swing", the player can see that, and
+> taking it changes how the fight goes** — and the session still replays identically.
+
+---
+
+## 2. What exists today
+
+All of combat is `server/src/main/java/dm/engine/CombatEngine.java` (504 lines, of which attack
+resolution is the ~40 AGENTS.md allows) and `GoblinAi.java` (79 lines).
+
+| Area | Today |
+|---|---|
+| Turn order | d20 + DEX initiative, ties to higher DEX, then the player, then id. Folded from `CombatStarted` / `TurnAdvanced` |
+| Turn economy | `CombatRecord`: `movementRemaining` and one `actionAvailable`. No bonus action, no reaction |
+| Movement | BFS over passable squares, Chebyshev, speed / 5 squares. Server ships `legalMoves` |
+| Attack | `d20 + toHit >= AC`; nat 20 doubles damage dice; nat 1 misses. One melee attack, adjacent only. Server ships `legalTargets` |
+| Damage | One `damageDice` + `damageModifier` per entity. No types, no resistance |
+| Conditions, saves, spells, reactions | None. `RollPurpose.SAVE` and `Advantage` exist as enums and are never used |
+| Stats | `Entity` carries flat `ac`, `toHit`, damage, speed, `initiativeModifier` (DEX). Content files carry all six ability modifiers and five skills; the engine reads DEX and skills only |
+| Cast | Fighter (Roderick, AC 16, HP 20, +5, 1d8+3), goblin (Vessk, AC 12, HP 6, +3, 1d4+1), brute (Brakk, AC 13, HP 16, +4, 1d8+2) |
+| Monster AI | `GoblinAi`: move toward the nearest foe, swing if adjacent. Deterministic, ties by id. No stance layer |
+| Recovery | Potion (8) and rest (4) are exploration-only (M4 §5c). Exits are illegal in combat, so no fleeing |
+| Death | 0 HP on the only party member is `PARTY_LOST`. No downed state (M4 §4a) |
+| Events | `AttackResolved` is one coarse event: attack roll, damage roll, damage dealt, hit, killed |
+| Narration | Engine writes fact sentences (`BeatRenderer`); one prose call per enemy turn; the player's swings narrate only on kill, crit or fumble |
+| Tuning | `docs/evidence/m4-attrition-sim.py`, a Python mirror of `resolveAttack` and `GoblinAi` |
+
+### Open work that touches combat
+
+- **PR 1** (`claude/project-thread-dfhfn1`, unmerged) changes no combat rule. It settles that the
+  objective room may hold mobs in about one site in three (never a brute), that those mobs count
+  against the site's fight budget, and it bumps `Event.SCHEMA_VERSION` to 4 for `SiteLaidOut`. The
+  fight budget it settles is computed by the attrition sim, which this milestone rewrites (§9).
+- **`emberdelve-q8o`** (open): the sim gives every foe a free approach turn play never gave, so the
+  M4 doubt windows read safer than play. M1's encounter budget inherits that sim. §11 phase 0 fixes
+  it as a side effect.
+- **`emberdelve-5yj`** (every goblin is Vessk) and **`emberdelve-87x`** (the copy says goblin over a
+  skeleton mesh) are content bugs this milestone's roster makes moot, but they should be fixed
+  first, because they are small and M1 needs them.
+- **The art pipeline** (`docs/art-pipeline.md` on `claude/project-thread-week88`, unmerged) settled
+  shared body types — humanoid, four-legged, winged, crawler, blob — and a clip set of idle, walk,
+  attack, hit, death, cast, ranged attack, dodge and interact. §10 maps combat actions onto those
+  clips. That pipeline's first build, an owlbear, is a CR 3 monster on this spec's roster.
+
+---
+
+## 3. Scope
+
+### In — the condensed ruleset
+
+The rule is design §6's: **full-SRD-shaped engine, trimmed content.** The engine's *shape* is 5e's
+(action economy, reactions, saves, conditions as effects, concentration). The *content* is cut hard.
+
+1. **Ability scores and proficiency.** Six abilities and a proficiency bonus on every creature;
+   attack bonuses, save DCs and skill modifiers are derived, not typed in. Monsters keep their SRD
+   flat numbers where the stat block gives them.
+2. **The action economy.** Action, bonus action, reaction, movement — tracked per turn, folded from
+   the log.
+3. **Actions:** Attack, Cast a Spell, Dash, Disengage, Dodge, Shove (prone or push 5 ft), Grapple,
+   Use a Class Feature. Help, Hide, Ready and Use an Object are §3 *Out* or §14 questions.
+4. **Advantage and disadvantage.** 2d20, keep one. The `Advantage` enum already exists.
+5. **Attack kinds:** melee, reach, ranged (normal and long range, disadvantage with a hostile
+   adjacent), spell attacks.
+6. **Opportunity attacks**, through a general reaction window (§5). The first reaction, and the
+   reason the window exists.
+7. **Saving throws** on all six abilities.
+8. **Damage types**, with resistance, vulnerability and immunity on content.
+9. **Nine conditions:** blinded, frightened, grappled, incapacitated, paralyzed, poisoned, prone,
+   restrained, unconscious. Each is an effect, never a boolean on a creature (design §6).
+10. **Durations** keyed to turns: until the start or end of someone's turn, N rounds, save ends.
+11. **Concentration**, one per caster, CON save on damage.
+12. **Area templates on the grid:** cone, line, cube, sphere — as square footprints the server
+    computes.
+13. **Four classes at one fixed level** (§14 Q3): Fighter (Champion), Rogue (Thief), Cleric (Life),
+    Wizard (Evocation) — the SRD 5.1 subclasses — with the spells and features those builds have.
+14. **A roster of ~12 monsters, CR 0–3**, grown toward design §6's ~30 as sites need them.
+15. **Monster roles** replacing `GoblinAi`'s one behaviour, and the **stance layer** above them.
+16. **Rest recharges short-rest features.** M4's rest stays a fixed heal and a clock tick (§7).
+
+### Out — and why
+
+| Out | Why |
+|---|---|
+| Levels and XP | No session resumes (AGENTS.md *still deliberately absent*), so there is nothing to level across. Pregens are built at a fixed level (§14 Q3) |
+| A party of more than one | Every M4 number assumes one body. A second body cuts the two-goblin wipe rate from 42.8% to 3.1% (M4 §5a). §14 Q2 |
+| Death saves and a downed state | At a party of one, 0 HP ends the fight the instant a downed clock would start (M4 §4a). They arrive with a second party member |
+| Inventory and equipment | Each pregen's kit is fixed content. Design §16 keeps inventory deferred |
+| Cover, difficult terrain, hazards, elevation | They belong to the room (design §10 *Encounter design*) and arrive with the generator's room templates. §11 phase 5 is a seam, not a commitment |
+| Invisibility, charm, exhaustion, petrification, stun | No class or roster monster at this trim needs them yet |
+| Hide in combat, Ready, Help | Hide needs a vision model (light *and* line of sight); Ready needs a trigger language; Help needs an ally. §14 Q10 asks about Hide, because the Rogue wants it |
+| Counterspell, Hellish Rebuke | No CR 0–3 roster monster casts; no trimmed class has Hellish Rebuke. The window is built so they slot in |
+| Multiclassing, feats, magic items | Content long tail |
+| Free walking outside combat | Unchanged (design §16) |
+
+---
+
+## 4. The engine's shape
+
+Pure, synchronous, no I/O, injected `DiceRoller`, as `CombatEngine` is today and design §6 asks.
+Modern Java only (invariant #9): sealed interfaces, records, exhaustive `switch`. No visitor.
+
+```java
+sealed interface Effect
+    permits Damage, Heal, ApplyCondition, EndEffect, ForcedMove, Modify, Summon {}
+
+sealed interface Trigger
+    permits OnLeaveReach, OnAttackRolled, OnHit, OnDamaged, OnTurnStart, OnTurnEnd,
+            OnDropToZero {}
+
+enum Condition { BLINDED, FRIGHTENED, GRAPPLED, INCAPACITATED, PARALYZED, POISONED,
+                 PRONE, RESTRAINED, UNCONSCIOUS }
+
+enum DamageType { ACID, BLUDGEONING, COLD, FIRE, FORCE, LIGHTNING, NECROTIC, PIERCING,
+                  POISON, PSYCHIC, RADIANT, SLASHING, THUNDER }
+
+record ActiveEffect(String instanceId, String sourceId, String holderId, EffectKind kind,
+                    Duration duration, Optional<String> concentrationOf) {}
+```
+
+**What an action is.** Every combat action is resolved by the same three steps, which is the
+interrupt point design §6 says the proxy is missing:
+
+1. **Declare.** The engine checks legality (economy, range, targets, resources) and computes what
+   would happen up to the first random step.
+2. **Windows.** At each named window — *a creature leaves reach*, *an attack roll is known*, *damage
+   is about to land* — every eligible reactor is asked whether it reacts. Monsters answer from their
+   role (§8). The player answers from a policy or a prompt (§14 Q5).
+3. **Resolve.** Apply the outcome, then run *after* triggers (concentration checks, Undead Fortitude,
+   end-of-effect saves) in a fixed order.
+
+Today's `CombatEngine.attack` does declare and resolve in one call with no gap. Opening that gap is
+§11 phase 0's work and changes no number.
+
+**Content-as-data** (design §2): spells, monster actions, traits and class features are JSON
+evaluated by a small interpreter over `Effect` and `Trigger`. The interpreter is the only thing
+that reads them. A sketch, not a schema:
+
+```json
+{
+  "id": "thunderwave",
+  "level": 1,
+  "economy": "ACTION",
+  "area": { "shape": "CUBE", "size": 3, "origin": "SELF_EDGE" },
+  "save": { "ability": "CON", "dc": "CASTER" },
+  "onFail":    [ { "damage": "2d8", "type": "THUNDER" }, { "push": 2, "away": "CASTER" } ],
+  "onSuccess": [ { "damage": "2d8", "type": "THUNDER", "half": true } ]
+}
+```
+
+```json
+{
+  "id": "ghoul.claws",
+  "economy": "ACTION",
+  "attack": { "kind": "MELEE", "toHit": 4, "reach": 1 },
+  "onHit": [
+    { "damage": "2d4+2", "type": "SLASHING" },
+    { "save": { "ability": "CON", "dc": 10 },
+      "onFail": [ { "condition": "PARALYZED", "duration": "1 MINUTE", "saveEnds": "END_OF_TURN" } ],
+      "unless": { "kindIn": ["elf", "undead"] } }
+  ]
+}
+```
+
+*Assumption:* the numbers above are from memory of the SRD and are illustrative; content is
+transcribed from the SRD text, not from this document.
+
+**Closed vocabularies.** Every enum above is closed and validated (invariant #7). The interpreter's
+JSON vocabulary is closed too: an unknown key fails `ContentLoader` at boot, not mid-fight.
+
+**What stays tiny on purpose.** No general expression language. Dice expressions, a handful of
+keywords for who and what (`CASTER`, `TARGET`, `SELF_EDGE`), and the effect and trigger lists. If a
+feature cannot be written in that vocabulary, it is either hand-written Java behind one closed id
+(the way `ConsequenceId` names a bundle — ADR-0012) or it is out of scope.
+
+---
+
+## 5. Events, seeds and replay
+
+The spine does not change: **every state change is an event, state is a fold, replay reads the
+dice and never re-rolls** (invariants #6 and #8, ADR-0002). Four properties of the current code
+decide how the new rules land on it.
+
+### 5a. The fold has no `ContentLoader`
+
+`PartyMoved` carries its landing square and `RoomLightingChanged` carries `from` and `to`, because
+*"the fold has no `ContentLoader` and must not grow one"* (`Event.java`). So an event cannot say
+"Shield was cast" and leave the fold to look up +5 AC. **Every event carries the resolved numbers
+the fold needs**: an applied effect carries its condition or modifier, its holder, its duration and
+its concentration link; a spent spell slot carries the level. A content edit after a session was
+recorded then changes nothing about how that session replays.
+
+### 5b. One action, one beat, one run
+
+`AttackResolved` is coarse on purpose: split into damage and death, *"the beat handed to the narrator
+loses its attacker"* (`m0-evaluation.md` §4.4). Design §6 names the collision this milestone walks
+into — a reaction fires *between* the parts of that event — and the way out: keep the coarse thing as
+a projection over finer ones.
+
+The proposal: **an action appends one contiguous run of events.**
+
+- Zero or more **window** events that changed the outcome (`ReactionTaken`, carrying its cost and any
+  `EffectApplied` it produced — Shield, at this trim).
+- Exactly one **outcome** event, whole: `AttackResolved` (kept, with an `economy` and a `source`
+  added), `SpellResolved` (caster, spell, slot, area, one damage roll, and per target its save, damage
+  dealt, killed, effects applied), or `FeatureUsed` (Second Wind, Action Surge, Turn Undead).
+- Zero or more **after** events: `ConcentrationChecked`, `EffectEnded` (with the save that ended it,
+  if any), trait triggers.
+
+`BeatRenderer` renders **the run**, not one event, so the narrator still receives one whole beat
+with its attacker in it. Movement is a run too: a move that provokes an opportunity attack appends
+`EntityMoved` to the square it left reach from, the opportunity `AttackResolved` (economy
+`REACTION`), and, if the mover is still standing, `EntityMoved` for the rest of the path.
+
+### 5c. Rolls replay in the order they were asked for
+
+`ReplayDiceRoller` hands back recorded results strictly in sequence, and `ReplayRunner.rollsIn`
+pulls them out of events in log order. So **the order rolls appear in the log must be the order the
+engine asks for them.** Advantage is one `RollResult` with two faces (invariant #5 already keeps
+faces a list), plus which face was kept — `natural()` reads `faces.getFirst()` today and must read
+the kept die instead. A multi-target save is one roll per target, in initiative order.
+
+### 5d. Every decision that is not deterministic is recorded
+
+Replay re-drives the engine from recorded events (`ReplayRunner` maps `CombatStarted` to
+`combat().start()`, and so on). That works for the monster side only because `GoblinAi` is
+deterministic. The new rules add three kinds of decision:
+
+| Decision | Who makes it | How it replays |
+|---|---|---|
+| Monster tactics within a stance | Engine, deterministic, ties by id. **No RNG in the AI** | Re-executed |
+| Stance per enemy round (§8) | The tools model, closed enum | Recorded as `StanceSet`, read back like `RoomDressed` |
+| A player's reaction (take Shield or not) | The player | Recorded as an input event (`ReactionAnswered`, inert in the fold, like `PlayerSaid`), *including a decline* — otherwise replay cannot tell "declined" from "never offered" |
+
+### 5e. Schema
+
+New events mean a new `Event.SCHEMA_VERSION`. PR 1 takes it to 4; this milestone takes it to at
+least 5 and refuses every older log, per the standing rule. `crypt-fight.jsonl` is re-recorded with
+`./gradlew recordFixture`, and a played M5 session joins `docs/evidence/`. The bump happens once, at
+the start of phase 1, not once per phase (§11).
+
+---
+
+## 6. Who decides what
+
+The governing principle is unchanged and does all the work here: **the LLM proposes, the engine
+adjudicates** (design §1).
+
+| Decided by the rules | Decided by the LLM, through a closed enum | Decided by the player |
+|---|---|---|
+| Initiative, turn order, the economy | Exploration DCs (unchanged, `Difficulty`) | Which action, target, square, spell, slot |
+| Every hit, save, damage roll, resistance | Which creature kinds appear, from the site's roster (`spawn_entity`'s enum grows from `goblin`) | Reactions, by policy or prompt (§14 Q5) |
+| Which conditions land, for how long | **Stance per enemy round** (§8) | Which pregen to play (§14 Q2) |
+| Reaction eligibility; monster reactions | Narration of every beat | |
+| Concentration, durations, effect ends | | |
+| Monster movement and targeting within a stance | | |
+| Legal sets shipped to the client | | |
+
+**What the narrator is told.** The engine states facts and the model writes prose
+(`CombatSink.beat`). New beats stay that plain: *"Vessk is knocked prone." "The ghoul's claws lock
+Roderick's arm; he is paralyzed." "Roderick's shield flares and the blow glances off."* A condition
+is named in plain words; a duration is never a number; hit points stay a band (*badly hurt*).
+
+**What the narrator may not do** is unchanged and gets one new instance: it cannot narrate a
+condition the engine did not apply. The reconcile pass gets no condition tool. A narrated stun with
+nothing behind it is the hotdog (design §17 risk 3), and `assert_fact` is the only thing that may
+record it.
+
+**Free text in combat** still reaches the DM without consuming the turn (`PlayerAction.FreeText`).
+Whether *"I kick the brazier into the ghoul"* can become an action is §14 Q7.
+
+---
+
+## 7. Resources and recovery
+
+ADR-0013 holds: *no engine resource is spent as a consequence of a value the model selected.* Every
+new resource is spent by a rule or by the player, never by the narrator.
+
+- **Spell slots** and **long-rest features** do not recover inside a delve. A delve is one sitting;
+  a long rest is the gap between delves. That makes a slot the same kind of thing as a potion — a
+  finite thing the delve is spent against — which is what M4 wanted from scarcity.
+- **Short-rest features** (Second Wind, Action Surge, Channel Divinity) recharge on M4's rest, and
+  Arcane Recovery is spent there, once a delve. **The rest stays a fixed heal and a clock tick, never a roll** (M4 §5b); hit dice are
+  out because they would make it one.
+- **Potions stay exploration-only** unless §14 Q6 says otherwise. M4 §5c found that a mid-fight
+  potion invalidates the tuning that made the gate sentence true. The new Cleric heals in combat by
+  design, which is the same problem in a robe; the sim (§9) has to measure it.
+- **Turn Undead in a crypt** is a deliberate fit: a site full of skeletons and zombies gives the
+  Cleric's Channel Divinity a job every delve.
+
+---
+
+## 8. Monsters: roles, then stance
+
+**Roles** replace `GoblinAi`'s single behaviour with a small closed set, each deterministic, each a
+generalisation of the code that exists:
+
+| Role | Does | Roster examples |
+|---|---|---|
+| `BRUTE` | Close on the nearest foe, swing | skeleton, zombie, ogre, Brakk |
+| `SKIRMISHER` | Hit and step out, using Disengage if it has a bonus action for it | goblin (Nimble Escape), wolf |
+| `CONTROLLER` | Lead with the condition-applying attack; spread conditions before damage | ghoul, giant spider |
+| `RANGED` | Keep distance, shoot, retreat from adjacency | skeleton archer, hobgoblin with a longbow |
+| `SWARM` | Surround; Pack Tactics where it has it | giant rats, wolves |
+
+**Stance** sits above roles, exactly as design §8 describes and as `GoblinAi`'s javadoc expects:
+one tools-model call per enemy round for the whole enemy side, choosing per monster from a closed
+`Stance` enum — `PRESS`, `HOLD`, `PROTECT(target)`, `FALL_BACK`, `FLEE`. The model reads the fiction
+(a wounded cultist runs, a bodyguard holds by its master); the engine picks every square, target and
+roll. **A fight must be fully playable with no stance call** — a missing or rejected call leaves each
+monster on its role's default, the same degrade-to-default shape as a rejected tool call today. The
+stance is recorded (`StanceSet`, §5d).
+
+**`FLEE` needs a rule that does not exist.** Exits are illegal in combat, which is why every fight is
+to the death. A fleeing monster that leaves through a door would make the first exception. §14 Q8.
+
+**The starting roster** (*assumption*: CR values from the SRD, to be checked on transcription), cut
+to the crypt biome M4 and M1 build and to the art pipeline's body types:
+
+| Monster | CR | Body type | Why it is here |
+|---|---|---|---|
+| Skeleton | 1/4 | humanoid | The mesh the goblin already wears (`emberdelve-87x`). Vulnerable to bludgeoning |
+| Zombie | 1/4 | humanoid | Undead Fortitude — the first `OnDropToZero` trigger |
+| Goblin | 1/4 | humanoid | Nimble Escape — the first bonus-action monster |
+| Giant rat | 1/8 | four-legged | Pack Tactics, the swarm role |
+| Wolf | 1/4 | four-legged | Knocks prone on a hit |
+| Giant bat | 1/4 | winged | Flies; the winged rig's first use |
+| Hobgoblin | 1/2 | humanoid | Ranged pressure; Martial Advantage |
+| Gray ooze | 1/2 | blob | Corrodes; the blob rig's first use |
+| Ghoul | 1 | humanoid | Paralysis — the condition that makes a fight frightening |
+| Giant spider | 1 | crawler | Web (restrained), poison; the crawler rig's first use |
+| Ogre | 2 | humanoid | The successor to Brakk's slot as the hoard's brute |
+| Owlbear | 3 | four-legged | The art pipeline's first build, end to end |
+
+Twelve, toward design §6's ~30. Composition rules over CR math (design §10) are the generator's job;
+this spec only has to make the roster expressible.
+
+---
+
+## 9. Tuning: the sim becomes the engine
+
+`m4-attrition-sim.py` mirrors `resolveAttack` and `GoblinAi` line for line. That is viable for forty
+lines and not for an effect interpreter: a second implementation of conditions, reactions and twelve
+monsters would drift from the first within a week, and the M1 fight budget would silently describe
+a game that no longer exists.
+
+**Proposal: replace the Python mirror with a Java harness that runs the real `CombatEngine`** with a
+`RandomDiceRoller`, a scripted player policy per class, and no model. It produces the same tables M4
+§5a and M1 §7c use (dropped-from-full, doubt window, survives-at-5) and `emberdelve-q8o`'s fix comes
+free, because the real engine has no free approach turn. The Python sim stays in `docs/evidence/` as
+the record of how M4 was tuned.
+
+What the harness has to re-measure, and why each one moves:
+
+- **The encounter ladder per class.** A Wizard at the Fighter's numbers is a different game; each
+  pregen gets its own doubt window.
+- **In-combat healing** (Second Wind, Cure Wounds, Healing Word) against M4 §5c's finding.
+- **The action economy against a party of one** once Thunderwave, Sleep and Disengage exist — the
+  first time the player can answer "N weak enemies" at all.
+
+---
+
+## 10. The client and the narrator
+
+### 10a. The server ships the answers
+
+Invariant #1 taken literally, as `CombatView` already does with `legalMoves` and `legalTargets`:
+
+- **Per action, its legal set.** `CombatView` grows a list of available actions, each with its own
+  legal targets or squares, and the remaining economy (action, bonus, reaction, movement).
+- **Area footprints, computed by the server.** For an area spell the server ships, per legal origin,
+  the squares it would hit. The client highlights; it never works out a cone. (§14 Q9 is whether to
+  ship them all at once or on selection.)
+- **Conditions on `EntityView`** as a closed list, so the client can draw a chip and choose a clip.
+  Never a duration, never a number.
+- **Resources as counts** — slots left, feature uses left. Not a character sheet; the anti-goal
+  stands. The test is *does the player need this number to choose this turn's action*.
+
+### 10b. Animation clips
+
+The art pipeline's clips (`docs/art-pipeline.md`, unmerged) map onto actions with no new clip:
+
+| Engine | Clip |
+|---|---|
+| Melee attack, opportunity attack | attack |
+| Ranged attack, spell attack | ranged attack |
+| Cast a Spell (save or area), class feature | cast |
+| Dodge action; a miss caused by a reaction (Shield) | dodge |
+| Damage taken | hit |
+| Drop to 0 | death |
+| Shove, grapple, Use an Object | interact |
+| Move, Dash, Disengage | walk |
+
+Prone, paralyzed and restrained want a pose rather than a clip. *Assumption:* a held frame of
+`death` or `hit` reads well enough for the first cut; a dedicated pose is an art-pipeline ask.
+
+### 10c. Dice
+
+`isDramatic()` keys off purpose (AGENTS.md *Dice*). Saves become dramatic like attacks. A save
+forced on three creatures throws **one tray of three d20s**, each labelled, rather than three
+throws — the faces list already allows it. Damage still goes straight to the log.
+
+### 10d. Narration
+
+*Dramatic beats only* stays the rule. The structural test grows by three: the player's own action
+narrates on a kill, a crit, a fumble, **a condition landing**, **an area hitting more than one
+creature**, or **a reaction changing the outcome**. Consecutive enemy turns narrate as one call per
+enemy round rather than one per monster, so a round of three skeletons is one narration call,
+not three in a row; the enemy turn is still the animation's cover.
+
+---
+
+## 11. Order of work
+
+Each phase ends on a played or replayed session, and each leaves the game shippable.
+
+**Phase 0 — The seam, no behaviour change.** Open declare → windows → resolve in `CombatEngine` with
+an empty window list. Add the kept die to `RollResult`. Build the Java sim harness (§9) and check it
+against the Python sim's M4 tables with the free-approach turn switched on, then switch it off.
+*Gate:* every existing replay identical; harness matches the Python numbers. Closes `q8o`.
+
+**Phase 1 — The 5e core on the existing cast.** Abilities and proficiency, the full economy, Dash,
+Disengage, Dodge, Shove, advantage and disadvantage, opportunity attacks through the window, damage
+types and resistances. Skeleton replaces the goblin stat block on the goblin's mesh. Schema bump.
+*Gate:* a played fight where Disengage or an opportunity attack decided something; replays identical.
+
+**Phase 2 — Saves, conditions, effects, concentration.** The `Effect` and `Trigger` interpreter, the
+nine conditions, durations, concentration. Roster grows to the twelve in §8 with their traits.
+*Gate:* a ghoul paralyzes the fighter, the narrator says so and nothing it did not do.
+
+**Phase 3 — The four classes.** Pregens as content, at the fixed level (§14 Q3); spells, area
+templates, class features, short-rest recharge; pregen choice on the title screen. *Gate:* one
+delve each as two different classes.
+
+**Phase 4 — Roles and the stance layer.** `GoblinAi` becomes the role table; the stance call and
+`StanceSet`. *Gate:* a fight that reads as coordinated, and the same fight with stance switched off
+still playable.
+
+**Phase 5 — Terrain, as a seam for the generator.** Cover and difficult terrain read off the room
+definition, which is where terrain already lives (`RoomDefinition.isObstructed`). Built only if the
+generator's room templates are ready to place it.
+
+**The milestone gate** is played after phase 4, in the real client, two sessions, two classes:
+
+1. In each fight, at least one turn where the player chose something other than close-and-swing, and
+   it changed the fight.
+2. Both sessions replay identically.
+3. No narrated condition, reaction or area without the engine having produced it.
+4. An enemy round still resolves and narrates in under ~4 s (AGENTS.md latency table).
+5. The doubt window still exists for each class, re-measured by the harness against a generated site.
+
+---
+
+## 12. What this milestone does not build
+
+A rules engine for 5e. It builds the shape of one and the trim of content §3 names. No levels, no
+party, no inventory, no death saves, no magic items, no feats, no Counterspell, no Hide, no
+terrain beyond a seam, no spell list beyond what four pregens at one level carry. The long tail is
+design §17 risk 7, and the trim list is *"a commitment, not a suggestion"*.
+
+---
+
+## 13. What approving this changes in AGENTS.md
+
+These are operational rules this spec contradicts. Nothing here changes until the spec is approved.
+
+- **Invariant #10** (*do not add tools, entity types, props, or rules beyond what is listed*) — the
+  rules list becomes this spec's §3.
+- **Anti-goal** *do not build a rules engine yet* — retired for this milestone, as design §6 says it
+  will be.
+- **Anti-goal** *do not build a character sheet UI* — kept, with §10a's test written next to it.
+- **Hardcoded shortcuts:** the Fighter, Goblin and Brute rows and *attack resolution* move to content;
+  *skill check DCs* stay.
+- **LLM tools:** `spawn_entity`'s kind enum grows to the site's roster; the stance call is added as a
+  separate call, not a twelfth tool on the mechanics pass.
+- **Combat section:** *no reach, no cover, no opportunity attacks, no conditions* is replaced.
+- **Current milestone and Next** lines, and the milestones table.
+
+---
+
+## 14. Open questions for review
+
+One at a time, each with a recommendation. Numbered so they can be settled out of order.
+
+**Q1. Where does this sit against M1's generated site?**
+*Recommendation:* phase 0 now, alongside M1 — it changes no number, and its Java harness is what M1's
+fight budget should be computed with anyway (it fixes `q8o`). Phases 1+ after M1's gate, because each
+of them moves the numbers M1 budgets fights against, and a generator tuned to a ruleset that is
+changing underneath it gets tuned twice.
+*Pushback:* if depth in combat is what you want to play next, is M1 still the more important
+question — or should the generator wait for the rules it will have to budget?
+
+**Q2. Party of one with a choice of class, or a party?**
+*Recommendation:* party of one, pick one of four pregens at the title screen. Every M4 and M1 number
+assumes one body; the classes have to be fun alone first; the second body is its own milestone with
+death saves and a downed state attached.
+*Pushback:* reactions like Protection, the Cleric's healing and flanking are at their best with an
+ally. Is solo the game you want, or a step on the way to a party?
+
+**Q3. Which fixed level?**
+*Recommendation:* level 3. Every class has its subclass, 2nd-level spells exist, a Wizard has enough
+hit points to survive a goblin, and there is no leveling to plan around because nothing persists.
+*Pushback:* level 1 keeps M4's tuning closer and the content smaller. Is depth worth re-tuning
+everything from scratch?
+
+**Q4. SRD 5.1 or SRD 5.2?**
+*Recommendation:* SRD 5.2, for weapon mastery — Topple, Push, Vex and friends give martial classes a
+choice every turn with no spell slots and almost no new engine. *Assumption:* SRD 5.2 was released
+under CC-BY-4.0 in 2025 and includes weapon mastery and the four subclasses above; check the
+licence text and the contents before transcribing anything. Design §14 names 5.1.
+*Pushback:* 5.1 has years of open JSON dumps to transcribe from; 5.2's may be thinner. Is weapon
+mastery worth hand-transcription?
+
+**Q5. How does the player answer a reaction?**
+*Recommendation:* free reactions are a standing policy (opportunity attacks always taken);
+reactions that cost a resource (Shield, the only one at level 3) prompt in the dice tray,
+holding the enemy turn, with a short timeout that declines. The decision is recorded either way
+(§5d).
+*Pushback:* a prompt on every enemy attack against a Wizard is a lot of clicking. Would a "Shield if
+it turns a hit into a miss" policy be more fun than the choice?
+
+**Q6. Do potions work in combat now?**
+*Recommendation:* still no. The Cleric and Second Wind already put healing in combat, the harness has
+to measure that first, and a potion as a bonus action is a 2024-rules change that would move every
+class at once.
+*Pushback:* "I drink a potion mid-fight" is one of the most natural things a player types. Does
+refusing it read as the game being stingy?
+
+**Q7. Can free text in combat become an action?**
+*Recommendation:* only by mapping onto an existing action. *"I kick him over"* is Shove, *"I grab
+him"* is Grapple, through one mechanics-phase tool with a closed enum of combat actions. No
+improvised effects; anything else stays narration and the turn is not spent.
+*Pushback:* rule-of-cool stunts (the brazier into the ghoul) are what a human DM is for. Is a closed
+list a betrayal of the AI-DM premise, or the governing principle doing its job?
+
+**Q8. Can a monster flee through a door?**
+*Recommendation:* yes, monsters only, under `FLEE`. A fled monster leaves the fight and is marked,
+and the ALERT clock ticks — the escapee raises the alarm. The party still cannot leave mid-fight.
+*Pushback:* that makes exits in combat legal for one side. Is the asymmetry worth the fiction?
+
+**Q9. Area footprints: all at once, or on selection?**
+*Recommendation:* on selection. The client asks for an area spell's footprints when the player
+picks it; the server answers in one message. A room of 12×12 origins is small, but most turns never
+pick an area spell.
+*Pushback:* a round trip is latency in the < 100 ms click path. Should the first area spell's
+footprints ride along with `CombatView` so the first selection is instant?
+
+**Q10. Does the Rogue get Hide in combat?**
+*Recommendation:* not in this milestone. Hide needs line of sight and the light model, and the Rogue
+gets Sneak Attack from advantage the engine will already produce (a prone, restrained or paralyzed
+target), and from an ally beside the target once a party exists. Revisit with cover in phase 5.
+*Pushback:* a Rogue who cannot hide in a crypt the engine keeps dark is the obvious missing piece.
+Is the M4 dark worth wiring into Stealth now?
+
+**Q11. Is the stance layer in this milestone?**
+*Recommendation:* yes, as phase 4, with a fight playable without it. Design §15 bundles it here for
+a reason: with five roles there is finally an intent to choose.
+*Pushback:* it is a model call on the enemy round's critical path. Would a deterministic role
+default be enough to judge the gate, leaving the stance call for later?
+
+**Q12. Which monster first, after the skeleton?**
+*Recommendation:* the ghoul. Paralysis is the condition that makes a fight frightening, it exercises
+saves, durations and save-ends in one stat block, and it lives in a crypt.
+*Pushback:* the owlbear is the art pipeline's first build. Should the rules milestone pull its first
+monster from the art milestone's, so both land together?
