@@ -364,8 +364,11 @@ roll. **A fight must be fully playable with no stance call** — a missing or re
 monster on its role's default, the same degrade-to-default shape as a rejected tool call today. The
 stance is recorded (`StanceSet`, §5d).
 
-**`FLEE` needs a rule that does not exist.** Exits are illegal in combat, which is why every fight is
-to the death. A fleeing monster that leaves through a door would make the first exception. §14 Q8.
+**`FLEE` is the one exit legal in combat, and only for monsters** (§14 Q8, settled). A monster
+under `FLEE` that reaches a door leaves the fight: it is marked fled, it stops counting for the end of
+combat, and the ALERT clock ticks as it raises the alarm. The party still cannot leave mid-fight —
+exits stay withheld from `use_exit` in combat, as since M2. The engine decides the route and the
+crossing; the stance call only chose to run.
 
 **The starting roster** (*assumption*: CR values from the SRD, to be checked on transcription), cut
 to the crypt biome M4 and M1 build and to the art pipeline's body types:
@@ -618,6 +621,8 @@ unchanged and arrives with phase 5's hazards, where room templates already place
 *Recommendation:* yes, monsters only, under `FLEE`. A fled monster leaves the fight and is marked,
 and the ALERT clock ticks — the escapee raises the alarm. The party still cannot leave mid-fight.
 *Pushback:* that makes exits in combat legal for one side. Is the asymmetry worth the fiction?
+**Settled 2026-12-12:** yes, monsters only, under `FLEE`. The ALERT tick is the cost of letting
+it go; chasing it is a later question, since the party's exits stay closed until the fight ends.
 
 **Q9. Area footprints: all at once, or on selection?**
 *Recommendation:* on selection. The client asks for an area spell's footprints when the player
