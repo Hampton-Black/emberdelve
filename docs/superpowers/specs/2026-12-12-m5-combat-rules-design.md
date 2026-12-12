@@ -120,7 +120,7 @@ The rule is design §6's: **full-SRD-shaped engine, trimmed content.** The engin
 11. **Concentration**, one per caster, CON save on damage.
 12. **Area templates on the grid:** cone, line, cube, sphere — as square footprints the server
     computes.
-13. **Four classes at one fixed level** (§14 Q3): Fighter (Champion), Rogue (Thief), Cleric (Life),
+13. **Four classes at level 3** (§14 Q3, settled): Fighter (Champion), Rogue (Thief), Cleric (Life),
     Wizard (Evocation) — the SRD 5.1 subclasses — with the spells and features those builds have.
 14. **A roster of ~12 monsters, CR 0–3**, grown toward design §6's ~30 as sites need them.
 15. **Monster roles** replacing `GoblinAi`'s one behaviour, and the **stance layer** above them.
@@ -554,6 +554,8 @@ own later milestone, with death saves and a downed state.
 hit points to survive a goblin, and there is no leveling to plan around because nothing persists.
 *Pushback:* level 1 keeps M4's tuning closer and the content smaller. Is depth worth re-tuning
 everything from scratch?
+**Settled 2026-12-12:** level 3. Every pregen is built there, no leveling, and all fight tuning is
+redone by the harness (§9).
 
 **Q4. SRD 5.1 or SRD 5.2?**
 *Recommendation:* SRD 5.2, for weapon mastery — Topple, Push, Vex and friends give martial classes a
