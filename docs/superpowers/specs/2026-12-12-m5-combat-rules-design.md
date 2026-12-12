@@ -491,8 +491,9 @@ templates, class features, short-rest recharge; pregen choice on the title scree
 delve each as two different classes.
 
 **Phase 4 — Roles and the stance layer.** `GoblinAi` becomes the role table; the stance call and
-`StanceSet`. *Gate:* a fight that reads as coordinated, and the same fight with stance switched off
-still playable.
+`StanceSet`, a deadline on the call with role defaults on a miss, and `FLEE` through a door (§14 Q8,
+Q11, settled). *Gate:* a fight that reads as coordinated, and the same fight with stance switched
+off still playable.
 
 **Phase 5 — Terrain, as a seam for the generator.** Cover, difficult terrain and hazards read off
 the room definition, which is where terrain already lives (`RoomDefinition.isObstructed`), and props
@@ -652,6 +653,11 @@ level 3 bonus action in SRD 5.2, to check on transcription), Vex from a shortswo
 a reason: with five roles there is finally an intent to choose.
 *Pushback:* it is a model call on the enemy round's critical path. Would a deterministic role
 default be enough to judge the gate, leaving the stance call for later?
+**Settled 2026-12-12:** yes, as phase 4 (§11). The tail risk is handled by the degrade path, not by
+dropping the call: the stance call gets a short deadline (*assumption*: about 1.5 s, tuned in play),
+and on a miss every monster plays its role default for that round. `StanceSet` records what was
+actually used, defaults included, so a replay never waits on a model. `FLEE` (Q8) arrives with this
+phase; before it, no monster runs.
 
 **Q12. Which monster first, after the skeleton?**
 *Recommendation:* the ghoul. Paralysis is the condition that makes a fight frightening, it exercises
