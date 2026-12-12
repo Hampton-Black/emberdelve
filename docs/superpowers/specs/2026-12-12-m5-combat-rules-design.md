@@ -579,11 +579,15 @@ holding the enemy turn, with a short timeout that declines. The decision is reco
 (§5d).
 *Pushback:* a prompt on every enemy attack against a Wizard is a lot of clicking. Would a "Shield if
 it turns a hit into a miss" policy be more fun than the choice?
+**Settled 2026-12-12:** free reactions are automatic (opportunity attacks always taken); reactions
+that spend a resource prompt in the dice tray, holding the enemy turn, and decline on a short
+timeout. Every answer is recorded, declines included (§5d).
 
 **Q6. Do potions work in combat now?**
-*Recommendation:* still no. The Cleric and Second Wind already put healing in combat, the harness has
-to measure that first, and a potion as a bonus action is a 2024-rules change that would move every
-class at once.
+*Recommendation:* still no, as a deliberate house rule against SRD 5.2 (which makes drinking a
+potion a bonus action). The Cleric and Second Wind already put healing in combat, the harness has
+to measure that first, and a bonus-action potion would move every class's numbers at once.
+Revisit once the harness has measured in-combat healing.
 *Pushback:* "I drink a potion mid-fight" is one of the most natural things a player types. Does
 refusing it read as the game being stingy?
 
