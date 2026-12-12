@@ -17,7 +17,6 @@ config/icon="res://icon.svg"
 
 [audio]
 
-buses/default_bus_layout="res://default_bus_layout.tres"
 general/text_to_speech=true
 
 [autoload]
@@ -27,18 +26,18 @@ Net="*res://autoload/net.gd"
 Table="*res://autoload/table.gd"
 Clock="*res://autoload/clock.gd"
 Sfx="*res://audio/sfx.gd"
+_mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
-window/size/initial_position_type=1
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/gut/plugin.cfg", "res://addons/room_preview/plugin.cfg")
+enabled=PackedStringArray("res://addons/godot_ai/plugin.cfg", "res://addons/gut/plugin.cfg", "res://addons/room_preview/plugin.cfg")
 
 [physics]
 
@@ -46,6 +45,5 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg", "res://addons/room_prev
 
 [rendering]
 
-textures/canvas_textures/default_texture_filter=1
 rendering_device/driver.windows="d3d12"
 environment/defaults/default_clear_color=Color(0.145, 0.125, 0.106, 1)
