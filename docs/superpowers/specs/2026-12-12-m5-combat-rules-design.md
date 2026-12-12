@@ -425,8 +425,10 @@ Invariant #1 taken literally, as `CombatView` already does with `legalMoves` and
 - **Per action, its legal set.** `CombatView` grows a list of available actions, each with its own
   legal targets or squares, and the remaining economy (action, bonus, reaction, movement).
 - **Area footprints, computed by the server.** For an area spell the server ships, per legal origin,
-  the squares it would hit. The client highlights; it never works out a cone. (§14 Q9 is whether to
-  ship them all at once or on selection.)
+  the squares it would hit. The client highlights; it never works out a cone. They are sent **on
+  selection** (§14 Q9, settled): picking the spell asks, the server answers in one message, and
+  `CombatView` stays the size it is on every turn that casts nothing. A read-only request, so it
+  emits no event and never reaches the log.
 - **Conditions on `EntityView`** as a closed list, so the client can draw a chip and choose a clip.
   Never a duration, never a number.
 - **Resources as counts** — slots left, feature uses left. Not a character sheet; the anti-goal
@@ -630,6 +632,9 @@ picks it; the server answers in one message. A room of 12×12 origins is small, 
 pick an area spell.
 *Pushback:* a round trip is latency in the < 100 ms click path. Should the first area spell's
 footprints ride along with `CombatView` so the first selection is instant?
+**Settled 2026-12-12:** on selection. The server is local, so the round trip is well inside the
+click budget; if play shows a lag on the first pick, prefetching that one spell's footprints is the
+fix, not shipping every area spell every turn.
 
 **Q10. Does the Rogue get Hide in combat?**
 *Recommendation:* not in this milestone. Hide needs line of sight and the light model, and the Rogue
