@@ -303,47 +303,161 @@ def lantern(b, x, y, z):
     return (x, y, z - 0.08)
 
 
-def mine(rng):
-    """A worked cave: a lower floor, a ledge one tier up with a tunnel mouth and a cart track
-    that ends at the drop, timber shoring, and crystal seams that light the place."""
-    tier = [[0 if y < LEDGE else 2 for y in range(MH)] for _ in range(MW)]
-    tier[5][LEDGE - 1] = 1
-    tops = [[jitter(P["dirt"] if rng.random() < 0.7 else P["rock3"], rng, 0.08) for _ in range(MH)] for _ in range(MW)]
-    tops[5][LEDGE - 2] = None
-    tops[5][LEDGE - 1] = None
-    objs = [ground(tier, tops, rng, side="rock", name="cave_floor", rough=True)]
-    objs.append(stairs(5, LEDGE - 2, 0, rng, side="rock", top=P["sleeper"]))
-    objs.append(stairs(5, LEDGE - 1, 1, rng, side="rock", top=P["sleeper"]))
+def _noise(x, y, seed=0):
+    """Smooth value noise in [0, 1], for colour that drifts across a floor instead of jumping."""
+    def h(i, j):
+        return random.Random(i * 92821 + j * 68917 + seed * 7919).random()
+    i, j = math.floor(x), math.floor(y)
+    fx, fy = x - i, y - j
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    a = h(i, j) + (h(i + 1, j) - h(i, j)) * fx
+    b = h(i, j + 1) + (h(i + 1, j + 1) - h(i, j + 1)) * fx
+    return a + (b - a) * fy
 
+
+def _mix(c0, c1, t):
+    return tuple(c0[k] + (c1[k] - c0[k]) * t for k in range(3)) + (1.0,)
+
+
+def cliff(b, x0, y0, x1, y1, zb, zt, n, rng):
+    """A rock face along one square edge, from zb up to zt, facing n: rough strata of blocks
+    that sit a little proud of the edge, so a drop reads as rock and not as a stack of tiles."""
+    if zt - zb < 0.05:
+        return
+    L = math.hypot(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / L, (y1 - y0) / L
+    layers = max(1, round((zt - zb) / 0.3))
+    lh = (zt - zb) / layers
+    cols = (P["rock2"], P["rock"], P["rock3"], P["rock"])
+    for k in range(layers):
+        t = -0.05
+        while t < L + 0.05 - 1e-3:
+            seg = min(rng.uniform(0.3, 0.65), L + 0.05 - t)
+            m = t + seg / 2
+            out = rng.uniform(0.02, 0.11)
+            cx = x0 + ux * m + n[0] * (out - 0.15)
+            cy = y0 + uy * m + n[1] * (out - 0.15)
+            hgt = lh + (rng.uniform(0.0, 0.06) if k < layers - 1 else -0.02)
+            b.box((cx, cy, zb + k * lh + hgt / 2), (seg - 0.02, 0.3, hgt), jitter(cols[k % 4], rng, 0.1),
+                  rot_z=math.atan2(uy, ux) + rng.uniform(-0.06, 0.06), tilt=(rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05)))
+            t += seg
+
+
+def cave_floor(tier, rng, skip=(), cells=4):
+    """A cave floor with no tiles in it: one faceted surface per tier, its height wandering a
+    few centimetres and its colour drifting, over rock columns. Every drop the camera can see
+    gets a cliff face. Squares in skip are left for stairs. Returns (surface, rock)."""
+    W, H = len(tier), len(tier[0])
+
+    def bump(gx, gy, t):  # one height per grid vertex, shared by every square that touches it
+        r = random.Random(gx * 7349 + gy * 1931 + t * 104729)
+        return 0.05 * _noise(gx / 3.0, gy / 3.0, 5) + r.uniform(-0.012, 0.022)
+
+    s = Builder()
+    verts = {}
+    for x in range(W):
+        for y in range(H):
+            if (x, y) in skip:
+                continue
+            t = tier[x][y]
+            z = top_of(t)
+            for i in range(cells):
+                for j in range(cells):
+                    quad = []
+                    for (di, dj) in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                        gx, gy = x * cells + i + di, y * cells + j + dj
+                        key = (gx, gy, t)
+                        if key not in verts:
+                            verts[key] = s.bm.verts.new((gx / cells, gy / cells, z + bump(gx, gy, t)))
+                        quad.append(verts[key])
+                    cx, cy = x + (i + 0.5) / cells, y + (j + 0.5) / cells
+                    k = _noise(cx * 0.9, cy * 0.9, 11)
+                    k = round(min(1.0, max(0.0, (k - 0.35) * 1.6)) * 4) / 4  # five shades, drifting
+                    m = _mix(P["dirt"], P["rock3"], k * 0.8)
+                    a, b, c, d = quad  # two triangles a cell, so it facets like broken rock
+                    s.bm.faces.new((a, b, c)).material_index = s.slot(m)
+                    s.bm.faces.new((a, c, d)).material_index = s.slot(m)
+    surface = s.object("cave_floor")
+
+    c = Builder()
+    for x in range(W):
+        for y in range(H):
+            if (x, y) in skip:
+                continue
+            t = tier[x][y]
+            z = top_of(t)
+            c.box((x + 0.5, y + 0.5, (z - 0.03) / 2), (1.0, 1.0, z - 0.03), P["rock2"])
+            # cliff on each visible side that drops: south (-y), east (+x), west and north too,
+            # since a drop inside the room can face any way
+            for (dx, dy, e0, e1) in ((0, -1, (x, y), (x + 1, y)), (1, 0, (x + 1, y), (x + 1, y + 1)),
+                                     (-1, 0, (x, y + 1), (x, y)), (0, 1, (x + 1, y + 1), (x, y + 1))):
+                nx, ny = x + dx, y + dy
+                inside = 0 <= nx < W and 0 <= ny < H
+                if not inside and (dx < 0 or dy > 0):
+                    continue  # the back and left are behind walls
+                if inside and (nx, ny) in skip:
+                    continue  # the stair has its own sides
+                zb = top_of(tier[nx][ny]) if inside else 0.0
+                cliff(c, e0[0], e0[1], e1[0], e1[1], zb, z - 0.03, (dx, dy), rng)
+    rock = bevel(c.object("cave_rock"), 0.03)
+    return surface, rock
+
+
+def stalagmite(b, x, y, z, rng, s=1.0):
+    for k in range(rng.randint(1, 3)):
+        dx, dy = (0, 0) if k == 0 else (rng.uniform(-0.14, 0.14) * s, rng.uniform(-0.14, 0.14) * s)
+        h = rng.uniform(0.35, 0.7) * s * (1.0 if k == 0 else 0.55)
+        r = rng.uniform(0.1, 0.15) * s * (1.0 if k == 0 else 0.7)
+        col = jitter(P["rock"], rng, 0.08)
+        b.prism((x + dx, y + dy), r, r * 0.55, z - 0.02, z + h * 0.55, 6, col, col, rng.uniform(0, 1))
+        b.prism((x + dx, y + dy), r * 0.55, 0.0, z + h * 0.55, z + h, 6, col, col, rng.uniform(0, 1))
+
+
+def mine(rng):
+    """A worked cave: a lower floor, a ledge three tiers up reached by a stair cut into the rock,
+    a tunnel mouth and a cart track that ends at the drop, timber shoring, stalagmites, and
+    crystal seams that light the place."""
+    ledge = 3
+    tier = [[0 if y < LEDGE else ledge for y in range(MH)] for _ in range(MW)]
+    stair_sq = [(5, LEDGE - 3, 0), (5, LEDGE - 2, 1), (5, LEDGE - 1, 2)]
+    for (x, y, t) in stair_sq:
+        tier[x][y] = t
+        if t:  # rock either side of the stair, so the climb is cut into the face
+            tier[x - 1][y] = tier[x + 1][y] = t
+    floor, cols = cave_floor(tier, rng, skip={(x, y) for (x, y, _) in stair_sq})
+    objs = [floor, cols]
+    objs += [stairs(x, y, t, rng, side="rock", top=P["sleeper"]) for (x, y, t) in stair_sq]
     w = Builder()
-    z1 = top_of(2)
-    # back wall with the tunnel mouth at x in [2.5, 3.5]
-    rock_wall(w, 0.0, MH, 2.5, MH, z1, rng, 1.9)
-    rock_wall(w, 3.5, MH, MW, MH, z1, rng, 1.9)
-    w.box((3.0, MH + 0.25, z1 + 0.95), (1.0, 0.4, 1.9), P["rock2"])  # the dark beyond
-    w.box((3.0, MH - 0.05, z1 + 1.45), (1.0, 0.45, 0.45), P["rock"])  # rock over the timber
-    # left wall: ledge part higher, lower part from the floor
-    rock_wall(w, 0.0, 0.0, 0.0, LEDGE, top_of(0), rng, 2.4)
-    rock_wall(w, 0.0, LEDGE, 0.0, MH, z1, rng, 1.9)
+    z1 = top_of(ledge)
+    wall_h = 2.3
+    rock_wall(w, 0.0, MH, 2.5, MH, z1, rng, wall_h)
+    rock_wall(w, 3.5, MH, MW, MH, z1, rng, wall_h)
+    w.box((3.0, MH + 0.25, z1 + wall_h / 2), (1.0, 0.4, wall_h), P["rock2"])  # the dark beyond
+    w.box((3.0, MH - 0.05, z1 + 1.45 + (wall_h - 1.9) / 2), (1.0, 0.45, wall_h - 1.4), P["rock"])  # rock over the timber
+    rock_wall(w, 0.0, 0.0, 0.0, LEDGE, top_of(0), rng, z1 - top_of(0) + wall_h)
+    rock_wall(w, 0.0, LEDGE, 0.0, MH, z1, rng, wall_h)
     objs.append(bevel(w.object("cave_walls"), 0.03))
 
-    # the tunnel itself: a black void the frame opens onto
     v = Builder()
     v.box((3.0, MH + 0.1, z1 + 0.6), (0.92, 0.3, 1.2), mat("void", srgb("#050406"), rough=1.0))
     objs.append(v.object("void"))
 
     d = Builder()
     support(d, 2.5, MH - 0.08, 3.5, MH - 0.08, z1)
-    support(d, 0.12, 1.0, 0.12, 2.9, top_of(0), 1.5)
+    support(d, 0.12, 0.9, 0.12, 3.0, top_of(0), 2.0)
     rails(d, 3.0, LEDGE + 0.05, MH, z1)
     cart(d, 3.0, LEDGE + 0.75, z1 + 0.06, rng)
-    lights = [lantern(d, 0.4, 2.0, top_of(0) + 1.4), lantern(d, 3.0, MH - 0.35, z1 + 1.15)]
+    lights = [lantern(d, 0.4, 2.0, top_of(0) + 1.9), lantern(d, 3.0, MH - 0.35, z1 + 1.15)]
     glows = []
-    for (x, y, z, n, s) in ((6.2, 1.4, top_of(0), 7, 1.6), (0.35, 3.3, top_of(0) + 0.8, 5, 1.1), (5.8, 6.4, z1, 6, 1.4), (1.2, 0.5, top_of(0), 4, 1.1)):
+    for (x, y, z, n, s) in ((6.2, 1.2, top_of(0), 7, 1.6), (0.35, 3.3, top_of(0) + 1.3, 5, 1.1), (5.8, 6.4, z1, 6, 1.4), (1.2, 0.5, top_of(0), 4, 1.1)):
         crystal(d, x, y, z, rng, n, s)
         glows.append((x, y, z + 0.3))
+    for (x, y, s) in ((3.6, 0.6, 1.2), (2.2, 2.9, 1.5), (6.6, 3.4, 1.0), (1.0, 2.0, 0.9), (6.4, 5.2, 1.1), (0.9, 6.3, 1.3)):
+        stalagmite(d, x, y, top_of(tier[int(x)][int(y)]), rng, s)
     for _ in range(9):
         x, y = rng.uniform(3.6, 6.6), rng.uniform(0.3, 2.6)
+        if 4.9 < x < 6.1 and y > 0.9:
+            continue
         d.blob((x, y, top_of(0) + 0.04), rng.uniform(0.07, 0.14), jitter(P["rock"], rng, 0.1), subdiv=0, squash=0.7, rng=rng, rough=0.2)
     for _ in range(3):
         d.box((rng.uniform(1.3, 2.4), rng.uniform(0.4, 1.6), top_of(0) + 0.1), (0.2, 0.2, 0.2), jitter(P["wood"], rng, 0.1), rot_z=rng.uniform(0, 1))
@@ -377,11 +491,11 @@ def render_mine(out, samples, width):
         sketch.point(p, sketch.EMBER, 40.0)
     for p in glows:
         sketch.point(p, P["crystal"], 18.0, radius=0.2)
-    sketch.point((3.5, 3.0, 2.4), srgb("#ffc58a"), 45.0, radius=0.4)  # the party's own light
+    sketch.point((3.5, 2.6, 2.6), srgb("#ffc58a"), 55.0, radius=0.4)  # the party's own light
     tiles.pawn(4.5, 1.5, top_of(0))
-    sketch.camera((MW / 2, MH / 2, 1.4), 10.8)
+    sketch.camera((MW / 2, MH / 2, 1.8), 11.8)
     sketch.render(os.path.join(out, "mine", "overview.png"), samples, width)
-    sketch.camera((3.2, 4.9, 1.6), 4.8)
+    sketch.camera((3.6, 3.6, 1.6), 5.2)
     sketch.render(os.path.join(out, "mine", "closeup.png"), samples, width)
 
 

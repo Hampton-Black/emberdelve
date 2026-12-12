@@ -1,0 +1,485 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="PackedScene" path="res://dev/sketches/village/cottage.glb" id="1_cottage"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/cottage_small.glb" id="2_cottage_small"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/cottage_tall.glb" id="3_cottage_tall"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/crate.glb" id="4_crate"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/fence.glb" id="5_fence"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/ground_cobble.glb" id="6_ground_cobble"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/ground_grass.glb" id="7_ground_grass"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/ground_grass_dark.glb" id="8_ground_grass_dark"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/lamp_post.glb" id="9_lamp_post"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/riser.glb" id="10_riser"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/stairs.glb" id="11_stairs"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/tree_pine.glb" id="12_tree_pine"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/tree_round.glb" id="13_tree_round"]
+[ext_resource type="PackedScene" path="res://dev/sketches/village/well.glb" id="14_well"]
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 1
+background_color = Color(0.11, 0.118, 0.141, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.66, 0.71, 0.84, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 3
+
+[node name="VillageSketch" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.939693, 0.160569, -0.301986, -0, 0.882948, 0.469472, 0.34202, -0.441159, 0.829699, 0, 10, 0)
+light_color = Color(1, 0.79, 0.56, 1)
+light_energy = 1.4
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.707107, -0.408248, 0.57735, 0, 0.816497, 0.57735, -0.707107, -0.408248, 0.57735, 21.3205, 18.4205, 13.8205)
+projection = 1
+size = 6.9
+far = 200.0
+current = true
+
+[node name="Pieces" type="Node3D" parent="."]
+
+[node name="ground_grass_dark_1" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0, -0.5)
+
+[node name="ground_grass_1" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0, -1.5)
+
+[node name="riser_1" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0, -2.5)
+
+[node name="ground_grass_2" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0.5, -2.5)
+
+[node name="riser_2" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0, -3.5)
+
+[node name="ground_grass_3" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0.5, -3.5)
+
+[node name="riser_3" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0, -4.5)
+
+[node name="ground_grass_4" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0.5, -4.5)
+
+[node name="riser_4" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0, -5.5)
+
+[node name="riser_5" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0.5, -5.5)
+
+[node name="ground_grass_dark_2" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 1, -5.5)
+
+[node name="riser_6" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0, -6.5)
+
+[node name="riser_7" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0.5, -6.5)
+
+[node name="ground_grass_dark_3" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 1, -6.5)
+
+[node name="ground_grass_5" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0, -0.5)
+
+[node name="ground_cobble_1" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0, -1.5)
+
+[node name="riser_8" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0, -2.5)
+
+[node name="ground_grass_6" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0.5, -2.5)
+
+[node name="riser_9" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0, -3.5)
+
+[node name="ground_grass_dark_4" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0.5, -3.5)
+
+[node name="riser_10" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0, -4.5)
+
+[node name="riser_11" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0.5, -4.5)
+
+[node name="ground_grass_7" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 1, -4.5)
+
+[node name="riser_12" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0, -5.5)
+
+[node name="riser_13" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0.5, -5.5)
+
+[node name="ground_grass_8" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 1, -5.5)
+
+[node name="riser_14" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0, -6.5)
+
+[node name="riser_15" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0.5, -6.5)
+
+[node name="ground_grass_9" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 1, -6.5)
+
+[node name="ground_grass_10" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0, -0.5)
+
+[node name="ground_cobble_2" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0, -1.5)
+
+[node name="riser_16" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0, -2.5)
+
+[node name="ground_grass_11" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0.5, -2.5)
+
+[node name="riser_17" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0, -3.5)
+
+[node name="ground_grass_dark_5" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0.5, -3.5)
+
+[node name="riser_18" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0, -4.5)
+
+[node name="riser_19" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0.5, -4.5)
+
+[node name="ground_grass_12" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 1, -4.5)
+
+[node name="riser_20" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0, -5.5)
+
+[node name="riser_21" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0.5, -5.5)
+
+[node name="ground_grass_13" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 1, -5.5)
+
+[node name="riser_22" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0, -6.5)
+
+[node name="riser_23" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0.5, -6.5)
+
+[node name="ground_grass_14" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 1, -6.5)
+
+[node name="ground_cobble_3" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0, -0.5)
+
+[node name="stairs_1" parent="Pieces" instance=ExtResource("11_stairs")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0, -1.5)
+
+[node name="riser_24" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0, -2.5)
+
+[node name="ground_cobble_4" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0.5, -2.5)
+
+[node name="riser_25" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0, -3.5)
+
+[node name="ground_grass_15" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0.5, -3.5)
+
+[node name="riser_26" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0, -4.5)
+
+[node name="riser_27" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0.5, -4.5)
+
+[node name="ground_grass_16" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 1, -4.5)
+
+[node name="riser_28" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0, -5.5)
+
+[node name="riser_29" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0.5, -5.5)
+
+[node name="ground_cobble_5" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 1, -5.5)
+
+[node name="riser_30" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0, -6.5)
+
+[node name="riser_31" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 0.5, -6.5)
+
+[node name="ground_grass_dark_6" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.5, 1, -6.5)
+
+[node name="ground_grass_17" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0, -0.5)
+
+[node name="ground_cobble_6" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0, -1.5)
+
+[node name="riser_32" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0, -2.5)
+
+[node name="ground_cobble_7" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0.5, -2.5)
+
+[node name="riser_33" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0, -3.5)
+
+[node name="ground_cobble_8" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0.5, -3.5)
+
+[node name="riser_34" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0, -4.5)
+
+[node name="riser_35" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0.5, -4.5)
+
+[node name="ground_grass_18" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 1, -4.5)
+
+[node name="riser_36" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0, -5.5)
+
+[node name="riser_37" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0.5, -5.5)
+
+[node name="ground_cobble_9" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 1, -5.5)
+
+[node name="riser_38" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0, -6.5)
+
+[node name="riser_39" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 0.5, -6.5)
+
+[node name="ground_grass_19" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.5, 1, -6.5)
+
+[node name="ground_grass_dark_7" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0, -0.5)
+
+[node name="ground_cobble_10" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0, -1.5)
+
+[node name="riser_40" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0, -2.5)
+
+[node name="ground_grass_20" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0.5, -2.5)
+
+[node name="riser_41" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0, -3.5)
+
+[node name="stairs_2" parent="Pieces" instance=ExtResource("11_stairs")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0.5, -3.5)
+
+[node name="riser_42" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0, -4.5)
+
+[node name="riser_43" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0.5, -4.5)
+
+[node name="ground_cobble_11" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 1, -4.5)
+
+[node name="riser_44" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0, -5.5)
+
+[node name="riser_45" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0.5, -5.5)
+
+[node name="ground_cobble_12" parent="Pieces" instance=ExtResource("6_ground_cobble")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 1, -5.5)
+
+[node name="riser_46" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0, -6.5)
+
+[node name="riser_47" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 0.5, -6.5)
+
+[node name="ground_grass_21" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 5.5, 1, -6.5)
+
+[node name="ground_grass_22" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0, -0.5)
+
+[node name="ground_grass_23" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0, -1.5)
+
+[node name="riser_48" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0, -2.5)
+
+[node name="ground_grass_24" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0.5, -2.5)
+
+[node name="riser_49" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0, -3.5)
+
+[node name="ground_grass_25" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0.5, -3.5)
+
+[node name="riser_50" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0, -4.5)
+
+[node name="riser_51" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0.5, -4.5)
+
+[node name="ground_grass_26" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 1, -4.5)
+
+[node name="riser_52" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0, -5.5)
+
+[node name="riser_53" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0.5, -5.5)
+
+[node name="ground_grass_27" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 1, -5.5)
+
+[node name="riser_54" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0, -6.5)
+
+[node name="riser_55" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0.5, -6.5)
+
+[node name="ground_grass_28" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 1, -6.5)
+
+[node name="ground_grass_29" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0, -0.5)
+
+[node name="riser_56" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0, -1.5)
+
+[node name="ground_grass_30" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0.5, -1.5)
+
+[node name="riser_57" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0, -2.5)
+
+[node name="ground_grass_dark_8" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0.5, -2.5)
+
+[node name="riser_58" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0, -3.5)
+
+[node name="ground_grass_dark_9" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0.5, -3.5)
+
+[node name="riser_59" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0, -4.5)
+
+[node name="riser_60" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0.5, -4.5)
+
+[node name="ground_grass_dark_10" parent="Pieces" instance=ExtResource("8_ground_grass_dark")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 1, -4.5)
+
+[node name="riser_61" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0, -5.5)
+
+[node name="riser_62" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0.5, -5.5)
+
+[node name="ground_grass_31" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 1, -5.5)
+
+[node name="riser_63" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0, -6.5)
+
+[node name="riser_64" parent="Pieces" instance=ExtResource("10_riser")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 0.5, -6.5)
+
+[node name="ground_grass_32" parent="Pieces" instance=ExtResource("7_ground_grass")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 1, -6.5)
+
+[node name="cottage_1" parent="Pieces" instance=ExtResource("1_cottage")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1, 0.7, -2.95)
+
+[node name="cottage_tall_1" parent="Pieces" instance=ExtResource("3_cottage_tall")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6, 1.2, -5.55)
+
+[node name="cottage_small_1" parent="Pieces" instance=ExtResource("2_cottage_small")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.2, 1.2, -5.6)
+
+[node name="well_1" parent="Pieces" instance=ExtResource("14_well")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 0.2, -0.9)
+
+[node name="tree_round_1" parent="Pieces" instance=ExtResource("13_tree_round")]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0.5, 0.2, -0.5)
+
+[node name="tree_pine_1" parent="Pieces" instance=ExtResource("12_tree_pine")]
+transform = Transform3D(-1.83697e-16, 0, -1, 0, 1, 0, 1, 0, -1.83697e-16, 7.4, 0.7, -3)
+
+[node name="tree_pine_2" parent="Pieces" instance=ExtResource("12_tree_pine")]
+transform = Transform3D(-1.83697e-16, 0, -1, 0, 1, 0, 1, 0, -1.83697e-16, 7.3, 1.2, -6.4)
+
+[node name="tree_round_2" parent="Pieces" instance=ExtResource("13_tree_round")]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0.4, 1.2, -6.4)
+
+[node name="tree_pine_3" parent="Pieces" instance=ExtResource("12_tree_pine")]
+transform = Transform3D(-1.83697e-16, 0, -1, 0, 1, 0, 1, 0, -1.83697e-16, 4.2, 1.2, -6.5)
+
+[node name="tree_round_3" parent="Pieces" instance=ExtResource("13_tree_round")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 3.6, 1.2, -4.4)
+
+[node name="fence_1" parent="Pieces" instance=ExtResource("5_fence")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0.5, 0.7, -2.06)
+
+[node name="fence_2" parent="Pieces" instance=ExtResource("5_fence")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 1.5, 0.7, -2.06)
+
+[node name="fence_3" parent="Pieces" instance=ExtResource("5_fence")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.5, 0.7, -2.06)
+
+[node name="fence_4" parent="Pieces" instance=ExtResource("5_fence")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.5, 1.2, -4.06)
+
+[node name="fence_5" parent="Pieces" instance=ExtResource("5_fence")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 7.5, 1.2, -4.06)
+
+[node name="fence_6" parent="Pieces" instance=ExtResource("5_fence")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 0.06, 0.7, -4.5)
+
+[node name="lamp_post_1" parent="Pieces" instance=ExtResource("9_lamp_post")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.6, 0.7, -2.3)
+
+[node name="lamp_light_1" type="OmniLight3D" parent="Pieces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 1.36, -2.3)
+light_color = Color(1, 0.69, 0.35, 1)
+light_energy = 0.8
+omni_range = 2.5
+
+[node name="lamp_post_2" parent="Pieces" instance=ExtResource("9_lamp_post")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.6, 1.2, -4.3)
+
+[node name="lamp_light_2" type="OmniLight3D" parent="Pieces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, 1.86, -4.3)
+light_color = Color(1, 0.69, 0.35, 1)
+light_energy = 0.8
+omni_range = 2.5
+
+[node name="lamp_post_3" parent="Pieces" instance=ExtResource("9_lamp_post")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.6, 0.2, -0.3)
+
+[node name="lamp_light_3" type="OmniLight3D" parent="Pieces"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0.86, -0.3)
+light_color = Color(1, 0.69, 0.35, 1)
+light_energy = 0.8
+omni_range = 2.5
+
+[node name="crate_1" parent="Pieces" instance=ExtResource("4_crate")]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 4.6, 0.2, -0.7)
+
+[node name="crate_2" parent="Pieces" instance=ExtResource("4_crate")]
+transform = Transform3D(0.34202, 0, 0.939693, 0, 1, 0, -0.939693, 0, 0.34202, 6, 0.7, -2.4)

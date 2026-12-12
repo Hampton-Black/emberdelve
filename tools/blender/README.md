@@ -83,3 +83,26 @@ Blender is Z-up; the glTF exporter writes Y-up for Godot. Units are game units.
 and one method per role: `hex_tile`, `tree`, `rock`, `tuft`, `ice`, `floor_tile`, `wall`,
 `pillar`. A new direction is a new class added to `DIRECTIONS`. `sketch.py` holds the scenes,
 camera, lights and export.
+
+## Round 3: a village kit, and a mine with its own floor
+
+`village_kit.py` splits the round 2 village into fourteen pieces (cottage, cottage_tall,
+cottage_small, well, stairs, riser, ground_grass, ground_grass_dark, ground_cobble, fence,
+lamp_post, tree_round, tree_pine, crate). Each is built once at the origin with a base-centre
+pivot, and a layout of `(piece, x, y, z, turn)` rows places them. A raised square is `riser`
+blocks (one per tier) with a `ground_*` top. The same layout drives both outputs:
+
+```bash
+python village_kit.py --render out/           # renders, from linked copies of each piece
+python village_kit.py --godot ../../godot     # glbs + village_sketch.tscn under dev/sketches/village/
+```
+
+`godot/dev/sketches/village/village_sketch.tscn` instances the pieces with the game's iso
+camera, a sun, the lamp lights and an ambient, so the village opens in the editor with no
+server. Coordinates go Blender (x, y, z) to Godot (x, z, -y). It was written without a Godot to
+run it in; the lighting is a rough match for the Blender render, not tuned.
+
+`settings.py --scene mine` now gives the cave a floor of its own: one faceted surface per tier
+with no squares in it, its height and colour drifting by value noise, and a rough rock face on
+every drop the camera can see (`cave_floor`, `cliff`). The ledge is three tiers up, reached by a
+three-flight stair cut into the face, with taller walls and stalagmites.
