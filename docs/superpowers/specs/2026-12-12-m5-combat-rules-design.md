@@ -140,7 +140,7 @@ The rule is design §6's: **full-SRD-shaped engine, trimmed content.** The engin
 | Inventory and equipment | Each pregen's kit is fixed content. Design §16 keeps inventory deferred |
 | Cover, difficult terrain, hazards, elevation | They belong to the room (design §10 *Encounter design*) and arrive with the generator's room templates. §11 phase 5 is a seam, not a commitment |
 | Invisibility, charm, exhaustion, petrification, stun | No class or roster monster at this trim needs them yet |
-| Hide in combat, Ready, Help | Hide needs a vision model (light *and* line of sight); Ready needs a trigger language; Help needs an ally. §14 Q10 asks about Hide, because the Rogue wants it |
+| Hide in combat, Ready, Help | Hide needs a vision model (light *and* line of sight); Ready needs a trigger language; Help needs an ally. Hide comes back with cover in phase 5 (§14 Q10, settled) |
 | Counterspell, Hellish Rebuke | No CR 0–3 roster monster casts; no trimmed class has Hellish Rebuke. The window is built so they slot in |
 | Multiclassing, feats, magic items | Content long tail |
 | Free walking outside combat | Unchanged (design §16) |
@@ -642,6 +642,10 @@ gets Sneak Attack from advantage the engine will already produce (a prone, restr
 target), and from an ally beside the target once a party exists. Revisit with cover in phase 5.
 *Pushback:* a Rogue who cannot hide in a crypt the engine keeps dark is the obvious missing piece.
 Is the M4 dark worth wiring into Stealth now?
+**Settled 2026-12-12:** not yet; revisit with cover in phase 5, where line of sight arrives. A solo
+Rogue still has advantage to spend on Sneak Attack without hiding: Steady Aim (*assumption*: a
+level 3 bonus action in SRD 5.2, to check on transcription), Vex from a shortsword's mastery (item
+17), and prone, restrained or paralyzed targets.
 
 **Q11. Is the stance layer in this milestone?**
 *Recommendation:* yes, as phase 4, with a fight playable without it. Design §15 bundles it here for
