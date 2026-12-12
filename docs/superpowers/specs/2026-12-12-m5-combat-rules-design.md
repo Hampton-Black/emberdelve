@@ -5,7 +5,8 @@ until one side stops: close the distance, swing, end turn. This milestone asks w
 5e ruleset, adjudicated by the engine, gives the player a reason to do something else.
 
 **Status:** Draft, 2026-12-12. Not approved. Nothing here is built. The milestone number is a
-working name (*assumption*: it follows M1's generated site; §14 Q1 asks whether it should).
+working name: its rules land after M1's generated site, and only phase 0 runs alongside M1
+(§14 Q1, settled).
 
 This is the first spec for the engine `docs/ai-dm-system-design.md` §6 describes and every milestone
 so far has deferred. It plans the **condensed ruleset** — the trimmed, SRD-shaped engine of §6 — and
@@ -461,7 +462,7 @@ not three in a row; the enemy turn is still the animation's cover.
 
 Each phase ends on a played or replayed session, and each leaves the game shippable.
 
-**Phase 0 — The seam, no behaviour change.** Open declare → windows → resolve in `CombatEngine` with
+**Phase 0 — The seam, no behaviour change. Runs alongside M1 (Q1).** Open declare → windows → resolve in `CombatEngine` with
 an empty window list. Add the kept die to `RollResult`. Build the Java sim harness (§9) and check it
 against the Python sim's M4 tables with the free-approach turn switched on, then switch it off.
 *Gate:* every existing replay identical; harness matches the Python numbers. Closes `q8o`.
@@ -536,6 +537,8 @@ of them moves the numbers M1 budgets fights against, and a generator tuned to a 
 changing underneath it gets tuned twice.
 *Pushback:* if depth in combat is what you want to play next, is M1 still the more important
 question — or should the generator wait for the rules it will have to budget?
+**Settled 2026-12-12:** groundwork now, rules after M1. Phase 0 runs alongside M1 and changes no
+number; phases 1+ start after M1's gate.
 
 **Q2. Party of one with a choice of class, or a party?**
 *Recommendation:* party of one, pick one of four pregens at the title screen. Every M4 and M1 number
