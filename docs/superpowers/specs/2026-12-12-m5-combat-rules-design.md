@@ -121,7 +121,11 @@ The rule is design §6's: **full-SRD-shaped engine, trimmed content.** The engin
 12. **Area templates on the grid:** cone, line, cube, sphere — as square footprints the server
     computes.
 13. **Four classes at level 3** (§14 Q3, settled): Fighter (Champion), Rogue (Thief), Cleric (Life),
-    Wizard (Evocation) — the SRD 5.1 subclasses — with the spells and features those builds have.
+    Wizard (Evocation) — transcribed from SRD 5.2 (§14 Q4, settled) — with the spells and features
+   those builds have.
+17. **Weapon mastery** (SRD 5.2): each weapon's mastery property — Topple, Push, Vex and the rest —
+    as an `Effect` on hit or miss. The cheapest source of a per-turn choice for the Fighter and
+    Rogue.
 14. **A roster of ~12 monsters, CR 0–3**, grown toward design §6's ~30 as sites need them.
 15. **Monster roles** replacing `GoblinAi`'s one behaviour, and the **stance layer** above them.
 16. **Rest recharges short-rest features.** M4's rest stays a fixed heal and a clock tick (§7).
@@ -564,6 +568,9 @@ page: SRD 5.2.1 is CC-BY-4.0 and lists weapon masteries as an addition. *Still a
 it keeps the four subclasses above; check the PDF's contents before transcribing anything. Design §14 names 5.1.
 *Pushback:* 5.1 has years of open JSON dumps to transcribe from; 5.2's may be thinner. Is weapon
 mastery worth hand-transcription?
+**Settled 2026-12-12:** SRD 5.2 (the 2024 rules), for weapon mastery. Content is transcribed by
+hand from the SRD 5.2.1 text where no open data exists, with CC-BY-4.0 attribution and no D&D
+branding (design §14). Confirm the four subclasses are in it before phase 3 starts.
 
 **Q5. How does the player answer a reaction?**
 *Recommendation:* free reactions are a standing policy (opportunity attacks always taken);
