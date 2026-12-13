@@ -1,7 +1,7 @@
 # M5 phase 0 — the seam and the harness
 
-**Status:** Draft, 2026-12-13. Seven open questions in §7, to be settled one at a time before any
-code lands. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
+**Status:** Draft, 2026-12-13. Seven open questions in §7, settled one at a time before any code
+lands; Q1 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
 *Phase 0*, which §14 Q1 settled to run alongside M1. Nothing in this plan changes a number a player
 sees, an event, or `Event.SCHEMA_VERSION`.
 
@@ -170,6 +170,8 @@ the way; (c) both — the arena for the cross-check, the rooms for "today's figh
 answer to how hard the M4 site plays, and they cost one loop over content the engine already loads.
 *Pushback:* the rooms' numbers will differ from the ladder for reasons that are geometry, not
 rules. Is a second set of numbers a finding, or noise M1 has to explain?
+**Settled 2026-12-13:** both. The arena carries the cross-check against Python; the authored rooms
+carry the report on today's fights.
 
 **Q2. Do we reproduce the old "free approach turn" figures at all?**
 The spec asks to match Python with the approach turn on, then off. In the real engine a creature
