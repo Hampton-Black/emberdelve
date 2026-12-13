@@ -224,6 +224,35 @@ class ClockTriggersTest {
     }
 
     @Test
+    @DisplayName("an ALERT fill on the torch's own tick does not relight the room it just darkened")
+    void simultaneousFillLeavesTheRoomDark() {
+        var engine = new GameEngine(CONTENT, new EventLog(), new ScriptedDiceRoller(10, 10, 10, 10),
+                Rooms.authored(CONTENT, "crypt", "gallery", "chapel"),
+                new ScriptedClockDraw(ConsequenceId.IT_PASSES_BY, ConsequenceId.IT_PASSES_BY));
+        engine.start();
+        engine.crossExit("door-north");
+        engine.crossExit("door-north");
+        // Lockstep, as play is: both clocks at 5, so LIGHT's fill ticks ALERT into its fill.
+        while (engine.state().clock(ClockId.LIGHT).filled() < 5) {
+            engine.tickClock(ClockId.LIGHT);
+        }
+        while (engine.state().clock(ClockId.ALERT).filled() < 5) {
+            engine.tickClock(ClockId.ALERT);
+        }
+
+        engine.tickClock(ClockId.LIGHT);
+
+        assertTrue(fired(engine).contains(ConsequenceId.IT_PASSES_BY), "ALERT filled on the same tick");
+        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting());
+
+        for (int i = 0; i < 6; i++) {
+            engine.tickClock(ClockId.ALERT);
+        }
+        assertEquals(LightingPreset.TORCHLIT, engine.scene().currentRoom().lighting(),
+                "the next fill brings the fire");
+    }
+
+    @Test
     @DisplayName("LIGHT_OUT darkens a room without a fires object too, and ALERT never relights it")
     void lightOutDarkensRoomWithoutFires() {
         var engine = started(new ScriptedClockDraw(ConsequenceId.IT_PASSES_BY));

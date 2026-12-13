@@ -339,6 +339,9 @@ The dress pass writes `lit` and `moved` (§8b).
   room, with or without a fires object. *Widened 2026-12-13 in play:* a DIM room keeping its
   sconces under a dead torch read as half the room ignoring it. A room with no fires object has no
   ALERT move, so it stays dark.
+- **An ALERT fill on the torch's own tick does not move the fires.** The clocks tick in step, so
+  LIGHT_OUT's own ALERT tick fills ALERT more often than not, and in play the chapel went dark and
+  relit in the same breath, twice. The darkness lands; the move waits for the next fill.
 - **A later ALERT fill whose move is brighter still applies it.** A room that went dark with the
   torch flares to its `to` when ALERT fills, which reads as the patrol bringing fire.
 - **Any later ALERT move applies to its target, whatever its direction from the initial preset.**

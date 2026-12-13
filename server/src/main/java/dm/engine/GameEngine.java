@@ -56,6 +56,8 @@ public final class GameEngine {
     private final CombatEngine combat;
     private final ClockDraw draw;
     private final NameDraw names;
+    /** True only inside the ALERT tick that LIGHT_OUT itself causes. See {@link #fireFill}. */
+    private boolean torchJustDied;
     private final DirectiveRail directives;
     private List<Diff> pendingDiffs = List.of();
 
@@ -169,7 +171,16 @@ public final class GameEngine {
         if (id == ClockId.LIGHT) {
             fire(id, ClockTables.LIGHT_FILL);
             diffs.addAll(putFiresOut());
-            diffs.addAll(tickClock(ClockId.ALERT));
+            // The clocks tick in step, so LIGHT's own ALERT tick fills ALERT on the same crossing
+            // more often than not. Played 2026-12-13: the chapel went dark and its sconces caught
+            // again in the same breath, twice, so a dead torch never read as dark there. The
+            // darkness lands now; the fires' move waits for the next fill.
+            torchJustDied = true;
+            try {
+                diffs.addAll(tickClock(ClockId.ALERT));
+            } finally {
+                torchJustDied = false;
+            }
             return diffs;
         }
         var options = alertFillOptions();
@@ -246,7 +257,7 @@ public final class GameEngine {
      */
     private List<Diff> moveFires() {
         var structure = rooms.structure(state().roomId());
-        if (structure.fires() == null) {
+        if (structure.fires() == null || torchJustDied) {
             return List.of();
         }
         var to = structure.fires().to();
