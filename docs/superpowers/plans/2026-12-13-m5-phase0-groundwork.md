@@ -1,7 +1,7 @@
 # M5 phase 0 — the seam and the harness
 
 **Status:** Draft, 2026-12-13. Seven open questions in §7, settled one at a time before any code
-lands; Q1–Q4 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
+lands; Q1–Q5 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
 *Phase 0*, which §14 Q1 settled to run alongside M1. Nothing in this plan changes a number a player
 sees, an event, or `Event.SCHEMA_VERSION`.
 
@@ -219,6 +219,8 @@ movement; opening only the attack would mean reopening `moveTo` in phase 1 with 
 riding on it, which is the thing phase 0 exists to avoid.
 *Pushback:* walking a path square by square for a window nobody answers is code with no behaviour.
 Is it cheaper to open it in phase 1, next to the rule that needs it?
+**Settled 2026-12-13:** (b). Attacks ask `AttackRolled` and `DamageLanding`; moves walk their path
+and ask `LeavesReach`. All three are always empty in phase 0.
 
 **Q6. How does a roll say which die it kept?**
 *Options:* (a) keep the convention: the kept die is `faces[0]`, pinned by a test and a javadoc, and
