@@ -119,6 +119,7 @@ public final class SiteDresser {
     }
 
     private String ask(String prompt, String user) {
+        var failure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
         var listener = new DmClient.DmListener() {
             @Override
             public void onTextDelta(String delta) {
@@ -126,11 +127,17 @@ public final class SiteDresser {
 
             @Override
             public void onError(Throwable error) {
-                log.warn("dress pass stream error: {}", error.toString());
+                failure.set(error);
             }
         };
-        return client.streamTurn(List.of(DmClient.ChatMessage.system(prompt),
+        var reply = client.streamTurn(List.of(DmClient.ChatMessage.system(prompt),
                 DmClient.ChatMessage.user(user)), null, listener).text();
+        // The client reports a timeout or an HTTP error here rather than throwing, and returns
+        // whatever text it had. Say which, or the failure reads as a parse error.
+        if (failure.get() != null) {
+            throw new IllegalStateException("the call failed: " + failure.get().getMessage());
+        }
+        return reply;
     }
 
     // ---- What each call is told -----------------------------------------------------------
@@ -251,7 +258,10 @@ public final class SiteDresser {
         try {
             return LENIENT.readTree(text);
         } catch (Exception e) {
-            throw new IllegalArgumentException("unparseable JSON: " + e.getMessage());
+            // The tail says whether the reply was cut off or simply was not JSON.
+            String tail = text.length() > 80 ? "…" + text.substring(text.length() - 80) : text;
+            throw new IllegalArgumentException("unparseable JSON (" + text.length()
+                    + " chars, ends \"" + tail.replace('\n', ' ') + "\")");
         }
     }
 

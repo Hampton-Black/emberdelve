@@ -181,6 +181,12 @@ public final class App {
 
     private static final String[] AUTHORED_SITE =
             {"crypt", "gallery", "chapel", "undercroft", "vault"};
+    /**
+     * A room's dressing is a JSON object holding a sentence per prop, and a reasoning model spends
+     * part of the ceiling thinking first. At the turn's 800 every room call was cut off mid-object
+     * (Haiku 5.5, 2026-12-13: 20 of 20 sites failed).
+     */
+    private static final int DRESS_MAX_TOKENS = 4000;
     /** Seeds a generated boot tries before giving up, when no seed is pinned. */
     private static final int BOOT_TRIES = 3;
 
@@ -203,7 +209,8 @@ public final class App {
                 : config.get("DM_REASONING_EFFORT_TOOLS").orElse(null);
         // Off the play path, so it can wait: a room call that runs long is a slower DESCEND
         // AGAIN, not a stalled turn.
-        return new SiteDresser(new VeniceDmClient(config, model, Duration.ofSeconds(60), effort),
+        return new SiteDresser(new VeniceDmClient(config, model, Duration.ofSeconds(60), effort,
+                        DRESS_MAX_TOKENS),
                 content.prompt("dress-site"), content.prompt("dress-room"));
     }
 

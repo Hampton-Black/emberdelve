@@ -42,12 +42,27 @@ public final class VeniceDmClient implements DmClient {
     private final Duration timeout;
     /** Venice {@code reasoning_effort}, or null to leave the model default. */
     private final String reasoningEffort;
+    /**
+     * The reply's token ceiling. 800 holds a spoken turn with room to spare; a room's dressing —
+     * every prop, its secrets, its fires and its door signs as JSON — does not, and a reply cut
+     * off mid-object is unparseable on every try.
+     */
+    private final int maxTokens;
+
+    /** What a turn's narration or tool calls need. */
+    public static final int TURN_MAX_TOKENS = 800;
 
     public VeniceDmClient(Config config, String model, Duration timeout) {
         this(config, model, timeout, null);
     }
 
     public VeniceDmClient(Config config, String model, Duration timeout, String reasoningEffort) {
+        this(config, model, timeout, reasoningEffort, TURN_MAX_TOKENS);
+    }
+
+    public VeniceDmClient(Config config, String model, Duration timeout, String reasoningEffort,
+                          int maxTokens) {
+        this.maxTokens = maxTokens;
         this.apiKey = config.require("VENICE_API_KEY");
         this.baseUrl = trimTrailingSlash(config.get("VENICE_BASE_URL", "https://api.venice.ai/api/v1"));
         this.model = model;
@@ -182,7 +197,7 @@ public final class VeniceDmClient implements DmClient {
         ObjectNode root = Json.MAPPER.createObjectNode();
         root.put("model", model);
         root.put("stream", true);
-        root.put("max_tokens", 800);
+        root.put("max_tokens", maxTokens);
         root.put("temperature", 0.85);
         if (reasoningEffort != null) {
             // Gemini 3.x Flash cannot disable thinking; "low" is the floor Venice will accept.

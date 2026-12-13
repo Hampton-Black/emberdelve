@@ -260,4 +260,35 @@ class SiteDresserTest {
         assertTrue(ROOM_PROMPT.contains("Never say a grid coordinate"));
         assertTrue(SITE_PROMPT.contains("skeletons"));
     }
+
+    @Test
+    @DisplayName("a reply cut off mid-object says so, with its length and how it ends")
+    void truncatedReplySaysSo() {
+        var site = siteWithSigns();
+        var client = new SiteClient(site, room -> {
+            var full = goodRoomReply(site, room).toString();
+            return full.substring(0, full.length() / 2);
+        });
+        var failed = assertThrows(SiteDresser.DressFailed.class,
+                () -> new SiteDresser(client, SITE_PROMPT, ROOM_PROMPT).dress(site));
+        assertTrue(failed.getMessage().contains("unparseable JSON ("), failed.getMessage());
+        assertTrue(failed.getMessage().contains("chars, ends"), failed.getMessage());
+    }
+
+    @Test
+    @DisplayName("a call the client reports as failed is a failure, not a parse error")
+    void clientErrorIsReported() {
+        var site = siteWithSigns();
+        DmClient client = new SiteClient(site, room -> "") {
+            @Override
+            public TurnResult streamTurn(List<ChatMessage> conversation, JsonNode tools,
+                                         DmListener listener) {
+                listener.onError(new IllegalStateException("Model 'x' timed out after 60s."));
+                return new TurnResult("{\"name\": ", List.of());
+            }
+        };
+        var failed = assertThrows(SiteDresser.DressFailed.class,
+                () -> new SiteDresser(client, SITE_PROMPT, ROOM_PROMPT).dress(site));
+        assertTrue(failed.getMessage().contains("timed out"), failed.getMessage());
+    }
 }
