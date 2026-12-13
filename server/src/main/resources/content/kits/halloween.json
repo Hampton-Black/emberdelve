@@ -1,14 +1,84 @@
 {
   "kitId": "halloween",
-  "floors": ["STONE", "CRACKED_STONE"],
-  "walls": ["CARVED"],
-  "lightings": ["DIM", "DARK"],
-  "size": { "min": 8, "max": 14 },
+  "floors": [
+    "STONE",
+    "CRACKED_STONE"
+  ],
+  "walls": [
+    "CARVED"
+  ],
+  "lightings": [
+    "DIM",
+    "DARK"
+  ],
+  "size": {
+    "min": 8,
+    "max": 14
+  },
   "props": [
-    { "type": "REMAINS",   "minCount": 0, "maxCount": 3, "unique": false },
-    { "type": "CONTAINER", "minCount": 0, "maxCount": 2, "unique": false },
-    { "type": "FURNITURE", "minCount": 0, "maxCount": 2, "unique": false },
-    { "type": "SCENERY",   "minCount": 0, "maxCount": 2, "unique": false },
-    { "type": "PILLAR",    "minCount": 0, "maxCount": 2, "unique": false }
+    {
+      "type": "REMAINS",
+      "minCount": 1,
+      "maxCount": 3,
+      "unique": false,
+      "appearances": [
+        "skull",
+        "ribcage",
+        "bone_a",
+        "bone_b",
+        "bone_c"
+      ]
+    },
+    {
+      "type": "CONTAINER",
+      "minCount": 1,
+      "maxCount": 2,
+      "unique": false,
+      "appearances": [
+        "coffin",
+        "coffin_decorated",
+        "bag"
+      ]
+    },
+    {
+      "type": "FURNITURE",
+      "minCount": 1,
+      "maxCount": 2,
+      "unique": false,
+      "appearances": [
+        "shrine",
+        "shrine_candles",
+        "lantern_standing"
+      ]
+    },
+    {
+      "type": "PILLAR",
+      "minCount": 0,
+      "maxCount": 2,
+      "unique": false,
+      "appearances": [
+        "halloween_pillar"
+      ]
+    },
+    {
+      "type": "STATUE",
+      "minCount": 0,
+      "maxCount": 1,
+      "unique": false,
+      "appearances": [
+        "horse"
+      ]
+    },
+    {
+      "type": "SCENERY",
+      "minCount": 1,
+      "maxCount": 2,
+      "unique": false,
+      "appearances": [
+        "plaque",
+        "plaque_candles",
+        "cobweb"
+      ]
+    }
   ]
 }

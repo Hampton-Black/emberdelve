@@ -1,0 +1,170 @@
+package dm.generate;
+
+import dm.content.ContentLoader;
+import dm.content.RoomDefinition;
+import dm.engine.ClockDraw;
+import dm.engine.GameEngine;
+import dm.engine.NameDraw;
+import dm.engine.ScriptedDiceRoller;
+import dm.model.Entity;
+import dm.model.LightingPreset;
+import dm.model.PropType;
+import dm.model.RoomRole;
+import dm.state.EventLog;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** M1 spec §7; order of work step 6. */
+class SiteContentsTest {
+
+    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final SiteGenerator GENERATOR = new SiteGenerator(CONTENT);
+    private static final int THOUSAND = 1000;
+
+    private static final List<SiteGenerator.GeneratedSite> SITES = sites();
+
+    private static List<SiteGenerator.GeneratedSite> sites() {
+        var out = new ArrayList<SiteGenerator.GeneratedSite>();
+        for (long seed = 0; seed < THOUSAND; seed++) {
+            out.add(GENERATOR.generate(seed));
+        }
+        return out;
+    }
+
+    @Test
+    @DisplayName("SiteRules passes on a thousand generated seeds")
+    void thousandSeedsPass() {
+        for (var site : SITES) {
+            assertEquals(List.of(), SiteRules.check(site.rooms()), "seed " + site.seed());
+        }
+    }
+
+    @Test
+    @DisplayName("every room has a hidden alcove behind a visible, solid host within two squares")
+    void everyRoomHasASecret() {
+        for (var site : SITES) {
+            for (var room : site.rooms()) {
+                var hidden = room.props().stream().filter(RoomDefinition.PropDefinition::hidden)
+                        .toList();
+                assertEquals(1, hidden.size(), "seed " + site.seed() + " " + room.roomId());
+                var alcove = hidden.getFirst();
+                assertEquals(PropType.ALCOVE, alcove.type());
+                var host = room.prop(alcove.host());
+                assertFalse(host.hidden());
+                assertTrue(host.type().blocksMovement());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("about one site in three puts mobs in the objective room, never a brute")
+    void objectiveMobsAboutOneInThree() {
+        int withMobs = 0;
+        for (var site : SITES) {
+            var objective = site.rooms().stream()
+                    .filter(r -> r.role() == RoomRole.OBJECTIVE).findFirst().orElseThrow();
+            assertTrue(objective.occupants().stream().noneMatch(o -> o.kind().equals("brute")));
+            if (!objective.occupants().isEmpty()) {
+                withMobs++;
+            }
+        }
+        double share = withMobs / (double) THOUSAND;
+        assertTrue(share > 0.25 && share < 0.42, "objective mobs in " + share + " of sites");
+    }
+
+    @Test
+    @DisplayName("fires only go dark, and every site has something for ALERT to put out")
+    void firesOnlyGoDark() {
+        for (var site : SITES) {
+            int withFires = 0;
+            for (var room : site.rooms()) {
+                if (room.fires() == null) {
+                    continue;
+                }
+                withFires++;
+                assertEquals(LightingPreset.DARK, room.fires().to());
+                assertNotEquals(LightingPreset.DARK, room.lighting());
+            }
+            assertTrue(withFires >= 1, "seed " + site.seed());
+        }
+    }
+
+    @Test
+    @DisplayName("the objective holds the reliquary and the hoard its greed prize and one brute")
+    void takeablesAndTheBrute() {
+        for (var site : SITES) {
+            for (var room : site.rooms()) {
+                boolean reliquary = room.props().stream().anyMatch(p -> p.id().equals("reliquary"));
+                assertEquals(room.role() == RoomRole.OBJECTIVE, reliquary);
+                if (room.role() == RoomRole.HOARD) {
+                    assertEquals(List.of("brute"),
+                            room.occupants().stream().map(RoomDefinition.Occupant::kind).toList());
+                    assertTrue(room.prop("gold-chest").actions().contains("take"));
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a room is never one sarcophagus and floor")
+    void roomsAreFurnished() {
+        for (var site : SITES.subList(0, 100)) {
+            for (var room : site.rooms()) {
+                long furniture = room.props().stream()
+                        .filter(p -> p.type() != PropType.DOOR && !p.hidden()).count();
+                assertTrue(furniture >= 4, "seed " + site.seed() + " " + room.roomId()
+                        + " has " + furniture);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("occupants carry seeded names: the same site names them the same way twice")
+    void seededNames() {
+        var site = SITES.stream()
+                .filter(s -> s.rooms().stream().anyMatch(r -> r.occupants().size() >= 2
+                        && r.role() != RoomRole.HOARD))
+                .findFirst().orElseThrow();
+        var first = namesIn(site);
+        assertEquals(first, namesIn(site));
+        var skeletonNames = CONTENT.entity("skeleton").names();
+        assertTrue(first.stream().filter(n -> !n.equals("Vessk")).allMatch(skeletonNames::contains)
+                || first.contains("Vessk"), first.toString());
+    }
+
+    /** Walks the tree, hoard excepted, releasing every room's occupants, and lists who was met. */
+    private static List<String> namesIn(SiteGenerator.GeneratedSite site) {
+        var log = new EventLog();
+        ClockDraw quiet = options -> dm.model.ConsequenceId.IT_PASSES_BY;
+        var engine = new GameEngine(CONTENT, log, new ScriptedDiceRoller(10),
+                site.toRooms(), quiet, NameDraw.seeded(site.seed()));
+        engine.start();
+        walk(engine, site, site.layout().entrance());
+        return engine.state().entities().values().stream()
+                .filter(e -> e.kind().equals("skeleton"))
+                .sorted(java.util.Comparator.comparing(Entity::id))
+                .map(Entity::name)
+                .toList();
+    }
+
+    private static void walk(GameEngine engine, SiteGenerator.GeneratedSite site,
+                             SiteLayout.Node node) {
+        for (var child : site.layout().children(node)) {
+            if (child.role() == RoomRole.HOARD) {
+                continue;
+            }
+            var out = site.room(node.roomId()).exits().stream()
+                    .filter(e -> e.toRoomId().equals(child.roomId())).findFirst().orElseThrow();
+            engine.crossExit(out.id());
+            walk(engine, site, child);
+            var back = site.room(child.roomId()).exits().stream()
+                    .filter(e -> e.toRoomId().equals(node.roomId())).findFirst().orElseThrow();
+            engine.crossExit(back.id());
+        }
+    }
+}

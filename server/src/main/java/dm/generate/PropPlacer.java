@@ -92,7 +92,9 @@ public final class PropPlacer {
                         facing(random, shape, square, partyStart, entry.type()),
                         false,
                         java.util.List.of(),
-                        Appearances.defaultFor(entry.type())));
+                        entry.appearances().isEmpty()
+                                ? Appearances.defaultFor(entry.type())
+                                : random.pick(entry.appearances())));
             }
         }
         return List.copyOf(placed);
