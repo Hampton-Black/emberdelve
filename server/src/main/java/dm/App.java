@@ -72,7 +72,8 @@ public final class App {
                 // parsed 3/3. A prose model tuned for roleplay cannot hold a quote character.
                 room = RoomSource.generated(content, new RoomDresser(
                         new VeniceDmClient(config, config.get("DM_MODEL_TOOLS", "qwen3-next-80b"),
-                                java.time.Duration.ofSeconds(30)),
+                                java.time.Duration.ofSeconds(30),
+                                config.get("DM_REASONING_EFFORT_TOOLS").orElse(null)),
                         content.prompt("dress-room")), "crypt", cli.generateSeed());
             } else {
                 // Undressed but playable — the generator half needs no key, and a room with no prose
@@ -110,7 +111,11 @@ public final class App {
             // The mechanics call is on the critical path and must fail fast; the prose call
             // runs behind dice animation and can afford to wait.
             dm = new DmService(
-                    new VeniceDmClient(config, toolModel, java.time.Duration.ofSeconds(20)),
+                    // Reasoning models in this slot want their thinking off ("none"): measured on
+                    // 2026-12-12, haiku-5-5 and deepseek-v4-1-flash took ~0.5s to a first tool
+                    // call at none and 2s+ at their defaults. Unset leaves the model default.
+                    new VeniceDmClient(config, toolModel, java.time.Duration.ofSeconds(20),
+                            config.get("DM_REASONING_EFFORT_TOOLS").orElse(null)),
                     new VeniceDmClient(config, proseModel, java.time.Duration.ofSeconds(90),
                             config.get("DM_REASONING_EFFORT_PROSE").orElse(null)),
                     engine,

@@ -166,6 +166,10 @@ and `low` is the floor; at default it takes 9–15s to a first word, which is an
 dice cannot cover. Leave it unset for models that do not take the parameter — a bad value 400s
 the turn.
 
+`DM_REASONING_EFFORT_TOOLS` is the same setting for the mechanics slot, and the dress pass that shares
+its model. Unset for `qwen3-next-80b`, which does not reason. A reasoning model in that slot wants
+`none`: in the 2026-12-12 benchmark `claude-haiku-5-5` went from ~2s to ~0.5s to a first tool call.
+
 Four things to carry into any model change. The evidence for each is in **ADR-0008**:
 
 - **A capability flag is a claim, not a behaviour.** Require both `supportsFunctionCalling` and
