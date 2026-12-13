@@ -259,14 +259,13 @@ public final class GameEngine {
     }
 
     /**
-     * {@code LIGHT_OUT} takes the current room's fires with it, when it has any. A relit torch
-     * never brings them back; only ALERT moves a room's fires (emberdelve-4f9, M1 spec §7e).
+     * {@code LIGHT_OUT} takes every wall torch and fire in the current room with it, whether or not
+     * the room has a fires object — played 2026-12-13, a dead torch under a DIM room's still-lit
+     * sconces read as half the room ignoring it. A relit torch never brings them back; only ALERT
+     * moves a room's fires (emberdelve-4f9, M1 spec §7e).
      */
     private List<Diff> putFiresOut() {
         var structure = rooms.structure(state().roomId());
-        if (structure.fires() == null) {
-            return List.of();
-        }
         var diffs = setLighting(structure, LightingPreset.DARK);
         if (!diffs.isEmpty()) {
             directives.latch(Directive.aboutRoom(structure.roomId(), ClockTables.FIRES_OUT));

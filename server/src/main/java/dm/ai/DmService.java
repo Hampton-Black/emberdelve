@@ -1137,10 +1137,13 @@ public final class DmService {
             "The room's own fires went out with the torch. It is pitch dark in here.";
 
     private static void appendFire(StringBuilder sb, RoomDefinition room, WorldState state) {
+        var now = state.lightingIn(room.roomId());
         if (room.fires() == null) {
+            if (now.isPresent()) {
+                sb.append(FIRES_OUT_WITH_TORCH).append("\n\n");
+            }
             return;
         }
-        var now = state.lightingIn(room.roomId());
         String line = now.isEmpty() ? room.fires().lit()
                 : now.get() == room.fires().to() ? room.fires().moved()
                 : FIRES_OUT_WITH_TORCH;

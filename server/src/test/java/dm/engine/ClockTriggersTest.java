@@ -224,8 +224,8 @@ class ClockTriggersTest {
     }
 
     @Test
-    @DisplayName("LIGHT_OUT in a room without fires leaves its lighting alone")
-    void lightOutWithoutFiresChangesNothing() {
+    @DisplayName("LIGHT_OUT darkens a room without a fires object too, and ALERT never relights it")
+    void lightOutDarkensRoomWithoutFires() {
         var engine = started(new ScriptedClockDraw(ConsequenceId.IT_PASSES_BY));
         engine.crossExit("door-north");
 
@@ -234,8 +234,15 @@ class ClockTriggersTest {
         }
 
         assertTrue(fired(engine).contains(ConsequenceId.LIGHT_OUT));
-        assertTrue(lightingEvents(engine).isEmpty());
-        assertEquals(LightingPreset.DIM, engine.scene().currentRoom().lighting());
+        assertEquals(1, lightingEvents(engine).size());
+        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting(),
+                "the gallery's sconces go with the torch");
+
+        while (fired(engine).stream().noneMatch(ConsequenceId.IT_PASSES_BY::equals)) {
+            engine.tickClock(ClockId.ALERT);
+        }
+        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting(),
+                "no fires object, so no ALERT move to bring fire back");
     }
 
     @Test

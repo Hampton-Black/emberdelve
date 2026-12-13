@@ -335,7 +335,10 @@ The dress pass writes `lit` and `moved` (§8b).
 **`emberdelve-4f9` lands first, because it changes what a fires object means.** Ruled in review
 (§15, Q5), and written into that bead's acceptance criteria:
 
-- **`LIGHT_OUT` puts the current room's fires out.** The room goes dark with the torch.
+- **`LIGHT_OUT` puts the current room's fires out.** The room goes dark with the torch — every
+  room, with or without a fires object. *Widened 2026-12-13 in play:* a DIM room keeping its
+  sconces under a dead torch read as half the room ignoring it. A room with no fires object has no
+  ALERT move, so it stays dark.
 - **A later ALERT fill whose move is brighter still applies it.** A room that went dark with the
   torch flares to its `to` when ALERT fills, which reads as the patrol bringing fire.
 - **Any later ALERT move applies to its target, whatever its direction from the initial preset.**

@@ -164,16 +164,21 @@ class ReplayRunnerTest {
     }
 
     @Test
-    @DisplayName("the M4 gate session replays identically")
+    @DisplayName("the M4 gate session replays identically up to the torch taking the gallery's sconces")
     void theM4GateSessionReplays() throws Exception {
         var session = Path.of("../docs/evidence/session-m4-delve.jsonl");
 
         var result = ReplayRunner.replay(session);
 
-        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
-        assertTrue(result.compared() >= 200,
-                "the gate session must cover the clocks, the occupants and the wipe; compared="
-                        + result.compared());
+        // emberdelve-4f9, widened in play on 2026-12-13: a dead torch now darkens the room it dies
+        // in whether or not that room has a fires object. This session's torch died in the DIM
+        // gallery, which kept its sconces under the old rule. Everything before must still match,
+        // and the divergence must be exactly that event. emberdelve-dv3 replaces this guard.
+        assertFalse(result.matched(), "the session predates the widened emberdelve-4f9");
+        assertEquals(89, result.compared(), result.firstDivergence());
+        assertTrue(result.firstDivergence().contains("produced RoomLightingChanged")
+                        && result.firstDivergence().contains("roomId=gallery, from=DIM, to=DARK"),
+                result.firstDivergence());
         String jsonl = Files.readString(session);
         assertTrue(jsonl.contains("\"objective_taken\""),
                 "the gate session took the reliquary");

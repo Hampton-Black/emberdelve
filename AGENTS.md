@@ -548,9 +548,10 @@ not children of the epic.
 - **Failed talk starting a fight is the game.** Look-around no longer does. Do not patch a wary
   goblin that draws steel after a failed persuasion.
 - **LIGHT fill and room fires were different objects, and play wanted them coupled when the
-  torch dies.** Fixed (`emberdelve-4f9`, M1 spec §7e): `LIGHT_OUT` takes the current room's fires
-  dark when it has a fires object, a relit torch never brings them back, and a later ALERT fill
-  still moves them to their `to`. A room with no fires object (the gallery) keeps its lighting.
+  torch dies.** Fixed (`emberdelve-4f9`, M1 spec §7e): `LIGHT_OUT` takes the current room dark,
+  fires object or not, a relit torch never brings it back, and a later ALERT fill still moves a
+  fires object to its `to`. Both M4 evidence sessions now replay only up to their torch dying
+  (`emberdelve-dv3`).
 - **ALERT's band and ALERT's fill cannot both be true as written.** `on you` is dead while a fill
   zeros the clock.
 - ~~**Every goblin is Vessk.**~~ Fixed: the first is Vessk and every later one draws an unused
