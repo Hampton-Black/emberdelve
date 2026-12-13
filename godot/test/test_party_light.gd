@@ -8,8 +8,8 @@ const FIGHTER := {
 	"id": "fighter", "kind": "fighter", "name": "Roderick", "x": 2, "y": 2,
 	"hp": 12, "maxHp": 12, "isPlayerControlled": true,
 }
-const GOBLIN := {
-	"id": "goblin", "kind": "goblin", "name": "Vessk", "x": 8, "y": 6,
+const SKELETON := {
+	"id": "skeleton", "kind": "skeleton", "name": "Vessk", "x": 8, "y": 6,
 	"hp": 7, "maxHp": 7, "isPlayerControlled": false,
 }
 const CRYPT := {
@@ -105,18 +105,18 @@ func test_the_pool_hangs_above_living_player_tokens() -> void:
 
 func test_hostile_figure_has_no_emission_and_the_party_does() -> void:
 	var fighting := CRYPT.duplicate(true)
-	fighting["entities"] = [FIGHTER.duplicate(), GOBLIN.duplicate()]
+	fighting["entities"] = [FIGHTER.duplicate(), SKELETON.duplicate()]
 	Table.set_scene(SceneFixtures.scene(fighting))
 	var world := _world_tree()
 	await wait_process_frames(2)
 	var fighter := world.get_node_or_null("Tokens/fighter")
-	var goblin := world.get_node_or_null("Tokens/goblin")
+	var skeleton := world.get_node_or_null("Tokens/skeleton")
 	assert_not_null(fighter, "fighter")
-	assert_not_null(goblin, "goblin")
-	if fighter == null or goblin == null:
+	assert_not_null(skeleton, "skeleton")
+	if fighter == null or skeleton == null:
 		return
 	assert_gt(_emission_count(fighter), 0, "party tokens keep the faint albedo glow")
-	assert_eq(_emission_count(goblin), 0, "hostiles show where the pool reaches them")
+	assert_eq(_emission_count(skeleton), 0, "hostiles show where the pool reaches them")
 
 
 func test_brute_figure_has_no_self_lit_either() -> void:

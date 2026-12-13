@@ -29,11 +29,11 @@ class CrossExitTest {
 
     private static void damage(GameEngine engine, String targetId, int damage) {
         var attackRoll = new RollResult(
-                RollRequest.attack("goblin", targetId, 4, 16),
+                RollRequest.attack("skeleton", targetId, 4, 16),
                 List.of(18), 22, Outcome.HIT);
         var damageRoll = new RollResult(
-                RollRequest.damage("goblin", "1d6", 2), List.of(damage), damage + 2, Outcome.HIT);
-        engine.log().append(new Event.AttackResolved(Instant.now(), "goblin", targetId,
+                RollRequest.damage("skeleton", "1d6", 2), List.of(damage), damage + 2, Outcome.HIT);
+        engine.log().append(new Event.AttackResolved(Instant.now(), "skeleton", targetId,
                 attackRoll, Optional.of(damageRoll), damage, true, false));
     }
 
@@ -100,8 +100,8 @@ class CrossExitTest {
                 .filter(Event.PartyMoved.class::isInstance)
                 .map(Event.PartyMoved.class::cast)
                 .findFirst().orElseThrow();
-        assertFalse(moved.entityIds().contains("goblin"));
-        assertEquals("crypt", engine.state().find("goblin").orElseThrow().roomId());
+        assertFalse(moved.entityIds().contains("skeleton"));
+        assertEquals("crypt", engine.state().find("skeleton").orElseThrow().roomId());
     }
 
     @Test
@@ -155,7 +155,7 @@ class CrossExitTest {
     }
 
     @Test
-    @DisplayName("a wound and a secret survive the round trip, and the goblin you left is still there")
+    @DisplayName("a wound and a secret survive the round trip, and the skeleton you left is still there")
     void partyStateSurvivesCrossing() {
         var engine = started(new EventLog());
         int maxHp = CONTENT.entity("fighter").maxHp();
@@ -165,7 +165,7 @@ class CrossExitTest {
         damage(engine, "fighter", cryptDamage);
         engine.revealProp("alcove");
         engine.spawnSkeleton(6, 6);
-        var skeletonBefore = engine.state().find("goblin").orElseThrow();
+        var skeletonBefore = engine.state().find("skeleton").orElseThrow();
 
         engine.crossExit("door-north");
 
@@ -189,13 +189,13 @@ class CrossExitTest {
         assertTrue(engine.state().revealedHere().contains("alcove"),
                 "the alcove you found is still found");
 
-        var skeletonAfter = engine.state().find("goblin").orElseThrow();
+        var skeletonAfter = engine.state().find("skeleton").orElseThrow();
         assertEquals(skeletonBefore.id(), skeletonAfter.id());
         assertEquals(skeletonBefore.hp(), skeletonAfter.hp());
         assertEquals(skeletonBefore.x(), skeletonAfter.x());
         assertEquals(skeletonBefore.y(), skeletonAfter.y());
         assertEquals("crypt", skeletonAfter.roomId(),
-                "the goblin you left in the crypt is still the same one");
+                "the skeleton you left in the crypt is still the same one");
     }
 
     @Test
@@ -203,7 +203,7 @@ class CrossExitTest {
     void combatIgnoresHostilesInOtherRooms() {
         var engine = started(new EventLog());
         engine.spawnSkeleton(6, 6);
-        var skeletonBefore = engine.state().find("goblin").orElseThrow();
+        var skeletonBefore = engine.state().find("skeleton").orElseThrow();
 
         engine.crossExit("door-north");
 
@@ -213,10 +213,10 @@ class CrossExitTest {
         assertFalse(engine.combat().isActive(),
                 "only the fighter is here — start() treats that as nothing to fight");
         assertTrue(sink.collectedRolls().stream()
-                .noneMatch(r -> "goblin".equals(r.request().actorId())),
-                "a goblin in another room must not roll initiative");
+                .noneMatch(r -> "skeleton".equals(r.request().actorId())),
+                "a skeleton in another room must not roll initiative");
 
-        var skeletonAfter = engine.state().find("goblin").orElseThrow();
+        var skeletonAfter = engine.state().find("skeleton").orElseThrow();
         assertEquals("crypt", skeletonAfter.roomId());
         assertEquals(skeletonBefore.x(), skeletonAfter.x());
         assertEquals(skeletonBefore.y(), skeletonAfter.y());

@@ -49,16 +49,16 @@ class HostileRosterTest {
     }
 
     @Test
-    @DisplayName("goblin content is the mob: AC 12, HP 6, +3, 1d4+1")
+    @DisplayName("skeleton content is the mob: AC 12, HP 6, +3, 1d4+1")
     void skeletonContentIsTheMob() {
-        var goblin = CONTENT.entity("goblin");
-        assertEquals(12, goblin.ac());
-        assertEquals(6, goblin.maxHp());
-        assertEquals(3, goblin.toHit());
-        assertEquals("1d4", goblin.damageDice());
-        assertEquals(1, goblin.damageModifier());
-        assertEquals(30, goblin.speedFeet());
-        assertFalse(goblin.isPlayerControlled());
+        var skeleton = CONTENT.entity("skeleton");
+        assertEquals(12, skeleton.ac());
+        assertEquals(6, skeleton.maxHp());
+        assertEquals(3, skeleton.toHit());
+        assertEquals("1d4", skeleton.damageDice());
+        assertEquals(1, skeleton.damageModifier());
+        assertEquals(30, skeleton.speedFeet());
+        assertFalse(skeleton.isPlayerControlled());
     }
 
     @Test
@@ -77,50 +77,50 @@ class HostileRosterTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 3")
-    void schemaVersionStaysThree() {
-        assertEquals(3, Event.SCHEMA_VERSION);
+    @DisplayName("SCHEMA_VERSION stays 4")
+    void schemaVersionStaysFour() {
+        assertEquals(4, Event.SCHEMA_VERSION);
     }
 
     @Test
-    @DisplayName("two goblins take distinct ids and can stand in the same room")
+    @DisplayName("two skeletons take distinct ids and can stand in the same room")
     void twoSkeletonsTakeDistinctIds() {
         var engine = started(10);
         engine.spawnSkeleton(6, 6);
         engine.spawnSkeleton(5, 6);
 
-        var goblins = livingHostiles(engine);
-        assertEquals(2, goblins.size());
-        assertEquals(Set.of("goblin", "goblin-2"),
-                goblins.stream().map(Entity::id).collect(java.util.stream.Collectors.toSet()));
-        assertTrue(goblins.stream().allMatch(e -> "goblin".equals(e.kind())));
-        assertTrue(engine.state().find("goblin").orElseThrow().isAlive());
-        assertTrue(engine.state().find("goblin-2").orElseThrow().isAlive());
+        var skeletons = livingHostiles(engine);
+        assertEquals(2, skeletons.size());
+        assertEquals(Set.of("skeleton", "skeleton-2"),
+                skeletons.stream().map(Entity::id).collect(java.util.stream.Collectors.toSet()));
+        assertTrue(skeletons.stream().allMatch(e -> "skeleton".equals(e.kind())));
+        assertTrue(engine.state().find("skeleton").orElseThrow().isAlive());
+        assertTrue(engine.state().find("skeleton-2").orElseThrow().isAlive());
     }
 
     @Test
-    @DisplayName("a second spawn does not raise a goblin that already died")
+    @DisplayName("a second spawn does not raise a skeleton that already died")
     void secondSpawnDoesNotResurrect() {
         var engine = started(10);
         var log = engine.log();
         engine.spawnSkeleton(6, 6);
-        var corpse = engine.state().find("goblin").orElseThrow().damaged(99);
+        var corpse = engine.state().find("skeleton").orElseThrow().damaged(99);
         log.append(new Event.EntitySpawned(Instant.now(), corpse));
-        assertFalse(engine.state().find("goblin").orElseThrow().isAlive());
+        assertFalse(engine.state().find("skeleton").orElseThrow().isAlive());
 
         engine.spawnSkeleton(5, 6);
 
-        assertFalse(engine.state().find("goblin").orElseThrow().isAlive(),
+        assertFalse(engine.state().find("skeleton").orElseThrow().isAlive(),
                 "the original corpse stays dead");
-        assertTrue(engine.state().find("goblin-2").orElseThrow().isAlive());
-        assertEquals(6, engine.state().find("goblin-2").orElseThrow().hp());
+        assertTrue(engine.state().find("skeleton-2").orElseThrow().isAlive());
+        assertEquals(6, engine.state().find("skeleton-2").orElseThrow().hp());
     }
 
     @Test
-    @DisplayName("two goblins and a brute are alive in one room; initiative includes all three; each gets a turn")
+    @DisplayName("two skeletons and a brute are alive in one room; initiative includes all three; each gets a turn")
     void packRollsInitiativeAndEachHostileActs() {
         var log = new EventLog();
-        // livingEntities id order: brute, fighter, goblin, goblin-2.
+        // livingEntities id order: brute, fighter, skeleton, skeleton-2.
         // High faces for the hostiles, low for the fighter, so the three go first.
         var engine = started(log, 20, 1, 20, 20, 10, 10, 10, 10, 10, 10, 10, 10);
         engine.spawnSkeleton(6, 6);
@@ -129,7 +129,7 @@ class HostileRosterTest {
 
         var hostiles = livingHostiles(engine);
         assertEquals(3, hostiles.size());
-        assertEquals(Set.of("goblin", "brute"),
+        assertEquals(Set.of("skeleton", "brute"),
                 hostiles.stream().map(Entity::kind).collect(java.util.stream.Collectors.toSet()));
 
         var sink = new CombatSink.Buffer();
@@ -141,8 +141,8 @@ class HostileRosterTest {
                 .toList();
         assertEquals(4, order.size(), order.toString());
         assertTrue(order.contains("fighter"));
-        assertTrue(order.contains("goblin"));
-        assertTrue(order.contains("goblin-2"));
+        assertTrue(order.contains("skeleton"));
+        assertTrue(order.contains("skeleton-2"));
         assertTrue(order.contains("brute"));
 
         var advanced = log.events().stream()
@@ -156,7 +156,7 @@ class HostileRosterTest {
     }
 
     @Test
-    @DisplayName("debug start-combat packs two goblins and a brute when the room is empty of hostiles")
+    @DisplayName("debug start-combat packs two skeletons and a brute when the room is empty of hostiles")
     void debugStartCombatPacksTwoKinds() {
         var engine = started(20, 1, 20, 20, 10, 10, 10, 10, 10, 10, 10, 10);
         assertTrue(livingHostiles(engine).isEmpty());
@@ -167,7 +167,7 @@ class HostileRosterTest {
         var hostiles = livingHostiles(engine);
         assertEquals(3, hostiles.size(), hostiles.toString());
         var kinds = hostiles.stream().map(Entity::kind).collect(java.util.stream.Collectors.toSet());
-        assertEquals(Set.of("goblin", "brute"), kinds);
+        assertEquals(Set.of("skeleton", "brute"), kinds);
 
         var sink = new CombatSink.Buffer();
         engine.combat().start(sink);
@@ -186,52 +186,52 @@ class HostileRosterTest {
 
         assertTrue(engine.ensureDebugHostiles().isEmpty());
         assertEquals(1, livingHostiles(engine).size());
-        assertEquals("goblin", livingHostiles(engine).getFirst().id());
+        assertEquals("skeleton", livingHostiles(engine).getFirst().id());
     }
 
     @Test
-    @DisplayName("revealProp of the sarcophagus spawns the crypt goblin with no tool call")
+    @DisplayName("revealProp of the sarcophagus spawns the crypt skeleton with no tool call")
     void revealingTheSarcophagusSpawnsTheSkeleton() {
         var engine = started(10);
-        assertTrue(engine.state().find("goblin").isEmpty());
+        assertTrue(engine.state().find("skeleton").isEmpty());
 
         var diffs = engine.revealProp("sarcophagus");
 
-        var goblin = engine.state().find("goblin").orElseThrow();
-        assertEquals("goblin", goblin.kind());
-        assertTrue(goblin.isAlive());
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        assertEquals("skeleton", skeleton.kind());
+        assertTrue(skeleton.isAlive());
         var at = engine.defaultSkeletonSpawn();
-        assertEquals(at.x(), goblin.x());
-        assertEquals(at.y(), goblin.y());
+        assertEquals(at.x(), skeleton.x());
+        assertEquals(at.y(), skeleton.y());
         assertTrue(diffs.stream().anyMatch(d -> d instanceof Diff.EntityAdded a
-                && "goblin".equals(a.entity().id())));
+                && "skeleton".equals(a.entity().id())));
     }
 
     @Test
-    @DisplayName("the sarcophagus does not spawn a second goblin when that kind is already here")
-    void sarcophagusDoesNotDuplicateAGoblinAlreadyHere() {
+    @DisplayName("the sarcophagus does not spawn a second skeleton when that kind is already here")
+    void sarcophagusDoesNotDuplicateASkeletonAlreadyHere() {
         var engine = started(10);
         engine.spawnSkeleton(6, 6);
 
         engine.revealProp("sarcophagus");
 
-        assertEquals(1, livingHostiles(engine).stream().filter(e -> "goblin".equals(e.kind())).count());
+        assertEquals(1, livingHostiles(engine).stream().filter(e -> "skeleton".equals(e.kind())).count());
     }
 
     @Test
-    @DisplayName("spawn_entity schema enum is still goblin-only")
+    @DisplayName("spawn_entity schema enum is still skeleton-only")
     void spawnEntitySchemaStaysSkeletonOnly() {
         var engine = started(10);
         var schema = ToolSchema.forTurn(engine).toString();
         assertTrue(schema.contains(ToolSchema.SPAWN_ENTITY));
-        assertEquals(List.of("goblin"), ToolSchema.SPAWNABLE_KINDS);
+        assertEquals(List.of("skeleton"), ToolSchema.SPAWNABLE_KINDS);
 
         var spawn = ToolSchema.forTurn(engine).findParents("name").stream()
                 .filter(n -> n.path("name").asText().equals(ToolSchema.SPAWN_ENTITY))
                 .findFirst().orElseThrow();
         var kinds = spawn.path("parameters").path("properties").path("kind").path("enum");
         assertEquals(1, kinds.size(), kinds.toString());
-        assertEquals("goblin", kinds.get(0).asText());
+        assertEquals("skeleton", kinds.get(0).asText());
         assertFalse(schema.contains("\"brute\""), "the model must not be offered the brute");
     }
 
@@ -243,19 +243,19 @@ class HostileRosterTest {
                 "1", ToolSchema.SPAWN_ENTITY, "{\"kind\":\"brute\",\"x\":5,\"y\":5}"));
 
         assertFalse(result.ok(), result.message());
-        assertTrue(result.message().toLowerCase().contains("goblin"), result.message());
+        assertTrue(result.message().toLowerCase().contains("skeleton"), result.message());
         assertTrue(livingHostiles(engine).isEmpty());
     }
 
     @Test
-    @DisplayName("spawn_entity may mint a second goblin")
+    @DisplayName("spawn_entity may mint a second skeleton")
     void dispatcherAllowsASecondSkeleton() {
         var engine = started(10);
         var dispatcher = new ToolDispatcher(engine);
         var first = dispatcher.dispatch(new DmClient.ToolCall(
-                "1", ToolSchema.SPAWN_ENTITY, "{\"kind\":\"goblin\",\"x\":6,\"y\":6}"));
+                "1", ToolSchema.SPAWN_ENTITY, "{\"kind\":\"skeleton\",\"x\":6,\"y\":6}"));
         var second = dispatcher.dispatch(new DmClient.ToolCall(
-                "2", ToolSchema.SPAWN_ENTITY, "{\"kind\":\"goblin\",\"x\":5,\"y\":6}"));
+                "2", ToolSchema.SPAWN_ENTITY, "{\"kind\":\"skeleton\",\"x\":5,\"y\":6}"));
 
         assertTrue(first.ok(), first.message());
         assertTrue(second.ok(), second.message());
@@ -263,7 +263,7 @@ class HostileRosterTest {
     }
 
     @Test
-    @DisplayName("replay of EntitySpawned for a brute does not mint a goblin")
+    @DisplayName("replay of EntitySpawned for a brute does not mint a skeleton")
     void replayOfABruteKeepsTheBrute(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
@@ -285,6 +285,6 @@ class HostileRosterTest {
         assertEquals("brute", entity.kind());
         assertEquals(13, entity.ac());
         assertEquals(16, entity.maxHp());
-        assertTrue(replayed.find("goblin").isEmpty(), "replay must not mint a goblin");
+        assertTrue(replayed.find("skeleton").isEmpty(), "replay must not mint a skeleton");
     }
 }

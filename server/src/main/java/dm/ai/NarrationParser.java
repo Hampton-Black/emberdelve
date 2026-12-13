@@ -23,7 +23,7 @@ import java.util.function.Consumer;
  * writes a free-form string.
  *
  * <p>A creature's voice also <b>ends by itself</b>. Models reliably open a line with
- * {@code [[goblin]]} and then never close it, so without this the goblin's voice would read the
+ * {@code [[skeleton]]} and then never close it, so without this the skeleton's voice would read the
  * narration that follows its own dialogue. Told-not-trusted, the same way tool arguments are.
  */
 public final class NarrationParser {
@@ -184,13 +184,13 @@ public final class NarrationParser {
      * Emits text, attributing each run to the voice that should say it.
      *
      * <p>The rule is deliberately blunt: <b>quoted runs belong to the marked creature, and
-     * everything else belongs to the narrator.</b> A {@code [[goblin]]} marker names who is
+     * everything else belongs to the narrator.</b> A {@code [[skeleton]]} marker names who is
      * currently speaking and stays in force until a different marker; it does not wrap a line.
      *
      * <p>Three separate model behaviours pushed it here, all observed:
      *
      * <ul>
-     *   <li>Opening with {@code [[goblin]]} and never closing it — so prose must default to
+     *   <li>Opening with {@code [[skeleton]]} and never closing it — so prose must default to
      *       the narrator, or the skeleton reads the rest of the scene.
      *   <li>Speaking twice off one marker — so a creature must keep its voice for later
      *       quotations, not just the first.

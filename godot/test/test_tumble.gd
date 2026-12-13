@@ -51,10 +51,10 @@ func test_damage_and_initiative_go_straight_to_the_log() -> void:
 	assert_false(Tumble.is_dramatic(_roll("DAMAGE", [5])))
 	assert_false(Tumble.is_dramatic(_roll("INITIATIVE", [12])))
 
-func test_a_goblins_attack_is_as_dramatic_as_the_players() -> void:
+func test_a_skeletons_attack_is_as_dramatic_as_the_players() -> void:
 	# The tensest die in the game is the one thrown at you.
 	var incoming := _roll("ATTACK", [18])
-	incoming["request"]["actorId"] = "goblin"
+	incoming["request"]["actorId"] = "skeleton"
 	assert_true(Tumble.is_dramatic(incoming))
 
 

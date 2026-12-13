@@ -41,7 +41,7 @@ public final class ToolSchema {
     public static final String PLACE_MARKER = "place_marker";
 
     /** Everything {@code spawn_entity} can bring into the room. M0 has one creature. */
-    public static final List<String> SPAWNABLE_KINDS = List.of("goblin");
+    public static final List<String> SPAWNABLE_KINDS = List.of("skeleton");
 
     /**
      * What {@link #forReconcile} actually offers. See {@code DmService.runReconcilePhase}.

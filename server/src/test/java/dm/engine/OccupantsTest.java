@@ -59,9 +59,9 @@ class OccupantsTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 3")
-    void schemaStays3() {
-        assertEquals(3, Event.SCHEMA_VERSION);
+    @DisplayName("SCHEMA_VERSION stays 4")
+    void schemaStays4() {
+        assertEquals(4, Event.SCHEMA_VERSION);
     }
 
     @Test
@@ -76,16 +76,16 @@ class OccupantsTest {
     }
 
     @Test
-    @DisplayName("first visit to the undercroft spawns two WARY goblins and does not start a fight")
+    @DisplayName("first visit to the undercroft spawns two WARY skeletons and does not start a fight")
     void undercroftIsTwoMobs() {
         var engine = site();
         toUndercroft(engine);
 
         assertEquals("undercroft", engine.state().roomId());
-        var goblins = engine.state().entitiesHere().stream()
-                .filter(e -> e.isAlive() && "goblin".equals(e.kind()))
+        var skeletons = engine.state().entitiesHere().stream()
+                .filter(e -> e.isAlive() && "skeleton".equals(e.kind()))
                 .toList();
-        assertEquals(2, goblins.size());
+        assertEquals(2, skeletons.size());
         assertEquals(Mode.EXPLORATION, engine.state().mode());
         assertFalse(engine.combat().isActive());
         assertFalse(engine.canRest(), "a living hostile, even WARY, blocks rest");
@@ -158,7 +158,7 @@ class OccupantsTest {
     }
 
     @Test
-    @DisplayName("authored occupants are closed kinds with a disposition, never brute+two goblins in one room")
+    @DisplayName("authored occupants are closed kinds with a disposition, never brute+two skeletons in one room")
     void authoredLayoutMatchesTheLadder() {
         assertEquals(Disposition.WARY, CONTENT.room("undercroft").occupants().getFirst().disposition());
         assertEquals(Disposition.HOSTILE, CONTENT.room("vault").occupants().getFirst().disposition());
@@ -166,12 +166,12 @@ class OccupantsTest {
         assertTrue(CONTENT.room("chapel").occupants().isEmpty());
         assertTrue(CONTENT.room("gallery").occupants().isEmpty());
         assertTrue(CONTENT.room("crypt").occupants().isEmpty(),
-                "the crypt's goblin is in the sarcophagus, not waiting in the room");
+                "the crypt's skeleton is in the sarcophagus, not waiting in the room");
         for (var roomId : List.of("crypt", "gallery", "chapel", "undercroft", "vault")) {
             var occ = CONTENT.room(roomId).occupants();
-            long goblins = occ.stream().filter(o -> "goblin".equals(o.kind())).count();
+            long skeletons = occ.stream().filter(o -> "skeleton".equals(o.kind())).count();
             long brutes = occ.stream().filter(o -> "brute".equals(o.kind())).count();
-            assertFalse(brutes >= 1 && goblins >= 2,
+            assertFalse(brutes >= 1 && skeletons >= 2,
                     roomId + " authors brute+2 mobs; that is ALERT's job");
         }
     }

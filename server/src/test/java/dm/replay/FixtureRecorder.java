@@ -59,7 +59,7 @@ public final class FixtureRecorder {
         engine.spawnSkeleton(6, 6);
         engine.combat().start(sink);
         engine.combat().runAutomaticTurns(sink, () -> { });
-        engine.combat().attack("fighter", "goblin", sink);
+        engine.combat().attack("fighter", "skeleton", sink);
 
         writer.close();
         return writer.path();

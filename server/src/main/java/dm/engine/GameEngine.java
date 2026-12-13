@@ -842,12 +842,12 @@ public final class GameEngine {
     }
 
     /**
-     * Puts a hostile on the grid under a unique id ({@code goblin}, {@code goblin-2},
-     * {@code brute}, …). Kind, not id, keys voice and mesh. A dead occupant of {@code goblin}
+     * Puts a hostile on the grid under a unique id ({@code skeleton}, {@code skeleton-2},
+     * {@code brute}, …). Kind, not id, keys voice and mesh. A dead occupant of {@code skeleton}
      * stays dead; the next spawn is a different creature.
      */
     public List<Diff> spawnSkeleton(int x, int y) {
-        return spawnHostile("goblin", x, y);
+        return spawnHostile("skeleton", x, y);
     }
 
     public List<Diff> spawnHostile(String kind, int x, int y) {
@@ -889,8 +889,8 @@ public final class GameEngine {
             return List.of();
         }
         var diffs = new ArrayList<Diff>();
-        diffs.addAll(spawnHostile("goblin", openSquare().x(), openSquare().y()));
-        diffs.addAll(spawnHostile("goblin", openSquare().x(), openSquare().y()));
+        diffs.addAll(spawnHostile("skeleton", openSquare().x(), openSquare().y()));
+        diffs.addAll(spawnHostile("skeleton", openSquare().x(), openSquare().y()));
         diffs.addAll(spawnHostile("brute", openSquare().x(), openSquare().y()));
         return diffs;
     }

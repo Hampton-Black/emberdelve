@@ -22,7 +22,7 @@ class PartyMovedTest {
 
     private static Event.EntitySpawned spawnSkeleton(String roomId, int x, int y) {
         return new Event.EntitySpawned(Instant.now(),
-                CONTENT.entity("goblin").spawn("goblin", roomId, x, y));
+                CONTENT.entity("skeleton").spawn("skeleton", roomId, x, y));
     }
 
     private static Event.PartyMoved cross(String from, String to, int x, int y) {
@@ -52,10 +52,10 @@ class PartyMovedTest {
                 spawnSkeleton("crypt", 6, 6),
                 cross("crypt", "gallery", 6, 1)));
 
-        var goblin = state.find("goblin").orElseThrow();
-        assertEquals("crypt", goblin.roomId(), "the goblin did not walk through the door");
-        assertEquals(6, goblin.x());
-        assertEquals(6, goblin.y());
+        var skeleton = state.find("skeleton").orElseThrow();
+        assertEquals("crypt", skeleton.roomId(), "the skeleton did not walk through the door");
+        assertEquals(6, skeleton.x());
+        assertEquals(6, skeleton.y());
     }
 
     @Test
@@ -69,7 +69,7 @@ class PartyMovedTest {
         assertEquals(List.of("fighter"), state.entitiesHere().stream().map(e -> e.id()).toList());
         // A skeleton killed in a room you have left must stay findable: TtsClient's voice lookup
         // and spawnSkeleton's already-dead refusal both go through find().
-        assertTrue(state.find("goblin").isPresent());
+        assertTrue(state.find("skeleton").isPresent());
     }
 
     @Test

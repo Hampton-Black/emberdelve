@@ -7,8 +7,8 @@ const FIGHTER := {
 	"id": "fighter", "kind": "fighter", "name": "Roderick", "x": 2, "y": 2,
 	"hp": 12, "maxHp": 12, "isPlayerControlled": true,
 }
-const GOBLIN := {
-	"id": "goblin", "kind": "goblin", "name": "Vessk", "x": 8, "y": 6,
+const SKELETON := {
+	"id": "skeleton", "kind": "skeleton", "name": "Vessk", "x": 8, "y": 6,
 	"hp": 7, "maxHp": 7, "isPlayerControlled": false,
 }
 
@@ -87,33 +87,33 @@ func test_kaykit_character_kits_are_cherry_picked_per_atlas() -> void:
 
 func test_the_world_spawns_every_entity_from_the_scene() -> void:
 	var fighting := CRYPT.duplicate(true)
-	fighting["entities"] = [FIGHTER.duplicate(), GOBLIN.duplicate()]
+	fighting["entities"] = [FIGHTER.duplicate(), SKELETON.duplicate()]
 	Table.set_scene(SceneFixtures.scene(fighting))
 	var world := _world_tree()
 	var holder := _tokens(world)
 	assert_not_null(holder, "World/Tokens")
 	if holder == null:
 		return
-	assert_eq(holder.get_child_count(), 2, "fighter and goblin from scene.entities")
+	assert_eq(holder.get_child_count(), 2, "fighter and skeleton from scene.entities")
 	var fighter := _token(world, "fighter")
-	var goblin := _token(world, "goblin")
+	var skeleton := _token(world, "skeleton")
 	assert_not_null(fighter, "addressed by entity.id, not a singleton")
-	assert_not_null(goblin, "goblin")
-	if fighter == null or goblin == null:
+	assert_not_null(skeleton, "skeleton")
+	if fighter == null or skeleton == null:
 		return
 	assert_eq(fighter.position, world.grid_to_world("crypt", 2, 2))
-	assert_eq(goblin.position, world.grid_to_world("crypt", 8, 6))
+	assert_eq(skeleton.position, world.grid_to_world("crypt", 8, 6))
 
 
 func test_entity_added_instances_a_token() -> void:
 	var world := _world_tree()
-	assert_null(_token(world, "goblin"), "goblin is not in the opening scene")
-	Table.entity_added.emit(GOBLIN.duplicate())
-	var goblin := _token(world, "goblin")
-	assert_not_null(goblin, "entity_added spawns the goblin")
-	if goblin == null:
+	assert_null(_token(world, "skeleton"), "skeleton is not in the opening scene")
+	Table.entity_added.emit(SKELETON.duplicate())
+	var skeleton := _token(world, "skeleton")
+	assert_not_null(skeleton, "entity_added spawns the skeleton")
+	if skeleton == null:
 		return
-	assert_eq(goblin.position, world.grid_to_world("crypt", 8, 6))
+	assert_eq(skeleton.position, world.grid_to_world("crypt", 8, 6))
 
 
 func test_a_move_slides_over_sfx_move_seconds() -> void:
@@ -143,16 +143,16 @@ func test_a_move_slides_over_sfx_move_seconds() -> void:
 
 func test_a_dead_body_stays_on_the_board() -> void:
 	var fighting := CRYPT.duplicate(true)
-	fighting["entities"] = [FIGHTER.duplicate(), GOBLIN.duplicate()]
+	fighting["entities"] = [FIGHTER.duplicate(), SKELETON.duplicate()]
 	Table.set_scene(SceneFixtures.scene(fighting))
 	var world := _world_tree()
-	var goblin := _token(world, "goblin")
-	assert_not_null(goblin, "goblin")
-	if goblin == null:
+	var skeleton := _token(world, "skeleton")
+	assert_not_null(skeleton, "skeleton")
+	if skeleton == null:
 		return
-	var kept: int = goblin.get_instance_id()
-	Table.entity_died.emit("goblin")
-	var after := _token(world, "goblin")
+	var kept: int = skeleton.get_instance_id()
+	Table.entity_died.emit("skeleton")
+	var after := _token(world, "skeleton")
 	assert_not_null(after, "death leaves a body")
 	if after == null:
 		return
@@ -162,25 +162,25 @@ func test_a_dead_body_stays_on_the_board() -> void:
 
 func test_health_bar_colour_is_allegiance_and_length_is_hp() -> void:
 	var fighting := CRYPT.duplicate(true)
-	fighting["entities"] = [FIGHTER.duplicate(), GOBLIN.duplicate()]
+	fighting["entities"] = [FIGHTER.duplicate(), SKELETON.duplicate()]
 	Table.set_scene(SceneFixtures.scene(fighting))
 	var world := _world_tree()
 	var fighter := _token(world, "fighter")
-	var goblin := _token(world, "goblin")
+	var skeleton := _token(world, "skeleton")
 	assert_not_null(fighter, "fighter")
-	assert_not_null(goblin, "goblin")
-	if fighter == null or goblin == null:
+	assert_not_null(skeleton, "skeleton")
+	if fighter == null or skeleton == null:
 		return
 	var ally := _fill(fighter)
-	var foe := _fill(goblin)
+	var foe := _fill(skeleton)
 	assert_not_null(ally, "fighter Bar/Fill")
-	assert_not_null(foe, "goblin Bar/Fill")
+	assert_not_null(foe, "skeleton Bar/Fill")
 	if ally == null or foe == null:
 		return
 	var ally_mat := ally.get_active_material(0) as BaseMaterial3D
 	var foe_mat := foe.get_active_material(0) as BaseMaterial3D
 	assert_not_null(ally_mat, "fighter fill material")
-	assert_not_null(foe_mat, "goblin fill material")
+	assert_not_null(foe_mat, "skeleton fill material")
 	if ally_mat == null or foe_mat == null:
 		return
 	assert_almost_eq(ally_mat.albedo_color.r, GREEN.r, 0.02, "player-controlled is green")
@@ -224,20 +224,20 @@ func test_the_four_clips_exist_under_the_names_the_token_plays() -> void:
 
 func test_a_strike_swings_and_impact_delays_the_drop() -> void:
 	var fighting := CRYPT.duplicate(true)
-	fighting["entities"] = [FIGHTER.duplicate(), GOBLIN.duplicate()]
+	fighting["entities"] = [FIGHTER.duplicate(), SKELETON.duplicate()]
 	Table.set_scene(SceneFixtures.scene(fighting))
 	var world := _world_tree()
 	var fighter := _token(world, "fighter")
-	var goblin := _token(world, "goblin")
+	var skeleton := _token(world, "skeleton")
 	assert_not_null(fighter, "fighter")
-	assert_not_null(goblin, "goblin")
-	if fighter == null or goblin == null:
+	assert_not_null(skeleton, "skeleton")
+	if fighter == null or skeleton == null:
 		return
 	assert_true(fighter.has_method("swing"), "swing()")
-	assert_true(goblin.has_method("die"), "die()")
-	if not fighter.has_method("swing") or not goblin.has_method("die"):
+	assert_true(skeleton.has_method("die"), "die()")
+	if not fighter.has_method("swing") or not skeleton.has_method("die"):
 		return
-	Table.strike.emit("fighter", "goblin", true, Time.get_ticks_msec())
+	Table.strike.emit("fighter", "skeleton", true, Time.get_ticks_msec())
 	await wait_process_frames(2)
 	var actor_player := _player(fighter)
 	assert_not_null(actor_player, "fighter AnimationPlayer")
@@ -245,9 +245,9 @@ func test_a_strike_swings_and_impact_delays_the_drop() -> void:
 		var current := String(actor_player.current_animation)
 		assert_true(current.ends_with("attack-melee-right") or current.contains("attack"),
 			"strike plays the chop, not spawn: %s" % current)
-	goblin.call("set_hp", 0, 7)
-	var dying_player := _player(goblin)
-	assert_not_null(dying_player, "goblin AnimationPlayer")
+	skeleton.call("set_hp", 0, 7)
+	var dying_player := _player(skeleton)
+	assert_not_null(dying_player, "skeleton AnimationPlayer")
 	if dying_player == null:
 		return
 	var before := String(dying_player.current_animation)
@@ -288,15 +288,15 @@ func test_idle_and_chop_drive_the_skeleton_not_just_the_player() -> void:
 	assert_false(skel.get_bone_pose(arm).is_equal_approx(chop_before),
 		"Melee_1H_Attack_Chop must pose the Knight rig")
 	# Same four-clip library on the skeleton — the warrior is the same Rig_Medium.
-	Table.entity_added.emit(GOBLIN.duplicate())
-	var goblin := _token(world, "goblin")
-	assert_not_null(goblin, "goblin")
-	if goblin == null:
+	Table.entity_added.emit(SKELETON.duplicate())
+	var skeleton := _token(world, "skeleton")
+	assert_not_null(skeleton, "skeleton")
+	if skeleton == null:
 		return
-	var gplayer := _player(goblin)
-	var gskel := goblin.find_child("Skeleton3D", true, false) as Skeleton3D
-	assert_not_null(gplayer, "goblin AnimationPlayer")
-	assert_not_null(gskel, "goblin Skeleton3D")
+	var gplayer := _player(skeleton)
+	var gskel := skeleton.find_child("Skeleton3D", true, false) as Skeleton3D
+	assert_not_null(gplayer, "skeleton AnimationPlayer")
+	assert_not_null(gskel, "skeleton Skeleton3D")
 	if gplayer == null or gskel == null:
 		return
 	var ghips := gskel.find_bone("hips")
@@ -309,21 +309,21 @@ func test_idle_and_chop_drive_the_skeleton_not_just_the_player() -> void:
 
 func test_a_creature_revives_when_hit_points_return() -> void:
 	var fighting := CRYPT.duplicate(true)
-	var corpse := GOBLIN.duplicate()
+	var corpse := SKELETON.duplicate()
 	corpse["hp"] = 0
 	fighting["entities"] = [FIGHTER.duplicate(), corpse]
 	Table.set_scene(SceneFixtures.scene(fighting))
 	var world := _world_tree()
-	var goblin := _token(world, "goblin")
-	assert_not_null(goblin, "born-dead goblin still has a token")
-	if goblin == null:
+	var skeleton := _token(world, "skeleton")
+	assert_not_null(skeleton, "born-dead skeleton still has a token")
+	if skeleton == null:
 		return
-	assert_true(goblin.has_method("set_hp"), "set_hp")
-	if not goblin.has_method("set_hp"):
+	assert_true(skeleton.has_method("set_hp"), "set_hp")
+	if not skeleton.has_method("set_hp"):
 		return
-	goblin.call("set_hp", 7, 7)
+	skeleton.call("set_hp", 7, 7)
 	await wait_process_frames(2)
-	var player := _player(goblin)
+	var player := _player(skeleton)
 	assert_not_null(player, "AnimationPlayer")
 	if player == null:
 		return
@@ -337,7 +337,7 @@ func test_brute_uses_the_skeleton_warrior_mesh() -> void:
 	assert_eq(typeof(spec), TYPE_DICTIONARY, "brute is a kind the token table knows")
 	if typeof(spec) != TYPE_DICTIONARY:
 		return
-	assert_eq(spec["path"], Token.MODELS["goblin"]["path"],
+	assert_eq(spec["path"], Token.MODELS["skeleton"]["path"],
 		"same Skeleton_Warrior mesh — content and turn order, not art")
 	var fighting := CRYPT.duplicate(true)
 	fighting["entities"] = [FIGHTER.duplicate(), {

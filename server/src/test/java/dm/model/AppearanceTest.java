@@ -120,9 +120,9 @@ class AppearanceTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 3")
+    @DisplayName("SCHEMA_VERSION stays 4")
     void schemaVersionUnchanged() {
-        assertEquals(3, Event.SCHEMA_VERSION);
+        assertEquals(4, Event.SCHEMA_VERSION);
     }
 
     @Test

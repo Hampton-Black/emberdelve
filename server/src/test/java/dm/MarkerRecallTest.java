@@ -102,7 +102,7 @@ class MarkerRecallTest {
             toolCalls.add(new ToolCall("c" + calls, ToolSchema.ROLL_CHECK,
                     "{\"actor_id\":\"fighter\",\"skill\":\"perception\",\"difficulty\":\"medium\"}"));
             toolCalls.add(new ToolCall("s" + calls, ToolSchema.SPAWN_ENTITY,
-                    "{\"kind\":\"goblin\",\"x\":5,\"y\":7}"));
+                    "{\"kind\":\"skeleton\",\"x\":5,\"y\":7}"));
             return new TurnResult("", toolCalls);
         }
 

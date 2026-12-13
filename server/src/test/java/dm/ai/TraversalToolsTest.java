@@ -96,8 +96,8 @@ class TraversalToolsTest {
         engine.moveTo("fighter", 6, 5, new CombatSink.Buffer());
         var sink = new CombatSink.Buffer();
         engine.combat().start(sink);
-        while (engine.state().find("goblin").orElseThrow().isAlive()) {
-            engine.combat().attack("fighter", "goblin", sink);
+        while (engine.state().find("skeleton").orElseThrow().isAlive()) {
+            engine.combat().attack("fighter", "skeleton", sink);
         }
 
         var tools = ToolSchema.forTurn(engine);
@@ -108,8 +108,8 @@ class TraversalToolsTest {
             var actorEnum = tool.path("parameters").path("properties")
                     .path("actor_id").path("enum");
             for (var id : actorEnum) {
-                assertNotEquals("goblin", id.asText(),
-                        "a dead goblin offered as an actor is a rejection at dispatch every time");
+                assertNotEquals("skeleton", id.asText(),
+                        "a dead skeleton offered as an actor is a rejection at dispatch every time");
             }
         }
     }
@@ -168,14 +168,14 @@ class TraversalToolsTest {
         engine.crossExit("door-north");
 
         var result = new ToolDispatcher(engine).dispatch(new DmClient.ToolCall(
-                "1", ToolSchema.MOVE_ENTITY, "{\"actor_id\":\"goblin\",\"x\":3,\"y\":5}"));
+                "1", ToolSchema.MOVE_ENTITY, "{\"actor_id\":\"skeleton\",\"x\":3,\"y\":5}"));
 
         assertFalse(result.ok());
         assertTrue(result.message().startsWith("REJECTED:"), result.message());
-        var goblin = engine.state().find("goblin").orElseThrow();
-        assertEquals("crypt", goblin.roomId());
-        assertEquals(6, goblin.x());
-        assertEquals(6, goblin.y());
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        assertEquals("crypt", skeleton.roomId());
+        assertEquals(6, skeleton.x());
+        assertEquals(6, skeleton.y());
     }
 
     @Test
@@ -217,8 +217,8 @@ class TraversalToolsTest {
         assertTrue(result.message().startsWith("REJECTED:"), result.message());
         assertTrue(result.message().contains("nothing to fight"), result.message());
         assertEquals(Mode.EXPLORATION, engine.state().mode());
-        var goblin = engine.state().find("goblin").orElseThrow();
-        assertEquals("crypt", goblin.roomId());
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        assertEquals("crypt", skeleton.roomId());
     }
 
     @Test
@@ -230,7 +230,7 @@ class TraversalToolsTest {
         engine.combat().start(new CombatSink.Buffer());
 
         // Whoever is not active cannot be moved: CombatEngine.moveTo opens with requireActive.
-        String inactive = engine.combat().activeId().equals("fighter") ? "goblin" : "fighter";
+        String inactive = engine.combat().activeId().equals("fighter") ? "skeleton" : "fighter";
         var result = new ToolDispatcher(engine).dispatch(new DmClient.ToolCall(
                 "1", ToolSchema.MOVE_ENTITY,
                 "{\"actor_id\":\"" + inactive + "\",\"x\":5,\"y\":5}"));

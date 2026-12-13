@@ -10,7 +10,7 @@ extends RefCounted
 
 const TABLE := {
 	"narrator": {"prefer": ["Daniel", "Alex"], "pitch": 0.95, "rate": 0.96},
-	"goblin": {"prefer": ["Ralph", "Bahh", "Trinoids"], "pitch": 1.25, "rate": 1.06},
+	"skeleton": {"prefer": ["Ralph", "Bahh", "Trinoids"], "pitch": 1.25, "rate": 1.06},
 	"fighter": {"prefer": ["Reed", "Rocko", "Fred"], "pitch": 1.0, "rate": 1.0},
 }
 
@@ -21,7 +21,7 @@ static func for_speaker(speaker_id: String) -> Dictionary:
 	return TABLE.get(kind_for(speaker_id), DEFAULT)
 
 
-## Parser speaker ids are entity ids. Voice is keyed on kind — goblin-2 is still a goblin,
+## Parser speaker ids are entity ids. Voice is keyed on kind — skeleton-2 is still a skeleton,
 ## and the brute shares the hostile voice.
 static func kind_for(speaker_id: String) -> String:
 	if speaker_id == "narrator" or speaker_id == "player":
@@ -30,5 +30,5 @@ static func kind_for(speaker_id: String) -> String:
 	if kind.is_empty():
 		return speaker_id
 	if kind == "brute":
-		return "goblin"
+		return "skeleton"
 	return kind

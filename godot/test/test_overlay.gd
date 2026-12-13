@@ -9,8 +9,8 @@ const KEEPER := {
 	"id": "keeper", "kind": "fighter", "name": "Roderick", "x": 2, "y": 2,
 	"hp": 12, "maxHp": 12, "isPlayerControlled": true,
 }
-const GOBLIN := {
-	"id": "goblin", "kind": "goblin", "name": "Vessk", "x": 8, "y": 6,
+const SKELETON := {
+	"id": "skeleton", "kind": "skeleton", "name": "Vessk", "x": 8, "y": 6,
 	"hp": 7, "maxHp": 7, "isPlayerControlled": false,
 }
 
@@ -58,7 +58,7 @@ func _combat(active_id: String, moves: Array, targets: Array) -> Dictionary:
 		"order": [
 			{"entityId": "keeper", "name": "Roderick", "initiative": 18,
 				"isPlayerControlled": true},
-			{"entityId": "goblin", "name": "Vessk", "initiative": 11,
+			{"entityId": "skeleton", "name": "Vessk", "initiative": 11,
 				"isPlayerControlled": false},
 		],
 		"activeId": active_id, "round": 1, "movementRemaining": 6, "actionAvailable": true,
@@ -69,7 +69,7 @@ func _combat(active_id: String, moves: Array, targets: Array) -> Dictionary:
 func _fighting(active_id: String, moves: Array, targets: Array) -> Dictionary:
 	var scene := CRYPT.duplicate(true)
 	scene["mode"] = "COMBAT"
-	scene["entities"] = [KEEPER.duplicate(), GOBLIN.duplicate()]
+	scene["entities"] = [KEEPER.duplicate(), SKELETON.duplicate()]
 	scene["combat"] = _combat(active_id, moves, targets)
 	return SceneFixtures.scene(scene)
 
@@ -155,22 +155,22 @@ func test_a_legal_combat_move_sends_move_to_the_active_id() -> void:
 
 
 func test_a_legal_target_click_sends_attack_with_the_active_id() -> void:
-	Table.set_scene(_fighting("keeper", [{"x": 3, "y": 2}], ["goblin"]))
+	Table.set_scene(_fighting("keeper", [{"x": 3, "y": 2}], ["skeleton"]))
 	var world := _world_tree()
-	_commit_pick(world, "goblin", Vector2i(8, 6))
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
 	assert_eq(Net.outbound.size(), 1)
 	if Net.outbound.is_empty():
 		return
 	assert_eq(Net.outbound[0]["type"], "attack")
 	assert_eq(Net.outbound[0]["actorId"], "keeper")
-	assert_eq(Net.outbound[0]["targetId"], "goblin")
+	assert_eq(Net.outbound[0]["targetId"], "skeleton")
 
 
 func test_awaiting_dm_does_not_send_attack() -> void:
-	Table.set_scene(_fighting("keeper", [{"x": 3, "y": 2}], ["goblin"]))
+	Table.set_scene(_fighting("keeper", [{"x": 3, "y": 2}], ["skeleton"]))
 	Table.awaiting_dm = true
 	var world := _world_tree()
-	_commit_pick(world, "goblin", Vector2i(8, 6))
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
 	assert_eq(Net.outbound.size(), 0, "the board is locked while the DM has the floor")
 
 
@@ -190,28 +190,28 @@ func test_awaiting_dm_still_sends_an_exit() -> void:
 
 
 func test_an_illegal_combat_click_sends_nothing() -> void:
-	Table.set_scene(_fighting("keeper", [{"x": 3, "y": 2}], ["goblin"]))
+	Table.set_scene(_fighting("keeper", [{"x": 3, "y": 2}], ["skeleton"]))
 	var world := _world_tree()
 	_commit_pick(world, "", Vector2i(5, 5))
 	assert_eq(Net.outbound.size(), 0)
 
 
-func test_the_goblins_turn_sends_nothing() -> void:
-	Table.set_scene(_fighting("goblin", [{"x": 7, "y": 6}, {"x": 3, "y": 2}], ["keeper"]))
+func test_the_skeletons_turn_sends_nothing() -> void:
+	Table.set_scene(_fighting("skeleton", [{"x": 7, "y": 6}, {"x": 3, "y": 2}], ["keeper"]))
 	var world := _world_tree()
 	_commit_pick(world, "", Vector2i(7, 6))
 	_commit_pick(world, "keeper", Vector2i(2, 2))
-	assert_eq(Net.outbound.size(), 0, "the goblin's turn is not the player's to click through")
+	assert_eq(Net.outbound.size(), 0, "the skeleton's turn is not the player's to click through")
 
 
 func test_a_click_does_not_swing() -> void:
-	Table.set_scene(_fighting("keeper", [], ["goblin"]))
+	Table.set_scene(_fighting("keeper", [], ["skeleton"]))
 	var world := _world_tree()
 	var fighter := world.get_node_or_null("Tokens/keeper") as Node3D
 	assert_not_null(fighter, "keeper token")
 	if fighter == null:
 		return
-	_commit_pick(world, "goblin", Vector2i(8, 6))
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
 	assert_eq(Net.outbound.size(), 1, "the attack went out")
 	var player := fighter.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	assert_not_null(player, "AnimationPlayer")
@@ -252,7 +252,7 @@ func test_legal_move_quads_sit_at_overlay_y_in_the_move_tint() -> void:
 
 
 func test_legal_target_quads_use_the_target_tint() -> void:
-	Table.set_scene(_fighting("keeper", [], ["goblin"]))
+	Table.set_scene(_fighting("keeper", [], ["skeleton"]))
 	var world := _world_tree()
 	var overlay := _overlay(world)
 	assert_not_null(overlay, "Overlay")
@@ -269,11 +269,11 @@ func test_legal_target_quads_use_the_target_tint() -> void:
 		return
 	assert_almost_eq(mesh.position.y, OVERLAY_Y, 0.0001)
 	_almost_tint(_albedo(mesh), TARGET_TINT, "TARGET_TINT c0453c")
-	assert_eq(world.world_to_grid(mesh.position), Vector2i(8, 6), "under the goblin")
+	assert_eq(world.world_to_grid(mesh.position), Vector2i(8, 6), "under the skeleton")
 
 
-func test_the_goblins_turn_draws_no_legal_squares() -> void:
-	Table.set_scene(_fighting("goblin", [{"x": 7, "y": 6}], ["keeper"]))
+func test_the_skeletons_turn_draws_no_legal_squares() -> void:
+	Table.set_scene(_fighting("skeleton", [{"x": 7, "y": 6}], ["keeper"]))
 	var world := _world_tree()
 	var overlay := _overlay(world)
 	assert_not_null(overlay, "Overlay")
@@ -282,7 +282,7 @@ func test_the_goblins_turn_draws_no_legal_squares() -> void:
 	var moves := overlay.get_node_or_null("Moves") as Node3D
 	var targets := overlay.get_node_or_null("Targets") as Node3D
 	assert_eq(0 if moves == null else moves.get_child_count(), 0,
-		"highlighting the goblin's moves would look clickable")
+		"highlighting the skeleton's moves would look clickable")
 	assert_eq(0 if targets == null else targets.get_child_count(), 0)
 
 
@@ -746,7 +746,7 @@ func test_a_fight_started_by_a_crossing_paints_the_room_entered_not_the_room_lef
 	back["entities"] = [
 		{"id": "keeper", "kind": "fighter", "name": "Roderick", "x": 6, "y": 10,
 			"hp": 12, "maxHp": 12, "isPlayerControlled": true},
-		{"id": "goblin", "kind": "goblin", "name": "Vessk", "x": 6, "y": 4,
+		{"id": "skeleton", "kind": "skeleton", "name": "Vessk", "x": 6, "y": 4,
 			"hp": 6, "maxHp": 6, "isPlayerControlled": false},
 	]
 	back["combat"] = _combat("keeper", [{"x": 3, "y": 2}], [])

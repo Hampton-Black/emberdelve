@@ -14,6 +14,8 @@ import dm.state.EventLog;
 import dm.state.SessionWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
@@ -42,7 +44,7 @@ class ReplayRunnerTest {
         assertTrue(result.matched(),
                 "divergence at: " + result.firstDivergence());
         assertTrue(result.compared() >= 11,
-                "the fixture must cover a goblin turn, not a one-swing kill; compared="
+                "the fixture must cover a skeleton turn, not a one-swing kill; compared="
                         + result.compared());
         String jsonl = Files.readString(SESSION);
         assertTrue(jsonl.contains("\"type\":\"turn_advanced\""),
@@ -52,7 +54,7 @@ class ReplayRunnerTest {
     }
 
     @Test
-    @DisplayName("a fight the goblin won initiative in replays without a false divergence")
+    @DisplayName("a fight the skeleton won initiative in replays without a false divergence")
     void skeletonWonInitiativeReplays(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
@@ -69,7 +71,7 @@ class ReplayRunnerTest {
     }
 
     @Test
-    @DisplayName("a fight that lasts past the first swing replays, goblin turn included")
+    @DisplayName("a fight that lasts past the first swing replays, skeleton turn included")
     void aFightThatLastsPastTheFirstSwingReplays(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
@@ -82,11 +84,11 @@ class ReplayRunnerTest {
         engine.spawnSkeleton(6, 6);
         engine.combat().start(sink);
         engine.combat().runAutomaticTurns(sink, () -> {});
-        engine.combat().attack("fighter", "goblin", sink);
+        engine.combat().attack("fighter", "skeleton", sink);
         writer.close();
 
         assertTrue(log.events().stream().anyMatch(Event.TurnAdvanced.class::isInstance),
-                "setup: the goblin's turn must advance");
+                "setup: the skeleton's turn must advance");
         assertTrue(log.events().stream().anyMatch(e ->
                 e instanceof Event.AttackResolved a && a.killed()));
 
@@ -159,62 +161,19 @@ class ReplayRunnerTest {
         // criterion, asserted mechanically before anyone plays it.
         var replayed = EventLog.load(writer.path()).state();
         assertEquals("crypt", replayed.roomId());
-        assertEquals("crypt", replayed.find("goblin").orElseThrow().roomId());
+        assertEquals("crypt", replayed.find("skeleton").orElseThrow().roomId());
         assertTrue(replayed.revealedHere().contains("alcove"));
     }
 
-    @Test
-    @DisplayName("the M4 gate session replays identically up to the torch taking the gallery's sconces")
-    void theM4GateSessionReplays() throws Exception {
-        var session = Path.of("../docs/evidence/session-m4-delve.jsonl");
-
-        var result = ReplayRunner.replay(session);
-
-        // emberdelve-4f9, widened in play on 2026-12-13: a dead torch now darkens the room it dies
-        // in whether or not that room has a fires object. This session's torch died in the DIM
-        // gallery, which kept its sconces under the old rule. Everything before must still match,
-        // and the divergence must be exactly that event. emberdelve-dv3 replaces this guard.
-        assertFalse(result.matched(), "the session predates the widened emberdelve-4f9");
-        assertEquals(89, result.compared(), result.firstDivergence());
-        assertTrue(result.firstDivergence().contains("produced RoomLightingChanged")
-                        && result.firstDivergence().contains("roomId=gallery, from=DIM, to=DARK"),
-                result.firstDivergence());
-        String jsonl = Files.readString(session);
-        assertTrue(jsonl.contains("\"objective_taken\""),
-                "the gate session took the reliquary");
-        assertTrue(jsonl.contains("\"PARTY_LOST\""),
-                "the gate session lost the delve");
-    }
-
-    @Test
-    @DisplayName("the M4 extract session replays identically up to the torch taking the crypt's fires")
-    void theM4ExtractSessionReplays() throws Exception {
-        var session = Path.of("../docs/evidence/session-m4-extract.jsonl");
-
-        var result = ReplayRunner.replay(session);
-
-        // emberdelve-4f9 changed the rule this session was played under, on the strength of this
-        // session: LIGHT_OUT now takes the crypt's braziers dark at once, where in play they went
-        // dark on the ALERT fill that came after. Everything before that must still match,
-        // and the divergence must be exactly that event and nothing else. A new extract session
-        // played under the new rule replaces this one; until then this is the guard.
-        assertFalse(result.matched(), "the session predates emberdelve-4f9");
-        assertEquals(68, result.compared(), result.firstDivergence());
-        assertTrue(result.firstDivergence().contains(
-                        "produced RoomLightingChanged") && result.firstDivergence().contains(
-                        "roomId=crypt, from=BRAZIERLIT, to=DARK"),
-                result.firstDivergence());
-        String jsonl = Files.readString(session);
-        assertTrue(jsonl.contains("\"objective_taken\""),
-                "the extract session took the reliquary");
-        assertTrue(jsonl.contains("\"EXTRACTED_WITH_OBJECTIVE\""),
-                "the extract session left with it");
-    }
-
-    @Test
-    @DisplayName("the M3 gate session is refused at schema 3, never upgraded")
-    void theM3GateSessionIsRefusedAtSchema3() {
-        var session = Path.of("../docs/evidence/session-m3-traversal.jsonl");
+    @ParameterizedTest
+    @ValueSource(strings = {"session-m2-twenty-turns", "session-m3-traversal",
+            "session-m4-delve", "session-m4-extract"})
+    @DisplayName("an archived gate session is refused at the current schema, never upgraded")
+    void archivedSessionsAreRefused(String name) {
+        // Schema 4 renamed the mob kind from goblin to skeleton, which every one of these logs
+        // carries in its entity ids. They stay on disk as the evidence their gates cite.
+        // emberdelve-dv3 records their replacements.
+        var session = Path.of("../docs/evidence/archive/" + name + ".jsonl");
 
         var thrown = assertThrows(IllegalStateException.class, () -> EventLog.load(session));
         assertTrue(thrown.getMessage().contains("schema"), thrown.getMessage());
@@ -222,7 +181,7 @@ class ReplayRunnerTest {
     }
 
     @Test
-    @DisplayName("an ALERT fill that spawns a goblin replays without double-spawning")
+    @DisplayName("an ALERT fill that spawns a skeleton replays without double-spawning")
     void alertFillSpawnsSkeletonReplays(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);

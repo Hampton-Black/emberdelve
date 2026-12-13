@@ -122,7 +122,7 @@
     "theDoor": "Both doors stand open. A fight is the only thing that would stop them walking through."
   },
   "occupants": [
-    { "kind": "goblin", "x": 4, "y": 5, "disposition": "WARY" },
-    { "kind": "goblin", "x": 6, "y": 5, "disposition": "WARY" }
+    { "kind": "skeleton", "x": 4, "y": 5, "disposition": "WARY" },
+    { "kind": "skeleton", "x": 6, "y": 5, "disposition": "WARY" }
   ]
 }

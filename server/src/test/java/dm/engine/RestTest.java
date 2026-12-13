@@ -42,12 +42,12 @@ class RestTest {
     private void damageFighterTo(int hp) {
         int damage = engine.state().find("fighter").orElseThrow().hp() - hp;
         var attackRoll = new dm.model.RollResult(
-                dm.model.RollRequest.attack("goblin", "fighter", 4, 16),
+                dm.model.RollRequest.attack("skeleton", "fighter", 4, 16),
                 List.of(18), 22, dm.model.Outcome.HIT);
         var damageRoll = new dm.model.RollResult(
-                dm.model.RollRequest.damage("goblin", "1d6", 2), List.of(damage), damage + 2,
+                dm.model.RollRequest.damage("skeleton", "1d6", 2), List.of(damage), damage + 2,
                 dm.model.Outcome.HIT);
-        log.append(new Event.AttackResolved(java.time.Instant.now(), "goblin", "fighter",
+        log.append(new Event.AttackResolved(java.time.Instant.now(), "skeleton", "fighter",
                 attackRoll, java.util.Optional.of(damageRoll), damage, true, false));
     }
 

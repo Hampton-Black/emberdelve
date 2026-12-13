@@ -698,7 +698,7 @@ public final class DmService {
      * <p>The latency is close to free. It starts once the prose has finished streaming, which is
      * the moment the client has fifteen seconds of speech queued and nothing to do but play it;
      * the diffs land in that same ordered queue and arrive as the sentence describing them
-     * finishes. The player sees the goblin appear on the word "goblin".
+     * finishes. The player sees the skeleton appear on the word "skeleton".
      *
      * @return how many calls were applied
      */
@@ -1369,7 +1369,7 @@ public final class DmService {
         // Creatures that can arrive this turn, not only ones already standing here. A creature's
         // best line is the one it arrives on — and on that turn it does not exist yet, because
         // the reconcile pass that puts it on the grid runs after the last word is parsed. Marked
-        // [[goblin]], the line was falling back to the narrator every time. Still a closed set:
+        // [[skeleton]], the line was falling back to the narrator every time. Still a closed set:
         // exactly what spawn_entity can produce, which is what the model was offered.
         for (var kind : ToolSchema.SPAWNABLE_KINDS) {
             speakers.put(kind.toLowerCase(), kind.toLowerCase());

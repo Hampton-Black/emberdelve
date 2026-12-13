@@ -71,7 +71,7 @@ class TurnHeuristicsTest {
     @DisplayName("a stated intention to speak counts as speech")
     void speechVerbsAreSpeech() {
         assertTrue(DmService.soundsLikeSpeech("I shout at it to come out and face me"));
-        assertTrue(DmService.soundsLikeSpeech("I tell the goblin I mean it no harm"));
+        assertTrue(DmService.soundsLikeSpeech("I tell the skeleton I mean it no harm"));
         assertTrue(DmService.soundsLikeSpeech("I ask what it wants"));
         assertTrue(DmService.soundsLikeSpeech("I taunt the thing in the box"));
     }

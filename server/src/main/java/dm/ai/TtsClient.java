@@ -64,15 +64,15 @@ public final class TtsClient {
      * Which of the two voices says this.
      *
      * <p>Keyed on kind rather than on the id. There is one skeleton today and its id is the string
-     * "goblin", so matching the id worked — and would have stopped working, silently, the first
-     * time a dungeon held two and their ids became "goblin-1" and "goblin-2". A wrong voice
+     * "skeleton", so matching the id worked — and would have stopped working, silently, the first
+     * time a dungeon held two and their ids became "skeleton-1" and "skeleton-2". A wrong voice
      * raises nothing and looks like nothing; you find it by ear, mid-session.
      *
      * <p>Package-private so the choice can be tested without a key or a network.
      */
     String voiceFor(String speakerId) {
         String kind = kindOf.apply(speakerId);
-        return "goblin".equalsIgnoreCase(kind) || "brute".equalsIgnoreCase(kind)
+        return "skeleton".equalsIgnoreCase(kind) || "brute".equalsIgnoreCase(kind)
                 ? skeletonVoice : narratorVoice;
     }
 

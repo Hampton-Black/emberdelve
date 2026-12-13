@@ -183,6 +183,6 @@ class SceneRoomsTest {
 
         var ids = engine.scene().entities().stream().map(EntityView::id).toList();
         assertEquals(List.of("fighter"), ids,
-                "the goblin was left in the crypt, not carried into the gallery");
+                "the skeleton was left in the crypt, not carried into the gallery");
     }
 }

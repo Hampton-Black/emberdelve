@@ -24,7 +24,7 @@
       "rotation": 0,
       "hidden": false,
       "description": "A stone sarcophagus on a low dais. The lid is carved with a robed figure whose face has been deliberately chiselled away. The seam is scored with fresh scratches, as though something has worked at it from beneath.",
-      "contains": "goblin"
+      "contains": "skeleton"
     },
     {
       "id": "brazier-west",

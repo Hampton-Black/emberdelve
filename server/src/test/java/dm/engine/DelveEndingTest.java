@@ -89,20 +89,20 @@ class DelveEndingTest {
     }
 
     @Test
-    @DisplayName("killing the last goblin ends combat and does not end the delve")
+    @DisplayName("killing the last skeleton ends combat and does not end the delve")
     void killingTheSkeletonDoesNotEndTheDelve() {
         var log = new EventLog();
         var engine = started(log, 20, 1, 18, 4);
         engine.spawnSkeleton(6, 6);
-        var goblin = engine.state().find("goblin").orElseThrow();
-        log.append(new Event.EntitySpawned(Instant.now(), goblin.withHp(1)));
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        log.append(new Event.EntitySpawned(Instant.now(), skeleton.withHp(1)));
 
         var sink = new CombatSink.Buffer();
         engine.combat().start(sink);
         engine.combat().moveTo("fighter", 6, 5, sink);
-        engine.combat().attack("fighter", "goblin", sink);
+        engine.combat().attack("fighter", "skeleton", sink);
 
-        assertFalse(engine.state().find("goblin").orElseThrow().isAlive());
+        assertFalse(engine.state().find("skeleton").orElseThrow().isAlive());
         assertTrue(eventsOf(log, Event.DelveEnded.class).isEmpty());
         assertTrue(engine.state().ending().isEmpty());
         assertFalse(engine.combat().isActive());
@@ -148,7 +148,7 @@ class DelveEndingTest {
         assertEquals("reliquary", report.objectiveName());
         assertNull(report.hurt());
         assertEquals(ObjectiveFate.LEFT_WHERE_IT_LAY, report.objective());
-        assertEquals(3, Event.SCHEMA_VERSION);
+        assertEquals(4, Event.SCHEMA_VERSION);
         assertEquals(1, report.roomsEntered());
         assertEquals(2, report.roomsInSite());
     }
@@ -200,12 +200,12 @@ class DelveEndingTest {
         engine.crossExit("door-north");
         engine.crossExit("door-south");
         engine.spawnSkeleton(6, 6);
-        var goblin = engine.state().find("goblin").orElseThrow();
-        log.append(new Event.EntitySpawned(Instant.now(), goblin.withHp(1)));
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        log.append(new Event.EntitySpawned(Instant.now(), skeleton.withHp(1)));
         var sink = new CombatSink.Buffer();
         engine.combat().start(sink);
         engine.combat().moveTo("fighter", 6, 5, sink);
-        engine.combat().attack("fighter", "goblin", sink);
+        engine.combat().attack("fighter", "skeleton", sink);
 
         engine.crossExit("stair-south");
 

@@ -25,7 +25,7 @@ Arguments are closed sets. There is no `moderate`, no `strength`, no `medium-har
 - `reveal_prop(prop_id)` — the player has plausibly found a hidden thing. Only ids listed as
   hidden are legal.
 - `spawn_entity(kind, x, y)` — a creature enters the room. Pick an empty square that makes sense
-  for where it came from. The kind `goblin` is the skeleton on the board: when a skeleton arrives,
+  for where it came from. The kind `skeleton` is the skeleton on the board: when a skeleton arrives,
   that is the kind to spawn.
 - `start_combat()` — a fight starts now. There must be a hostile creature on the grid first.
   Call it only when the player started it — they swung, cornered, threatened, or refused a

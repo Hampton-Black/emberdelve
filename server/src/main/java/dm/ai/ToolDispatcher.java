@@ -142,7 +142,7 @@ public final class ToolDispatcher {
         // Asked for a kind this tool does not offer. The brute is engine-chosen
         // (authored spawns, ALERT, debug) — ADR-0013: the model must not pick lethality.
         if (!ToolSchema.SPAWNABLE_KINDS.contains(kind)) {
-            return Result.rejected("only 'goblin' is spawnable by this tool, got '" + kind + "'");
+            return Result.rejected("only 'skeleton' is spawnable by this tool, got '" + kind + "'");
         }
 
         int x = args.path("x").asInt(-1);

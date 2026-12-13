@@ -15,25 +15,25 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class TtsClientTest {
 
     private static final Map<String, String> KINDS = Map.of(
-            "goblin", "goblin",
-            "goblin-1", "goblin",
-            "goblin-2", "goblin",
+            "skeleton", "skeleton",
+            "skeleton-1", "skeleton",
+            "skeleton-2", "skeleton",
             "brute", "brute",
             "fighter", "fighter");
 
     private TtsClient client() {
         UnaryOperator<String> kindOf = id -> KINDS.getOrDefault(id, "narrator");
-        return new TtsClient("key", "narrator-voice", "goblin-voice", kindOf);
+        return new TtsClient("key", "narrator-voice", "skeleton-voice", kindOf);
     }
 
     @Test
-    @DisplayName("every goblin gets the goblin voice, whatever its id")
+    @DisplayName("every skeleton gets the skeleton voice, whatever its id")
     void allSkeletonsShareAVoice() {
-        assertEquals("goblin-voice", client().voiceFor("goblin"));
-        assertEquals("goblin-voice", client().voiceFor("goblin-1"),
-                "a dungeon with two goblins gives them distinct ids and one voice");
-        assertEquals("goblin-voice", client().voiceFor("goblin-2"));
-        assertEquals("goblin-voice", client().voiceFor("brute"),
+        assertEquals("skeleton-voice", client().voiceFor("skeleton"));
+        assertEquals("skeleton-voice", client().voiceFor("skeleton-1"),
+                "a dungeon with two skeletons gives them distinct ids and one voice");
+        assertEquals("skeleton-voice", client().voiceFor("skeleton-2"));
+        assertEquals("skeleton-voice", client().voiceFor("brute"),
                 "the brute shares the hostile voice; a third voice is not this ticket");
     }
 

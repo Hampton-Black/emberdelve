@@ -10,7 +10,7 @@ extends RichTextLabel
 
 const SPEAKER_COLOR := {
 	"narrator": Color("cfc4ae"),
-	"goblin": Color("8fae72"),
+	"skeleton": Color("8fae72"),
 	"fighter": Color("c9b083"),
 	"player": Color("7fa8d0"),
 }

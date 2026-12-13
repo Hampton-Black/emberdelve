@@ -11,7 +11,7 @@ const CRYPT := {
 		"hp": 12, "maxHp": 12, "isPlayerControlled": true}],
 }
 
-const GOBLIN := {"id": "goblin", "kind": "goblin", "name": "Vessk", "x": 8, "y": 6,
+const SKELETON := {"id": "skeleton", "kind": "skeleton", "name": "Vessk", "x": 8, "y": 6,
 	"hp": 7, "maxHp": 7, "isPlayerControlled": false}
 
 
@@ -38,22 +38,22 @@ func test_mode_rides_with_the_scene_so_a_reconnect_lands_mid_fight_intact() -> v
 
 
 func test_a_spawned_entity_joins_the_scene() -> void:
-	Table.apply_diffs([{"kind": "EntityAdded", "entity": GOBLIN}])
+	Table.apply_diffs([{"kind": "EntityAdded", "entity": SKELETON}])
 	await wait_frames(2)
 	assert_eq(Table.scene["entities"].size(), 2)
-	assert_eq(Table.entity("goblin")["name"], "Vessk")
+	assert_eq(Table.entity("skeleton")["name"], "Vessk")
 
 
 func test_spawning_the_same_id_twice_replaces_rather_than_duplicates() -> void:
 	# M0's skeleton has a hardcoded id, so a second spawn replaces the first server-side.
 	# Appending here would leave a phantom behind.
-	var moved := GOBLIN.duplicate()
+	var moved := SKELETON.duplicate()
 	moved["x"] = 9
-	Table.apply_diffs([{"kind": "EntityAdded", "entity": GOBLIN}])
+	Table.apply_diffs([{"kind": "EntityAdded", "entity": SKELETON}])
 	Table.apply_diffs([{"kind": "EntityAdded", "entity": moved}])
 	await wait_frames(2)
 	assert_eq(Table.scene["entities"].size(), 2)
-	assert_eq(Table.entity("goblin")["x"], 9)
+	assert_eq(Table.entity("skeleton")["x"], 9)
 
 
 func test_a_moved_entity_keeps_everything_but_its_square() -> void:
@@ -80,8 +80,8 @@ func test_a_stat_that_is_not_hp_is_ignored() -> void:
 
 
 func test_a_removed_entity_leaves_the_scene() -> void:
-	Table.apply_diffs([{"kind": "EntityAdded", "entity": GOBLIN}])
-	Table.apply_diffs([{"kind": "EntityRemoved", "entityId": "goblin"}])
+	Table.apply_diffs([{"kind": "EntityAdded", "entity": SKELETON}])
+	Table.apply_diffs([{"kind": "EntityRemoved", "entityId": "skeleton"}])
 	await wait_frames(2)
 	assert_eq(Table.scene["entities"].size(), 1)
 
@@ -118,9 +118,9 @@ func test_a_batch_emits_exactly_one_change() -> void:
 	Table.scene_changed.connect(counter)
 	Table.apply_diffs([
 		# Const fixtures are read-only; production mutates in place.
-		{"kind": "EntityAdded", "entity": GOBLIN.duplicate()},
-		{"kind": "EntityMoved", "entityId": "goblin", "fromX": 8, "fromY": 6, "x": 7, "y": 6},
-		{"kind": "StatChanged", "entityId": "goblin", "stat": "hp", "from": 7, "to": 3},
+		{"kind": "EntityAdded", "entity": SKELETON.duplicate()},
+		{"kind": "EntityMoved", "entityId": "skeleton", "fromX": 8, "fromY": 6, "x": 7, "y": 6},
+		{"kind": "StatChanged", "entityId": "skeleton", "stat": "hp", "from": 7, "to": 3},
 	])
 	await wait_frames(2)
 	Table.scene_changed.disconnect(counter)
@@ -319,7 +319,7 @@ func test_consecutive_lines_from_one_speaker_become_one_paragraph() -> void:
 
 func test_a_speaker_change_starts_a_new_paragraph() -> void:
 	Table.append_narration({"speakerId": "narrator", "text": "It speaks."})
-	Table.append_narration({"speakerId": "goblin", "text": "You woke me."})
+	Table.append_narration({"speakerId": "skeleton", "text": "You woke me."})
 	await wait_frames(4)
 	assert_eq(Table.transcript.size(), 2)
 
@@ -327,7 +327,7 @@ func test_a_speaker_change_starts_a_new_paragraph() -> void:
 func test_an_arrival_after_a_finished_turn_is_its_own_paragraph() -> void:
 	# emberdelve-2ks: the door click takes the floor before the arrival lands, and the arrival
 	# used to read that as "still the same turn" and join the last narrator paragraph.
-	Table.append_narration({"speakerId": "narrator", "text": "The goblin falls still."})
+	Table.append_narration({"speakerId": "narrator", "text": "The skeleton falls still."})
 	Table.end_narration()
 	await wait_frames(4)
 	Table.cross_exit("door-north")
@@ -339,7 +339,7 @@ func test_an_arrival_after_a_finished_turn_is_its_own_paragraph() -> void:
 
 
 func test_a_crossing_mid_speech_still_starts_a_new_paragraph() -> void:
-	Table.append_narration({"speakerId": "narrator", "text": "The goblin falls still."})
+	Table.append_narration({"speakerId": "narrator", "text": "The skeleton falls still."})
 	Table.cross_exit("door-north")
 	Table.append_narration({"speakerId": "narrator", "text": "Cold air, and a long gallery."})
 	await wait_frames(4)
@@ -348,7 +348,7 @@ func test_a_crossing_mid_speech_still_starts_a_new_paragraph() -> void:
 
 func test_a_rail_beat_after_a_finished_turn_is_its_own_paragraph() -> void:
 	# A rest or a potion click narrates with nobody having typed anything.
-	Table.append_narration({"speakerId": "narrator", "text": "The goblin falls still."})
+	Table.append_narration({"speakerId": "narrator", "text": "The skeleton falls still."})
 	Table.end_narration()
 	await wait_frames(4)
 	Table.append_narration({"speakerId": "narrator", "text": "You catch your breath."})
@@ -361,13 +361,13 @@ func test_segment_whitespace_never_becomes_blank_lines() -> void:
 	# with the model's newlines still on it.
 	Table.append_narration({"speakerId": "fighter", "text": "\"What were you doing in there?\""})
 	Table.append_narration({"speakerId": "narrator",
-		"text": "\n\nThe goblin spits and looks away. \n\n\n"})
-	Table.append_narration({"speakerId": "goblin", "text": "None of your business,"})
+		"text": "\n\nThe skeleton spits and looks away. \n\n\n"})
+	Table.append_narration({"speakerId": "skeleton", "text": "None of your business,"})
 	Table.append_narration({"speakerId": "narrator", "text": "  it says.\n\nThen, quieter:\n"})
 	await wait_frames(6)
 	assert_eq(Table.transcript.size(), 4)
 	if Table.transcript.size() == 4:
-		assert_eq(Table.transcript[1]["text"], "The goblin spits and looks away.")
+		assert_eq(Table.transcript[1]["text"], "The skeleton spits and looks away.")
 		assert_eq(Table.transcript[3]["text"], "it says. Then, quieter:")
 	for entry in Table.transcript:
 		assert_false(String(entry["text"]).contains("\n"), String(entry["text"]))
@@ -375,7 +375,7 @@ func test_segment_whitespace_never_becomes_blank_lines() -> void:
 
 func test_a_whitespace_only_segment_adds_nothing() -> void:
 	Table.append_narration({"speakerId": "narrator", "text": "It waits."})
-	Table.append_narration({"speakerId": "goblin", "text": "\n\n"})
+	Table.append_narration({"speakerId": "skeleton", "text": "\n\n"})
 	Table.append_narration({"speakerId": "narrator", "text": "Then it moves."})
 	await wait_frames(6)
 	assert_eq(Table.transcript.size(), 1)
@@ -441,7 +441,7 @@ func test_a_strike_is_published_once_its_dice_have_landed() -> void:
 	await wait_seconds(2.3)
 	Table.strike.disconnect(watch)
 	assert_eq(struck.size(), 1)
-	assert_eq(struck[0]["targetId"], "goblin")
+	assert_eq(struck[0]["targetId"], "skeleton")
 	assert_true(struck[0]["connected"])
 
 
@@ -615,7 +615,7 @@ func test_an_ordinary_scene_does_not_end_the_session() -> void:
 func _attack(faces: Array, outcome: String) -> Dictionary:
 	return {
 		"request": {"dice": "1d20", "modifier": 5, "advantage": "NORMAL", "purpose": "ATTACK",
-			"actorId": "fighter", "targetId": "goblin", "dc": 15, "skill": null},
+			"actorId": "fighter", "targetId": "skeleton", "dc": 15, "skill": null},
 		"faces": faces, "total": int(faces[0]) + 5, "outcome": outcome,
 	}
 
@@ -625,7 +625,7 @@ func _combat() -> Dictionary:
 		"order": [
 			{"entityId": "fighter", "name": "Roderick", "initiative": 18,
 				"isPlayerControlled": true},
-			{"entityId": "goblin", "name": "Vessk", "initiative": 11,
+			{"entityId": "skeleton", "name": "Vessk", "initiative": 11,
 				"isPlayerControlled": false},
 		],
 		"activeId": "fighter", "round": 1, "movementRemaining": 6, "actionAvailable": true,

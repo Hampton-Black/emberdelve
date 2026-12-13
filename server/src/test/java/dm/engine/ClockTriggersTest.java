@@ -275,16 +275,16 @@ class ClockTriggersTest {
     }
 
     @Test
-    @DisplayName("SOMETHING_WANDERS_IN spawns a wary goblin and does not start a fight")
+    @DisplayName("SOMETHING_WANDERS_IN spawns a wary skeleton and does not start a fight")
     void somethingWandersIn() {
         var engine = started(new ScriptedClockDraw(ConsequenceId.SOMETHING_WANDERS_IN));
         for (int i = 0; i < 6; i++) {
             engine.tickClock(ClockId.ALERT);
         }
 
-        assertTrue(engine.state().find("goblin").isPresent());
-        assertTrue(engine.state().find("goblin").orElseThrow().isAlive());
-        assertEquals("crypt", engine.state().find("goblin").orElseThrow().roomId());
+        assertTrue(engine.state().find("skeleton").isPresent());
+        assertTrue(engine.state().find("skeleton").orElseThrow().isAlive());
+        assertEquals("crypt", engine.state().find("skeleton").orElseThrow().roomId());
         assertEquals(Mode.EXPLORATION, engine.state().mode());
         assertFalse(engine.combat().isActive());
         assertEquals(ConsequenceId.SOMETHING_WANDERS_IN, fired(engine).getLast());
@@ -298,7 +298,7 @@ class ClockTriggersTest {
             engine.tickClock(ClockId.ALERT);
         }
 
-        assertTrue(engine.state().find("goblin").isPresent());
+        assertTrue(engine.state().find("skeleton").isPresent());
         assertTrue(engine.combat().isActive());
         assertEquals(Mode.COMBAT, engine.state().mode());
         assertEquals(ConsequenceId.PATROL_ARRIVES, fired(engine).getLast());
@@ -321,7 +321,7 @@ class ClockTriggersTest {
         assertFalse(seen.getLast().contains(ConsequenceId.DRAWN_BY_THE_NOISE),
                 "logging a draw that did nothing is a log that lies: " + seen.getLast());
         assertEquals(ConsequenceId.IT_PASSES_BY, fired(engine).getLast());
-        assertTrue(engine.state().find("goblin").isEmpty());
+        assertTrue(engine.state().find("skeleton").isEmpty());
         assertFalse(engine.combat().isActive());
     }
 }
