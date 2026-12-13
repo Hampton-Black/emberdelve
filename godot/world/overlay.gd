@@ -125,6 +125,12 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 	if at.x == int(player["x"]) and at.y == int(player["y"]):
 		return {}
 
+	# A creature is not a floor tile. Out of a fight there is nothing to do to one with a click
+	# (talking is typed), and sending the move only bought a refusal toast: playtest 2026-12-13
+	# clicked a wandering skeleton three times and got "Someone is standing at 1,12" three times.
+	if _creature_at(scene, target_id, at):
+		return {}
+
 	# A square the server has already said is solid. Still a move, and still sent: the refusal
 	# and its message belong to the server (invariant #1), and hearing it is the point. What
 	# this adds is saying so a moment earlier, on the square itself.
@@ -132,6 +138,20 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 		return {"kind": "blocked", "actor_id": String(player["id"]), "square": at}
 
 	return {"kind": "move", "actor_id": String(player["id"]), "square": at}
+
+
+## Whether the pick is a living creature other than the party: by its id, or by its square.
+func _creature_at(scene: Dictionary, target_id: String, at: Vector2i) -> bool:
+	for entity in scene.get("entities", []):
+		if bool(entity.get("isPlayerControlled", false)) or int(entity.get("hp", 0)) <= 0:
+			continue
+		if String(entity.get("id", "")) == target_id:
+			return true
+		if int(entity.get("x", -1)) == at.x and int(entity.get("y", -1)) == at.y \
+				and String(entity.get("roomId", Table.scene.get("roomId", ""))) \
+				== String(Table.scene.get("roomId", "")):
+			return true
+	return false
 
 
 ## The door you clicked, or {} if the pick was not a door.

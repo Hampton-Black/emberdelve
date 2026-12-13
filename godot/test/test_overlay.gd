@@ -1346,3 +1346,27 @@ func test_no_live_doors_in_a_fight() -> void:
 	overlay._sync_live_doors()
 	assert_eq(overlay.live_door_count(), 0, "no way out mid-fight")
 	Table.awaiting_dm = false
+
+
+## Out of a fight a creature is not somewhere to walk: the click used to send a move the server
+## refused with a toast (playtest 2026-12-13, three times on one wandering skeleton).
+func test_clicking_a_creature_out_of_combat_sends_nothing() -> void:
+	var scene := CRYPT.duplicate(true)
+	scene["entities"] = [KEEPER, SKELETON]
+	Table.set_scene(SceneFixtures.scene(scene))
+	var world := _world_tree()
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 0, "picked by id")
+	_commit_pick(world, "", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 0, "picked by square")
+
+
+func test_a_dead_creatures_square_is_floor_again() -> void:
+	var scene := CRYPT.duplicate(true)
+	var body := SKELETON.duplicate()
+	body["hp"] = 0
+	scene["entities"] = [KEEPER, body]
+	Table.set_scene(SceneFixtures.scene(scene))
+	var world := _world_tree()
+	_commit_pick(world, "", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 1, "a body is the server's to refuse, as before")
