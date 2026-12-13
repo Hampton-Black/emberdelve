@@ -99,6 +99,14 @@ initiative.
 **Exit** — a way out of a room (`Exit`, with a `Direction`). Taken via the `use_exit` tool,
 which is mechanics-only and withheld in combat.
 
+**Room role** — a room's job in a site (`RoomRole`: `ENTRANCE`, `PASSAGE`, `OBJECTIVE`, `DEPTH`,
+`HOARD`). M4 §14's rooms-with-jobs as a closed set, so `SiteRules` can check a site and the dress
+pass can be told what it is dressing. Authored rooms carry one in their file; the single
+`--generate` room has none.
+
+**Host** — the visible, solid prop a hidden alcove stands behind, recorded on the alcove as
+`PropDefinition.host`. The reveal hint names it; `SiteRules` checks the board agrees.
+
 **Lighting preset** — what a room's own fires are doing (`LightingPreset`: `TORCHLIT`,
 `BRAZIERLIT`, `DIM`, `DARK`). A fact about the place, not about where the party is standing.
 `BRAZIERLIT` is `TORCHLIT`'s air with no wall torches: the room is lit only by fires that stand on

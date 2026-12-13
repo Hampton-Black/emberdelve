@@ -1,5 +1,6 @@
 {
   "roomId": "crypt",
+  "role": "ENTRANCE",
   "name": "The Ashen Crypt",
   "width": 12,
   "height": 12,
@@ -77,12 +78,13 @@
     {
       "id": "alcove",
       "type": "ALCOVE",
-      "x": 9,
-      "y": 6,
+      "x": 7,
+      "y": 7,
       "rotation": 270,
       "hidden": true,
       "revealHint": "A votive alcove behind a loose facing stone, level with the sarcophagus. Careful examination of the sarcophagus or the surrounding wall would find it.",
-      "description": "A shallow alcove behind a displaced stone, holding a clay votive lamp and a bundle of grave-cloth gone black with age."
+      "description": "A shallow alcove behind a displaced stone, holding a clay votive lamp and a bundle of grave-cloth gone black with age.",
+      "host": "sarcophagus"
     },
     {
       "id": "barrel-west",

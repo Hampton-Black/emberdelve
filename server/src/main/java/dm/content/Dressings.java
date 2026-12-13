@@ -53,7 +53,7 @@ public final class Dressings {
                 .map(p -> new RoomDefinition.PropDefinition(
                         p.id(), p.type(), p.x(), p.y(), p.rotation(), p.hidden(),
                         dressing.propDescriptions().getOrDefault(p.id(), ""),
-                        p.revealHint(), p.contains(), p.actions(), p.appearance()))
+                        p.revealHint(), p.contains(), p.actions(), p.appearance(), p.host()))
                 .toList();
 
         return new RoomDefinition(
@@ -74,6 +74,7 @@ public final class Dressings {
                         room.dmNotes().theSarcophagusOpened(),
                         room.dmNotes().theDoor()),
                 room.fires(),
-                room.occupants());
+                room.occupants(),
+                room.role());
     }
 }
