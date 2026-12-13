@@ -54,8 +54,17 @@ public final class ReplayRunner {
 
         var content = new ContentLoader();
         var log = new EventLog();
-        var engine = new GameEngine(content, log, dice, roomsIn(content, recorded),
+        var engine = new GameEngine(content, log, dice, roomsIn(recorded),
                 drawIn(recorded), namesIn(recorded));
+        var dressed = new HashMap<String, dm.generate.Dressing>();
+        for (var event : recorded) {
+            if (event instanceof Event.RoomDressed e) {
+                dressed.putIfAbsent(e.roomId(), e.dressing());
+            }
+        }
+        // The words a session was played with, not whatever the content files say today.
+        engine.dressWith(room -> dressed.getOrDefault(room.roomId(),
+                new dm.generate.Dressing(null, null, null, java.util.Map.of())));
 
         var skipBundle = new HashSet<Class<? extends Event>>();
         for (var event : recorded) {
@@ -107,13 +116,7 @@ public final class ReplayRunner {
     }
 
     /**
-     * The rooms a recorded session visited, entrance first.
-     *
-     * <p>Read out of the log rather than passed in, so replaying a file needs nothing but the
-     * file. {@code RoomDressed} is emitted on first entry to every room, in entry order, which
-     * makes it the one event that names them all in the right order.
-     */
-    /** Inputs the trigger already re-emitted when this consequence's fill fired (ADR-0012). */
+     * Inputs the trigger already re-emitted when this consequence's fill fired (ADR-0012). */
     private static Set<Class<? extends Event>> bundleInputs(ConsequenceId id) {
         if (ClockTables.bundleIsEmpty(id)) {
             return Set.of();
@@ -126,16 +129,18 @@ public final class ReplayRunner {
         };
     }
 
-    private static Rooms roomsIn(ContentLoader content, List<Event> recorded) {
-        var ids = recorded.stream()
-                .filter(Event.RoomDressed.class::isInstance)
-                .map(Event.RoomDressed.class::cast)
-                .map(Event.RoomDressed::roomId)
-                .distinct()
-                .toList();
-        return ids.isEmpty()
-                ? Rooms.authored(content, "crypt")
-                : Rooms.authored(content, ids.toArray(String[]::new));
+    /**
+     * The site as the session recorded it (M1 spec §6). Never the content files: a room file
+     * edited since, or a generator changed since, would replay a different site.
+     */
+    private static Rooms roomsIn(List<Event> recorded) {
+        var laidOut = recorded.stream()
+                .filter(Event.SiteLaidOut.class::isInstance)
+                .map(Event.SiteLaidOut.class::cast)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "This log records no site_laid_out, so its rooms cannot be rebuilt"));
+        return Rooms.site(laidOut.seed(), laidOut.rooms());
     }
 
     /**

@@ -39,6 +39,14 @@ public final class Dressings {
     }
 
     /**
+     * The room with everything {@link #of} would extract taken out: its structure, as
+     * {@code SiteLaidOut} records it. {@code applyTo(stripped(room), of(room))} is the room.
+     */
+    public static RoomDefinition stripped(RoomDefinition room) {
+        return applyTo(room, new Dressing(null, null, null, Map.of()));
+    }
+
+    /**
      * The same room wearing different prose.
      *
      * <p>A prop the dressing skipped gets an empty description rather than keeping the one it

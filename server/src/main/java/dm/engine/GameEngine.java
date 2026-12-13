@@ -56,6 +56,13 @@ public final class GameEngine {
     private final CombatEngine combat;
     private final ClockDraw draw;
     private final NameDraw names;
+    /**
+     * Where a room's words come from the first time it is recorded. The content files for the
+     * authored site; the recorded {@code RoomDressed} events on replay; the dress pass's output
+     * for a generated site (M1 spec §8d).
+     */
+    private java.util.function.Function<RoomDefinition, dm.generate.Dressing> dresser =
+            Dressings::of;
     private final DirectiveRail directives;
     private List<Diff> pendingDiffs = List.of();
 
@@ -96,6 +103,11 @@ public final class GameEngine {
 
     public DirectiveRail directives() {
         return directives;
+    }
+
+    /** Replace where rooms' words come from. Set before {@link #start()}. */
+    public void dressWith(java.util.function.Function<RoomDefinition, dm.generate.Dressing> source) {
+        this.dresser = source;
     }
 
     /**
@@ -320,6 +332,9 @@ public final class GameEngine {
 
     /** Spawn the party at the entrance room's start positions. M3's party has one member. */
     public void start() {
+        // The site's structure first, so a replay builds the same rooms from the log alone,
+        // whatever the generator does next week (M1 spec §6).
+        log.append(new Event.SiteLaidOut(Instant.now(), rooms.seed(), rooms.structureOnly()));
         var entrance = rooms.first();
         var fighter = content.entity("fighter");
         var starts = entrance.startPositions().party();
@@ -355,7 +370,7 @@ public final class GameEngine {
             return;
         }
         log.append(new Event.RoomDressed(Instant.now(), roomId,
-                Dressings.of(rooms.structure(roomId))));
+                dresser.apply(rooms.structure(roomId))));
     }
 
     /**

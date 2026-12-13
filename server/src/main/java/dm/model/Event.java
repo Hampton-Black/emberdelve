@@ -15,6 +15,8 @@ import java.util.Optional;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Event.SessionStarted.class, name = "session_started"),
+        @JsonSubTypes.Type(value = Event.SiteLaidOut.class, name = "site_laid_out"),
+        @JsonSubTypes.Type(value = Event.SiteDressed.class, name = "site_dressed"),
         @JsonSubTypes.Type(value = Event.PlayerSaid.class, name = "player_said"),
         @JsonSubTypes.Type(value = Event.ToolCallIssued.class, name = "tool_call_issued"),
         @JsonSubTypes.Type(value = Event.NarrationLogged.class, name = "narration_logged"),
@@ -57,8 +59,12 @@ public sealed interface Event {
      *
      * <p>4: the mob kind is {@code skeleton}, not {@code goblin} — the content id, the
      * {@code spawn_entity} enum and every entity id ({@code skeleton-2}) a log carries.
+     *
+     * <p>5 (M1): a site's structure is recorded ({@code site_laid_out}) and replay builds its
+     * rooms from that rather than from the content files; the site's words are recorded
+     * ({@code site_dressed}); an entity may carry a torch. M1 spec §6.
      */
-    int SCHEMA_VERSION = 4;
+    int SCHEMA_VERSION = 5;
 
     Instant at();
 
@@ -75,6 +81,26 @@ public sealed interface Event {
      */
     record SessionStarted(Instant at, int schemaVersion, long seed,
                           String toolModel, String proseModel) implements Event {}
+
+    /**
+     * The site's structure, written once at session start beside {@link SessionStarted}: shape,
+     * props, exits, occupants, the fires' direction and roles — no prose, which is
+     * {@link RoomDressed}'s. Inert in the fold. Replay builds its rooms from this, so a log keeps
+     * replaying after the generator changes (M1 spec §6, §15 Q1). The entrance is first.
+     *
+     * <p>{@code seed} is what {@code --generate} and {@code --dump} reproduce on this build, and
+     * no longer load-bearing for replay. Zero for the authored site.
+     */
+    record SiteLaidOut(Instant at, long seed, List<dm.content.RoomDefinition> rooms)
+            implements Event {}
+
+    /**
+     * The site call's words: the site's name, a two-sentence premise, and why the reliquary is
+     * here. Model-written, so recorded, and replay reads it back rather than calling a model.
+     * M1 spec §8a.
+     */
+    record SiteDressed(Instant at, String name, String premise, String whyTheReliquary)
+            implements Event {}
 
     // ---- Inputs: fine-grained, and inert in the fold ----
 

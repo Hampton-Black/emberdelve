@@ -30,8 +30,15 @@ import java.util.Set;
 public final class Rooms {
 
     private final Map<String, RoomDefinition> byId;
+    /** What {@code --generate} and {@code --dump} reproduce on this build. Zero when authored. */
+    private final long seed;
 
     private Rooms(Map<String, RoomDefinition> byId) {
+        this(byId, 0L);
+    }
+
+    private Rooms(Map<String, RoomDefinition> byId, long seed) {
+        this.seed = seed;
         if (byId.isEmpty()) {
             throw new IllegalArgumentException("A session needs at least one room");
         }
@@ -55,6 +62,33 @@ public final class Rooms {
             ordered.put(room.roomId(), room);
         }
         return new Rooms(ordered);
+    }
+
+    /** A site, entrance first, as a generator laid it out or a log recorded it. */
+    public static Rooms site(long seed, List<RoomDefinition> rooms) {
+        var ordered = new LinkedHashMap<String, RoomDefinition>();
+        for (var room : rooms) {
+            ordered.put(room.roomId(), room);
+        }
+        return new Rooms(ordered, seed);
+    }
+
+    public long seed() {
+        return seed;
+    }
+
+    /** Every room, entrance first. */
+    public List<RoomDefinition> all() {
+        return List.copyOf(byId.values());
+    }
+
+    /**
+     * Every room with the words a dressing carries taken out — what {@code SiteLaidOut} records
+     * (M1 spec §6). The prose is {@code RoomDressed}'s, and recording it twice would be two
+     * places to disagree.
+     */
+    public List<RoomDefinition> structureOnly() {
+        return byId.values().stream().map(dm.content.Dressings::stripped).toList();
     }
 
     public boolean has(String roomId) {

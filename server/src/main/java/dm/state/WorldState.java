@@ -157,6 +157,8 @@ public record WorldState(
             // Inputs, session framing, and the causal record of a table — bundled events
             // sit beside ConsequenceFired, so the fold must not expand it (spec §6g).
             case Event.SessionStarted ignored -> this;
+            case Event.SiteLaidOut ignored -> this;
+            case Event.SiteDressed ignored -> this;
             case Event.PlayerSaid ignored -> this;
             case Event.ToolCallIssued ignored -> this;
             case Event.NarrationLogged ignored -> this;

@@ -91,7 +91,7 @@ public final class App {
                 ? new GameEngine(content, eventLog, dice, Rooms.authored(content, "crypt", "gallery", "chapel", "undercroft", "vault"))
                 : new GameEngine(content, eventLog, dice, room);
         eventLog.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION,
-                0L, // the dungeon seed lands here when navigation does
+                engine.rooms().seed(),
                 config.orElse("DM_MODEL_TOOLS", "none"),
                 config.orElse("DM_MODEL_PROSE", "none")));
         engine.start();
