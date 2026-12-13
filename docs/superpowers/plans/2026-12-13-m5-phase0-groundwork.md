@@ -1,6 +1,6 @@
 # M5 phase 0 — the seam and the harness
 
-**Status:** Ready to build, 2026-12-13. All seven questions in §7 settled the same day. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
+**Status:** Built, 2026-12-13. All seven questions in §7 settled the same day; seam and harness on this branch, gate met (`docs/evidence/m5-phase0-harness.md`). Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
 *Phase 0*, which §14 Q1 settled to run alongside M1. Nothing in this plan changes a number a player
 sees, an event, or `Event.SCHEMA_VERSION`.
 
