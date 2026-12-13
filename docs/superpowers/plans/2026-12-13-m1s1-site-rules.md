@@ -219,6 +219,9 @@ more of either. The corrected ladder says three goblins together from full HP is
 window (23.8%), and a cap on goblins alone would let a generator spread four fights of one goblin
 each through a five-room site. The numbers stay constants in `SiteRules` for step 6 to tune.
 
+**Settled 2026-12-13: (c), cap both.** At most three rooms with authored occupants and at most three
+goblins per site, plus the hoard's one brute. Objective-room goblins count toward both.
+
 **Q3. Where may a `BRAZIERLIT` room's fires go?**
 My pick: the same as `TORCHLIT`, to `DIM` or `DARK`, since the preset is "TORCHLIT's air with no
 wall torches". The generator still never writes `BRAZIERLIT`.
