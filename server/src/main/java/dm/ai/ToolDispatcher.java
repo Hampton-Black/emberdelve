@@ -297,6 +297,21 @@ public final class ToolDispatcher {
         if (text.isBlank()) {
             return Result.rejected("An assertion with no text asserts nothing.");
         }
+        // emberdelve-pa8. A coordinate in the text reaches ## Established and from there the
+        // narrator's mouth; the anchor is where a square belongs.
+        if (GRID_COORDINATE.matcher(text).find()) {
+            return Result.rejected("Write where it is in words, never as a grid coordinate. "
+                    + "Put the square in the anchor if it matters.");
+        }
+        var state = engine.state();
+        if (state.factsHere().stream().anyMatch(f -> restates(text, f.text()))) {
+            return Result.applied("Already established; nothing new recorded.", List.of());
+        }
+        if (engine.room().props().stream()
+                .anyMatch(p -> p.description() != null && restates(text, p.description()))) {
+            return Result.applied("That is the room's own description, which the narrator "
+                    + "already has; nothing recorded.", List.of());
+        }
 
         Anchor anchor;
         String kind = arguments.path("anchor").asText("ambient");
@@ -326,6 +341,36 @@ public final class ToolDispatcher {
                 engine.state().roomId(), text, anchor));
 
         return Result.applied("Recorded: " + text, List.of());
+    }
+
+    private static final java.util.regex.Pattern GRID_COORDINATE =
+            java.util.regex.Pattern.compile("\\(\\s*\\d+\\s*,\\s*\\d+\\s*\\)");
+
+    /**
+     * True when {@code text} says nothing {@code other} has not: nearly every word of it is
+     * already there. Catches the verbatim repeat, and the near-verbatim restatement of authored
+     * dressing, that both cost a slot in the per-room cap (emberdelve-pa8). A fact that adds even
+     * a couple of words of its own — "near the head" — is new, and is kept.
+     */
+    static boolean restates(String text, String other) {
+        var a = words(text);
+        var b = words(other);
+        if (a.isEmpty() || b.isEmpty()) {
+            return false;
+        }
+        var shared = new java.util.HashSet<>(a);
+        shared.retainAll(b);
+        return shared.size() * 10 >= a.size() * 9;
+    }
+
+    private static java.util.Set<String> words(String text) {
+        var out = new java.util.HashSet<String>();
+        for (var w : text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}']+")) {
+            if (!w.isBlank()) {
+                out.add(w);
+            }
+        }
+        return out;
     }
 
     private Result placeMarker(JsonNode arguments) {
