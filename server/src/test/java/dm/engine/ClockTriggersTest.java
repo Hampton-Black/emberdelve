@@ -286,7 +286,7 @@ class ClockTriggersTest {
     }
 
     @Test
-    @DisplayName("SOMETHING_WANDERS_IN spawns a wary skeleton and does not start a fight")
+    @DisplayName("SOMETHING_WANDERS_IN spawns a skeleton that attacks, like a patrol")
     void somethingWandersIn() {
         var engine = started(new ScriptedClockDraw(ConsequenceId.SOMETHING_WANDERS_IN));
         for (int i = 0; i < 6; i++) {
@@ -296,8 +296,8 @@ class ClockTriggersTest {
         assertTrue(engine.state().find("skeleton").isPresent());
         assertTrue(engine.state().find("skeleton").orElseThrow().isAlive());
         assertEquals("crypt", engine.state().find("skeleton").orElseThrow().roomId());
-        assertEquals(Mode.EXPLORATION, engine.state().mode());
-        assertFalse(engine.combat().isActive());
+        assertEquals(Mode.COMBAT, engine.state().mode());
+        assertTrue(engine.combat().isActive());
         assertEquals(ConsequenceId.SOMETHING_WANDERS_IN, fired(engine).getLast());
     }
 

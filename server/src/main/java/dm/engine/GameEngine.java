@@ -209,12 +209,18 @@ public final class GameEngine {
         log.append(new Event.ConsequenceFired(Instant.now(), id, drawn));
         diffs.addAll(moveFires());
         switch (drawn) {
+            // A wanderer fights, like a patrol; it differs only in how it is announced. Hampton,
+            // 2026-12-13: one that stood and watched the party leave read as the same passive
+            // skeleton the generated site's wary occupants had been, and risen dead attack.
             case SOMETHING_WANDERS_IN -> {
                 var clause = ClockTables.clause(drawn);
                 if (!clause.isBlank()) {
                     directives.latch(Directive.aboutRoom(state().roomId(), clause));
                 }
                 diffs.addAll(spawnTorchbearerHere());
+                var buffer = new CombatSink.Buffer();
+                combat.start(buffer);
+                diffs.addAll(buffer.collectedDiffs());
             }
             case PATROL_ARRIVES -> {
                 diffs.addAll(spawnTorchbearerHere());
