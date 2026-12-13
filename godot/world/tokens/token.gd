@@ -16,6 +16,12 @@ const SELF_LIT := 0.05
 const PARTY_RENDER_LAYER := 2
 const TORCH_LIT := "res://world/kits/kaykit_dungeon/torch_lit.gltf"
 const TORCH_OUT := "res://world/kits/kaykit_dungeon/torch.gltf"
+## What ALERT brings in carries its own light (emberdelve-ujz): a small warm pool on the token,
+## well inside a room's own light, so a torch moving through a dark room reads as the site awake
+## without floodlighting it. Hostile only; the party's light is World's PartyLight.
+const CARRIED_LIGHT_RANGE := 2.6
+const CARRIED_LIGHT_ENERGY := 0.9
+const CARRIED_LIGHT_COLOR := Color(1.0, 0.62, 0.3)
 
 const MODELS := {
 	"fighter": {
@@ -81,6 +87,8 @@ var _fill_mat: StandardMaterial3D
 var _height := 0.8
 var _torch_attach: BoneAttachment3D
 var _torch_out := false
+var _carries_light := false
+var _carried_light: OmniLight3D
 
 
 func configure(entity: Dictionary) -> void:
@@ -89,6 +97,7 @@ func configure(entity: Dictionary) -> void:
 	max_hp = int(entity.get("maxHp", 1))
 	shown_hp = float(hp)
 	_hostile = not bool(entity.get("isPlayerControlled", false))
+	_carries_light = _hostile and bool(entity.get("carriesLight", false))
 	dead = hp <= 0
 	_paint_base(String(entity.get("kind", "")))
 	_fill = get_node_or_null("Bar/Fill") as MeshInstance3D
@@ -150,6 +159,8 @@ func set_hp(next_hp: int, next_max: int) -> void:
 	elif next_hp > 0 and dead:
 		dead = false
 		_dying = 0.0
+		if _carried_light:
+			_carried_light.visible = true
 		shown_hp = float(next_hp)
 		_drain_t = 1.0
 		_current = ""
@@ -219,6 +230,9 @@ func _play(clip: String) -> void:
 
 func _drop(seek_end := false) -> void:
 	_dying = 0.0
+	# A dropped torch gutters out with the one carrying it; the room's dark comes back.
+	if _carried_light:
+		_carried_light.visible = false
 	_current = ""
 	_play("die")
 	if seek_end and _player and _player.has_animation("die"):
@@ -236,6 +250,8 @@ func _mount_figure(kind: String) -> void:
 	var bar := get_node_or_null("Bar") as Node3D
 	if bar:
 		bar.position.y = _height + 0.3
+	if _carries_light:
+		_mount_carried_light()
 	if spec.is_empty() or not ResourceLoader.exists(String(spec["path"])):
 		_placeholder(figure)
 		return
@@ -253,6 +269,8 @@ func _mount_figure(kind: String) -> void:
 	if not _hostile:
 		_mount_carried_torch(model)
 		_mark_party_layer(self)
+	elif _carries_light:
+		_mount_hostile_torch(model)
 	_player = _bind_clips(model)
 
 
@@ -372,6 +390,42 @@ func sync_carried_torch(party_light: String) -> void:
 	mesh_root.scale = Vector3.ONE * 0.35
 	_torch_attach.add_child(mesh_root)
 	_mark_party_layer(_torch_attach)
+
+
+## The pool a patrol's torch throws. On the token, not the hand, so it survives a missing rig.
+func _mount_carried_light() -> void:
+	if _carried_light != null:
+		return
+	_carried_light = OmniLight3D.new()
+	_carried_light.name = "CarriedLight"
+	_carried_light.omni_range = CARRIED_LIGHT_RANGE
+	_carried_light.light_energy = CARRIED_LIGHT_ENERGY
+	_carried_light.light_color = CARRIED_LIGHT_COLOR
+	_carried_light.omni_attenuation = 2.0
+	_carried_light.shadow_enabled = false
+	_carried_light.position = Vector3(0.0, _height * 0.9, 0.0)
+	_carried_light.visible = not dead
+	add_child(_carried_light)
+
+
+## The lit torch mesh in a hostile's off hand. Same stick the party carries.
+func _mount_hostile_torch(model: Node3D) -> void:
+	var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel == null or skel.find_bone("handslot.l") < 0 or not ResourceLoader.exists(TORCH_LIT):
+		return
+	var attach := BoneAttachment3D.new()
+	attach.name = "CarriedTorch"
+	attach.bone_name = "handslot.l"
+	skel.add_child(attach)
+	var packed: PackedScene = load(TORCH_LIT)
+	if packed == null:
+		return
+	var mesh_root := packed.instantiate() as Node3D
+	if mesh_root == null:
+		return
+	mesh_root.name = "Mesh"
+	mesh_root.scale = Vector3.ONE * 0.35
+	attach.add_child(mesh_root)
 
 
 func _mark_party_layer(root: Node) -> void:

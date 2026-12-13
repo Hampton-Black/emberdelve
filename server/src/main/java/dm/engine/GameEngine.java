@@ -56,8 +56,6 @@ public final class GameEngine {
     private final CombatEngine combat;
     private final ClockDraw draw;
     private final NameDraw names;
-    /** True only inside the ALERT tick that LIGHT_OUT itself causes. See {@link #fireFill}. */
-    private boolean torchJustDied;
     private final DirectiveRail directives;
     private List<Diff> pendingDiffs = List.of();
 
@@ -169,18 +167,11 @@ public final class GameEngine {
     private List<Diff> fireFill(ClockId id) {
         var diffs = new ArrayList<Diff>();
         if (id == ClockId.LIGHT) {
+            // The torch clock owns the party's light and nothing else: the room's fires are ALERT's
+            // (emberdelve-ujz). The clause says what is still burning, so a dead torch under lit
+            // sconces never reads as pitch dark (emberdelve-4f9's original complaint).
             fire(id, ClockTables.LIGHT_FILL);
-            diffs.addAll(putFiresOut());
-            // The clocks tick in step, so LIGHT's own ALERT tick fills ALERT on the same crossing
-            // more often than not. Played 2026-12-13: the chapel went dark and its sconces caught
-            // again in the same breath, twice, so a dead torch never read as dark there. The
-            // darkness lands now; the fires' move waits for the next fill.
-            torchJustDied = true;
-            try {
-                diffs.addAll(tickClock(ClockId.ALERT));
-            } finally {
-                torchJustDied = false;
-            }
+            diffs.addAll(tickClock(ClockId.ALERT));
             return diffs;
         }
         var options = alertFillOptions();
@@ -195,10 +186,10 @@ public final class GameEngine {
                 if (!clause.isBlank()) {
                     directives.latch(Directive.aboutRoom(state().roomId(), clause));
                 }
-                diffs.addAll(spawnSkeletonHere());
+                diffs.addAll(spawnTorchbearerHere());
             }
             case PATROL_ARRIVES -> {
-                diffs.addAll(spawnSkeletonHere());
+                diffs.addAll(spawnTorchbearerHere());
                 var buffer = new CombatSink.Buffer();
                 combat.start(buffer);
                 diffs.addAll(buffer.collectedDiffs());
@@ -245,41 +236,32 @@ public final class GameEngine {
                 .findFirst();
     }
 
-    private List<Diff> spawnSkeletonHere() {
+    /**
+     * What ALERT brings in carries its own light: a handheld torch on the token. A torch moving
+     * through a dark room means the site is awake (emberdelve-ujz).
+     */
+    private List<Diff> spawnTorchbearerHere() {
         var at = defaultSkeletonSpawn();
-        return spawnSkeleton(at.x(), at.y());
+        if (!squareFree(at.x(), at.y())) {
+            at = openSquare();
+        }
+        return spawnHostile("skeleton", at.x(), at.y(), true);
     }
 
     /**
-     * ALERT moves the room's fires to their {@code to}. Applies whenever the room is not already
-     * there — so a room the torch took dark flares to its {@code to}, whatever direction that is
-     * from the authored preset, and a room already moved stays moved (M1 spec §7e).
+     * ALERT puts the room's wall torches out. Fires only ever go dark: a fires object's
+     * {@code to} is {@code DARK} ({@code SiteRules} checks it), and the engine applies nothing
+     * else, so no ALERT move can make a room brighter (emberdelve-ujz, M1 spec §16).
      */
     private List<Diff> moveFires() {
         var structure = rooms.structure(state().roomId());
-        if (structure.fires() == null || torchJustDied) {
+        if (structure.fires() == null || structure.fires().to() != LightingPreset.DARK) {
             return List.of();
         }
-        var to = structure.fires().to();
-        var diffs = setLighting(structure, to);
+        var diffs = setLighting(structure, LightingPreset.DARK);
         var moved = structure.fires().moved();
         if (!diffs.isEmpty() && moved != null && !moved.isBlank()) {
             directives.latch(Directive.aboutRoom(structure.roomId(), moved));
-        }
-        return diffs;
-    }
-
-    /**
-     * {@code LIGHT_OUT} takes every wall torch and fire in the current room with it, whether or not
-     * the room has a fires object — played 2026-12-13, a dead torch under a DIM room's still-lit
-     * sconces read as half the room ignoring it. A relit torch never brings them back; only ALERT
-     * moves a room's fires (emberdelve-4f9, M1 spec §7e).
-     */
-    private List<Diff> putFiresOut() {
-        var structure = rooms.structure(state().roomId());
-        var diffs = setLighting(structure, LightingPreset.DARK);
-        if (!diffs.isEmpty()) {
-            directives.latch(Directive.aboutRoom(structure.roomId(), ClockTables.FIRES_OUT));
         }
         return diffs;
     }
@@ -296,11 +278,29 @@ public final class GameEngine {
     private void fire(ClockId clock, ConsequenceId id) {
         log.append(new Event.ConsequenceFired(Instant.now(), clock, id));
         var clause = id == ConsequenceId.LIGHT_OUT
-                ? ClockTables.lightOutClause(state().consumableCount(Consumable.TORCH))
+                ? ClockTables.lightOutClause(state().consumableCount(Consumable.TORCH),
+                        stillBurning())
                 : ClockTables.clause(id);
         if (!clause.isBlank()) {
             directives.latch(Directive.aboutParty(clause));
         }
+    }
+
+    /**
+     * What the room is still lit by when the party's torch dies, or null when nothing is. The
+     * fires object's current sentence where there is one, else the room's preset.
+     */
+    private String stillBurning() {
+        var structure = rooms.structure(state().roomId());
+        var now = state().lightingIn(structure.roomId()).orElse(structure.lighting());
+        if (now == LightingPreset.DARK) {
+            return null;
+        }
+        if (structure.fires() != null && structure.fires().lit() != null
+                && !structure.fires().lit().isBlank()) {
+            return structure.fires().lit();
+        }
+        return ClockTables.roomLight(now);
     }
 
     /** Folded from LIGHT filled. Never stored. Spec §7a. */
@@ -851,11 +851,18 @@ public final class GameEngine {
     }
 
     public List<Diff> spawnHostile(String kind, int x, int y) {
+        return spawnHostile(kind, x, y, false);
+    }
+
+    private List<Diff> spawnHostile(String kind, int x, int y, boolean carriesLight) {
         requireOpen();
         boolean canRestBefore = canRest();
         var definition = content.entity(kind);
         var id = nextEntityId(kind);
         var spawned = definition.spawn(id, nameFor(definition, id), room().roomId(), x, y);
+        if (carriesLight) {
+            spawned = spawned.carryingLight();
+        }
         log.append(new Event.EntitySpawned(Instant.now(), spawned));
         var diffs = new ArrayList<Diff>();
         diffs.add(new Diff.EntityAdded(spawned.toView()));

@@ -1128,25 +1128,16 @@ public final class DmService {
     }
 
     /**
-     * The room's current fire sentence, after sensory: {@code lit} until the fires move,
-     * {@code moved} once ALERT has moved them, and the torch line while the dead torch holds them
-     * dark. None when the room has no fires. Spec §7c, amended by emberdelve-4f9.
+     * The room's current fire sentence, after sensory: {@code lit} until ALERT puts the fires
+     * out, {@code moved} after. None when the room has no fires. Only ALERT changes a room's
+     * lighting (emberdelve-ujz), so nothing else can be standing behind a change.
      */
-    /** The room's fires went dark with the party's torch, and ALERT has not moved them since. */
-    static final String FIRES_OUT_WITH_TORCH =
-            "The room's own fires went out with the torch. It is pitch dark in here.";
-
     private static void appendFire(StringBuilder sb, RoomDefinition room, WorldState state) {
-        var now = state.lightingIn(room.roomId());
         if (room.fires() == null) {
-            if (now.isPresent()) {
-                sb.append(FIRES_OUT_WITH_TORCH).append("\n\n");
-            }
             return;
         }
-        String line = now.isEmpty() ? room.fires().lit()
-                : now.get() == room.fires().to() ? room.fires().moved()
-                : FIRES_OUT_WITH_TORCH;
+        var now = state.lightingIn(room.roomId());
+        String line = now.isEmpty() ? room.fires().lit() : room.fires().moved();
         if (line != null && !line.isBlank()) {
             sb.append(line).append("\n\n");
         }

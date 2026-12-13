@@ -200,23 +200,21 @@ class SiteTest {
     }
 
     @Test
-    @DisplayName("at least one room's fires move brighter than its initial lighting")
-    void oneRoomMovesBrighter() {
-        boolean brighter = false;
+    @DisplayName("every room's fires only ever go dark")
+    void firesOnlyGoDark() {
+        int withFires = 0;
         for (var roomId : SITE) {
             var room = CONTENT.room(roomId);
             var fires = room.fires();
             if (fires == null) {
                 continue;
             }
-            if (gloom(fires.to()) < gloom(room.lighting())) {
-                brighter = true;
-            }
+            withFires++;
+            assertEquals(LightingPreset.DARK, fires.to(), roomId + ": emberdelve-ujz");
+            assertTrue(gloom(fires.to()) > gloom(room.lighting()),
+                    roomId + " has something to put out");
         }
-        assertTrue(brighter, "ffi.9: at least one room must move BRIGHTER");
-        var crypt = CONTENT.room("crypt");
-        assertEquals(LightingPreset.DARK, crypt.fires().to(), "crypt stays the DARKER example");
-        assertTrue(gloom(crypt.fires().to()) > gloom(crypt.lighting()));
+        assertTrue(withFires >= 2, "the crypt and the chapel both have fires ALERT can put out");
     }
 
     @Test

@@ -104,9 +104,10 @@ which is mechanics-only and withheld in combat.
 `BRAZIERLIT` is `TORCHLIT`'s air with no wall torches: the room is lit only by fires that stand on
 its floor as props. The crypt is the one room that has it. **Folded state, not
 authored content**: `RoomDefinition.lighting` is only the initial value, and an ALERT clock
-filling moves the party's room one step in the direction that room's `fires.to` names. One-way — a
-room has exactly two light states, ever, and a torch relights nothing, because a torch is the
-party's and the fires are the room's.
+filling puts the party's room's fires out (`fires.to` is always `DARK`). One-way — a room has
+exactly two light states, ever, and only goes darker. Each light has one clock: ALERT owns the
+room's fires, the torch clock owns the party's light, and a dead torch leaves the room's fires
+burning (`emberdelve-ujz`).
 _Not: the **render level**, which is a different axis and is about visibility rather than fire._
 
 **Carried torch** — the party's own light, burning in a fighter's hand. The `torch` consumable is
@@ -116,6 +117,9 @@ target — it is spent from the exploration bar, because a thing at hand height 
 camera would shadow the things that do have something behind them.
 _Not: a **wall torch**, which is the room's own fixture and belongs to its lighting preset. A torch
 is the party's and the fires are the room's, which is why a torch relights nothing._
+_Not: a **patrol's torch** either. What ALERT brings in (`PATROL_ARRIVES`, `SOMETHING_WANDERS_IN`)
+carries a handheld torch, `Entity.carriesLight`: a small light on that token, and a sign that the
+site is awake._
 
 **Party light** — how much light the party is casting (`PartyLight`: `FULL`, `LOW`, `GUTTERING`,
 `FAILING`, `OUT`). Folded from the LIGHT clock and never stored beside it, so there is one thing to

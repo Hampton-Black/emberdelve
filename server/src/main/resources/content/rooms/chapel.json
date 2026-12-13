@@ -5,7 +5,7 @@
   "height": 12,
   "floorType": "TILED",
   "wallType": "CARVED",
-  "lighting": "DARK",
+  "lighting": "TORCHLIT",
   "props": [
     {
       "id": "door-south",
@@ -148,13 +148,13 @@
     "skeletonSpawn": { "x": 7, "y": 8 }
   },
   "dmNotes": {
-    "overview": "A chapel cut into the stone, narrower than the gallery. A shrine stands in the west aisle with a small reliquary before it. Sconces line the walls, cold. An open door north, an open door south.",
-    "sensory": "Wax and old incense. The air is still. When someone moves, the cold sconces seem to listen.",
+    "overview": "A chapel cut into the stone, narrower than the gallery. A shrine stands in the west aisle with a small reliquary before it. Sconces line the walls, lit. An open door north, an open door south.",
+    "sensory": "Wax and old incense. The air is still. The sconce flames stand straight up; nothing has stirred the air in here for a while.",
     "theDoor": "Both doors stand open. A fight is the only thing that would stop them walking through."
   },
   "fires": {
-    "lit": "The wall sconces are cold, wax pooled and dark.",
-    "to": "TORCHLIT",
-    "moved": "The sconces have caught — a line of flame along both walls, as if something ahead has noticed you."
+    "lit": "The wall sconces burn along both walls, their wicks trimmed. Someone still tends this place.",
+    "to": "DARK",
+    "moved": "The sconces have gone out, all of them at once, smoke curling from every wick, as if something ahead has noticed you."
   }
 }

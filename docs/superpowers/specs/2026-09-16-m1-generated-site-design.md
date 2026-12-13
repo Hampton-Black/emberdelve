@@ -624,7 +624,7 @@ section it touched now says so.
 | 2 | Two dress passes, site then rooms (§8a), or rooms alone? | **Two passes**: the site call first, then the five rooms in parallel. Cohesion is the biggest immersion risk. The site call is model-written, so it is recorded too (`SiteDressed`). |
 | 3 | Signs on exits (§8c): from the dress pass, or engine-owned sentences? | **The dress pass**, from a closed set of danger kinds, with no automated check for now; judged in play. A sign that lies about its door counts under criterion 2. |
 | 4 | Should the objective room be guaranteed empty (§7c)? | **No.** Empty, or mobs in about one site in three; never a brute. Those mobs count against the site's fight budget and `SiteRules` checks it. The rest after the grab is earned by clearing the room. |
-| 5 | What does `LIGHT_OUT` do to a room whose fires were due to move brighter (§7e)? | `LIGHT_OUT` puts the room's fires out. A later ALERT move still applies to its target, so the room flares, and a move to `DIM` puts the dark room at `DIM` (settled as a follow-up, same day). The party's own relight never restores the room's fires. The generator may write a brighter `to` freely. Carried into `emberdelve-4f9`. |
+| 5 | What does `LIGHT_OUT` do to a room whose fires were due to move brighter (§7e)? | **Superseded 2026-12-13 by §16 (`emberdelve-ujz`): fires only go dark, and `LIGHT_OUT` leaves them alone.** Was: `LIGHT_OUT` puts the room's fires out. A later ALERT move still applies to its target, so the room flares, and a move to `DIM` puts the dark room at `DIM` (settled as a follow-up, same day). The party's own relight never restores the room's fires. The generator may write a brighter `to` freely. Carried into `emberdelve-4f9`. |
 | 6 | Does criterion 4 gate M1? | **Yes**, and it passes if either of the two sessions delivers it (§11). |
 
 ## 16. Questions settled 2026-12-13, scoping step 2
@@ -655,5 +655,6 @@ moved the wall torches, and that read as confusing. Settled: each light has one 
 
 This supersedes §7e's direction table, §15 Q5, the half of `emberdelve-4f9` that widened
 `LIGHT_OUT` to the room, and M4 §14's "at least one room per site moves brighter". The chapel's
-sconces never light, so it needs new `lit` / `moved` copy or no fires object. It is
+sconces never light, so it needs new `lit` / `moved` copy or no fires object. *Settled the same
+day:* the chapel starts `TORCHLIT`, tended, and ALERT puts it out. It is
 `emberdelve-ujz`, which blocks `m1s.1`.

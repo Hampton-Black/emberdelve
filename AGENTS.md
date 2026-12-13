@@ -559,10 +559,12 @@ not children of the epic.
   it. Re-measure on a generated site; do not tune the authored rooms for it.
 - **Failed talk starting a fight is the game.** Look-around no longer does. Do not patch a wary
   skeleton that draws steel after a failed persuasion.
-- **LIGHT fill and room fires were different objects, and play wanted them coupled when the
-  torch dies.** Fixed (`emberdelve-4f9`, M1 spec §7e): `LIGHT_OUT` takes the current room dark,
-  fires object or not, a relit torch never brings it back, and a later ALERT fill still moves a
-  fires object to its `to`.
+- **Each light has one clock** (`emberdelve-ujz`, M1 spec §16, reversing the widening of
+  `emberdelve-4f9`). Coupling the torch to the room's fires read as confusing in play, because
+  two clocks moved one set of wall torches. ALERT owns the room's fires: a fill puts them out and
+  nothing ever relights them. The torch clock owns the party's light only: `LIGHT_OUT` leaves the
+  room's fires burning, and its clause says what still burns. What ALERT brings in carries a
+  handheld torch (`Entity.carriesLight`). The chapel now starts lit and goes dark.
 - **Every recorded gate session is archived.** Schema 4 renamed the mob kind from `goblin` to
   `skeleton`, so the M2, M3 and both M4 sessions sit in `docs/evidence/archive/` and are refused,
   not replayed. Only `crypt-fight.jsonl` replays until new sessions are recorded (`emberdelve-dv3`).
