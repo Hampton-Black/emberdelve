@@ -204,6 +204,10 @@ and it makes gate criterion 2 ("reveal hints against the host a player searched"
 can count. It also fixes the gallery, which is the room where both M3 players searched the brazier
 and found nothing next to it.
 
+**Settled 2026-12-13: (a), record the host.** `PropDefinition` gains `host`; each authored alcove
+names its host; the gallery niche moves beside the brazier and the crypt alcove beside the
+sarcophagus. The hints stay as written.
+
 **Q2. What is the site's fight budget?**
 - (a) A count of fights: at most three rooms with authored occupants, one of them the hoard's
   brute. Matches M4 §14's "about three fights".
