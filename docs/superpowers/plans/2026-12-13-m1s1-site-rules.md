@@ -29,6 +29,11 @@ and the container has 21. The PR reports 475+ server tests and 339/339 client te
 PR 3 also files `7gx` for the ALERT band hole (spec §10 asks for that bead, and says to leave it out
 of M1), so that is done.
 
+**PR 3 merged 2026-12-13**, and so did `9dd54f8`, which renames the hostile kind from `goblin` to
+`skeleton` (and `goblinSpawn` to `skeletonSpawn`) and already takes `Event.SCHEMA_VERSION` to 4.
+This plan uses the new names. `SiteLaidOut` (`m1s.2`) therefore bumps the schema to **5**, not 4
+as spec §6 says.
+
 **This plan assumes PR 3 has merged.** It touches none of the same files except the five room
 JSONs, where it only adds keys.
 
@@ -122,9 +127,9 @@ already exist:
 - A prop with id `reliquary` (`EndingReport.OBJECTIVE_NAME`) and the `take` action is in the
   objective room and in no other.
 - The hoard holds a second takeable that is not the reliquary (Q4).
-- No brute in the objective room. No room holds a brute and a goblin together. The entrance has
+- No brute in the objective room. No room holds a brute and a skeleton together. The entrance has
   no authored occupants (the lid's spawn is the model's decision).
-- Every room has a `goblinSpawn` square.
+- Every room has a `skeletonSpawn` square.
 
 **Fires**
 - Where a room has a fires object, `to` is an allowed move from its initial preset (§7e, plus
@@ -132,9 +137,9 @@ already exist:
 - At least one room per site moves brighter, with brightness ordered `DARK` < `DIM` < `TORCHLIT`.
 
 **Budget** (shape depends on Q2)
-- Per role, §7c's bounds: `PASSAGE` none or one goblin; `OBJECTIVE` none or goblins, never a
-  brute; `DEPTH` two or three goblins; `HOARD` exactly one brute.
-- A site total, counting the objective room's goblins like any other room's.
+- Per role, §7c's bounds: `PASSAGE` none or one skeleton; `OBJECTIVE` none or skeletons, never a
+  brute; `DEPTH` two or three skeletons; `HOARD` exactly one brute.
+- A site total, counting the objective room's skeletons like any other room's.
 
 The authored site passes every rule today, except the host rule as Q1 resolves it.
 
@@ -175,8 +180,8 @@ event stream should stay identical, but that is the first thing I would check.
 - **One failing site per rule.** Start from the authored five and break one thing: a sixth room, a
   cycle, an exit with no partner, a second `wayOut`, the way out on the gallery, two `OBJECTIVE`
   rooms, the objective three crossings deep, the hoard on the objective's path, an alcove with no
-  host, the reliquary in the vault, a brute in the chapel, a brute and a goblin together, a fires
-  object moving the wrong way, no room moving brighter, four goblins in the undercroft, a budget
+  host, the reliquary in the vault, a brute in the chapel, a brute and a skeleton together, a fires
+  object moving the wrong way, no room moving brighter, four skeletons in the undercroft, a budget
   over the site total. Each asserts the violation names the room.
 - **Every violation at once.** A site broken three ways reports three sentences, not one.
 - **Roles load.** Each authored room parses with its role, and a missing or misspelled role is a
@@ -220,7 +225,7 @@ window (23.8%), and a cap on goblins alone would let a generator spread four fig
 each through a five-room site. The numbers stay constants in `SiteRules` for step 6 to tune.
 
 **Settled 2026-12-13: (c), cap both.** At most three rooms with authored occupants and at most three
-goblins per site, plus the hoard's one brute. Objective-room goblins count toward both.
+skeletons per site, plus the hoard's one brute. Objective-room skeletons count toward both.
 
 **Q3. Where may a `BRAZIERLIT` room's fires go?**
 My pick: the same as `TORCHLIT`, to `DIM` or `DARK`, since the preset is "TORCHLIT's air with no
