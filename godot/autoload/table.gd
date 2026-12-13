@@ -27,6 +27,10 @@ signal marker_placed(marker: Dictionary)
 signal entity_died(entity_id: String)
 signal room_lighting_changed(room_id: String)
 signal leave_confirm_changed()
+## DESCEND AGAIN landed: the scene that follows is a different site, even where its room ids
+## repeat — a generated site's ids are its roles (`entrance`, `depth-2`), so the party arrives
+## back in a room called `entrance` that is not the one it left.
+signal site_reset()
 
 var connected := false
 var demo_mode := false
@@ -85,6 +89,7 @@ func set_scene(state: Dictionary) -> void:
 		# title sends `begin`. A client that stays `started` here lays out a fresh room
 		# and then sits in silence forever.
 		reset()
+		site_reset.emit()
 	scene = state
 	mode = String(state.get("mode", "EXPLORATION"))
 	_dismiss_leave_confirm()

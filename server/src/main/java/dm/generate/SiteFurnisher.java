@@ -252,10 +252,16 @@ final class SiteFurnisher {
         if (open.size() < skeletons) {
             return null;
         }
+        // Risen dead outside the objective attack on sight. Only the reliquary's guard is wary,
+        // which keeps the authored crypt's one parley without leaving the party sharing rooms
+        // with skeletons that never move (playtest 2026-12-13: five turns beside two wary ones,
+        // and nothing happened).
+        var disposition = room.node().role() == RoomRole.OBJECTIVE
+                ? Disposition.WARY : Disposition.HOSTILE;
         var out = new ArrayList<RoomDefinition.Occupant>();
         for (int i = 0; i < skeletons; i++) {
             var at = open.get(i);
-            out.add(new RoomDefinition.Occupant("skeleton", at.x(), at.y(), Disposition.WARY));
+            out.add(new RoomDefinition.Occupant("skeleton", at.x(), at.y(), disposition));
         }
         return out;
     }

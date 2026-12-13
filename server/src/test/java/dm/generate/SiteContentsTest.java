@@ -152,8 +152,12 @@ class SiteContentsTest {
                 .toList();
     }
 
-    private static void walk(GameEngine engine, SiteGenerator.GeneratedSite site,
-                             SiteLayout.Node node) {
+    /**
+     * Depth first, until a room's occupants start a fight: hostile skeletons attack on arrival,
+     * and nobody leaves mid-fight. Whoever was released by then is what the names are drawn for.
+     */
+    private static boolean walk(GameEngine engine, SiteGenerator.GeneratedSite site,
+                                SiteLayout.Node node) {
         for (var child : site.layout().children(node)) {
             if (child.role() == RoomRole.HOARD) {
                 continue;
@@ -161,10 +165,36 @@ class SiteContentsTest {
             var out = site.room(node.roomId()).exits().stream()
                     .filter(e -> e.toRoomId().equals(child.roomId())).findFirst().orElseThrow();
             engine.crossExit(out.id());
-            walk(engine, site, child);
+            if (engine.combat().isActive() || walk(engine, site, child)) {
+                return true;
+            }
             var back = site.room(child.roomId()).exits().stream()
                     .filter(e -> e.toRoomId().equals(node.roomId())).findFirst().orElseThrow();
             engine.crossExit(back.id());
         }
+        return false;
+    }
+
+    @Test
+    @DisplayName("skeletons attack on sight, except the reliquary's guard, who is wary")
+    void onlyTheObjectiveIsWary() {
+        int wary = 0;
+        int hostile = 0;
+        for (var site : SITES) {
+            for (var room : site.rooms()) {
+                for (var occupant : room.occupants()) {
+                    var expected = room.role() == RoomRole.OBJECTIVE
+                            ? dm.model.Disposition.WARY : dm.model.Disposition.HOSTILE;
+                    assertEquals(expected, occupant.disposition(),
+                            "seed " + site.seed() + " " + room.roomId());
+                    if (occupant.disposition() == dm.model.Disposition.WARY) {
+                        wary++;
+                    } else {
+                        hostile++;
+                    }
+                }
+            }
+        }
+        assertTrue(wary > 0 && hostile > wary, wary + " wary, " + hostile + " hostile");
     }
 }

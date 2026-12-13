@@ -39,6 +39,9 @@ Rules:
   Do not copy the danger wording you are given; describe what can be seen, heard or smelt.
 - **Every door here is open.** None is locked, barred or stuck. Do not describe one that is.
   No chest, coffin or container is locked either.
+- **Nothing of value lies loose.** Only an object you are told can be taken may hold or be
+  anything worth carrying off. Every other chest, bag, shelf, urn or coffin is empty, rotted or
+  long since picked over: no coin, gem, key or relic in it or beside it.
 - **The figures that move are skeletons**, and the large one is a large skeleton.
 - **The dimensions and positions are already decided.** Do not describe a room of a different
   shape, and do not move anything.

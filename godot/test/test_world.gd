@@ -374,3 +374,23 @@ func test_combat_frames_the_room_the_party_is_in() -> void:
 	# a picture of the room they left.
 	assert_almost_eq(rig._focus.x, 0.0, 0.0001)
 	assert_almost_eq(rig._focus.z, -14.0, 0.0001)
+
+
+## DESCEND AGAIN on a generated site comes back to a room with the same id — every site has an
+## `entrance` — and a different shape. Keyed on the id alone, the world kept the old site's rooms.
+func test_descend_again_rebuilds_a_site_whose_room_ids_repeat() -> void:
+	var first := _room_at(12, 12, Vector3.ZERO)
+	first["roomId"] = "entrance"
+	Table.set_scene(SceneFixtures.scene(first))
+	var world := _world()
+	assert_eq(world.current_room_id(), "entrance")
+	world.register_room("depth-2", Vector2i(6, 6), Vector3(20, 0, 20))
+
+	var second := _room_at(9, 7, Vector3.ZERO)
+	second["roomId"] = "entrance"
+	Table.expect_restart()
+	Table.set_scene(SceneFixtures.scene(second))
+
+	assert_eq(world.current_room_id(), "entrance")
+	assert_eq(world.room_origin("depth-2"), Vector3.ZERO,
+		"the old site's rooms are forgotten")
