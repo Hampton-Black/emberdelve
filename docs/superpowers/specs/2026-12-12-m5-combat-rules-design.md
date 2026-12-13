@@ -77,9 +77,10 @@ resolution is the ~40 AGENTS.md allows) and `GoblinAi.java` (79 lines).
 
 ### Open work that touches combat
 
-- **PR 1** (`claude/project-thread-dfhfn1`, unmerged) changes no combat rule. It settles that the
+- **PR 1** (merged into `main`) changes no combat rule. It settles in the M1 spec that the
   objective room may hold mobs in about one site in three (never a brute), that those mobs count
-  against the site's fight budget, and it bumps `Event.SCHEMA_VERSION` to 4 for `SiteLaidOut`. The
+  against the site's fight budget, and that M1 bumps `Event.SCHEMA_VERSION` to 4 for `SiteLaidOut`
+  (still 3 in code today). The
   fight budget it settles is computed by the attrition sim, which this milestone rewrites (§9).
 - **`emberdelve-q8o`** (open): the sim gives every foe a free approach turn play never gave, so the
   M4 doubt windows read safer than play. M1's encounter budget inherits that sim. §11 phase 0 fixes
@@ -287,7 +288,7 @@ deterministic. The new rules add three kinds of decision:
 
 ### 5e. Schema
 
-New events mean a new `Event.SCHEMA_VERSION`. PR 1 takes it to 4; this milestone takes it to at
+New events mean a new `Event.SCHEMA_VERSION`. M1 takes it to 4; this milestone takes it to at
 least 5 and refuses every older log, per the standing rule. `crypt-fight.jsonl` is re-recorded with
 `./gradlew recordFixture`, and a played M5 session joins `docs/evidence/`. The bump happens once, at
 the start of phase 1, not once per phase (§11).
