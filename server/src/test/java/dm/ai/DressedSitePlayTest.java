@@ -109,4 +109,26 @@ class DressedSitePlayTest {
         var result = ReplayRunner.replay(writer.path());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
+
+    @Test
+    @DisplayName("a first arrival is not told the party has been here before; a return is")
+    void firstVisitIsNotAReturn() {
+        var site = site();
+        var engine = play(site, new EventLog());
+        engine.start();
+        var dm = dm(engine);
+        String before = "The party has been in this room before.";
+        assertFalse(dm.worldState(true).contains(before), "the entrance, just arrived");
+
+        var entrance = site.rooms().getFirst();
+        var exitId = SiteDresser.dangers(site, entrance).keySet().iterator().next();
+        engine.crossExit(exitId, false);
+        assertFalse(dm.worldState(true).contains(before), "first time through this door");
+
+        var back = engine.room().exits().stream()
+                .filter(e -> entrance.roomId().equals(e.toRoomId()))
+                .findFirst().orElseThrow();
+        engine.crossExit(back.id(), false);
+        assertTrue(dm.worldState(true).contains(before), "back in the entrance");
+    }
 }

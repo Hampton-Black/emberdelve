@@ -857,7 +857,10 @@ public final class DmService {
         sb.append("# Current state\n\n");
         engine.siteDressing().ifPresent(site -> sb.append(theSite(site)));
         sb.append("## Room: ").append(room.name()).append("\n\n");
-        if (engine.state().hasVisited(room.roomId())) {
+        // Not hasVisited: the fold marks a room visited the moment the party walks in, so that
+        // line told the narrator "been here before" on every first arrival, against the arrival
+        // directive — both 2026-12-13 playtests heard a first visit narrated as a return.
+        if (enteredBefore(room.roomId())) {
             sb.append("The party has been in this room before.\n\n");
         }
         sb.append(room.dmNotes().overview()).append("\n\n");
@@ -1003,6 +1006,24 @@ public final class DmService {
                 .append("\n- mode: ").append(engine.mode()).append("\n");
 
         return sb.toString();
+    }
+
+    /**
+     * Whether the party was in this room on an earlier visit than the one it is on now: more
+     * than one arrival in the log, counting the spawn as the entrance's first.
+     */
+    private boolean enteredBefore(String roomId) {
+        int arrivals = 0;
+        for (var event : engine.log().events()) {
+            if (event instanceof dm.model.Event.PartySpawned spawned
+                    && spawned.members().stream().anyMatch(m -> roomId.equals(m.roomId()))) {
+                arrivals++;
+            } else if (event instanceof dm.model.Event.PartyMoved moved
+                    && roomId.equals(moved.toRoomId())) {
+                arrivals++;
+            }
+        }
+        return arrivals > 1;
     }
 
     /**
