@@ -41,7 +41,7 @@ public final class SimMain {
                 quick ? " --args='--quick'" : "", LocalDate.now(), rateN, curveN,
                 quick ? " (quick run, a tenth of the samples)" : "");
         line(out, "");
-        line(out, "Plan: `docs/superpowers/plans/2026-12-13-m5-phase0-groundwork.md`. Python figures: "
+        line(out, "Spec: M5 §9a, bead `emberdelve-m5c.1`. Python figures: "
                 + "PR 3's corrected `m4-attrition-sim.py`, seed 20260909.");
         line(out, "");
 
@@ -51,7 +51,7 @@ public final class SimMain {
         line(out, "Open ground, every foe already beside the hero, the hero swinging at foes in "
                 + "roster order (the Python sim's `alive[0]`). The brute is run at DEX 0 here, as "
                 + "the Python file has it; content says +1, and §2 shows what that changes. The bar "
-                + "(Q7): every rate within %.1f points, each window edge and 50%% point within %d hp.",
+                + "(M5 spec §9a): every rate within %.1f points, each window edge and 50%% point within %d hp.",
                 RATE_BAR, HP_BAR);
         line(out, "");
         line(out, "| Row | | Dropped from full | 50% at | Doubt window | Survives at 5 hp | Within the bar |");

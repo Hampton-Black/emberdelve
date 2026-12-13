@@ -85,7 +85,7 @@ final class Tables {
     /**
      * Python's {@code delve}: fights in order, and before each one heal while below 80% and
      * something is left — a rest if it would not overheal, else a potion if it would not waste
-     * more than two. Rests and potions are arithmetic here (Q4); only the fights go through the
+     * more than two. Rests and potions are arithmetic here (M5 spec §9a); only the fights go through the
      * engine.
      */
     Delve delve(List<String> plan, Map<String, Stage> ladder, int n) {

@@ -9,7 +9,7 @@ import dm.model.Square;
  *
  * <p>Phase 0 opens every window and nobody answers, so an action resolves exactly as it did
  * before the seam existed. Phase 1 puts the first reactor behind {@link LeavesReach}: the
- * opportunity attack. Plan {@code 2026-12-13-m5-phase0-groundwork.md} §3.
+ * opportunity attack. M5 spec §9a.
  */
 sealed interface Window permits Window.LeavesReach, Window.AttackRolled, Window.DamageLanding {
 

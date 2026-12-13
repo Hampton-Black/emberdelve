@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Open ground with every foe already beside the hero (Q1).
+ * Open ground with every foe already beside the hero (M5 spec §9a).
  *
  * <p>This is the Python sim's picture of a fight, put on a real board: nobody has to walk, so
  * every foe swings on its first turn, which is what both M4 sessions showed and what PR 3's

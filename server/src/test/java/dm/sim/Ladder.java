@@ -11,8 +11,8 @@ import java.util.Map;
  * site's fights as it stages them.
  *
  * <p>The Python figures are PR 3's corrected run ({@code docs/evidence/m4-attrition-sim.py} on
- * branch {@code claude/project-thread-jnzt20}, seed 20260909), copied by hand into the plan's §2
- * and from there into here. They are what the harness is checked against (Q7).
+ * branch {@code claude/project-thread-jnzt20}, seed 20260909), copied by hand
+ * into here. They are what the harness is checked against (M5 spec §9a).
  */
 final class Ladder {
 

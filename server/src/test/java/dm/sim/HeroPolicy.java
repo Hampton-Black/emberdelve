@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The scripted player (Q3). Close on the target, swing, end turn — through the same public calls
+ * The scripted player (M5 spec §9a). Close on the target, swing, end turn — through the same public calls
  * and the same shipped legal sets the client uses, so the hero can do nothing a player cannot.
  */
 enum HeroPolicy {

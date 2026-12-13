@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * The harness, kept honest on every build: each ladder row's dropped-from-full within three
- * points of PR 3's Python figure (Q7's build-time bar; {@code ./gradlew sim} holds the full one,
+ * points of PR 3's Python figure (M5 spec §9a's build-time bar; {@code ./gradlew sim} holds the full one,
  * 1.5 points at full samples). Small samples, fixed seeds, a few seconds.
  */
 class HarnessCrossCheckTest {

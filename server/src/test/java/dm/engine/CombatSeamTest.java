@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * M5 phase 0: every action is declare → windows → resolve, every window is opened, and nobody
- * answers. Plan 2026-12-13-m5-phase0-groundwork §3c. That the seam changes no number is proved
+ * answers. M5 spec §9a. That the seam changes no number is proved
  * elsewhere — by the whole suite and its four replays passing unchanged.
  *
  * <p>Fighter at (6,5) beside the skeleton at (6,6), the crypt's lid square. Initiative 20 / 1 puts

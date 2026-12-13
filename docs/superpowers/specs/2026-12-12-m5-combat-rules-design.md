@@ -5,7 +5,7 @@ until one side stops: close the distance, swing, end turn. This milestone asks w
 5e ruleset, adjudicated by the engine, gives the player a reason to do something else.
 
 **Status:** Draft, 2026-12-12. All twelve open questions in §14 settled the same day; not yet
-marked approved. Nothing here is built. The milestone number is a
+marked approved. Phase 0 is built (§9a); nothing else is. The milestone number is a
 working name: its rules land after M1's generated site, and only phase 0 runs alongside M1
 (§14 Q1, settled).
 
@@ -417,6 +417,43 @@ What the harness has to re-measure, and why each one moves:
 - **The action economy against a party of one** once Thunderwave, Sleep and Disengage exist — the
   first time the player can answer "N weak enemies" at all.
 
+### 9a. Phase 0 as built
+
+Built 2026-12-13 on `emberdelve-m5c.1`; its seven questions were settled the same day and are
+recorded here, so this section and the bead are the whole of phase 0. Nothing in it changes a
+number a player sees, an event, or `Event.SCHEMA_VERSION`.
+
+**The seam.** `attack` is declare → roll → `AttackRolled` → damage roll → `DamageLanding` →
+resolve; `moveTo` is declare → walk the path square by square, asking `LeavesReach` for every foe
+whose reach the mover leaves → resolve. Every window is asked and none is answered, so the dice are
+rolled in the same order, one `AttackResolved` and one `EntityMoved` are appended per action, every
+refusal message is unchanged and `CombatView` gains no field. Moves are covered now (settled), so
+phase 1's opportunity attack does not reopen `moveTo` with a rules change riding on it.
+
+**The harness.** `server/src/test/java/dm/sim/`, run by `cd server && ./gradlew sim` (add
+`--args='--quick'` for a tenth of the samples); it writes `docs/evidence/m5-phase0-harness.md`.
+It drives `CombatEngine` directly, one fresh `EventLog` and one seeded `RandomDiceRoller` per fight,
+on a parallel stream, so a run is repeatable and nothing touches `server/sessions/`. Settled:
+
+- **Ground.** An open arena with every foe beside the hero, which is the Python sim's model, carries
+  the cross-check; the authored rooms, from the party's entry square, carry the report on today's
+  fights.
+- **Figures.** PR 3's corrected tables only. The harness has no free-approach switch; the old
+  figures stay in M4 §5a as history.
+- **Hero.** Python's roster order for the cross-check, weakest adjacent foe first (ties by id) in
+  the rooms. The report names which each table used.
+- **Delves.** Careful and greedy delves as well as single fights: the fights run through the engine,
+  and rests (4) and potions (8) between them are the Python `delve()` arithmetic, two of each.
+- **The bar, fixed before any run.** Every rate within 1.5 percentage points of Python's, and every
+  doubt-window edge and 50% point within 1 hp, at Python's sample sizes. The JUnit cross-check runs
+  fewer fights at 3 points.
+- **The kept die** is not phase 0's; it moved to phase 1 (§11).
+
+**Result.** Every ladder row and both delves within the bar; the authored rooms are far gentler
+than the ladder (a lone skeleton drops a full-health fighter about 0.1% of the time). One stat
+disagrees and is reported rather than patched: the Python brute has DEX 0 and
+`content/entities/brute.json` gives it +1, worth under half a point.
+
 ---
 
 ## 10. The client and the narrator
@@ -478,8 +515,8 @@ Each phase ends on a played or replayed session, and each leaves the game shippa
 **Phase 0 — The seam, no behaviour change. Runs alongside M1 (Q1).** Open declare → windows → resolve in `CombatEngine` with
 an empty window list. Build the Java sim harness (§9) and check it against the Python sim's
 corrected M4 tables (PR 3 already closed `q8o`, so there is no free-approach switch to reproduce).
-*Gate:* every existing replay identical; harness matches the Python numbers. Plan and settled
-questions: `docs/superpowers/plans/2026-12-13-m5-phase0-groundwork.md`.
+*Gate:* every existing replay identical; harness matches the Python numbers. Built and settled:
+§9a, bead `emberdelve-m5c.1`.
 
 **Phase 1 — The 5e core on the existing cast.** Abilities and proficiency, the full economy, Dash,
 Disengage, Dodge, Shove, advantage and disadvantage (with the kept die added to `RollResult`,

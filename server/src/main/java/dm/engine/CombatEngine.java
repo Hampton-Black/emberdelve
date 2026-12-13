@@ -54,7 +54,7 @@ public final class CombatEngine {
 
     /**
      * Who is asked at each {@link Window}. Phase 0: nobody answers, so this only observes. Phase 1
-     * turns it into a function that returns reactions. Plan 2026-12-13-m5-phase0 §3.
+     * turns it into a function that returns reactions. M5 spec §9a.
      */
     private Consumer<Window> windows = window -> { };
 
