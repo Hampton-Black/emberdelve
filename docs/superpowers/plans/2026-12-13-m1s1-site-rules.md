@@ -233,6 +233,9 @@ wall torches". The generator still never writes `BRAZIERLIT`.
 My pick: yes. §7a requires it, the vault already has it, and without a second takeable the hoard
 is a brute with nothing to fight for, which takes the greed decision out of the site.
 
+**Settled 2026-12-13: check it.** The hoard must hold a prop with the `take` action that is not
+the reliquary.
+
 **Q5. What role does the single generated room (`--generate 7`) get?**
 My pick: none. `role` is nullable on the record so `--generate` keeps working, and `SiteRules`
 reports a missing role as a violation. Authored room files must carry one, and the loader refuses
