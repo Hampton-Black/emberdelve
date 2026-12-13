@@ -1312,3 +1312,37 @@ func test_a_marker_does_not_steal_the_north_door() -> void:
 	var picked: Dictionary = world.pick_at(cam.unproject_position(leaf.get_center()))
 	assert_eq(String(picked.get("target_id", "")), "door-north",
 		"a floor glyph must not steal the doorway")
+
+
+## Doors stay live while the DM speaks on arrival, and the board now says so — playtest
+## 2026-12-13 read the arrival narration as a lock because nothing showed the door would answer.
+func test_doors_glow_while_the_dm_speaks_and_stop_when_it_is_done() -> void:
+	Table.set_scene(SceneFixtures.scene(DOORWAY))
+	Table.awaiting_dm = false
+	var world := _world_tree()
+	var overlay := _overlay(world)
+	assert_not_null(overlay, "Overlay")
+	if overlay == null:
+		return
+	overlay._sync_live_doors()
+	assert_eq(overlay.live_door_count(), 0, "quiet board, nothing lit")
+
+	Table.awaiting_dm = true
+	overlay._sync_live_doors()
+	assert_eq(overlay.live_door_count(), 1, "the one door is lit while the DM speaks")
+
+	Table.awaiting_dm = false
+	overlay._sync_live_doors()
+	assert_eq(overlay.live_door_count(), 0, "and goes out when the DM is done")
+
+
+func test_no_live_doors_in_a_fight() -> void:
+	Table.set_scene(_fighting("keeper", [{"x": 3, "y": 2}], ["skeleton"]))
+	Table.awaiting_dm = true
+	var world := _world_tree()
+	var overlay := _overlay(world)
+	if overlay == null:
+		return
+	overlay._sync_live_doors()
+	assert_eq(overlay.live_door_count(), 0, "no way out mid-fight")
+	Table.awaiting_dm = false

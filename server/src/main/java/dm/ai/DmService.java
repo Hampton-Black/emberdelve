@@ -90,6 +90,28 @@ public final class DmService {
             + "what has changed, or what they came back for, in a sentence or two.";
 
     /**
+     * And on passing back through a room where nothing has changed: no fight, no arrival, no
+     * clock moving. Playtest 2026-12-13: the retreat with the reliquary heard 411-457 characters
+     * on every such crossing, over twenty seconds each, against ARRIVAL_RETURN's "a sentence or
+     * two". The prompt asks for one sentence; {@link #QUIET_RETURN_MAX_CHARS} holds it there.
+     */
+    static final String ARRIVAL_QUIET = "The party passes back through a room they know, and "
+            + "nothing in it has changed. One short sentence: what they pass on the way through. "
+            + "Nothing else.";
+
+    /** Where a quiet return's narration is cut: the first sentence end past this, or here. */
+    static final int QUIET_RETURN_MAX_CHARS = 160;
+
+    /**
+     * Where any return's narration is cut: news on the way back still gets its say, in two
+     * sentences rather than the four it was taking. A first visit is not capped.
+     */
+    static final int RETURN_MAX_CHARS = 280;
+
+    /** The next click crossing's length cap, or 0 for none. Set by {@link #noteCrossing}. */
+    private volatile int arrivalCap;
+
+    /**
      * The last narration of a delve. Two or three sentences, no numbers, no verdict.
      * Spec §8e.
      */
@@ -278,10 +300,14 @@ public final class DmService {
      * <p>{@link #noteCrossing} already appended the threshold marker; only the reply is kept.
      */
     public void narrateArrival(TurnSink sink) {
-        narrateRail("The party crosses the threshold.", sink);
+        narrateRail("The party crosses the threshold.", sink, arrivalCap);
     }
 
     private void narrateRail(String stageDirection, TurnSink sink) {
+        narrateRail(stageDirection, sink, 0);
+    }
+
+    private void narrateRail(String stageDirection, TurnSink sink, int maxChars) {
         narrating.lock();
         try {
             String directive = takePendingArrival();
@@ -291,7 +317,7 @@ public final class DmService {
             }
             var failed = new boolean[]{false};
             var prose = runProsePhase(stageDirection, List.of(), sink, failed, false,
-                    directive);
+                    directive, true, maxChars);
             if (!failed[0]) {
                 history.add(DmClient.ChatMessage.assistant(prose.text()));
             }
@@ -578,6 +604,13 @@ public final class DmService {
     private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
                                 boolean[] failed, boolean inferUnmarkedQuotes,
                                 String arrivalDirective, boolean checkRepeat) {
+        return runProsePhase(text, mechanics, sink, failed, inferUnmarkedQuotes,
+                arrivalDirective, checkRepeat, 0);
+    }
+
+    private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
+                                boolean[] failed, boolean inferUnmarkedQuotes,
+                                String arrivalDirective, boolean checkRepeat, int maxChars) {
         var narrated = new StringBuilder();
         var seed = inferUnmarkedQuotes ? soleCreature() : null;
         var parser = new NarrationParser(liveSpeakers(), seed, segment -> {
@@ -593,6 +626,8 @@ public final class DmService {
 
         long started = System.nanoTime();
         var firstTokenAt = new long[]{0};
+        var cap = new SentenceCap(maxChars <= QUIET_RETURN_MAX_CHARS ? 1 : 2, maxChars,
+                parser::accept);
 
         var listener = new DmClient.DmListener() {
             @Override
@@ -600,7 +635,7 @@ public final class DmService {
                 if (firstTokenAt[0] == 0) {
                     firstTokenAt[0] = System.nanoTime();
                 }
-                parser.accept(delta);
+                cap.accept(delta);
             }
 
             @Override
@@ -659,7 +694,9 @@ public final class DmService {
                     + "action against a room that has changed, or the same obstacle refusing "
                     + "them a second time and what that costs.\n\n");
         }
-        directive.append("Three sentences at most.");
+        directive.append(maxChars > 0 && maxChars <= QUIET_RETURN_MAX_CHARS
+                ? "One sentence."
+                : maxChars > 0 ? "Two sentences at most." : "Three sentences at most.");
         conversation.add(DmClient.ChatMessage.user(directive.toString()));
 
         // No tools in this phase: narration only.
@@ -1248,8 +1285,18 @@ public final class DmService {
      */
     public void noteCrossing(String fromRoomName, String toRoomName, boolean returning) {
         history.add(DmClient.ChatMessage.user(thresholdMarker(fromRoomName, toRoomName)));
-        engine.directives().crossedInto(engine.room().roomId(),
-                returning ? ARRIVAL_RETURN : ARRIVAL_FIRST);
+        String roomId = engine.room().roomId();
+        // Anything on the rail that survives the crossing is news — a clock sign, an ALERT
+        // arrival, the party's light — and news gets its full say. So does a fight, and so does
+        // anything hostile standing in the room.
+        boolean news = engine.directives().snapshot().stream()
+                .anyMatch(d -> !d.isAboutRoom() || roomId.equals(d.roomId()));
+        boolean quiet = returning && !news && !engine.combat().isActive()
+                && engine.state().entitiesHere().stream()
+                        .noneMatch(e -> e.isAlive() && !e.isPlayerControlled());
+        arrivalCap = quiet ? QUIET_RETURN_MAX_CHARS : returning ? RETURN_MAX_CHARS : 0;
+        engine.directives().crossedInto(roomId,
+                quiet ? ARRIVAL_QUIET : returning ? ARRIVAL_RETURN : ARRIVAL_FIRST);
     }
 
     private String takePendingArrival() {
