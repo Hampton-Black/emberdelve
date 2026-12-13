@@ -226,6 +226,9 @@ goblins per site, plus the hoard's one brute. Objective-room goblins count towar
 My pick: the same as `TORCHLIT`, to `DIM` or `DARK`, since the preset is "TORCHLIT's air with no
 wall torches". The generator still never writes `BRAZIERLIT`.
 
+**Settled 2026-12-13: like `TORCHLIT`.** `BRAZIERLIT` may move to `DIM` or `DARK`, and ranks with
+`TORCHLIT` for "moves brighter".
+
 **Q4. Should `SiteRules` check the hoard's greed prize?**
 My pick: yes. §7a requires it, the vault already has it, and without a second takeable the hoard
 is a brute with nothing to fight for, which takes the greed decision out of the site.
