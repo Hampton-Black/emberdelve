@@ -243,3 +243,34 @@ a room file without it. The single-room path is retired at step 9 anyway.
 
 **Settled 2026-12-13: no role.** `role` is nullable; `--generate` leaves it empty; authored room
 files must carry one.
+
+---
+
+## 7. Fires, revised 2026-12-13 after play
+
+Hampton, after the 2026-12-12 sessions: the torch clock and the ALERT clock both moved the wall
+torches, and that read as confusing. **Settled: each light gets one clock.**
+
+- **ALERT owns the room's fires.** An ALERT fill puts the current room's wall torches out. That is
+  the big ambient shift, and it is the warning. Fires only ever go dark; no ALERT move makes a room
+  brighter.
+- **The torch clock owns the party's light only.** `LIGHT_OUT` darkens the party's own light and
+  leaves the room's fires as they are. This reverses the half of `emberdelve-4f9` that PR 3
+  widened. The narrator's `LIGHT_OUT` clause has to say what is still burning, or 4f9's original
+  complaint ("pitch darkness" under lit wall torches) comes back.
+- **Patrols carry their own light.** What ALERT brings in (`PATROL_ARRIVES`,
+  `SOMETHING_WANDERS_IN`) carries a handheld torch: a small light on the token, inside the room's
+  light budget. A torch moving through a dark room means the site is awake.
+
+What it changes here:
+
+- `SiteRules`' fires check shrinks to: a fires object's `to` is `DARK`. The "at least one room
+  moves brighter" rule goes, and Q3 (`BRAZIERLIT`) no longer matters.
+- Spec §7e's direction table, the 2026-11-01 Q5 ruling, and M4 §14's "at least one room per site
+  moves brighter" are superseded.
+- The chapel's sconces never light. It needs new `lit` / `moved` copy, or no fires object.
+- The M4 evidence sessions diverge again where fires moved; `emberdelve-dv3` already covers
+  re-recording them.
+
+Draft bead, not filed yet: **"Each light has one clock: ALERT puts wall torches out, patrols carry
+torches, LIGHT_OUT darkens only the party."** Blocks `m1s.1`, because `SiteRules` checks fires.
