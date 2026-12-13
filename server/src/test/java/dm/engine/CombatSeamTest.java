@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * answers. Plan 2026-12-13-m5-phase0-groundwork §3c. That the seam changes no number is proved
  * elsewhere — by the whole suite and its four replays passing unchanged.
  *
- * <p>Fighter at (6,5) beside the goblin at (6,6), the crypt's lid square. Initiative 20 / 1 puts
+ * <p>Fighter at (6,5) beside the skeleton at (6,6), the crypt's lid square. Initiative 20 / 1 puts
  * the fighter first.
  */
 class CombatSeamTest {
@@ -29,11 +29,11 @@ class CombatSeamTest {
         }
     }
 
-    private static Fixture fighterBesideGoblin(Integer... faces) {
+    private static Fixture fighterBesideSkeleton(Integer... faces) {
         var log = new EventLog();
         var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(faces));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
         log.append(new Event.EntityMoved(Instant.now(), "fighter",
                 fighter.x(), fighter.y(), 6, 5, 0));
@@ -55,15 +55,15 @@ class CombatSeamTest {
     @Test
     @DisplayName("a hit opens the attack-rolled window, then the damage-landing window")
     void hitOpensBothWindowsInOrder() {
-        // attack 14 (+5 = 19 vs AC 12), damage 1 (+3 = 4): a hit that leaves the goblin standing.
-        var fixture = fighterBesideGoblin(20, 1, 14, 1);
+        // attack 14 (+5 = 19 vs AC 12), damage 1 (+3 = 4): a hit that leaves the skeleton standing.
+        var fixture = fighterBesideSkeleton(20, 1, 14, 1);
 
-        fixture.combat().attack("fighter", "goblin", new CombatSink.Buffer());
+        fixture.combat().attack("fighter", "skeleton", new CombatSink.Buffer());
 
         var attack = lastAttack(fixture.log());
         assertEquals(List.of(
-                new Window.AttackRolled("fighter", "goblin", attack.attack()),
-                new Window.DamageLanding("fighter", "goblin", attack.damage().orElseThrow())),
+                new Window.AttackRolled("fighter", "skeleton", attack.attack()),
+                new Window.DamageLanding("fighter", "skeleton", attack.damage().orElseThrow())),
                 fixture.opened());
         assertFalse(attack.killed());
     }
@@ -72,11 +72,11 @@ class CombatSeamTest {
     @DisplayName("a miss opens only the attack-rolled window: no damage is rolled to land")
     void missOpensOnlyTheRollWindow() {
         // attack 2 (+5 = 7 vs AC 12).
-        var fixture = fighterBesideGoblin(20, 1, 2);
+        var fixture = fighterBesideSkeleton(20, 1, 2);
 
-        fixture.combat().attack("fighter", "goblin", new CombatSink.Buffer());
+        fixture.combat().attack("fighter", "skeleton", new CombatSink.Buffer());
 
-        assertEquals(List.of(new Window.AttackRolled("fighter", "goblin",
+        assertEquals(List.of(new Window.AttackRolled("fighter", "skeleton",
                 lastAttack(fixture.log()).attack())), fixture.opened());
     }
 
@@ -84,9 +84,9 @@ class CombatSeamTest {
     @DisplayName("a killing blow still opens both windows, and the kill is still one event")
     void killOpensBothWindows() {
         // attack 14, damage 4 (+3 = 7 against 6 hp).
-        var fixture = fighterBesideGoblin(20, 1, 14, 4);
+        var fixture = fighterBesideSkeleton(20, 1, 14, 4);
 
-        fixture.combat().attack("fighter", "goblin", new CombatSink.Buffer());
+        fixture.combat().attack("fighter", "skeleton", new CombatSink.Buffer());
 
         assertEquals(2, fixture.opened().size());
         assertInstanceOf(Window.AttackRolled.class, fixture.opened().get(0));
@@ -99,17 +99,17 @@ class CombatSeamTest {
     @Test
     @DisplayName("a move that steps out of a foe's reach opens leaves-reach once, on that step")
     void movingAwayOpensLeavesReach() {
-        var fixture = fighterBesideGoblin(20, 1);
+        var fixture = fighterBesideSkeleton(20, 1);
 
         fixture.combat().moveTo("fighter", 6, 2, new CombatSink.Buffer());
 
         assertEquals(1, fixture.opened().size());
         var window = assertInstanceOf(Window.LeavesReach.class, fixture.opened().getFirst());
         assertEquals("fighter", window.moverId());
-        assertEquals("goblin", window.reactorId());
+        assertEquals("skeleton", window.reactorId());
         assertEquals(new Square(6, 5), window.from());
         assertEquals(2, Math.max(Math.abs(window.to().x() - 6), Math.abs(window.to().y() - 6)),
-                "the first step out of reach lands two squares from the goblin");
+                "the first step out of reach lands two squares from the skeleton");
         // The walk never stops short: the move resolves where it was declared, one event.
         var moved = (Event.EntityMoved) fixture.log().events().getLast();
         assertEquals(new Square(6, 2), new Square(moved.x(), moved.y()));
@@ -119,7 +119,7 @@ class CombatSeamTest {
     @Test
     @DisplayName("a move that stays in reach, or closes, opens no window")
     void stayingInReachOpensNothing() {
-        var fixture = fighterBesideGoblin(20, 1);
+        var fixture = fighterBesideSkeleton(20, 1);
 
         fixture.combat().moveTo("fighter", 5, 5, new CombatSink.Buffer());
 
@@ -127,13 +127,13 @@ class CombatSeamTest {
     }
 
     @Test
-    @DisplayName("the goblin's own turn walks through the same seam")
-    void goblinTurnUsesTheSeam() {
-        // Goblin first (1 / 20). It starts adjacent, so it swings without moving: attack 2 misses.
+    @DisplayName("the skeleton's own turn walks through the same seam")
+    void skeletonTurnUsesTheSeam() {
+        // Skeleton first (1 / 20). It starts adjacent, so it swings without moving: attack 2 misses.
         var log = new EventLog();
         var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(1, 20, 2));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
         log.append(new Event.EntityMoved(Instant.now(), "fighter",
                 fighter.x(), fighter.y(), 6, 5, 0));
@@ -145,14 +145,14 @@ class CombatSeamTest {
 
         assertEquals(1, opened.size());
         var window = assertInstanceOf(Window.AttackRolled.class, opened.getFirst());
-        assertEquals("goblin", window.actorId());
+        assertEquals("skeleton", window.actorId());
         assertEquals("fighter", window.targetId());
     }
 
     @Test
     @DisplayName("an illegal move is refused before any window opens, in the same words as before")
     void declareRefusesBeforeWindows() {
-        var fixture = fighterBesideGoblin(20, 1);
+        var fixture = fighterBesideSkeleton(20, 1);
 
         var refused = assertThrows(IllegalArgumentException.class, () ->
                 fixture.combat().moveTo("fighter", 6, 5, new CombatSink.Buffer()));

@@ -476,13 +476,15 @@ not three in a row; the enemy turn is still the animation's cover.
 Each phase ends on a played or replayed session, and each leaves the game shippable.
 
 **Phase 0 — The seam, no behaviour change. Runs alongside M1 (Q1).** Open declare → windows → resolve in `CombatEngine` with
-an empty window list. Add the kept die to `RollResult`. Build the Java sim harness (§9) and check it
-against the Python sim's M4 tables with the free-approach turn switched on, then switch it off.
-*Gate:* every existing replay identical; harness matches the Python numbers. Closes `q8o`.
+an empty window list. Build the Java sim harness (§9) and check it against the Python sim's
+corrected M4 tables (PR 3 already closed `q8o`, so there is no free-approach switch to reproduce).
+*Gate:* every existing replay identical; harness matches the Python numbers. Plan and settled
+questions: `docs/superpowers/plans/2026-12-13-m5-phase0-groundwork.md`.
 
 **Phase 1 — The 5e core on the existing cast.** Abilities and proficiency, the full economy, Dash,
-Disengage, Dodge, Shove, advantage and disadvantage, opportunity attacks through the window, damage
-types and resistances. Skeleton replaces the goblin stat block on the goblin's mesh. Schema bump.
+Disengage, Dodge, Shove, advantage and disadvantage (with the kept die added to `RollResult`,
+moved here from phase 0 because nothing rolls with advantage before this phase), opportunity
+attacks through the window, damage types and resistances. Skeleton replaces the goblin stat block on the goblin's mesh. Schema bump.
 *Gate:* a played fight where Disengage or an opportunity attack decided something; replays identical.
 
 **Phase 2 — Saves, conditions, effects, concentration.** The `Effect` and `Trigger` interpreter, the

@@ -34,7 +34,7 @@ final class Ladder {
      */
     static List<Row> rows(boolean pythonStats) {
         Integer bruteDex = pythonStats ? 0 : null;
-        var mob = new Stage.Foe("goblin", 0, 0);
+        var mob = new Stage.Foe("skeleton", 0, 0);
         var brute = new Stage.Foe("brute", 0, 0, bruteDex);
         return List.of(
                 new Row("mob2", "2 mobs", List.of(mob, mob),
@@ -62,20 +62,20 @@ final class Ladder {
     /**
      * Today's authored fights, as the site stages them: the hero where the party stands on
      * arriving (the crypt's start, or just inside the door from the room before), foes where the
-     * room puts them, props in the way. The gallery and chapel have no occupants; their goblin is
+     * room puts them, props in the way. The gallery and chapel have no occupants; their skeleton is
      * the one the DM spawns at the room's spawn square. The undercroft pair are WARY and fight
      * only if provoked; this is that fight, begun the moment the hero steps in.
      */
     static List<Stage> rooms(ContentLoader content) {
         return List.of(
-                room(content, "crypt", "crypt: the lid goblin",
-                        List.of(new Stage.Foe("goblin", 6, 6))),
-                room(content, "gallery", "gallery: a goblin at its spawn",
-                        List.of(new Stage.Foe("goblin", 5, 8))),
-                room(content, "chapel", "chapel: a goblin at its spawn",
-                        List.of(new Stage.Foe("goblin", 7, 8))),
+                room(content, "crypt", "crypt: the lid skeleton",
+                        List.of(new Stage.Foe("skeleton", 6, 6))),
+                room(content, "gallery", "gallery: a skeleton at its spawn",
+                        List.of(new Stage.Foe("skeleton", 5, 8))),
+                room(content, "chapel", "chapel: a skeleton at its spawn",
+                        List.of(new Stage.Foe("skeleton", 7, 8))),
                 room(content, "undercroft", "undercroft: the wary pair, provoked",
-                        List.of(new Stage.Foe("goblin", 4, 5), new Stage.Foe("goblin", 6, 5))),
+                        List.of(new Stage.Foe("skeleton", 4, 5), new Stage.Foe("skeleton", 6, 5))),
                 room(content, "vault", "vault: the brute",
                         List.of(new Stage.Foe("brute", 7, 4))));
     }
