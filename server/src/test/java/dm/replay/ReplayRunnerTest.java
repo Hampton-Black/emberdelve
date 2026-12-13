@@ -182,16 +182,23 @@ class ReplayRunnerTest {
     }
 
     @Test
-    @DisplayName("the M4 extract session replays identically")
+    @DisplayName("the M4 extract session replays identically up to the torch taking the crypt's fires")
     void theM4ExtractSessionReplays() throws Exception {
         var session = Path.of("../docs/evidence/session-m4-extract.jsonl");
 
         var result = ReplayRunner.replay(session);
 
-        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
-        assertTrue(result.compared() >= 80,
-                "the extract session must cover the way out with the reliquary; compared="
-                        + result.compared());
+        // emberdelve-4f9 changed the rule this session was played under, on the strength of this
+        // session: LIGHT_OUT now takes the crypt's braziers dark at once, where in play they went
+        // dark on the ALERT fill that came after. Everything before that must still match,
+        // and the divergence must be exactly that event and nothing else. A new extract session
+        // played under the new rule replaces this one; until then this is the guard.
+        assertFalse(result.matched(), "the session predates emberdelve-4f9");
+        assertEquals(68, result.compared(), result.firstDivergence());
+        assertTrue(result.firstDivergence().contains(
+                        "produced RoomLightingChanged") && result.firstDivergence().contains(
+                        "roomId=crypt, from=BRAZIERLIT, to=DARK"),
+                result.firstDivergence());
         String jsonl = Files.readString(session);
         assertTrue(jsonl.contains("\"objective_taken\""),
                 "the extract session took the reliquary");

@@ -4,6 +4,7 @@ import dm.ai.BeatRenderer;
 import dm.content.ContentLoader;
 import dm.content.Dressings;
 import dm.content.RoomDefinition;
+import dm.model.LightingPreset;
 import dm.model.ClockId;
 import dm.model.Consumable;
 import dm.model.ConsequenceId;
@@ -159,6 +160,7 @@ public final class GameEngine {
         var diffs = new ArrayList<Diff>();
         if (id == ClockId.LIGHT) {
             fire(id, ClockTables.LIGHT_FILL);
+            diffs.addAll(putFiresOut());
             diffs.addAll(tickClock(ClockId.ALERT));
             return diffs;
         }
@@ -229,21 +231,47 @@ public final class GameEngine {
         return spawnGoblin(at.x(), at.y());
     }
 
+    /**
+     * ALERT moves the room's fires to their {@code to}. Applies whenever the room is not already
+     * there — so a room the torch took dark flares to its {@code to}, whatever direction that is
+     * from the authored preset, and a room already moved stays moved (M1 spec §7e).
+     */
     private List<Diff> moveFires() {
         var structure = rooms.structure(state().roomId());
         if (structure.fires() == null) {
             return List.of();
         }
-        if (state().lightingIn(structure.roomId()).isPresent()) {
-            return List.of();
-        }
-        var from = structure.lighting();
         var to = structure.fires().to();
-        log.append(new Event.RoomLightingChanged(Instant.now(), structure.roomId(), from, to));
+        var diffs = setLighting(structure, to);
         var moved = structure.fires().moved();
-        if (moved != null && !moved.isBlank()) {
+        if (!diffs.isEmpty() && moved != null && !moved.isBlank()) {
             directives.latch(Directive.aboutRoom(structure.roomId(), moved));
         }
+        return diffs;
+    }
+
+    /**
+     * {@code LIGHT_OUT} takes the current room's fires with it, when it has any. A relit torch
+     * never brings them back; only ALERT moves a room's fires (emberdelve-4f9, M1 spec §7e).
+     */
+    private List<Diff> putFiresOut() {
+        var structure = rooms.structure(state().roomId());
+        if (structure.fires() == null) {
+            return List.of();
+        }
+        var diffs = setLighting(structure, LightingPreset.DARK);
+        if (!diffs.isEmpty()) {
+            directives.latch(Directive.aboutRoom(structure.roomId(), ClockTables.FIRES_OUT));
+        }
+        return diffs;
+    }
+
+    private List<Diff> setLighting(RoomDefinition structure, LightingPreset to) {
+        var from = state().lightingIn(structure.roomId()).orElse(structure.lighting());
+        if (from == to) {
+            return List.of();
+        }
+        log.append(new Event.RoomLightingChanged(Instant.now(), structure.roomId(), from, to));
         return List.of(new Diff.RoomLightingChanged(structure.roomId(), to));
     }
 

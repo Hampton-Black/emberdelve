@@ -165,6 +165,79 @@ class ClockTriggersTest {
                 "gallery stays as authored");
     }
 
+    private static List<Event.RoomLightingChanged> lightingEvents(GameEngine engine) {
+        return engine.log().events().stream()
+                .filter(Event.RoomLightingChanged.class::isInstance)
+                .map(Event.RoomLightingChanged.class::cast)
+                .toList();
+    }
+
+    @Test
+    @DisplayName("LIGHT_OUT takes the crypt's braziers with it, and a relit torch does not bring them back")
+    void lightOutDarkensRoomFires() {
+        var engine = started(new ScriptedClockDraw(ConsequenceId.IT_PASSES_BY));
+
+        List<Diff> diffs = List.of();
+        for (int i = 0; i < 6; i++) {
+            diffs = engine.tickClock(ClockId.LIGHT);
+        }
+
+        assertTrue(fired(engine).contains(ConsequenceId.LIGHT_OUT));
+        assertTrue(diffs.stream().anyMatch(d -> d instanceof Diff.RoomLightingChanged change
+                && change.roomId().equals("crypt")
+                && change.lighting() == LightingPreset.DARK), diffs.toString());
+        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting());
+
+        engine.useItem("fighter", dm.model.Consumable.TORCH);
+        assertEquals(0, engine.state().clock(ClockId.LIGHT).filled(), "the torch is relit");
+        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting(),
+                "only ALERT moves a room's fires");
+        assertEquals(1, lightingEvents(engine).size());
+    }
+
+    @Test
+    @DisplayName("a room the torch took dark flares to its to when ALERT fills")
+    void alertFillAfterLightOutFlaresChapel() {
+        var engine = new GameEngine(CONTENT, new EventLog(), new ScriptedDiceRoller(10, 10, 10, 10),
+                Rooms.authored(CONTENT, "crypt", "gallery", "chapel"),
+                new ScriptedClockDraw(ConsequenceId.IT_PASSES_BY, ConsequenceId.IT_PASSES_BY));
+        engine.start();
+        engine.crossExit("door-north");
+        engine.crossExit("door-north");
+        assertEquals("chapel", engine.state().roomId());
+        assertEquals(LightingPreset.DIM, engine.scene().currentRoom().lighting());
+
+        for (int i = 0; i < 6; i++) {
+            engine.tickClock(ClockId.LIGHT);
+        }
+        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting(),
+                "the cold sconces' DIM goes with the torch");
+
+        while (!fired(engine).contains(ConsequenceId.IT_PASSES_BY)) {
+            engine.tickClock(ClockId.ALERT);
+        }
+        assertEquals(LightingPreset.TORCHLIT, engine.scene().currentRoom().lighting(),
+                "the patrol bringing fire");
+        var events = lightingEvents(engine);
+        assertEquals(2, events.size());
+        assertEquals(LightingPreset.DARK, events.getLast().from());
+    }
+
+    @Test
+    @DisplayName("LIGHT_OUT in a room without fires leaves its lighting alone")
+    void lightOutWithoutFiresChangesNothing() {
+        var engine = started(new ScriptedClockDraw(ConsequenceId.IT_PASSES_BY));
+        engine.crossExit("door-north");
+
+        for (int i = 0; i < 6; i++) {
+            engine.tickClock(ClockId.LIGHT);
+        }
+
+        assertTrue(fired(engine).contains(ConsequenceId.LIGHT_OUT));
+        assertTrue(lightingEvents(engine).isEmpty());
+        assertEquals(LightingPreset.DIM, engine.scene().currentRoom().lighting());
+    }
+
     @Test
     @DisplayName("SOMETHING_WANDERS_IN spawns a wary goblin and does not start a fight")
     void somethingWandersIn() {

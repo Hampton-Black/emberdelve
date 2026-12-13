@@ -547,9 +547,10 @@ not children of the epic.
   it. Re-measure on a generated site; do not tune the authored rooms for it.
 - **Failed talk starting a fight is the game.** Look-around no longer does. Do not patch a wary
   goblin that draws steel after a failed persuasion.
-- **LIGHT fill and room fires are different objects, and play now wants them coupled when the
-  torch dies.** Dead torch under still-lit bowls is spec §7c; torch *and* braziers out is the
-  look they want. `emberdelve-4f9`.
+- **LIGHT fill and room fires were different objects, and play wanted them coupled when the
+  torch dies.** Fixed (`emberdelve-4f9`, M1 spec §7e): `LIGHT_OUT` takes the current room's fires
+  dark when it has a fires object, a relit torch never brings them back, and a later ALERT fill
+  still moves them to their `to`. A room with no fires object (the gallery) keeps its lighting.
 - **ALERT's band and ALERT's fill cannot both be true as written.** `on you` is dead while a fill
   zeros the clock.
 - **Every goblin is Vessk.** `emberdelve-5yj`. Copy still says goblin in front of a skeleton

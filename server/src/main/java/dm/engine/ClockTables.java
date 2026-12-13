@@ -56,6 +56,10 @@ public final class ClockTables {
     public static final String TORCH_RELIT =
             "The torch catches; the ring of light spreads again.";
 
+    /** Room-scoped clause when the torch dies and takes the room's own fires with it. */
+    public static final String FIRES_OUT =
+            "The room's own fires have gone out with it. Pitch dark.";
+
     /** Party-scoped clause when a potion is drunk. No number: the bar already shows it. */
     public static final String POTION_DRUNK =
             "A healing draught has just been drunk. A sentence — how it lands, never how much.";
