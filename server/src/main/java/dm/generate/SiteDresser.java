@@ -49,6 +49,11 @@ public final class SiteDresser {
     }
 
     private final DmClient client;
+    /** Tries that came back unusable, and ids the model was not given, over this dresser's life. */
+    private final java.util.concurrent.atomic.AtomicInteger failedTries =
+            new java.util.concurrent.atomic.AtomicInteger();
+    private final java.util.concurrent.atomic.AtomicInteger droppedIds =
+            new java.util.concurrent.atomic.AtomicInteger();
     private final String sitePrompt;
     private final String roomPrompt;
 
@@ -66,7 +71,7 @@ public final class SiteDresser {
             for (var room : site.rooms()) {
                 futures.put(room.roomId(), pool.submit(() -> withRetries(room.roomId(),
                         () -> parseRoom(ask(roomPrompt, describeRoom(site, room, siteDressing)),
-                                site, room))));
+                                site, room, droppedIds::incrementAndGet))));
             }
             for (var entry : futures.entrySet()) {
                 rooms.put(entry.getKey(), entry.getValue().get());
@@ -87,7 +92,17 @@ public final class SiteDresser {
         T run();
     }
 
-    private static <T> T withRetries(String what, Attempt<T> attempt) {
+    /** Tries that came back unparseable or missing something, since this dresser was made. */
+    public int failedTries() {
+        return failedTries.get();
+    }
+
+    /** Ids the model described that it was not given, dropped, since this dresser was made. */
+    public int droppedIds() {
+        return droppedIds.get();
+    }
+
+    private <T> T withRetries(String what, Attempt<T> attempt) {
         RuntimeException last = null;
         for (int i = 0; i < TRIES; i++) {
             try {
@@ -95,6 +110,7 @@ public final class SiteDresser {
             } catch (RuntimeException e) {
                 log.warn("dress pass for {} failed (try {} of {}): {}", what, i + 1, TRIES,
                         e.toString());
+                failedTries.incrementAndGet();
                 last = e;
             }
         }
@@ -255,6 +271,11 @@ public final class SiteDresser {
 
     static Dressing parseRoom(String reply, SiteGenerator.GeneratedSite site,
                               RoomDefinition room) {
+        return parseRoom(reply, site, room, () -> { });
+    }
+
+    static Dressing parseRoom(String reply, SiteGenerator.GeneratedSite site,
+                              RoomDefinition room, Runnable onDropped) {
         var node = json(reply);
         var known = room.props().stream()
                 .map(RoomDefinition.PropDefinition::id)
@@ -263,9 +284,12 @@ public final class SiteDresser {
         var descriptions = new LinkedHashMap<String, String>();
         var props = node.path("props");
         props.fieldNames().forEachRemaining(id -> {
-            if (known.contains(id) && !props.get(id).asText("").isBlank()) {
-                descriptions.put(id, props.get(id).asText().strip());
+            if (known.contains(id)) {
+                if (!props.get(id).asText("").isBlank()) {
+                    descriptions.put(id, props.get(id).asText().strip());
+                }
             } else {
+                onDropped.run();
                 log.warn("dress pass described an id it was not given, dropped: {}", id);
             }
         });

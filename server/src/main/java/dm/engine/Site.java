@@ -42,6 +42,8 @@ public record Site(Rooms rooms, Function<RoomDefinition, Dressing> dresser,
      * placeholder aloud, and layout can still be walked.
      */
     public static Site undressed(Rooms rooms) {
-        return new Site(rooms, room -> Dressing.empty(), Optional.empty());
+        // Named by id so a keyless table has something to put on the lintel other than "null".
+        return new Site(rooms, room -> new Dressing(room.roomId(), "", "", Map.of()),
+                Optional.empty());
     }
 }

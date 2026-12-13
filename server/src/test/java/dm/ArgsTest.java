@@ -46,4 +46,40 @@ class ArgsTest {
         var args = Args.parse(new String[]{"--replay", "sessions/a.jsonl"});
         assertEquals(Path.of("sessions/a.jsonl"), args.replay().orElseThrow());
     }
+
+    @Test
+    @DisplayName("the authored site is the default until the M1 gate passes")
+    void authoredByDefault() {
+        assertEquals(Args.SiteKind.AUTHORED, Args.parse(new String[] {}).site());
+    }
+
+    @Test
+    @DisplayName("--site generated draws a site per delve; --generate pins one")
+    void siteFlags() {
+        var drawn = Args.parse(new String[] {"--site", "generated"});
+        assertEquals(Args.SiteKind.GENERATED, drawn.site());
+        assertNull(drawn.generateSeed());
+
+        var pinned = Args.parse(new String[] {"--generate", "7"});
+        assertEquals(Args.SiteKind.GENERATED, pinned.site());
+        assertEquals(7L, pinned.generateSeed());
+
+        assertEquals(Args.SiteKind.AUTHORED,
+                Args.parse(new String[] {"--site", "authored"}).site());
+    }
+
+    @Test
+    @DisplayName("a pinned seed on the authored site, or an unknown site, is an error")
+    void badSiteFlags() {
+        assertThrows(IllegalArgumentException.class,
+                () -> Args.parse(new String[] {"--site", "authored", "--generate", "7"}));
+        assertThrows(IllegalArgumentException.class,
+                () -> Args.parse(new String[] {"--site", "procedural"}));
+    }
+
+    @Test
+    @DisplayName("--measure-dress takes a count")
+    void measureDress() {
+        assertEquals(20, Args.parse(new String[] {"--measure-dress", "20"}).measureDress());
+    }
 }

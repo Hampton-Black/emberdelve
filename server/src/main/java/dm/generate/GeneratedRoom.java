@@ -25,7 +25,7 @@ public record GeneratedRoom(
         Square skeletonSpawn
 ) {
 
-    /** Replaced by {@code RoomDresser} before a player ever reads it. */
+    /** Placeholder words for a single generated room; a site is dressed by {@code SiteDresser}. */
     private static final String UNDRESSED = "This room has not been dressed yet.";
 
     public RoomDefinition toRoomDefinition() {

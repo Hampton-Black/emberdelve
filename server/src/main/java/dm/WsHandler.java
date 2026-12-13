@@ -62,14 +62,30 @@ public final class WsHandler {
     private final boolean demoMode;
     private final boolean voice;
     private final Consumer<ServerMessage> testOutbound;
+    /**
+     * Where DESCEND AGAIN's next site comes from, when each delve is a new one (M1 spec §9). Null
+     * on the authored site, which restarts in place.
+     */
+    private final dm.generate.SiteSource sites;
     private final SessionGuard guard = new SessionGuard();
 
     public WsHandler(GameEngine engine, DmService dm, boolean demoMode, boolean voice) {
-        this(engine, dm, demoMode, voice, null);
+        this(engine, dm, demoMode, voice, null, null);
+    }
+
+    public WsHandler(GameEngine engine, DmService dm, boolean demoMode, boolean voice,
+                     dm.generate.SiteSource sites) {
+        this(engine, dm, demoMode, voice, null, sites);
     }
 
     WsHandler(GameEngine engine, DmService dm, boolean demoMode, boolean voice,
             Consumer<ServerMessage> testOutbound) {
+        this(engine, dm, demoMode, voice, testOutbound, null);
+    }
+
+    WsHandler(GameEngine engine, DmService dm, boolean demoMode, boolean voice,
+            Consumer<ServerMessage> testOutbound, dm.generate.SiteSource sites) {
+        this.sites = sites;
         this.engine = engine;
         this.dm = dm;
         this.demoMode = demoMode;
@@ -80,6 +96,11 @@ public final class WsHandler {
     /** Test seam: one inbound message, captured outbound frames. */
     static WsHandler forTest(GameEngine engine, DmService dm, Consumer<ServerMessage> outbound) {
         return new WsHandler(engine, dm, false, false, outbound);
+    }
+
+    static WsHandler forTest(GameEngine engine, DmService dm, Consumer<ServerMessage> outbound,
+                             dm.generate.SiteSource sites) {
+        return new WsHandler(engine, dm, false, false, outbound, sites);
     }
 
     void handleMessage(JsonNode message) {
@@ -121,6 +142,24 @@ public final class WsHandler {
     }
 
     private void handle(WsContext ctx, JsonNode message) {
+        try {
+            dispatch(ctx, message);
+        } finally {
+            prefetchIfOver();
+        }
+    }
+
+    /**
+     * A delve that has ended starts making the next site while the ending page is read, so
+     * DESCEND AGAIN waits only for whatever of the dress pass is left.
+     */
+    private void prefetchIfOver() {
+        if (sites != null && engine.state().ending().isPresent()) {
+            sites.prefetch();
+        }
+    }
+
+    private void dispatch(WsContext ctx, JsonNode message) {
         String type = message.path("type").asText();
         if (engine.state().ending().isPresent() && !"restart".equals(type)) {
             send(ctx, new ServerMessage.Error("The delve is over."));
@@ -222,12 +261,24 @@ public final class WsHandler {
             // A new session in the same process. The client reloads once the fresh scene lands,
             // which is also how it gets a title screen and a real click to unlock audio again.
             case "restart" -> {
-                engine.restart();
-                if (dm != null) {
-                    dm.reset();
+                if (sites == null) {
+                    restartOn(ctx, null);
+                } else {
+                    // A generated site is laid out and dressed first, which is model calls: off
+                    // the socket's thread. The client holds its ending page until the scene lands.
+                    turns.submit(() -> {
+                        dm.engine.Site next;
+                        try {
+                            next = sites.take();
+                        } catch (dm.generate.SiteDresser.DressFailed e) {
+                            log.error("could not dress the next site: {}", e.getMessage());
+                            send(ctx, new ServerMessage.Error(
+                                    "The next site could not be dressed. Try DESCEND AGAIN again."));
+                            return;
+                        }
+                        restartOn(ctx, next);
+                    });
                 }
-                log.info("session restarted");
-                send(ctx, new ServerMessage.Scene(engine.scene()));
             }
 
             case "debugScene" -> send(ctx, new ServerMessage.Scene(engine.scene()));
@@ -361,7 +412,17 @@ public final class WsHandler {
         });
     }
 
+    private void restartOn(WsContext ctx, dm.engine.Site next) {
+        engine.restart(next);
+        if (dm != null) {
+            dm.reset();
+        }
+        log.info("session restarted{}", next == null ? "" : " on site " + engine.rooms().seed());
+        send(ctx, new ServerMessage.Scene(engine.scene()));
+    }
+
     private void narrate(WsContext ctx, List<String> facts) {
+        prefetchIfOver();
         if (dm == null) {
             return;
         }

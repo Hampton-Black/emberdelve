@@ -242,7 +242,7 @@ class SiteTest {
     void appSiteHasFiveRoomsOnTheLedger() throws Exception {
         var app = Files.readString(Path.of("src/main/java/dm/App.java"));
         assertTrue(app.contains(
-                        "Rooms.authored(content, \"crypt\", \"gallery\", \"chapel\", \"undercroft\", \"vault\")"),
+                        "{\"crypt\", \"gallery\", \"chapel\", \"undercroft\", \"vault\"}"),
                 "App must boot the five-room site");
 
         var rooms = Rooms.authored(CONTENT, SITE);

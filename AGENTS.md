@@ -6,9 +6,13 @@ AI Dungeon Master. Java backend, Godot desktop client.
 The gate was a 41-turn Godot session that took the reliquary, chose the north door, fell in the
 vault holding it, and replayed identical: `docs/milestones/m4-evaluation.md`.
 
-**Next: the generator plan** — M1's remaining half, *can the world be made rather than authored*,
-now with the M4 site as its specification.
-The plan at `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` is **stale in its
+**In progress: the generator** — M1's remaining half, *can the world be made rather than authored*,
+built against `docs/superpowers/specs/2026-09-16-m1-generated-site-design.md` with the M4 site as
+its specification. Steps 1–9 of that spec's order of work are built (`emberdelve-m1s.1`–`.8`):
+`--site generated` lays out, furnishes and dresses a five-room site per delve. What is left is the
+dress model's measurement (`m1s.7`, `--measure-dress`) and the gate itself (`m1s.9`): the mush
+check, then two played sessions on undumped seeds. The authored site stays the default until then.
+The older plan at `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` is **stale in its
 traversal half** (superseded by this milestone) **and in its client/Java foundation** — those
 tasks are React/Three.js, and a `GameRepository` that no longer exists. Its `LayoutGenerator`,
 `ExitPlacer`, and `SpatialValidator` tasks still lift.
@@ -18,7 +22,7 @@ tasks are React/Three.js, and a `GameRepository` that no longer exists. Its `Lay
 | | Gate | Verdict | Where |
 |---|---|---|---|
 | **M0** | Does this feel like a DM running a game? | PASS 2026-08-20 | `docs/milestones/m0-evaluation.md` |
-| **M1** | Can the world be made rather than authored? | **Half done.** Single-room generation merged; a generated dungeon is the remaining half | `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` |
+| **M1** | Can the world be made rather than authored? | **Built, gate not played.** A generated five-room site, dressed before play, behind `--site generated` | `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` |
 | **M2** | Can a fault found in play be turned into a test? | PASS 2026-09-05 | `docs/milestones/m2-evaluation.md` |
 | **M3** | Is a room a place you can leave and come back to? | PASS 2026-09-06 | `docs/milestones/m3-evaluation.md` |
 | **M4** | Can you lose a delve, and does losing it sting? | PASS 2026-09-13 | `docs/milestones/m4-evaluation.md` |
@@ -96,7 +100,7 @@ Resolved in a design review before implementation. Do not silently revisit these
 |---|---|
 | Assets | M0 shipped Kenney CC0 (Modular Dungeon + Graveyard). **Godot table is KayKit:** Adventurers Knight, Skeletons Warrior, Dungeon kit. Not 2D sprites. |
 | LLM provider | **Venice.ai**, OpenAI-compatible, `https://api.venice.ai/api/v1`. One key, one endpoint, 100+ models. |
-| LLM model | Two config strings, never literals: `DM_MODEL_TOOLS` (fast, reliably tool-calling) and `DM_MODEL_PROSE` (best writer). Measured picks and their disqualifications are below. |
+| LLM model | Two config strings, never literals: `DM_MODEL_TOOLS` (fast, reliably tool-calling) and `DM_MODEL_PROSE` (best writer). Measured picks and their disqualifications are below. A third, `DM_MODEL_DRESS`, dresses a generated site before play; unset, it is the tools model. Not yet measured or signed (`emberdelve-m1s.7`). |
 | Narration | **Text channel**, not a tool. Inline `[[speaker]]` markers, validated against live entities. |
 | TTS | ElevenLabs Flash v2.5 behind `TtsClient`. OS TTS is the working placeholder. |
 | Build | Gradle + Kotlin DSL. |
@@ -204,7 +208,7 @@ a multi-tenant provider measure a moment, not a steady state.
 
 | Shortcut | Value |
 |---|---|
-| Rooms | Five authored: `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json`. No generated dungeon. |
+| Rooms | Five authored by default: `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json`. A generated site behind `--site generated` until the M1 gate flips the default (spec §9). |
 | Party | `List<PartyMember>` containing one member |
 | Fighter | AC 16, HP 20, +5 to hit, 1d8+3 damage, speed 30ft, STR +3 |
 | Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
@@ -268,10 +272,10 @@ These are the things most likely to eat week two.
   content it adjudicates. See `docs/ai-dm-system-design.md` §6.
 - **Do not tune lighting and post-processing for more than one evening.** Timebox it. This is the
   single largest time sink in the project and it will consume as much as you give it.
-- **Do not generate a dungeon.** The M4 site is five *authored* rooms (`emberdelve-4h9.8`), and it
-  is the generator's specification, not a licence to start the generator early. "Do not add a third
-  room" was the M3 shortcut and M4 spent it: two rooms cannot hold a decision about whether to push
-  deeper. The generator plan follows M4.
+- **Do not generate past the authored site's shape.** The generator makes what the M4 site is —
+  five rooms, a tree, one objective, `SiteRules` — and nothing larger. A sixth room, a second
+  objective, or a new prop type is a design change, not a tuning pass. `SiteRules` runs against
+  the authored five as well as every generated site, so the specification stays executable.
 - **Do not build save/load.** Sessions are *written* — that is the replay harness — but nothing
   resumes from one, and resume is the expensive half. Restarting the process is still fine.
 - **Do not optimize anything.** Five authored rooms, two entities.
@@ -856,7 +860,10 @@ feel gets tuned without burning a turn or an API key.
 cd server && ./gradlew run          # server on :7070
 cd server && ./gradlew test         # the whole suite, including the replayed fixture session
 cd server && ./gradlew run --args='--demo'    # scripted dice, reproducible
-cd server && ./gradlew run --args='--generate 7'   # boot a seeded generated room
+cd server && ./gradlew run --args='--site generated'   # a generated site per delve, dressed before play
+cd server && ./gradlew run --args='--generate 7'   # pin the generated site to seed 7
+cd server && ./gradlew run --args='--dump 7'       # print site 7 as text: no key, no server
+cd server && ./gradlew run --args='--measure-dress 20'  # dress seeds 1-20 with DM_MODEL_DRESS, count failures
 cd server && ./gradlew recordFixture            # re-record crypt-fight.jsonl after a schema bump
 cd godot && godot .                 # the Godot editor
 cd godot && ./test.sh              # godot tests; finds Godot.app when godot is not on PATH
