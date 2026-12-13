@@ -167,7 +167,18 @@ public record RoomDefinition(
      * @param theSarcophagusOpened once he is out — see the swap in {@code DmService.worldState}
      */
     public record DmNotes(String overview, String sensory, String theSarcophagus,
-                          String theSarcophagusOpened, String theDoor) {
+                          String theSarcophagusOpened, String theDoor,
+                          /** Keyed by exit id: a sign of the danger behind that door (M1 §8c). */
+                          java.util.Map<String, String> exitSigns) {
+
+        public DmNotes {
+            exitSigns = exitSigns == null ? java.util.Map.of() : java.util.Map.copyOf(exitSigns);
+        }
+
+        public DmNotes(String overview, String sensory, String theSarcophagus,
+                       String theSarcophagusOpened, String theDoor) {
+            this(overview, sensory, theSarcophagus, theSarcophagusOpened, theDoor, null);
+        }
     }
 
     public List<Prop> toProps() {

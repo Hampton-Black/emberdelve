@@ -52,7 +52,9 @@ public final class GameEngine {
     private final ContentLoader content;
     private final EventLog log;
     private final DiceRoller dice;
-    private final Rooms rooms;
+    private Rooms rooms;
+    /** The site call's words, recorded as {@code SiteDressed} at start. None for the authored site. */
+    private java.util.Optional<dm.generate.SiteDressing> siteDressing = java.util.Optional.empty();
     private final CombatEngine combat;
     private final ClockDraw draw;
     private final NameDraw names;
@@ -98,6 +100,25 @@ public final class GameEngine {
 
     public DirectiveRail directives() {
         return directives;
+    }
+
+    /**
+     * Play this site from the next {@link #start()}: its rooms, its words, and its site dressing.
+     * The live path's way into a generated site, and DESCEND AGAIN's way into a fresh one.
+     */
+    public void useSite(Site site) {
+        this.rooms = site.rooms();
+        this.dresser = site.dresser();
+        this.siteDressing = site.dressing();
+    }
+
+    /** The site call's words, as the log records them. Empty for the authored site. */
+    public java.util.Optional<dm.generate.SiteDressing> siteDressing() {
+        return log.events().stream()
+                .filter(Event.SiteDressed.class::isInstance)
+                .map(Event.SiteDressed.class::cast)
+                .map(e -> new dm.generate.SiteDressing(e.name(), e.premise(), e.whyTheReliquary()))
+                .findFirst();
     }
 
     /** Replace where rooms' words come from. Set before {@link #start()}. */
@@ -330,6 +351,8 @@ public final class GameEngine {
         // The site's structure first, so a replay builds the same rooms from the log alone,
         // whatever the generator does next week (M1 spec §6).
         log.append(new Event.SiteLaidOut(Instant.now(), rooms.seed(), rooms.structureOnly()));
+        siteDressing.ifPresent(d -> log.append(new Event.SiteDressed(Instant.now(), d.name(),
+                d.premise(), d.whyTheReliquary())));
         var entrance = rooms.first();
         var fighter = content.entity("fighter");
         var starts = entrance.startPositions().party();
@@ -377,6 +400,17 @@ public final class GameEngine {
      * a terminal.
      */
     public void restart() {
+        restart(null);
+    }
+
+    /**
+     * Wipe the session and start on another site — DESCEND AGAIN on a generated site draws a fresh
+     * seed (M1 spec §9). Null keeps the site this session was on.
+     */
+    public void restart(Site next) {
+        if (next != null) {
+            useSite(next);
+        }
         combat.reset();
         Event.SessionStarted header = log.events().stream()
                 .filter(Event.SessionStarted.class::isInstance)
@@ -386,7 +420,7 @@ public final class GameEngine {
         log.clear();
         if (header != null) {
             log.append(new Event.SessionStarted(Instant.now(), header.schemaVersion(),
-                    header.seed(), header.toolModel(), header.proseModel()));
+                    rooms.seed(), header.toolModel(), header.proseModel()));
         }
         start();
     }

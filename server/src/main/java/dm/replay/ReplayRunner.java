@@ -62,9 +62,16 @@ public final class ReplayRunner {
                 dressed.putIfAbsent(e.roomId(), e.dressing());
             }
         }
-        // The words a session was played with, not whatever the content files say today.
-        engine.dressWith(room -> dressed.getOrDefault(room.roomId(),
-                new dm.generate.Dressing(null, null, null, java.util.Map.of())));
+        // The words a session was played with, not whatever the content files say today — and
+        // the site call's, which the replay reads back rather than asking a model for (§8d).
+        var siteDressing = recorded.stream()
+                .filter(Event.SiteDressed.class::isInstance)
+                .map(Event.SiteDressed.class::cast)
+                .map(e -> new dm.generate.SiteDressing(e.name(), e.premise(), e.whyTheReliquary()))
+                .findFirst();
+        var rooms = roomsIn(recorded);
+        engine.useSite(new dm.engine.Site(rooms, room -> dressed.getOrDefault(room.roomId(),
+                dm.generate.Dressing.empty()), siteDressing));
 
         var skipBundle = new HashSet<Class<? extends Event>>();
         for (var event : recorded) {

@@ -855,6 +855,7 @@ public final class DmService {
         var sb = new StringBuilder();
 
         sb.append("# Current state\n\n");
+        engine.siteDressing().ifPresent(site -> sb.append(theSite(site)));
         sb.append("## Room: ").append(room.name()).append("\n\n");
         if (engine.state().hasVisited(room.roomId())) {
             sb.append("The party has been in this room before.\n\n");
@@ -994,7 +995,7 @@ public final class DmService {
 
         sb.append(established(engine.state()));
 
-        sb.append(waysOut(room));
+        sb.append(waysOut(room, liveSigns(room)));
 
         sb.append("\n## Grid\n\n")
                 .append("- size: ").append(room.width()).append("x").append(room.height())
@@ -1030,6 +1031,14 @@ public final class DmService {
      * ever do lock, this block is where that becomes visible to the model.
      */
     static String waysOut(RoomDefinition room) {
+        return waysOut(room, java.util.Map.of());
+    }
+
+    /**
+     * The same, with a sign of danger beside each door that has one (M1 spec §8c). The sign is the
+     * dress pass's sentence; it says something is behind the door, never what or how many.
+     */
+    static String waysOut(RoomDefinition room, java.util.Map<String, String> signs) {
         if (room.exits().isEmpty()) {
             return "";
         }
@@ -1040,9 +1049,54 @@ public final class DmService {
                 + "fight.\n\n");
         for (var exit : room.exits()) {
             sb.append("- a way out in the ").append(exit.direction().lowerName())
-                    .append(" wall\n");
+                    .append(" wall");
+            var sign = signs.get(exit.id());
+            if (sign != null && !sign.isBlank()) {
+                sb.append(". A sign of what is beyond: ").append(sign);
+            }
+            sb.append("\n");
         }
         return sb.toString();
+    }
+
+    /**
+     * The signs on this room's doors that are still true: the room behind holds occupants it has
+     * not yet released, or something hostile still standing in it. A sign outlives nothing it
+     * warned about — once the room behind is empty, the door is just a door.
+     */
+    private java.util.Map<String, String> liveSigns(RoomDefinition room) {
+        var signs = room.dmNotes().exitSigns();
+        if (signs.isEmpty()) {
+            return signs;
+        }
+        var state = engine.state();
+        var partyIds = state.party().stream().map(PartyMember::entityId)
+                .collect(Collectors.toSet());
+        var live = new java.util.LinkedHashMap<String, String>();
+        for (var exit : room.exits()) {
+            var sign = signs.get(exit.id());
+            if (sign == null || exit.wayOut() || !engine.rooms().has(exit.toRoomId())) {
+                continue;
+            }
+            var behind = engine.rooms().structure(exit.toRoomId());
+            boolean unreleased = !state.hasVisited(behind.roomId()) && !behind.occupants().isEmpty();
+            boolean standing = state.entities().values().stream()
+                    .anyMatch(e -> e.isAlive() && !partyIds.contains(e.id())
+                            && behind.roomId().equals(e.roomId()));
+            if (unreleased || standing) {
+                live.put(exit.id(), sign);
+            }
+        }
+        return live;
+    }
+
+    /**
+     * What this site is (M1 spec §8a), above the room: the dress pass's name, premise, and why the
+     * reliquary is here. Background the narrator keeps consistent with, never a script.
+     */
+    static String theSite(dm.generate.SiteDressing site) {
+        return "## The site: " + site.name() + "\n\n" + site.premise() + " "
+                + site.whyTheReliquary() + "\n\n";
     }
 
     static String thresholdMarker(String fromRoomName, String toRoomName) {

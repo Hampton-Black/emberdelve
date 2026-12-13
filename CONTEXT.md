@@ -146,8 +146,20 @@ _Not: "navigation", which was the M1 plan's word for a different, generator-shap
 **Prop** — a thing in a room (`Prop`, with an `id`, a closed `PropType`, and `hidden`).
 Revealed with `reveal_prop`.
 
-**Dressing** — generated, non-interactive detail placed in a room (`Dressing`, `RoomDresser`).
-Distinct from a prop: a prop can be addressed by a tool call, a dressing cannot.
+**Dressing** — a room's words (`Dressing`): its name, overview, sensory line, prop
+descriptions, secrets' hints, fire sentences and door signs. Recorded as `RoomDressed` the first
+time the party stands in the room. Distinct from a prop: a prop can be addressed by a tool call,
+a dressing cannot. The authored site's dressings are its content files; a generated site's are
+the **dress pass**'s (`SiteDresser`): one site call, then one call per room in parallel, all
+before the site is played. A dressing that fails twice fails the site with a visible error.
+
+**Site dressing** — the site call's words (`SiteDressing`, recorded as `SiteDressed`): the
+place's name, a two-sentence premise, and why the reliquary is here. The narrator sees it as
+`## The site`. The authored site has none.
+
+**Sign** — a dress-pass sentence on a door with danger behind it (`DmNotes.exitSigns`). Says
+something is there, never what or how many. Shown in `## Ways out` while the room behind still
+holds occupants it has not released or anything hostile standing.
 
 **Entity** — anything alive or once-alive on the board (`Entity`). Death leaves a body: the
 entity stays at 0 hp and the token clamps on its `die` clip. Dead is what the server says now,

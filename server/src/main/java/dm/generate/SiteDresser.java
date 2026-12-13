@@ -1,0 +1,305 @@
+package dm.generate;
+
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dm.ai.DmClient;
+import dm.content.RoomDefinition;
+import dm.model.PropType;
+import dm.model.RoomRole;
+import dm.wire.Json;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.Collectors;
+
+/**
+ * Dresses a generated site before play (M1 spec §8): one site call for the name, the premise and
+ * why the reliquary is here, then one call per room, all in parallel, each given the premise.
+ *
+ * <p>The generator has already decided that every secret, fire and danger exists and where; the
+ * model writes the words for them and nothing else. An id it was not given is dropped, and a room
+ * that comes back missing something it was asked for is called again.
+ *
+ * <p>Failure is a visible error, not a fallback (§8d): a call that fails twice throws, and the
+ * site is not played. The undressed placeholder must never be read aloud.
+ */
+public final class SiteDresser {
+
+    private static final Logger log = LoggerFactory.getLogger(SiteDresser.class);
+    private static final int TRIES = 2;
+    private static final ObjectMapper LENIENT =
+            Json.MAPPER.copy().enable(JsonParser.Feature.ALLOW_COMMENTS);
+
+    /** A dressing that could not be made. The boot or the restart fails with a toast. */
+    public static final class DressFailed extends RuntimeException {
+        public DressFailed(String message) {
+            super(message);
+        }
+    }
+
+    /** Everything the dress pass wrote for one site. */
+    public record DressedSite(SiteDressing site, Map<String, Dressing> rooms) {
+    }
+
+    private final DmClient client;
+    private final String sitePrompt;
+    private final String roomPrompt;
+
+    public SiteDresser(DmClient client, String sitePrompt, String roomPrompt) {
+        this.client = client;
+        this.sitePrompt = sitePrompt;
+        this.roomPrompt = roomPrompt;
+    }
+
+    public DressedSite dress(SiteGenerator.GeneratedSite site) {
+        var siteDressing = withRetries("the site", () -> parseSite(ask(sitePrompt, describeSite(site))));
+        var rooms = new LinkedHashMap<String, Dressing>();
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var futures = new LinkedHashMap<String, Future<Dressing>>();
+            for (var room : site.rooms()) {
+                futures.put(room.roomId(), pool.submit(() -> withRetries(room.roomId(),
+                        () -> parseRoom(ask(roomPrompt, describeRoom(site, room, siteDressing)),
+                                site, room))));
+            }
+            for (var entry : futures.entrySet()) {
+                rooms.put(entry.getKey(), entry.getValue().get());
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new DressFailed("dressing interrupted");
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof DressFailed failed) {
+                throw failed;
+            }
+            throw new DressFailed(String.valueOf(e.getCause()));
+        }
+        return new DressedSite(siteDressing, Map.copyOf(rooms));
+    }
+
+    private interface Attempt<T> {
+        T run();
+    }
+
+    private static <T> T withRetries(String what, Attempt<T> attempt) {
+        RuntimeException last = null;
+        for (int i = 0; i < TRIES; i++) {
+            try {
+                return attempt.run();
+            } catch (RuntimeException e) {
+                log.warn("dress pass for {} failed (try {} of {}): {}", what, i + 1, TRIES,
+                        e.toString());
+                last = e;
+            }
+        }
+        throw new DressFailed("Could not dress " + what + ": "
+                + (last == null ? "no reply" : last.getMessage()));
+    }
+
+    private String ask(String prompt, String user) {
+        var listener = new DmClient.DmListener() {
+            @Override
+            public void onTextDelta(String delta) {
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                log.warn("dress pass stream error: {}", error.toString());
+            }
+        };
+        return client.streamTurn(List.of(DmClient.ChatMessage.system(prompt),
+                DmClient.ChatMessage.user(user)), null, listener).text();
+    }
+
+    // ---- What each call is told -----------------------------------------------------------
+
+    static String describeSite(SiteGenerator.GeneratedSite site) {
+        var sb = new StringBuilder("The site has five rooms, entered from above.\n\n");
+        for (var room : site.rooms()) {
+            sb.append("- ").append(roleLine(room.role()));
+            var kit = site.kits().get(room.roomId());
+            sb.append(" Dressed from the ").append(kit).append(" kit.");
+            sb.append(" Holds: ").append(occupantLine(room)).append(".\n");
+        }
+        return sb.toString();
+    }
+
+    static String describeRoom(SiteGenerator.GeneratedSite site, RoomDefinition room,
+                               SiteDressing siteDressing) {
+        var sb = new StringBuilder();
+        sb.append("The site: ").append(siteDressing.name()).append(". ")
+                .append(siteDressing.premise()).append(' ')
+                .append(siteDressing.whyTheReliquary()).append("\n\n");
+        sb.append("This room's job: ").append(roleLine(room.role())).append("\n\n");
+        sb.append("The room is ").append(room.width()).append(" by ").append(room.height())
+                .append(" squares. The floor is ")
+                .append(room.floorType().name().toLowerCase().replace('_', ' '))
+                .append(", the walls are ").append(room.wallType().name().toLowerCase())
+                .append(", and it is ").append(room.lighting().name().toLowerCase())
+                .append(".\n\n");
+
+        sb.append("Objects in it, by id — describe these and only these:\n");
+        for (var prop : room.props()) {
+            if (prop.hidden()) {
+                continue;
+            }
+            sb.append("- ").append(prop.id()).append(" (").append(prop.type().name().toLowerCase());
+            if (!prop.appearance().isBlank()) {
+                sb.append(", ").append(prop.appearance().replace('_', ' '));
+            }
+            sb.append(") at ").append(prop.x()).append(",").append(prop.y());
+            if (prop.actions().contains("take")) {
+                sb.append(" — can be taken");
+            }
+            if (prop.type() == PropType.DOOR) {
+                sb.append(" — a doorway, open");
+            }
+            sb.append("\n");
+        }
+
+        var secrets = room.props().stream().filter(RoomDefinition.PropDefinition::hidden).toList();
+        sb.append("\nHidden, for \"secrets\":\n");
+        for (var secret : secrets) {
+            sb.append("- ").append(secret.id()).append(" (an alcove) at ").append(secret.x())
+                    .append(",").append(secret.y()).append(", behind ").append(secret.host())
+                    .append("\n");
+        }
+
+        if (room.fires() != null) {
+            sb.append("\nThe room has wall torches burning. Write \"fires\": how they burn, and "
+                    + "how the room is once they have all gone out at once.\n");
+        } else {
+            sb.append("\nNo wall torches here: leave \"fires\" out.\n");
+        }
+
+        var dangers = dangers(site, room);
+        if (dangers.isEmpty()) {
+            sb.append("\nNo door here has danger behind it: leave \"signs\" out.\n");
+        } else {
+            sb.append("\nDoors with danger behind them, for \"signs\":\n");
+            dangers.forEach((exitId, danger) -> sb.append("- ").append(exitId).append(": ")
+                    .append(danger == Danger.BRUTE ? "something large and heavy"
+                            : "several smaller things")
+                    .append("\n"));
+        }
+        return sb.toString();
+    }
+
+    /** The doors of this room with something behind them, and what. */
+    public static Map<String, Danger> dangers(SiteGenerator.GeneratedSite site, RoomDefinition room) {
+        var out = new LinkedHashMap<String, Danger>();
+        for (var exit : room.exits()) {
+            if (exit.wayOut()) {
+                continue;
+            }
+            var danger = Danger.of(site.room(exit.toRoomId()));
+            if (danger != Danger.NOTHING) {
+                out.put(exit.id(), danger);
+            }
+        }
+        return out;
+    }
+
+    private static String roleLine(RoomRole role) {
+        return switch (role) {
+            case ENTRANCE -> "the entrance, where the stair comes down and the way out is.";
+            case PASSAGE -> "a passage between the entrance and the reliquary's room.";
+            case OBJECTIVE -> "the room that holds the reliquary.";
+            case DEPTH -> "a room deeper in than the reliquary.";
+            case HOARD -> "the deepest room, with a greater prize than the reliquary and "
+                    + "what guards it.";
+        };
+    }
+
+    private static String occupantLine(RoomDefinition room) {
+        if (room.occupants().isEmpty()) {
+            return "nothing that moves";
+        }
+        var brute = room.occupants().stream().anyMatch(o -> o.kind().equals("brute"));
+        return brute ? "one large skeleton" : room.occupants().size() + " skeletons";
+    }
+
+    // ---- What comes back ------------------------------------------------------------------
+
+    private static JsonNode json(String reply) {
+        String text = reply == null ? "" : reply.strip()
+                .replaceAll("^```(?:json)?\\s*", "")
+                .replaceAll("```$", "")
+                .strip();
+        try {
+            return LENIENT.readTree(text);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("unparseable JSON: " + e.getMessage());
+        }
+    }
+
+    private static String required(JsonNode node, String field) {
+        var value = node.path(field).asText("");
+        if (value.isBlank()) {
+            throw new IllegalArgumentException("missing \"" + field + "\"");
+        }
+        return value.strip();
+    }
+
+    static SiteDressing parseSite(String reply) {
+        var node = json(reply);
+        return new SiteDressing(required(node, "name"), required(node, "premise"),
+                required(node, "whyTheReliquary"));
+    }
+
+    static Dressing parseRoom(String reply, SiteGenerator.GeneratedSite site,
+                              RoomDefinition room) {
+        var node = json(reply);
+        var known = room.props().stream()
+                .map(RoomDefinition.PropDefinition::id)
+                .collect(Collectors.toSet());
+
+        var descriptions = new LinkedHashMap<String, String>();
+        var props = node.path("props");
+        props.fieldNames().forEachRemaining(id -> {
+            if (known.contains(id) && !props.get(id).asText("").isBlank()) {
+                descriptions.put(id, props.get(id).asText().strip());
+            } else {
+                log.warn("dress pass described an id it was not given, dropped: {}", id);
+            }
+        });
+
+        var hints = new LinkedHashMap<String, String>();
+        var secrets = node.path("secrets");
+        for (var secret : room.props().stream().filter(RoomDefinition.PropDefinition::hidden).toList()) {
+            var entry = secrets.path(secret.id());
+            hints.put(secret.id(), required(entry, "revealHint"));
+            descriptions.put(secret.id(), required(entry, "description"));
+        }
+
+        String lit = null;
+        String moved = null;
+        if (room.fires() != null) {
+            lit = required(node.path("fires"), "lit");
+            moved = required(node.path("fires"), "moved");
+        }
+
+        var signs = new LinkedHashMap<String, String>();
+        for (var exitId : dangers(site, room).keySet()) {
+            var sign = node.path("signs").path(exitId).asText("");
+            if (sign.isBlank()) {
+                throw new IllegalArgumentException("missing a sign for " + exitId);
+            }
+            signs.put(exitId, sign.strip());
+        }
+
+        var theDoor = node.path("theDoor").asText("");
+        return new Dressing(required(node, "name"), required(node, "overview"),
+                required(node, "sensory"), descriptions, hints, lit, moved,
+                theDoor.isBlank() ? DEFAULT_DOOR : theDoor.strip(), signs);
+    }
+
+    /** What every generated room's doors are, when the dress pass says nothing better. */
+    static final String DEFAULT_DOOR = "Every door here is open. None is locked, barred or stuck.";
+}
