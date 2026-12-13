@@ -1,7 +1,7 @@
 # M5 phase 0 — the seam and the harness
 
 **Status:** Draft, 2026-12-13. Seven open questions in §7, settled one at a time before any code
-lands; Q1–Q2 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
+lands; Q1–Q3 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
 *Phase 0*, which §14 Q1 settled to run alongside M1. Nothing in this plan changes a number a player
 sees, an event, or `Event.SCHEMA_VERSION`.
 
@@ -196,6 +196,9 @@ on the brute first, which a real player rarely does.
 today's fights should describe a sensible player.
 *Pushback:* two policies is two numbers per row to explain. Would one policy, used everywhere, keep
 the report simpler to trust?
+**Settled 2026-12-13:** (c). `HeroPolicy.ROSTER_ORDER` (Python's) for the arena cross-check,
+`HeroPolicy.WEAKEST_FIRST` (lowest current hit points among adjacent foes, ties by id) for today's
+rooms. The report names which policy each table used.
 
 **Q4. Does the harness simulate whole delves, or single fights only?**
 *Options:* (a) single fights only, as spec §9 lists (dropped-from-full, doubt window,
