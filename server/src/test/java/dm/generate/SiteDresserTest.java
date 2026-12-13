@@ -291,4 +291,21 @@ class SiteDresserTest {
                 () -> new SiteDresser(client, SITE_PROMPT, ROOM_PROMPT).dress(site));
         assertTrue(failed.getMessage().contains("timed out"), failed.getMessage());
     }
+
+    @Test
+    @DisplayName("the report sets every room's words beside what is behind each door")
+    void reportShowsWordsAndStructure() {
+        var site = siteWithSigns();
+        var client = new SiteClient(site, room -> goodRoomReply(site, room).toString());
+        var dressed = new SiteDresser(client, SITE_PROMPT, ROOM_PROMPT).dress(site);
+
+        var page = DressReport.render(site, dressed);
+        assertTrue(page.startsWith("# " + SITE.name()));
+        assertTrue(page.contains(SITE.whyTheReliquary()));
+        for (var room : site.rooms()) {
+            assertTrue(page.contains("(`" + room.roomId() + "`"), room.roomId());
+        }
+        assertTrue(page.contains("sign: A scrape of bone"));
+        assertTrue(page.contains("## The layout"));
+    }
 }

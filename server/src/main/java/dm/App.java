@@ -259,18 +259,33 @@ public final class App {
         var generator = new SiteGenerator(content);
         int failedSites = 0;
         long totalMs = 0;
-        System.out.println("model: " + config.get("DM_MODEL_DRESS")
-                .orElseGet(() -> config.get("DM_MODEL_TOOLS", "qwen3-next-80b")));
+        String model = config.get("DM_MODEL_DRESS")
+                .orElseGet(() -> config.get("DM_MODEL_TOOLS", "qwen3-next-80b"));
+        // Every dressed site as a page to read beside its layout: the numbers say whether a
+        // model can do the job, the pages say whether it does it well.
+        var out = Path.of("dress-samples", model.replaceAll("[^A-Za-z0-9._-]", "_"));
+        try {
+            java.nio.file.Files.createDirectories(out);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        System.out.println("model: " + model + "  (pages in server/" + out + ")");
         for (long seed = 1; seed <= count; seed++) {
             int triesBefore = dresser.failedTries();
             int droppedBefore = dresser.droppedIds();
             long began = System.nanoTime();
             String outcome;
             try {
-                outcome = "\"" + dresser.dress(generator.generate(seed)).site().name() + "\"";
+                var site = generator.generate(seed);
+                var dressed = dresser.dress(site);
+                java.nio.file.Files.writeString(out.resolve("seed-" + seed + ".md"),
+                        dm.generate.DressReport.render(site, dressed));
+                outcome = "\"" + dressed.site().name() + "\"";
             } catch (SiteDresser.DressFailed e) {
                 failedSites++;
                 outcome = "FAILED: " + e.getMessage();
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
             }
             long ms = (System.nanoTime() - began) / 1_000_000;
             totalMs += ms;
