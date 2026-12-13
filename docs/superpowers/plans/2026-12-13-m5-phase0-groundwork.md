@@ -1,7 +1,7 @@
 # M5 phase 0 — the seam and the harness
 
 **Status:** Draft, 2026-12-13. Seven open questions in §7, settled one at a time before any code
-lands; Q1–Q3 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
+lands; Q1–Q4 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
 *Phase 0*, which §14 Q1 settled to run alongside M1. Nothing in this plan changes a number a player
 sees, an event, or `Event.SCHEMA_VERSION`.
 
@@ -208,6 +208,8 @@ crossings, clocks, ALERT spawns.
 *Recommendation:* (b). M1's open tuning question ("should `DEPTH` read two mobs?") is a delve
 number, and (b) is twenty lines over (a). (c) is a site simulator, which is M1's territory.
 *Pushback:* (b)'s rests are not the engine's rests, so it is half a mirror again. Is that worth it?
+**Settled 2026-12-13:** (b). Careful and greedy delves, fights through the engine, rests (4) and
+potions (8) between fights as the Python `delve()` arithmetic, two of each.
 
 **Q5. Does the seam cover movement now, or only attacks?**
 *Options:* (a) attacks only; (b) attacks and moves, with a `LeavesReach` window that is asked and
