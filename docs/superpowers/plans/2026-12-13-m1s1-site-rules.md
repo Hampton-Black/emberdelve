@@ -274,3 +274,7 @@ What it changes here:
 
 Draft bead, not filed yet: **"Each light has one clock: ALERT puts wall torches out, patrols carry
 torches, LIGHT_OUT darkens only the party."** Blocks `m1s.1`, because `SiteRules` checks fires.
+
+**Settled 2026-12-13: a new bead, after PR 3.** PR 3 merges as it stands; this bead is filed once it
+has (filing it now would collide with PR 3's edits to `.beads/issues.jsonl`), and lands before
+`m1s.1` is built.
