@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import dm.model.Entity;
 import dm.model.Skill;
 
+import java.util.List;
 import java.util.Map;
 
 /** A stat block as it appears on disk. */
@@ -22,11 +23,24 @@ public record EntityDefinition(
         Map<Skill, Integer> skillModifiers,
         boolean isPlayerControlled,
         String description,
-        String voice
+        String voice,
+        List<String> names
 ) {
+    public EntityDefinition {
+        names = names == null ? List.of() : List.copyOf(names);
+    }
+
     /** Instantiate at full health at the given square. */
     public Entity spawn(String entityId, String roomId, int x, int y) {
-        return new Entity(entityId, kind, name, ac, maxHp, maxHp, toHit, damageDice,
+        return spawn(entityId, name, roomId, x, y);
+    }
+
+    /**
+     * The same, under another display name. {@code names} is the pool a second creature of this
+     * kind draws from, so two goblins in one site are never both Vessk (emberdelve-5yj).
+     */
+    public Entity spawn(String entityId, String displayName, String roomId, int x, int y) {
+        return new Entity(entityId, kind, displayName, ac, maxHp, maxHp, toHit, damageDice,
                 damageModifier, speedFeet, ability("DEX"), roomId, x, y, isPlayerControlled,
                 skillModifiers == null ? Map.of() : skillModifiers);
     }

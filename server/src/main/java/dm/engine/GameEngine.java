@@ -3,6 +3,7 @@ package dm.engine;
 import dm.ai.BeatRenderer;
 import dm.content.ContentLoader;
 import dm.content.Dressings;
+import dm.content.EntityDefinition;
 import dm.content.RoomDefinition;
 import dm.model.LightingPreset;
 import dm.model.ClockId;
@@ -54,6 +55,7 @@ public final class GameEngine {
     private final Rooms rooms;
     private final CombatEngine combat;
     private final ClockDraw draw;
+    private final NameDraw names;
     private final DirectiveRail directives;
     private List<Diff> pendingDiffs = List.of();
 
@@ -71,7 +73,13 @@ public final class GameEngine {
 
     public GameEngine(ContentLoader content, EventLog log, DiceRoller dice, Rooms rooms,
                       ClockDraw draw) {
+        this(content, log, dice, rooms, draw, NameDraw.random());
+    }
+
+    public GameEngine(ContentLoader content, EventLog log, DiceRoller dice, Rooms rooms,
+                      ClockDraw draw, NameDraw names) {
         this.content = content;
+        this.names = names;
         this.log = log;
         this.dice = dice;
         this.rooms = rooms;
@@ -836,7 +844,8 @@ public final class GameEngine {
         requireOpen();
         boolean canRestBefore = canRest();
         var definition = content.entity(kind);
-        var spawned = definition.spawn(nextEntityId(kind), room().roomId(), x, y);
+        var id = nextEntityId(kind);
+        var spawned = definition.spawn(id, nameFor(definition, id), room().roomId(), x, y);
         log.append(new Event.EntitySpawned(Instant.now(), spawned));
         var diffs = new ArrayList<Diff>();
         diffs.add(new Diff.EntityAdded(spawned.toView()));
@@ -924,6 +933,24 @@ public final class GameEngine {
             diffs.addAll(buffer.collectedDiffs());
         }
         return diffs;
+    }
+
+    /**
+     * The first creature of a kind keeps the content name — the crypt's notes are written about
+     * Vessk. Every later one draws from the names nobody in the site has had, dead or alive, and
+     * falls back to the content name only when the pool is spent. Kind, mesh and voice never
+     * change (emberdelve-5yj).
+     */
+    private String nameFor(EntityDefinition definition, String entityId) {
+        var used = state().entities().values().stream()
+                .filter(e -> definition.kind().equals(e.kind()))
+                .map(Entity::name)
+                .collect(java.util.stream.Collectors.toSet());
+        if (!used.contains(definition.name())) {
+            return definition.name();
+        }
+        var options = definition.names().stream().filter(n -> !used.contains(n)).toList();
+        return options.isEmpty() ? definition.name() : names.pick(entityId, options);
     }
 
     private String nextEntityId(String kind) {

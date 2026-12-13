@@ -25,5 +25,6 @@
   },
   "isPlayerControlled": false,
   "description": "A wiry goblin scavenger, filthy with grave-dust, clutching a notched shortsword.",
-  "voice": "goblin"
+  "voice": "goblin",
+  "names": ["Grisk", "Snarl", "Ruttle", "Nebbit", "Krell", "Mott", "Skarn", "Dribb"]
 }
