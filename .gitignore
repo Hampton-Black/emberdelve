@@ -27,3 +27,10 @@ server/sessions/
 *.db
 .beads-credential-key
 .beads/proxieddb/
+
+# Beads runtime files outside .beads/.gitignore
+.beads.gate.lock
+.beads/.auto-import-issues.jsonl
+
+# Python bytecode (Blender tool scripts)
+__pycache__/
