@@ -46,3 +46,12 @@ tasks.register<JavaExec>("recordFixture") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("dm.replay.FixtureRecorder")
 }
+
+// M5 phase 0's tuning harness: real CombatEngine, random dice, a scripted hero, no model.
+// Writes docs/evidence/m5-phase0-harness.md. --args='--quick' runs a tenth of the samples.
+tasks.register<JavaExec>("sim") {
+    group = "verification"
+    description = "Runs the combat tuning harness and writes its report"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dm.sim.SimMain")
+}

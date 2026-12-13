@@ -52,6 +52,12 @@ public final class CombatEngine {
     private final BiFunction<List<Diff>, Boolean, List<Diff>> withCanRestHint;
     private final Supplier<dm.model.EndingReport> endingReport;
 
+    /**
+     * Who is asked at each {@link Window}. Phase 0: nobody answers, so this only observes. Phase 1
+     * turns it into a function that returns reactions. M5 spec §9a.
+     */
+    private Consumer<Window> windows = window -> { };
+
     public CombatEngine(EventLog log, DiceRoller dice, Supplier<RoomDefinition> currentRoom) {
         this(log, dice, currentRoom, sink -> { });
     }
@@ -91,6 +97,16 @@ public final class CombatEngine {
 
     WorldState state() {
         return log.state();
+    }
+
+    /** A test seam: observe every window this engine opens. Not a public API. */
+    void onWindow(Consumer<Window> listener) {
+        this.windows = listener;
+    }
+
+    /** Ask every eligible reactor at this window. Phase 0: the answer is always nobody. */
+    private void open(Window window) {
+        windows.accept(window);
     }
 
     private void requireOpen() {
@@ -196,41 +212,73 @@ public final class CombatEngine {
 
     // ---- The player's turn ----
 
+    // Every action is declare -> windows -> resolve (M5 spec §4). Declare checks legality and
+    // works out what would happen up to the first random step; windows ask reactors; resolve
+    // appends the one run of events the action has always appended.
+
+    /** A move that passed every legality check. {@code path} runs from the start square. */
+    private record DeclaredMove(Entity actor, Square destination, int spent, List<Square> path) {}
+
+    /** An attack that passed every legality check. */
+    private record DeclaredAttack(Entity actor, Entity target) {}
+
     public void moveTo(String actorId, int x, int y, CombatSink sink) {
         requireOpen();
+        var move = declareMove(actorId, new Square(x, y));
+        walk(move);
+        resolveMove(move, sink);
+    }
+
+    private DeclaredMove declareMove(String actorId, Square destination) {
         var actor = requireActive(actorId);
-        var destination = new Square(x, y);
-
-        Map<Square, Integer> cost = reachable(actor);
-        Integer spent = cost.get(destination);
-        if (spent == null || spent > movementRemaining()) {
+        var search = search(actor);
+        Integer spent = search.cost().get(destination);
+        if (destination.equals(search.start()) || spent == null || spent > movementRemaining()) {
             throw new IllegalArgumentException(
-                    actor.name() + " cannot reach (" + x + "," + y + ") this turn");
+                    actor.name() + " cannot reach (" + destination.x() + "," + destination.y()
+                            + ") this turn");
         }
+        return new DeclaredMove(actor, destination, spent, search.pathTo(destination));
+    }
 
-        log.append(new Event.EntityMoved(Instant.now(), actorId,
-                actor.x(), actor.y(), x, y, spent));
+    /**
+     * Walk the declared path a square at a time and open {@link Window.LeavesReach} wherever a
+     * step leaves a foe's reach. The opportunity attack's seam; nobody answers in phase 0, so
+     * the walk never stops short.
+     */
+    private void walk(DeclaredMove move) {
+        var mover = move.actor();
+        var foes = livingEntities().stream()
+                .filter(e -> e.isPlayerControlled() != mover.isPlayerControlled())
+                .toList();
+        var path = move.path();
+        for (int i = 1; i < path.size(); i++) {
+            var from = path.get(i - 1);
+            var to = path.get(i);
+            for (var foe : foes) {
+                if (chebyshev(from, foe) <= 1 && chebyshev(to, foe) > 1) {
+                    open(new Window.LeavesReach(mover.id(), foe.id(), from, to));
+                }
+            }
+        }
+    }
+
+    private void resolveMove(DeclaredMove move, CombatSink sink) {
+        var actor = move.actor();
+        var to = move.destination();
+        log.append(new Event.EntityMoved(Instant.now(), actor.id(),
+                actor.x(), actor.y(), to.x(), to.y(), move.spent()));
 
         sink.diffs(List.of(
-                new Diff.EntityMoved(actorId, actor.x(), actor.y(), x, y),
+                new Diff.EntityMoved(actor.id(), actor.x(), actor.y(), to.x(), to.y()),
                 new Diff.CombatChanged(view())));
     }
 
     public void attack(String actorId, String targetId, CombatSink sink) {
         requireOpen();
-        var actor = requireActive(actorId);
+        var declared = declareAttack(actorId, targetId);
 
-        if (!actionAvailable()) {
-            throw new IllegalArgumentException(actor.name() + " has already acted this turn");
-        }
-        var target = state().find(targetId).orElseThrow(
-                () -> new IllegalArgumentException("No such entity: " + targetId));
-        if (!legalTargets(actor).contains(targetId)) {
-            throw new IllegalArgumentException(
-                    target.name() + " is not in reach of " + actor.name());
-        }
-
-        resolveAttack(actor, target, sink);
+        resolveAttack(declared.actor(), declared.target(), sink);
 
         if (isOver()) {
             // Only an empty party is a lost delve. Killing the last skeleton just ends the fight.
@@ -248,6 +296,21 @@ public final class CombatEngine {
         }
     }
 
+    private DeclaredAttack declareAttack(String actorId, String targetId) {
+        var actor = requireActive(actorId);
+
+        if (!actionAvailable()) {
+            throw new IllegalArgumentException(actor.name() + " has already acted this turn");
+        }
+        var target = state().find(targetId).orElseThrow(
+                () -> new IllegalArgumentException("No such entity: " + targetId));
+        if (!legalTargets(actor).contains(targetId)) {
+            throw new IllegalArgumentException(
+                    target.name() + " is not in reach of " + actor.name());
+        }
+        return new DeclaredAttack(actor, target);
+    }
+
     /**
      * The forty lines §12 allows. {@code d20 + toHit} against AC, natural 20 doubles the damage
      * dice, natural 1 misses regardless — no crit tables, no resistances, no fumble effects.
@@ -261,6 +324,7 @@ public final class CombatEngine {
         RollResult attack = dice.roll(
                 RollRequest.attack(actor.id(), target.id(), actor.toHit(), target.ac()));
         sink.roll(attack);
+        open(new Window.AttackRolled(actor.id(), target.id(), attack));
 
         boolean missed = attack.outcome() == Outcome.MISS
                 || attack.outcome() == Outcome.CRIT_FAIL;
@@ -276,6 +340,7 @@ public final class CombatEngine {
         RollResult damage = dice.roll(
                 RollRequest.damage(actor.id(), damageDice, actor.damageModifier()));
         sink.roll(damage);
+        open(new Window.DamageLanding(actor.id(), target.id(), damage));
 
         var hurt = target.damaged(damage.total());
 
@@ -442,8 +507,31 @@ public final class CombatEngine {
      * combat system is how "why can it hit me from there" bugs start.
      */
     Map<Square, Integer> reachable(Entity actor) {
+        var cost = new HashMap<>(search(actor).cost());
+        cost.remove(new Square(actor.x(), actor.y()));
+        return cost;
+    }
+
+    /**
+     * One breadth-first search, with the square each square was first reached from. The parents
+     * are what turn a destination back into the path {@link #walk} steps along; first-reached
+     * keeps that path deterministic, because the neighbour order below never changes.
+     */
+    private record Search(Square start, Map<Square, Integer> cost, Map<Square, Square> parent) {
+        List<Square> pathTo(Square destination) {
+            var path = new ArrayList<Square>();
+            for (var at = destination; at != null; at = parent.get(at)) {
+                path.add(at);
+            }
+            java.util.Collections.reverse(path);
+            return List.copyOf(path);
+        }
+    }
+
+    private Search search(Entity actor) {
         var start = new Square(actor.x(), actor.y());
         var cost = new HashMap<Square, Integer>();
+        var parent = new HashMap<Square, Square>();
         var queue = new ArrayDeque<Square>();
 
         cost.put(start, 0);
@@ -473,13 +561,17 @@ public final class CombatEngine {
                         continue;
                     }
                     cost.put(next, here + 1);
+                    parent.put(next, square);
                     queue.add(next);
                 }
             }
         }
 
-        cost.remove(start);
-        return cost;
+        return new Search(start, cost, parent);
+    }
+
+    private static int chebyshev(Square square, Entity entity) {
+        return Math.max(Math.abs(square.x() - entity.x()), Math.abs(square.y() - entity.y()));
     }
 
     private boolean isPassable(Square square, Set<Square> occupied) {
