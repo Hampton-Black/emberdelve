@@ -1,7 +1,6 @@
 # M5 phase 0 — the seam and the harness
 
-**Status:** Draft, 2026-12-13. Seven open questions in §7, settled one at a time before any code
-lands; Q1–Q6 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
+**Status:** Ready to build, 2026-12-13. All seven questions in §7 settled the same day. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
 *Phase 0*, which §14 Q1 settled to run alongside M1. Nothing in this plan changes a number a player
 sees, an event, or `Event.SCHEMA_VERSION`.
 
@@ -242,3 +241,6 @@ by running more fights; (c) eyeball it.
 at a looser tolerance on fewer fights so the suite stays quick.
 *Pushback:* a tolerance chosen after seeing one run is easy to fit. Fix it now, before any number
 comes out?
+**Settled 2026-12-13:** (a), fixed before any run. Every rate within 1.5 percentage points, every
+doubt-window edge and 50%-point within 1 hp, at Python's sample sizes; the brute rows are read with
+the DEX difference in §2 in mind. The JUnit cross-check runs fewer fights at 3 points.
