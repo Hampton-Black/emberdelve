@@ -1,7 +1,7 @@
 # M5 phase 0 — the seam and the harness
 
 **Status:** Draft, 2026-12-13. Seven open questions in §7, settled one at a time before any code
-lands; Q1–Q5 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
+lands; Q1–Q6 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
 *Phase 0*, which §14 Q1 settled to run alongside M1. Nothing in this plan changes a number a player
 sees, an event, or `Event.SCHEMA_VERSION`.
 
@@ -21,7 +21,7 @@ Three deliverables, then, and nothing else:
 1. **The seam.** `CombatEngine`'s attack (and, if §7 Q5 says so, its move) is split into declare,
    windows and resolve. The window list is always empty, so every roll, event and diff comes out in
    the same order as today.
-2. **The kept die.** Whatever §7 Q6 settles about how `RollResult` says which d20 counted.
+2. ~~**The kept die.**~~ Moved to phase 1 (§7 Q6).
 3. **The harness.** A Java program that runs the real `GameEngine` and `CombatEngine` with
    `RandomDiceRoller` and a scripted hero, no model and no socket, and prints the tables M4 §5a and
    M1 §7c are written from.
@@ -230,6 +230,9 @@ the dice were thrown; (c) leave it to phase 1, where advantage is first used.
 holds, and a new field changes every logged roll's JSON one schema bump ahead of M1's.
 *Pushback:* a convention is one refactor from being broken silently; a field cannot be misread.
 Worth the extra JSON?
+**Settled 2026-12-13:** (c). Phase 0 does not touch `RollResult` or `AbstractDiceRoller`. The kept
+die moves to phase 1, where advantage is first used and the schema bumps anyway; spec §11's phase 0
+line is amended to say so when PR 2 is next edited.
 
 **Q7. What counts as "matches the Python numbers"?**
 Two random streams never agree exactly; at 40,000 fights one rate wanders about ±0.5 points.
