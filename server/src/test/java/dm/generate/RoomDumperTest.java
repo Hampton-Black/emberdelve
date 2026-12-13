@@ -19,13 +19,13 @@ class RoomDumperTest {
                 .collect(java.util.stream.Collectors.joining("\n"));
 
         assertTrue(grid.contains("@"), "no party marker\n" + dump);
-        assertTrue(grid.contains("g"), "no goblin spawn marker\n" + dump);
+        assertTrue(grid.contains("g"), "no skeleton spawn marker\n" + dump);
         assertTrue(grid.contains("S"), "no sarcophagus\n" + dump);
         assertTrue(dump.contains(room.roomId()), "no room id in the header\n" + dump);
     }
 
     @Test
-    @DisplayName("the dump prints north-up: the goblin row lands above the party row")
+    @DisplayName("the dump prints north-up: the skeleton row lands above the party row")
     void printsNorthUp() {
         var room = new RoomGenerator(new ContentLoader()).generate("crypt", 3);
 
@@ -33,10 +33,10 @@ class RoomDumperTest {
                 .filter(line -> line.startsWith("|") && line.endsWith("|"))
                 .collect(java.util.stream.Collectors.joining("\n"));
 
-        // Larger y is north, and the goblin always spawns in the far half of the room — so in
+        // Larger y is north, and the skeleton always spawns in the far half of the room — so in
         // a north-up dump its row prints before the party's, matching the board on screen.
         assertTrue(grid.indexOf('g') < grid.indexOf('@'),
-                "goblin should print above the party\n" + grid);
+                "skeleton should print above the party\n" + grid);
     }
 
     @Test

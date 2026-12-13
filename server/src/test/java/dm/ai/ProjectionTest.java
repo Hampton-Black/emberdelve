@@ -70,12 +70,12 @@ class ProjectionTest {
     private static void damageFighterTo(EventLog log, GameEngine engine, int hp) {
         int damage = engine.state().find("fighter").orElseThrow().hp() - hp;
         var attackRoll = new dm.model.RollResult(
-                dm.model.RollRequest.attack("goblin", "fighter", 4, 16),
+                dm.model.RollRequest.attack("skeleton", "fighter", 4, 16),
                 List.of(18), 22, Outcome.HIT);
         var damageRoll = new dm.model.RollResult(
-                dm.model.RollRequest.damage("goblin", "1d6", 2), List.of(damage), damage + 2,
+                dm.model.RollRequest.damage("skeleton", "1d6", 2), List.of(damage), damage + 2,
                 Outcome.HIT);
-        log.append(new Event.AttackResolved(T, "goblin", "fighter",
+        log.append(new Event.AttackResolved(T, "skeleton", "fighter",
                 attackRoll, java.util.Optional.of(damageRoll), damage, true, false));
     }
 
@@ -136,7 +136,7 @@ class ProjectionTest {
     void hurtBandIsSharedWithCombatBeats() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         damageFighterTo(log, engine, 10);
 
         var fighter = engine.state().find("fighter").orElseThrow();
@@ -146,9 +146,9 @@ class ProjectionTest {
         var partyLine = section(projection(engine), "## The party");
         assertTrue(partyLine.contains("- `fighter` — Roderick, bloodied, at (6,1)"), partyLine);
 
-        var beat = BeatRenderer.render(engine.state(), new Event.AttackResolved(T, "goblin",
+        var beat = BeatRenderer.render(engine.state(), new Event.AttackResolved(T, "skeleton",
                 "fighter",
-                new dm.model.RollResult(dm.model.RollRequest.attack("goblin", "fighter", 4, 16),
+                new dm.model.RollResult(dm.model.RollRequest.attack("skeleton", "fighter", 4, 16),
                         List.of(18), 22, Outcome.HIT),
                 java.util.Optional.empty(), 4, true, false));
         assertTrue(beat.contains(band), beat);
@@ -225,12 +225,12 @@ class ProjectionTest {
         var engine = started();
         var empty = section(projection(engine), "## Entities present");
         assertTrue(empty.contains("None."), empty);
-        assertFalse(empty.contains("`goblin`"), empty);
+        assertFalse(empty.contains("`skeleton`"), empty);
 
-        engine.spawnGoblin(6, 6);
-        var withGoblin = section(projection(engine), "## Entities present");
-        assertFalse(withGoblin.contains("None"), withGoblin);
-        assertTrue(withGoblin.contains("`goblin`"), withGoblin);
+        engine.spawnSkeleton(6, 6);
+        var withSkeleton = section(projection(engine), "## Entities present");
+        assertFalse(withSkeleton.contains("None"), withSkeleton);
+        assertTrue(withSkeleton.contains("`skeleton`"), withSkeleton);
     }
 
     @Test
@@ -238,7 +238,7 @@ class ProjectionTest {
     void noHpFractionsOrStrayCoordinates() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         damageFighterTo(log, engine, 10);
 
         var text = projection(engine);
@@ -258,7 +258,7 @@ class ProjectionTest {
             assertTrue(line.matches("- `[^`]+` — .+, .+, at \\(\\d+,\\d+\\)"),
                     "coordinate outside a party line: " + line);
         }
-        assertTrue(entities.contains("`goblin`"), entities);
+        assertTrue(entities.contains("`skeleton`"), entities);
         assertFalse(entities.contains("`fighter`"), entities);
     }
 

@@ -14,7 +14,7 @@ tells the engineering skills where issues and domain docs live.
 ```bash
 cd server && ./gradlew test         # whole suite, including the replayed fixture session
 cd server && ./gradlew run          # server on :7070
-cd godot && godot --headless -d -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit   # client tests
+cd godot && ./test.sh              # client tests; finds Godot.app when godot is not on PATH
 ```
 
 Both suites are the quality gate. `AGENTS.md` § Commands has the rest — `--demo`,

@@ -21,17 +21,17 @@ class EventTest {
     @DisplayName("an attack carries its own outcome, both sides of it, and its dice")
     void attackIsAFactNotACommand() {
         var attackRoll = new RollResult(
-                RollRequest.attack("goblin", "fighter", 4, 16),
+                RollRequest.attack("skeleton", "fighter", 4, 16),
                 List.of(18), 22, Outcome.HIT);
         var damageRoll = new RollResult(
-                RollRequest.damage("goblin", "1d6", 2), List.of(4), 6, Outcome.HIT);
+                RollRequest.damage("skeleton", "1d6", 2), List.of(4), 6, Outcome.HIT);
 
-        var event = new Event.AttackResolved(Instant.now(), "goblin", "fighter",
+        var event = new Event.AttackResolved(Instant.now(), "skeleton", "fighter",
                 attackRoll, Optional.of(damageRoll), 6, true, false);
 
         // Both sides, as fields. This is what lets BeatRenderer put the sentence in the right
         // person without the model having to work out who did what to whom.
-        assertEquals("goblin", event.actorId());
+        assertEquals("skeleton", event.actorId());
         assertEquals("fighter", event.targetId());
         assertEquals(6, event.damageDealt());
         // Invariant #5: the faces survive, and are never collapsed to the total.

@@ -256,26 +256,26 @@ class SiteTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 3")
+    @DisplayName("SCHEMA_VERSION stays 4")
     void schemaVersionUnchanged() {
-        assertEquals(3, Event.SCHEMA_VERSION);
+        assertEquals(4, Event.SCHEMA_VERSION);
     }
 
     @Test
-    @DisplayName("chapel, undercroft and vault have encounter slots; crypt's goblin stays in the sarcophagus")
-    void encounterSlotsWithoutASecondGoblin() {
+    @DisplayName("chapel, undercroft and vault have encounter slots; crypt's skeleton stays in the sarcophagus")
+    void encounterSlotsWithoutASecondSkeleton() {
         for (var roomId : List.of("chapel", "undercroft", "vault")) {
-            var spawn = CONTENT.room(roomId).startPositions().goblinSpawn();
-            assertNotNull(spawn, roomId + " needs a goblinSpawn for 4h9.9");
+            var spawn = CONTENT.room(roomId).startPositions().skeletonSpawn();
+            assertNotNull(spawn, roomId + " needs a skeletonSpawn for 4h9.9");
         }
-        assertEquals("goblin", CONTENT.room("crypt").prop("sarcophagus").contains());
+        assertEquals("skeleton", CONTENT.room("crypt").prop("sarcophagus").contains());
         for (var roomId : SITE) {
             for (var prop : CONTENT.room(roomId).props()) {
                 if ("sarcophagus".equals(prop.id()) && "crypt".equals(roomId)) {
                     continue;
                 }
-                assertFalse("goblin".equals(prop.contains()),
-                        roomId + " " + prop.id() + " must not author a second goblin");
+                assertFalse("skeleton".equals(prop.contains()),
+                        roomId + " " + prop.id() + " must not author a second skeleton");
             }
         }
         assertEquals(2, CONTENT.room("undercroft").occupants().size());

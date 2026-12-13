@@ -28,8 +28,8 @@ public final class FixtureRecorder {
     static final Path FIXTURE = Path.of("src/test/resources/sessions/crypt-fight.jsonl");
 
     /**
-     * Fighter initiative 1, goblin 20 — the goblin goes first, which is the case the fixture
-     * exists to cover. Then the goblin hits for 4, and the fighter answers and kills.
+     * Fighter initiative 1, skeleton 20 — the skeleton goes first, which is the case the fixture
+     * exists to cover. Then the skeleton hits for 4, and the fighter answers and kills.
      */
     private static final ScriptedDiceRoller SCRIPT =
             new ScriptedDiceRoller(1, 20, 19, 4, 14, 4);
@@ -56,10 +56,10 @@ public final class FixtureRecorder {
         engine.start();
         engine.moveTo("fighter", 6, 2, sink);
         engine.revealProp("alcove");
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(sink);
         engine.combat().runAutomaticTurns(sink, () -> { });
-        engine.combat().attack("fighter", "goblin", sink);
+        engine.combat().attack("fighter", "skeleton", sink);
 
         writer.close();
         return writer.path();

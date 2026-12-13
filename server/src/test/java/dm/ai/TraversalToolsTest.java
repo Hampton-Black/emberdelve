@@ -59,7 +59,7 @@ class TraversalToolsTest {
     void useExitIsWithdrawnInCombat() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         assertFalse(toolNames(ToolSchema.forTurn(engine)).contains(ToolSchema.USE_EXIT),
@@ -87,17 +87,17 @@ class TraversalToolsTest {
     @DisplayName("a dead entity is not offered as something to move or to roll for")
     void deadActorsAreNotOffered() {
         var log = new EventLog();
-        // Fighter initiative 20, goblin 1, then a hit that kills: the same shape
+        // Fighter initiative 20, skeleton 1, then a hit that kills: the same shape
         // ReplayRunnerTest uses to stage a real fight rather than a synthetic event.
         var engine = new GameEngine(CONTENT, log, new ScriptedDiceRoller(20, 1, 20, 8, 20, 8),
                 Rooms.authored(CONTENT, "crypt", "gallery"));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.moveTo("fighter", 6, 5, new CombatSink.Buffer());
         var sink = new CombatSink.Buffer();
         engine.combat().start(sink);
-        while (engine.state().find("goblin").orElseThrow().isAlive()) {
-            engine.combat().attack("fighter", "goblin", sink);
+        while (engine.state().find("skeleton").orElseThrow().isAlive()) {
+            engine.combat().attack("fighter", "skeleton", sink);
         }
 
         var tools = ToolSchema.forTurn(engine);
@@ -108,8 +108,8 @@ class TraversalToolsTest {
             var actorEnum = tool.path("parameters").path("properties")
                     .path("actor_id").path("enum");
             for (var id : actorEnum) {
-                assertNotEquals("goblin", id.asText(),
-                        "a dead goblin offered as an actor is a rejection at dispatch every time");
+                assertNotEquals("skeleton", id.asText(),
+                        "a dead skeleton offered as an actor is a rejection at dispatch every time");
             }
         }
     }
@@ -164,18 +164,18 @@ class TraversalToolsTest {
     @DisplayName("move_entity on someone left behind in another room is rejected, not rewritten")
     void moveEntityRejectsNotHere() {
         var engine = started(new EventLog());
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.crossExit("door-north");
 
         var result = new ToolDispatcher(engine).dispatch(new DmClient.ToolCall(
-                "1", ToolSchema.MOVE_ENTITY, "{\"actor_id\":\"goblin\",\"x\":3,\"y\":5}"));
+                "1", ToolSchema.MOVE_ENTITY, "{\"actor_id\":\"skeleton\",\"x\":3,\"y\":5}"));
 
         assertFalse(result.ok());
         assertTrue(result.message().startsWith("REJECTED:"), result.message());
-        var goblin = engine.state().find("goblin").orElseThrow();
-        assertEquals("crypt", goblin.roomId());
-        assertEquals(6, goblin.x());
-        assertEquals(6, goblin.y());
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        assertEquals("crypt", skeleton.roomId());
+        assertEquals(6, skeleton.x());
+        assertEquals(6, skeleton.y());
     }
 
     @Test
@@ -197,7 +197,7 @@ class TraversalToolsTest {
     @DisplayName("start_combat is still offered when a hostile is present")
     void startCombatOfferedWhenHostilePresent() {
         var engine = started(new EventLog());
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
 
         assertTrue(toolNames(ToolSchema.forTurn(engine)).contains(ToolSchema.START_COMBAT));
         assertTrue(toolNames(ToolSchema.forReconcile(engine)).contains(ToolSchema.START_COMBAT));
@@ -207,7 +207,7 @@ class TraversalToolsTest {
     @DisplayName("start_combat is rejected when the only hostile is in another room")
     void startCombatRejectsHostileElsewhere() {
         var engine = started(new EventLog());
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.crossExit("door-north");
 
         var result = new ToolDispatcher(engine).dispatch(new DmClient.ToolCall(
@@ -217,8 +217,8 @@ class TraversalToolsTest {
         assertTrue(result.message().startsWith("REJECTED:"), result.message());
         assertTrue(result.message().contains("nothing to fight"), result.message());
         assertEquals(Mode.EXPLORATION, engine.state().mode());
-        var goblin = engine.state().find("goblin").orElseThrow();
-        assertEquals("crypt", goblin.roomId());
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        assertEquals("crypt", skeleton.roomId());
     }
 
     @Test
@@ -226,11 +226,11 @@ class TraversalToolsTest {
     void moveEntityInheritsCombatRules() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         // Whoever is not active cannot be moved: CombatEngine.moveTo opens with requireActive.
-        String inactive = engine.combat().activeId().equals("fighter") ? "goblin" : "fighter";
+        String inactive = engine.combat().activeId().equals("fighter") ? "skeleton" : "fighter";
         var result = new ToolDispatcher(engine).dispatch(new DmClient.ToolCall(
                 "1", ToolSchema.MOVE_ENTITY,
                 "{\"actor_id\":\"" + inactive + "\",\"x\":5,\"y\":5}"));

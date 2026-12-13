@@ -10,7 +10,7 @@ import java.util.Optional;
 
 /**
  * The append-only spine. Roll results are logged here with their faces and outcome
- * (invariant #6) — replay reads results, it never re-rolls from a seed.
+ * (invariant #6) â replay reads results, it never re-rolls from a seed.
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes({
@@ -47,15 +47,18 @@ public sealed interface Event {
 
     /**
      * Bumped whenever a recorded log stops being readable by this build. Old logs are refused,
-     * never upgraded — spec §3. Discarding one is free; an upgrader is a tax paid forever.
+     * never upgraded â spec Â§3. Discarding one is free; an upgrader is a tax paid forever.
      *
      * <p>2 (M3): entities carry a {@code roomId}, so every {@code party_spawned} and
      * {@code entity_spawned} line written at schema 1 describes an entity standing nowhere.
      *
      * <p>3 (M4): clocks, consequences, a room's fires becoming folded lighting, and
      * {@code rested} recording a pause that heals and ticks both clocks.
+     *
+     * <p>4: the mob kind is {@code skeleton}, not {@code goblin} — the content id, the
+     * {@code spawn_entity} enum and every entity id ({@code skeleton-2}) a log carries.
      */
-    int SCHEMA_VERSION = 3;
+    int SCHEMA_VERSION = 4;
 
     Instant at();
 
@@ -98,7 +101,7 @@ public sealed interface Event {
      * The party crossed a threshold. The one event that changes which room anything is in.
      *
      * <p>{@code entityIds} is a list although M3's policy is that it is everyone. Collapsing it
-     * later is free; un-collapsing it is a schema bump and a refused log — the same argument that
+     * later is free; un-collapsing it is a schema bump and a refused log â the same argument that
      * made {@code RollResult.faces} a list from day one.
      *
      * <p>{@code x} and {@code y} are the landing square, carried rather than recomputed from
@@ -111,7 +114,7 @@ public sealed interface Event {
 
     /**
      * One attack, whole. Coarse on purpose: split into damage and death, the beat handed to the
-     * narrator loses its attacker, and m0-evaluation.md §4.4 is what that costs.
+     * narrator loses its attacker, and m0-evaluation.md Â§4.4 is what that costs.
      */
     record AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
                           Optional<RollResult> damage, int damageDealt,
@@ -122,7 +125,7 @@ public sealed interface Event {
 
     record PropRevealed(Instant at, String roomId, String propId) implements Event {}
 
-    /** The dress pass is not reproducible from the seed, so it is recorded. Spec §4b. */
+    /** The dress pass is not reproducible from the seed, so it is recorded. Spec Â§4b. */
     record RoomDressed(Instant at, String roomId, Dressing dressing) implements Event {}
 
     record CombatStarted(Instant at, List<Combatant> order,
@@ -136,14 +139,14 @@ public sealed interface Event {
                         Anchor anchor) implements Event {}
 
     /**
-     * A clock moved. {@code filled} is the resulting fill, not a delta — the fold does not
-     * count. Spec §6g.
+     * A clock moved. {@code filled} is the resulting fill, not a delta â the fold does not
+     * count. Spec Â§6g.
      */
     record ClockTicked(Instant at, ClockId clock, int filled) implements Event {}
 
     /**
      * A table spoke. Inert in the fold: the bundled events sit beside this one, never inside
-     * it. The drawn id is the causal record. Spec §6g, ADR-0012.
+     * it. The drawn id is the causal record. Spec Â§6g, ADR-0012.
      */
     record ConsequenceFired(Instant at, ClockId clock, ConsequenceId id) implements Event {}
 
@@ -151,7 +154,7 @@ public sealed interface Event {
     record RoomLightingChanged(Instant at, String roomId, LightingPreset from,
                                LightingPreset to) implements Event {}
 
-    /** Starting consumable counts, emitted once from {@code GameEngine.start()}. Spec §5b. */
+    /** Starting consumable counts, emitted once from {@code GameEngine.start()}. Spec Â§5b. */
     record ConsumablesGranted(Instant at, java.util.Map<Consumable, Integer> counts)
             implements Event {}
 
@@ -164,18 +167,18 @@ public sealed interface Event {
     /** A rest taken. {@code hpAfter} is the actor's hit points after healing, clamped to max. */
     record Rested(Instant at, String actorId, int hpAfter) implements Event {}
 
-    /** The party took the site's objective. Spec §4c. */
+    /** The party took the site's objective. Spec Â§4c. */
     record ObjectiveTaken(Instant at, String roomId, String propId) implements Event {}
 
     /**
      * The party took a takeable that is not the site's objective. Same taken-set as
-     * {@link ObjectiveTaken}; does not set {@code holdingObjective}. Spec §4c.
+     * {@link ObjectiveTaken}; does not set {@code holdingObjective}. Spec Â§4c.
      */
     record PropTaken(Instant at, String roomId, String propId) implements Event {}
 
     /**
      * The delve ended. {@code throughExitId} is the way-out that was crossed, empty on
-     * {@link Ending#PARTY_LOST}. Replay walks the same door. Spec §4.
+     * {@link Ending#PARTY_LOST}. Replay walks the same door. Spec Â§4.
      */
     record DelveEnded(Instant at, Ending ending, String throughExitId) implements Event {}
 

@@ -75,7 +75,7 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 
 	if in_fight:
 		var actor := Table.entity(String(combat.get("activeId", "")))
-		# The goblin's turn is not the player's to click through.
+		# The skeleton's turn is not the player's to click through.
 		if actor.is_empty() or not bool(actor.get("isPlayerControlled", false)):
 			return {}
 		if not entity_id.is_empty() and _in_targets(combat, entity_id):

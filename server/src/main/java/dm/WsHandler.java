@@ -193,9 +193,9 @@ public final class WsHandler {
             // and are replaced by real tool dispatch in T7.
             case "debugReveal" -> sendDiffs(ctx, engine.revealProp(message.path("propId").asText()));
 
-            case "debugSpawnGoblin" -> {
-                var at = engine.defaultGoblinSpawn();
-                sendDiffs(ctx, engine.spawnGoblin(at.x(), at.y()));
+            case "debugSpawnSkeleton" -> {
+                var at = engine.defaultSkeletonSpawn();
+                sendDiffs(ctx, engine.spawnSkeleton(at.x(), at.y()));
             }
 
             case "debugSetMode" -> sendDiffs(ctx,
@@ -315,7 +315,7 @@ public final class WsHandler {
      * <p>Called from both the player-action path and the end of a DM turn. It used to live only
      * on the first of those, which meant a fight the DM started — rather than one the player
      * walked into — simply stopped if the creature won initiative: nothing on the server would
-     * ever run its turn, and the player was left looking at a HUD waiting on a goblin that had
+     * ever run its turn, and the player was left looking at a HUD waiting on a skeleton that had
      * no reason to move.
      *
      * <p>The turn goes to a virtual thread because it spends real seconds on pacing and must not
@@ -340,7 +340,7 @@ public final class WsHandler {
                 engine.combat().runAutomaticTurns(theirs, this::pause);
             } catch (Exception e) {
                 log.error("enemy turn failed", e);
-                send(ctx, new ServerMessage.Error("The goblin froze: " + e.getMessage()));
+                send(ctx, new ServerMessage.Error("The skeleton froze: " + e.getMessage()));
                 return;
             } finally {
                 automatic.set(false);

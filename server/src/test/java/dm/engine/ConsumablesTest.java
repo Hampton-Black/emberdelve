@@ -126,7 +126,7 @@ class ConsumablesTest {
         assertThrows(IllegalArgumentException.class,
                 () -> engine.useItem("fighter", Consumable.POTION));
 
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
         assertThrows(IllegalArgumentException.class,
                 () -> engine.useItem("fighter", Consumable.POTION));
@@ -197,7 +197,7 @@ class ConsumablesTest {
     @DisplayName("the dispatcher rejects illegal use_item calls with a message")
     void dispatcherRejects() {
         var dispatcher = new dm.ai.ToolDispatcher(engine);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         var rejected = dispatcher.dispatch(new dm.ai.DmClient.ToolCall(
@@ -243,11 +243,11 @@ class ConsumablesTest {
     private void damageFighterTo(int hp) {
         int damage = engine.state().find("fighter").orElseThrow().hp() - hp;
         var attackRoll = new RollResult(
-                RollRequest.attack("goblin", "fighter", 4, 16),
+                RollRequest.attack("skeleton", "fighter", 4, 16),
                 List.of(18), 22, Outcome.HIT);
         var damageRoll = new RollResult(
-                RollRequest.damage("goblin", "1d6", 2), List.of(damage), damage + 2, Outcome.HIT);
-        log.append(new Event.AttackResolved(java.time.Instant.now(), "goblin", "fighter",
+                RollRequest.damage("skeleton", "1d6", 2), List.of(damage), damage + 2, Outcome.HIT);
+        log.append(new Event.AttackResolved(java.time.Instant.now(), "skeleton", "fighter",
                 attackRoll, java.util.Optional.of(damageRoll), damage, true, false));
     }
 }
