@@ -1,6 +1,6 @@
 # Plan: `emberdelve-m1s.1` — room roles and `SiteRules`, run against the authored site
 
-**Status:** draft for review, 2026-12-13. Nothing built. Open questions at the end, one at a time.
+**Status:** ready to build, 2026-12-13. Nothing built yet. All five questions in §6 settled the same day; build on top of PR 3 once it merges.
 
 Spec: `docs/superpowers/specs/2026-09-16-m1-generated-site-design.md` §4a and §5a, order of work
 step 2. No generation yet: this is the step where the specification becomes executable, and its
@@ -186,9 +186,9 @@ No replay fixture changes: `role` is structure and appears in no event until ste
 
 ---
 
-## 6. Open questions
+## 6. Questions, settled 2026-12-13
 
-One at a time, each with my pick.
+Asked one at a time, each with my pick. Each answer is recorded under its question.
 
 **Q1. How does `SiteRules` know a secret's host?**
 - (a) An explicit `host` prop id on the hidden prop, checked to exist, be visible and solid, be a
@@ -240,3 +240,6 @@ the reliquary.
 My pick: none. `role` is nullable on the record so `--generate` keeps working, and `SiteRules`
 reports a missing role as a violation. Authored room files must carry one, and the loader refuses
 a room file without it. The single-room path is retired at step 9 anyway.
+
+**Settled 2026-12-13: no role.** `role` is nullable; `--generate` leaves it empty; authored room
+files must carry one.
