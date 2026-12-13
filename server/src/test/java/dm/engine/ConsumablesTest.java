@@ -126,7 +126,7 @@ class ConsumablesTest {
         assertThrows(IllegalArgumentException.class,
                 () -> engine.useItem("fighter", Consumable.POTION));
 
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
         assertThrows(IllegalArgumentException.class,
                 () -> engine.useItem("fighter", Consumable.POTION));
@@ -197,7 +197,7 @@ class ConsumablesTest {
     @DisplayName("the dispatcher rejects illegal use_item calls with a message")
     void dispatcherRejects() {
         var dispatcher = new dm.ai.ToolDispatcher(engine);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         var rejected = dispatcher.dispatch(new dm.ai.DmClient.ToolCall(

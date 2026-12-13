@@ -144,8 +144,8 @@ class OccupantsTest {
         assertTrue(seen.getLast().contains(ConsequenceId.PATROL_ARRIVES),
                 "a brute alone is a fight ALERT can still fatten: " + seen.getLast());
 
-        engine.spawnGoblin(3, 3);
-        engine.spawnGoblin(4, 3);
+        engine.spawnSkeleton(3, 3);
+        engine.spawnSkeleton(4, 3);
         seen.clear();
         for (int i = 0; i < 6; i++) {
             engine.tickClock(dm.model.ClockId.ALERT);

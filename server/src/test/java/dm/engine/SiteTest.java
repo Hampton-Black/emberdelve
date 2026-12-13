@@ -263,10 +263,10 @@ class SiteTest {
 
     @Test
     @DisplayName("chapel, undercroft and vault have encounter slots; crypt's goblin stays in the sarcophagus")
-    void encounterSlotsWithoutASecondGoblin() {
+    void encounterSlotsWithoutASecondSkeleton() {
         for (var roomId : List.of("chapel", "undercroft", "vault")) {
-            var spawn = CONTENT.room(roomId).startPositions().goblinSpawn();
-            assertNotNull(spawn, roomId + " needs a goblinSpawn for 4h9.9");
+            var spawn = CONTENT.room(roomId).startPositions().skeletonSpawn();
+            assertNotNull(spawn, roomId + " needs a skeletonSpawn for 4h9.9");
         }
         assertEquals("goblin", CONTENT.room("crypt").prop("sarcophagus").contains());
         for (var roomId : SITE) {

@@ -59,7 +59,7 @@ class TraversalToolsTest {
     void useExitIsWithdrawnInCombat() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         assertFalse(toolNames(ToolSchema.forTurn(engine)).contains(ToolSchema.USE_EXIT),
@@ -87,12 +87,12 @@ class TraversalToolsTest {
     @DisplayName("a dead entity is not offered as something to move or to roll for")
     void deadActorsAreNotOffered() {
         var log = new EventLog();
-        // Fighter initiative 20, goblin 1, then a hit that kills: the same shape
+        // Fighter initiative 20, skeleton 1, then a hit that kills: the same shape
         // ReplayRunnerTest uses to stage a real fight rather than a synthetic event.
         var engine = new GameEngine(CONTENT, log, new ScriptedDiceRoller(20, 1, 20, 8, 20, 8),
                 Rooms.authored(CONTENT, "crypt", "gallery"));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.moveTo("fighter", 6, 5, new CombatSink.Buffer());
         var sink = new CombatSink.Buffer();
         engine.combat().start(sink);
@@ -164,7 +164,7 @@ class TraversalToolsTest {
     @DisplayName("move_entity on someone left behind in another room is rejected, not rewritten")
     void moveEntityRejectsNotHere() {
         var engine = started(new EventLog());
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.crossExit("door-north");
 
         var result = new ToolDispatcher(engine).dispatch(new DmClient.ToolCall(
@@ -197,7 +197,7 @@ class TraversalToolsTest {
     @DisplayName("start_combat is still offered when a hostile is present")
     void startCombatOfferedWhenHostilePresent() {
         var engine = started(new EventLog());
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
 
         assertTrue(toolNames(ToolSchema.forTurn(engine)).contains(ToolSchema.START_COMBAT));
         assertTrue(toolNames(ToolSchema.forReconcile(engine)).contains(ToolSchema.START_COMBAT));
@@ -207,7 +207,7 @@ class TraversalToolsTest {
     @DisplayName("start_combat is rejected when the only hostile is in another room")
     void startCombatRejectsHostileElsewhere() {
         var engine = started(new EventLog());
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.crossExit("door-north");
 
         var result = new ToolDispatcher(engine).dispatch(new DmClient.ToolCall(
@@ -226,7 +226,7 @@ class TraversalToolsTest {
     void moveEntityInheritsCombatRules() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         // Whoever is not active cannot be moved: CombatEngine.moveTo opens with requireActive.

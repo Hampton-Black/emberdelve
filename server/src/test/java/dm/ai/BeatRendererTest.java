@@ -65,11 +65,11 @@ class BeatRendererTest {
         assertTrue(playerKills.startsWith("You hit Vessk"), playerKills);
         assertTrue(playerKills.contains("Vessk is killed"), playerKills);
 
-        var goblinKills = BeatRenderer.render(WORLD, new Event.AttackResolved(T, "goblin", "fighter",
+        var skeletonKills = BeatRenderer.render(WORLD, new Event.AttackResolved(T, "goblin", "fighter",
                 roll(18, Outcome.HIT), Optional.of(roll(9, Outcome.HIT)), 9, true, true));
-        assertTrue(goblinKills.startsWith("Vessk hits you"), goblinKills);
-        assertTrue(goblinKills.contains("You are killed"), goblinKills);
-        assertFalse(goblinKills.contains("Roderick"),
+        assertTrue(skeletonKills.startsWith("Vessk hits you"), skeletonKills);
+        assertTrue(skeletonKills.contains("You are killed"), skeletonKills);
+        assertFalse(skeletonKills.contains("Roderick"),
                 "the player is never named in the third person in a beat");
     }
 

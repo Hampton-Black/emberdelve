@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * No network. Only the voice choice is under test, which is the part that fails silently:
- * a wrong voice is not an error anywhere, it is a goblin that sounds like the narrator.
+ * a wrong voice is not an error anywhere, it is a skeleton that sounds like the narrator.
  */
 class TtsClientTest {
 
@@ -28,7 +28,7 @@ class TtsClientTest {
 
     @Test
     @DisplayName("every goblin gets the goblin voice, whatever its id")
-    void allGoblinsShareAVoice() {
+    void allSkeletonsShareAVoice() {
         assertEquals("goblin-voice", client().voiceFor("goblin"));
         assertEquals("goblin-voice", client().voiceFor("goblin-1"),
                 "a dungeon with two goblins gives them distinct ids and one voice");

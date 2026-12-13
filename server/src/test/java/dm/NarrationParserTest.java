@@ -210,7 +210,7 @@ class NarrationParserTest {
     void speakerRevertsAfterQuote() {
         var p = parser();
         // The failure this exists for: models open with [[goblin]] and never close it, so
-        // every line of narration that follows gets read in the goblin's voice.
+        // every line of narration that follows gets read in the skeleton's voice.
         p.accept("[[goblin]] \"Ssstay back!\" The braziers hiss low. A finger pokes through.");
         p.finish();
 
@@ -390,7 +390,7 @@ class NarrationParserTest {
     @DisplayName("on a free-text turn an unmarked quotation is nobody's but the narrator's")
     void unmarkedQuoteIsNotGuessedOnAFreeTextTurn() {
         var p = parser();
-        // Both the goblin and the player can be talking here, so there is nothing to infer from.
+        // Both the skeleton and the player can be talking here, so there is nothing to infer from.
         // parserWithCreature() is the combat beat, where only the creature can be.
         p.accept("The sound bounces off the vault. \"Come out of the box, then.\"");
         p.finish();
@@ -428,8 +428,8 @@ class NarrationParserTest {
     @DisplayName("a creature loses its voice once the narrator takes a line of its own")
     void creatureReleasesVoiceOnANarratorLine() {
         var p = parser();
-        // The §4.4 sequence: the goblin speaks, the narrator takes two lines, and then the
-        // player asks a question the model never marked. It used to come out as the goblin.
+        // The §4.4 sequence: the skeleton speaks, the narrator takes two lines, and then the
+        // player asks a question the model never marked. It used to come out as the skeleton.
         p.accept("[[goblin]] \"Ssstay back!\"\n"
                 + "The thing crouches lower, watching the door.\n"
                 + "Somewhere behind the wall, water drips.\n"

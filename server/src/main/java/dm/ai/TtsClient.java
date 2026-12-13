@@ -25,7 +25,7 @@ import java.util.function.UnaryOperator;
  * keypress to the first spoken word, and most of that is already spent by the time a sentence
  * exists to say — what is left is a single round trip, and Flash is the one that fits in it.
  *
- * <p>Two voices, as §4 shortcut 9 says: a narrator and a goblin. Anything that is not the goblin
+ * <p>Two voices, as §4 shortcut 9 says: a narrator and a skeleton. Anything that is not the skeleton
  * is the narrator, including the fighter — a third voice is M6's problem.
  */
 public final class TtsClient {
@@ -45,25 +45,25 @@ public final class TtsClient {
 
     private final String apiKey;
     private final String narratorVoice;
-    private final String goblinVoice;
+    private final String skeletonVoice;
     /**
      * Entity id to entity kind. Injected rather than looked up because this client is handed a
      * speaker id by an HTTP endpoint and has no world to consult.
      */
     private final UnaryOperator<String> kindOf;
 
-    public TtsClient(String apiKey, String narratorVoice, String goblinVoice,
+    public TtsClient(String apiKey, String narratorVoice, String skeletonVoice,
                      UnaryOperator<String> kindOf) {
         this.apiKey = apiKey;
         this.narratorVoice = narratorVoice;
-        this.goblinVoice = goblinVoice;
+        this.skeletonVoice = skeletonVoice;
         this.kindOf = kindOf;
     }
 
     /**
      * Which of the two voices says this.
      *
-     * <p>Keyed on kind rather than on the id. There is one goblin today and its id is the string
+     * <p>Keyed on kind rather than on the id. There is one skeleton today and its id is the string
      * "goblin", so matching the id worked — and would have stopped working, silently, the first
      * time a dungeon held two and their ids became "goblin-1" and "goblin-2". A wrong voice
      * raises nothing and looks like nothing; you find it by ear, mid-session.
@@ -73,7 +73,7 @@ public final class TtsClient {
     String voiceFor(String speakerId) {
         String kind = kindOf.apply(speakerId);
         return "goblin".equalsIgnoreCase(kind) || "brute".equalsIgnoreCase(kind)
-                ? goblinVoice : narratorVoice;
+                ? skeletonVoice : narratorVoice;
     }
 
     /**

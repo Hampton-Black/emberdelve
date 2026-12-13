@@ -11,7 +11,7 @@ import dm.state.WorldState;
  * <p>The whole of this class is m0-evaluation.md §4.4 fault 1. The engine used to hand over
  * "Vessk hits Roderick for 6 damage." and leave the narrator to work out that Roderick is the
  * person being spoken to. It got that mapping right once and wrong once in the same fight, and
- * the wrong one described the player throwing the goblin across the room while the player's own
+ * the wrong one described the player throwing the skeleton across the room while the player's own
  * hit points drained on screen.
  *
  * <p>So the mapping stops being a judgement. The event carries both ids; the party is known; the
@@ -55,7 +55,7 @@ public final class BeatRenderer {
     }
 
     /**
-     * The goblin closing into reach. Same person rule as {@link #render}: second person when the
+     * The skeleton closing into reach. Same person rule as {@link #render}: second person when the
      * party is the target, by name otherwise.
      */
     public static String renderClose(WorldState state, String actorId, String targetId) {
@@ -63,7 +63,7 @@ public final class BeatRenderer {
     }
 
     /**
-     * The goblin advancing but not yet in reach. Same person rule as {@link #renderClose}.
+     * The skeleton advancing but not yet in reach. Same person rule as {@link #renderClose}.
      */
     public static String renderAdvance(WorldState state, String actorId, String targetId) {
         return nameOf(state, actorId) + " advances toward " + address(state, targetId) + ".";

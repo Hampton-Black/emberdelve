@@ -99,7 +99,7 @@ public final class DmService {
     /**
      * A click on a marker. The marker is something the narrator already said, so the click is
      * recall, not a search — emberdelve-5md, where an emptied niche's SIGIL clicked four times
-     * rolled three checks and spawned a goblin.
+     * rolled three checks and spawned a skeleton.
      */
     static final String MARKER_RECALL = "The player is looking again at something already "
             + "established, quoted in their line. Describe it from what is known, in a sentence "
@@ -642,7 +642,7 @@ public final class DmService {
         // The failure this is aimed at, seen in full: late in a session a player sent something
         // close to what they had sent earlier, and the model replied with its own narration from
         // that earlier turn reproduced character for character — the lid grinding open and the
-        // goblin scrambling out of it, read aloud again while that same goblin was standing in
+        // skeleton scrambling out of it, read aloud again while that same skeleton was standing in
         // the room mid-fight. With the whole transcript in context and no compaction (shortcut
         // #11), a repeated question gets the repeated answer.
         //
@@ -677,7 +677,7 @@ public final class DmService {
      *
      * <p>Phases 1 and 2 run in that order for a latency reason — mechanics first so the dice are
      * already tumbling while the writer works. The cost is that the writer is the last to speak
-     * and the first to be believed. Told the sarcophagus holds a goblin that "will come out
+     * and the first to be believed. Told the sarcophagus holds a skeleton that "will come out
      * fighting", it wrote the lid grinding open and claws at the player's throat on a turn where
      * phase 1 had spawned nothing; the room stayed empty and the player walked around a creature
      * that had just attacked them. Stopping the narrator writing that is one fix, and it is the
@@ -735,7 +735,7 @@ public final class DmService {
 
         // Two rounds at most, and the second only to fix a rejection. Picking a square is the
         // one argument here that can be wrong for a reason the model could not see — the
-        // narrator says the goblin is out of the sarcophagus, and the square next to it happens
+        // narrator says the skeleton is out of the sarcophagus, and the square next to it happens
         // to be where the player is standing. Without the retry that turn narrates a creature
         // into the room and then does not put one there, which is the exact bug this phase
         // exists to close.
@@ -911,7 +911,7 @@ public final class DmService {
         if (anySecret) {
             sb.append("\n## Secrets you know and the player does not\n\n");
             // The one block that reads as a promise rather than a fact, and the narrator kept it.
-            // Told a goblin is inside the sarcophagus and "will come out fighting", the prose
+            // Told a skeleton is inside the sarcophagus and "will come out fighting", the prose
             // model wrote it climbing out — lid grinding open, hand on the rim, claws at the
             // player's throat — on a turn where the mechanics model had spawned nothing and
             // started no fight. Nothing appeared on the grid and the player kept walking around
@@ -924,7 +924,7 @@ public final class DmService {
                         + "present, and at no other time.\n\n");
             }
             // A secret stops being one the moment it happens, but the facts underneath it do not
-            // stop being true. The first version of this promised a goblin still inside the
+            // stop being true. The first version of this promised a skeleton still inside the
             // sarcophagus who would come out fighting, restated every turn under a heading
             // saying the player has not seen it yet — so the DM re-introduced Vessk as a fresh
             // menace under the lid several turns after the player had killed him.
@@ -961,8 +961,8 @@ public final class DmService {
                     // description here from the start and creatures never did, so the narrator
                     // was writing fights between two entities it knew nothing about beyond a
                     // name — observed giving the fighter's killing blow a scimitar, which is
-                    // the goblin's kind of weapon and in fact nobody's: the fighter carries a
-                    // longsword and the goblin a notched shortsword, and both facts were
+                    // the skeleton's kind of weapon and in fact nobody's: the fighter carries a
+                    // longsword and the skeleton a notched shortsword, and both facts were
                     // sitting unread in the content files.
                     .append(". ").append(engine.content().entity(entity.kind()).description())
                     .append("\n");
@@ -1168,7 +1168,7 @@ public final class DmService {
      * Forget the session: the transcript so far, and that the scene was ever opened.
      *
      * <p>Without the history a restarted game would still be answering the last one — the model
-     * remembers a goblin it killed in a room that no longer contains it.
+     * remembers a skeleton it killed in a room that no longer contains it.
      */
     public void reset() {
         history.clear();
@@ -1194,7 +1194,7 @@ public final class DmService {
      * The one living creature in the room, or null when there is not exactly one.
      *
      * <p>Handed to the parser so an unmarked quotation can be attributed — but only on a combat
-     * beat, where nobody else is talking. M0 has a single goblin, which is precisely the case
+     * beat, where nobody else is talking. M0 has a single skeleton, which is precisely the case
      * where the inference is safe when it is safe at all.
      */
     private String soleCreature() {

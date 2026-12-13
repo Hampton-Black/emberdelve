@@ -68,7 +68,7 @@ class CloseOnWireTest {
     void partyLostAutomaticTurnCallsClose() throws Exception {
         var log = new EventLog();
         var engine = engine(log, 1, 20, 19, 4);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
         log.append(new Event.EntitySpawned(Instant.now(), fighter.withHp(1)));
 

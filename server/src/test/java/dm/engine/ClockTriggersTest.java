@@ -96,7 +96,7 @@ class ClockTriggersTest {
     @DisplayName("starting a fight ticks ALERT once")
     void fightStartTicksAlert() {
         var engine = started();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         assertEquals(0, engine.state().clock(ClockId.LIGHT).filled());

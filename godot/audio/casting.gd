@@ -6,7 +6,7 @@ extends RefCounted
 ## `prefer` is matched by name prefix against whatever the machine has, so this degrades to
 ## pitch and rate alone on a box without these voices rather than falling silent. The macOS
 ## names are the good ones — Daniel is a measured British male, Ralph is croaky enough to be a
-## goblin without any pitch shifting at all.
+## skeleton without any pitch shifting at all.
 
 const TABLE := {
 	"narrator": {"prefer": ["Daniel", "Alex"], "pitch": 0.95, "rate": 0.96},

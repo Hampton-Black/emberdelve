@@ -33,7 +33,7 @@ class RoomDumperTest {
                 .filter(line -> line.startsWith("|") && line.endsWith("|"))
                 .collect(java.util.stream.Collectors.joining("\n"));
 
-        // Larger y is north, and the goblin always spawns in the far half of the room — so in
+        // Larger y is north, and the skeleton always spawns in the far half of the room — so in
         // a north-up dump its row prints before the party's, matching the board on screen.
         assertTrue(grid.indexOf('g') < grid.indexOf('@'),
                 "goblin should print above the party\n" + grid);

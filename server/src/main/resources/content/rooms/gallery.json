@@ -114,7 +114,7 @@
   ],
   "startPositions": {
     "party": [{ "x": 5, "y": 1 }],
-    "goblinSpawn": { "x": 5, "y": 8 }
+    "skeletonSpawn": { "x": 5, "y": 8 }
   },
   "dmNotes": {
     "overview": "A processional gallery, long and narrow, running north from the crypt stair. Four pillars line the aisle. An open doorway at the far end continues north.",

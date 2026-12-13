@@ -35,7 +35,7 @@ Entities present.
 
 There is deliberately no worked example of this. Three have been tried and all three ended up
 read aloud to a player as though they were the scene: a sarcophagus lid, then a cut rope ladder
-and a goblin denying it, then a skeleton of the notation with the words left as ellipses — which
+and a skeleton denying it, then a skeleton of the notation with the words left as ellipses — which
 came out as an empty quotation attributed to the player. Anything example-shaped in this prompt
 gets used as content, so the notation is described rather than shown.
 

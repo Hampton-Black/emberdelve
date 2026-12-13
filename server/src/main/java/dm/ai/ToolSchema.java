@@ -49,7 +49,7 @@ public final class ToolSchema {
      * <p>{@code USE_EXIT} is absent on purpose, and it is the one omission worth explaining.
      * Spec §6d: a tool belongs here when a false positive is cheap and the narrator holds the
      * information. Moving the party out of a room is neither — m2-evaluation §8 records the
-     * mechanics model spawning a goblin and starting a fight off a spoken aside, and a room
+     * mechanics model spawning a skeleton and starting a fight off a spoken aside, and a room
      * change is louder than a fight.
      */
     private static final java.util.Set<String> RECONCILE_TOOLS =
@@ -93,7 +93,7 @@ public final class ToolSchema {
     private static ArrayNode build(GameEngine engine, boolean withChecks) {
         ArrayNode tools = Json.MAPPER.createArrayNode();
 
-        // The dead are not actors. A dead goblin offered to roll_check or move_entity is a
+        // The dead are not actors. A dead skeleton offered to roll_check or move_entity is a
         // rejection at dispatch every single time, and for the mechanics model a rejection
         // counts towards having its tools taken away.
         var actorIds = engine.state().entitiesHere().stream()

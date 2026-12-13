@@ -45,7 +45,7 @@ func test_a_spawned_entity_joins_the_scene() -> void:
 
 
 func test_spawning_the_same_id_twice_replaces_rather_than_duplicates() -> void:
-	# M0's goblin has a hardcoded id, so a second spawn replaces the first server-side.
+	# M0's skeleton has a hardcoded id, so a second spawn replaces the first server-side.
 	# Appending here would leave a phantom behind.
 	var moved := GOBLIN.duplicate()
 	moved["x"] = 9

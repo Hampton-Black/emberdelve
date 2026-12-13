@@ -195,10 +195,10 @@ public final class GameEngine {
                 if (!clause.isBlank()) {
                     directives.latch(Directive.aboutRoom(state().roomId(), clause));
                 }
-                diffs.addAll(spawnGoblinHere());
+                diffs.addAll(spawnSkeletonHere());
             }
             case PATROL_ARRIVES -> {
-                diffs.addAll(spawnGoblinHere());
+                diffs.addAll(spawnSkeletonHere());
                 var buffer = new CombatSink.Buffer();
                 combat.start(buffer);
                 diffs.addAll(buffer.collectedDiffs());
@@ -206,7 +206,7 @@ public final class GameEngine {
             case DRAWN_BY_THE_NOISE -> {
                 boolean canRestBefore = canRest();
                 hostileElsewhere().ifPresent(hostile -> {
-                    var at = defaultGoblinSpawn();
+                    var at = defaultSkeletonSpawn();
                     log.append(new Event.EntityMoved(Instant.now(), hostile.id(),
                             hostile.x(), hostile.y(), at.x(), at.y(), 0));
                     state().find(hostile.id()).ifPresent(moved ->
@@ -245,9 +245,9 @@ public final class GameEngine {
                 .findFirst();
     }
 
-    private List<Diff> spawnGoblinHere() {
-        var at = defaultGoblinSpawn();
-        return spawnGoblin(at.x(), at.y());
+    private List<Diff> spawnSkeletonHere() {
+        var at = defaultSkeletonSpawn();
+        return spawnSkeleton(at.x(), at.y());
     }
 
     /**
@@ -363,7 +363,7 @@ public final class GameEngine {
      *
      * <p>Not save/load, which §12 rules out — there is nothing to load. It is the same thing
      * restarting the process does, reached without restarting the process, which matters because
-     * the goblin is genuinely dangerous and a playtest that ends in death should not also end in
+     * the skeleton is genuinely dangerous and a playtest that ends in death should not also end in
      * a terminal.
      */
     public void restart() {
@@ -750,7 +750,7 @@ public final class GameEngine {
     }
 
     /**
-     * In combat this is the same call the goblin makes, spending the same movement and checked
+     * In combat this is the same call the skeleton makes, spending the same movement and checked
      * against the same reachable set. Out of combat there is nothing to spend, so a move is
      * whatever the player clicked.
      */
@@ -846,7 +846,7 @@ public final class GameEngine {
      * {@code brute}, …). Kind, not id, keys voice and mesh. A dead occupant of {@code goblin}
      * stays dead; the next spawn is a different creature.
      */
-    public List<Diff> spawnGoblin(int x, int y) {
+    public List<Diff> spawnSkeleton(int x, int y) {
         return spawnHostile("goblin", x, y);
     }
 
@@ -864,7 +864,7 @@ public final class GameEngine {
     }
 
     /**
-     * Replay path: the log already named the creature. Do not mint a fresh goblin from
+     * Replay path: the log already named the creature. Do not mint a fresh skeleton from
      * content — that would ignore a recorded brute and restat an old fight.
      */
     public List<Diff> spawnRecorded(Entity entity) {
@@ -878,7 +878,7 @@ public final class GameEngine {
     }
 
     /**
-     * Debug start-combat's pack: two goblins and a brute, so a fight has composition with
+     * Debug start-combat's pack: two skeletons and a brute, so a fight has composition with
      * no model in the path. Leaves an already-present hostile alone.
      */
     public List<Diff> ensureDebugHostiles() {
@@ -900,7 +900,7 @@ public final class GameEngine {
         if (kind == null || kind.isBlank() || kindHere(kind, false)) {
             return List.of();
         }
-        var at = defaultGoblinSpawn();
+        var at = defaultSkeletonSpawn();
         if (!squareFree(at.x(), at.y())) {
             at = openSquare();
         }
@@ -975,7 +975,7 @@ public final class GameEngine {
     }
 
     private RoomDefinition.Point openSquare() {
-        var prefer = defaultGoblinSpawn();
+        var prefer = defaultSkeletonSpawn();
         int width = room().width();
         int height = room().height();
         for (int y = 0; y < height; y++) {
@@ -998,9 +998,9 @@ public final class GameEngine {
                 .noneMatch(e -> e.isAlive() && e.x() == x && e.y() == y);
     }
 
-    /** Where the goblin comes out of the sarcophagus, if the DM does not name a square. */
-    public RoomDefinition.Point defaultGoblinSpawn() {
-        return room().startPositions().goblinSpawn();
+    /** Where the skeleton comes out of the sarcophagus, if the DM does not name a square. */
+    public RoomDefinition.Point defaultSkeletonSpawn() {
+        return room().startPositions().skeletonSpawn();
     }
 
     /**

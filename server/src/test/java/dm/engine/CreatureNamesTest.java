@@ -10,7 +10,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** emberdelve-5yj: every goblin was Vessk. */
+/** emberdelve-5yj: every skeleton was Vessk. */
 class CreatureNamesTest {
 
     private static final ContentLoader CONTENT = new ContentLoader();
@@ -30,11 +30,11 @@ class CreatureNamesTest {
 
     @Test
     @DisplayName("the first goblin is Vessk; a second draws a different name and stays a goblin")
-    void secondGoblinIsNotVessk() {
+    void secondSkeletonIsNotVessk() {
         var engine = started(NameDraw.random());
 
-        engine.spawnGoblin(6, 6);
-        engine.spawnGoblin(7, 7);
+        engine.spawnSkeleton(6, 6);
+        engine.spawnSkeleton(7, 7);
 
         var all = goblins(engine);
         assertEquals(2, all.size());
@@ -50,7 +50,7 @@ class CreatureNamesTest {
     void namesAreUniqueAcrossTheSite() {
         var engine = started(NameDraw.random());
         for (int i = 0; i < 5; i++) {
-            engine.spawnGoblin(2 + i, 6);
+            engine.spawnSkeleton(2 + i, 6);
         }
 
         var names = goblins(engine).stream().map(Entity::name).toList();
@@ -62,8 +62,8 @@ class CreatureNamesTest {
     void drawIsAskedById() {
         var engine = started((id, options) -> id.equals("goblin-2") ? "Recorded" : options.getFirst());
 
-        engine.spawnGoblin(6, 6);
-        engine.spawnGoblin(7, 7);
+        engine.spawnSkeleton(6, 6);
+        engine.spawnSkeleton(7, 7);
 
         assertEquals("Recorded", engine.state().find("goblin-2").orElseThrow().name());
     }

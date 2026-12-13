@@ -117,7 +117,7 @@ public record RoomDefinition(
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record StartPositions(List<Point> party, Point goblinSpawn) {
+    public record StartPositions(List<Point> party, Point skeletonSpawn) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

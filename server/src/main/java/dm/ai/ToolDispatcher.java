@@ -158,7 +158,7 @@ public final class ToolDispatcher {
             return Result.rejected("(" + x + "," + y + ") is already occupied — pick another square");
         }
 
-        List<Diff> diffs = engine.spawnGoblin(x, y);
+        List<Diff> diffs = engine.spawnSkeleton(x, y);
         return Result.applied(
                 "A skeleton is now on the grid at (%d,%d). Describe its arrival.".formatted(x, y),
                 diffs);
@@ -183,7 +183,7 @@ public final class ToolDispatcher {
                 .collect(java.util.stream.Collectors.joining(", "));
 
         // Bounded on purpose. Given only "describe the moment the fight starts", the prose model
-        // runs on into the fight itself — observed narrating the goblin's spear opening the
+        // runs on into the fight itself — observed narrating the skeleton's spear opening the
         // player's thigh while the engine had already rolled that same swing a miss, and the
         // real beat then arrived and correctly described a sidestep. Two accounts of one swing,
         // one of them invented. The standing rule in dm.md forbids this; the directive has to

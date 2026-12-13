@@ -36,7 +36,7 @@ class RoomGeneratorTest {
         for (long seed = 0; seed < 200; seed++) {
             var room = GENERATOR.generate("crypt", seed);
 
-            assertNotEquals(room.partyStart(), room.goblinSpawn(), "seed " + seed);
+            assertNotEquals(room.partyStart(), room.skeletonSpawn(), "seed " + seed);
         }
     }
 

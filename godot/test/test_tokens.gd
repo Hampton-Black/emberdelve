@@ -216,7 +216,7 @@ func test_the_four_clips_exist_under_the_names_the_token_plays() -> void:
 				found = true
 				break
 		assert_true(found, "clip '%s' is on the player as %s" % [clip, names])
-	# Spawned idle, not mid-swing. A goblin that chops the moment it appears is a bug.
+	# Spawned idle, not mid-swing. A skeleton that chops the moment it appears is a bug.
 	var current := String(player.current_animation)
 	assert_true(current.ends_with("idle") or current == "idle",
 		"spawn is idle, not a swing: %s" % current)
@@ -287,7 +287,7 @@ func test_idle_and_chop_drive_the_skeleton_not_just_the_player() -> void:
 	player.advance(0.12)
 	assert_false(skel.get_bone_pose(arm).is_equal_approx(chop_before),
 		"Melee_1H_Attack_Chop must pose the Knight rig")
-	# Same four-clip library on the goblin — the warrior is the same Rig_Medium.
+	# Same four-clip library on the skeleton — the warrior is the same Rig_Medium.
 	Table.entity_added.emit(GOBLIN.duplicate())
 	var goblin := _token(world, "goblin")
 	assert_not_null(goblin, "goblin")

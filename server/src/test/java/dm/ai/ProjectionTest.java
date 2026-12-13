@@ -136,7 +136,7 @@ class ProjectionTest {
     void hurtBandIsSharedWithCombatBeats() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         damageFighterTo(log, engine, 10);
 
         var fighter = engine.state().find("fighter").orElseThrow();
@@ -227,10 +227,10 @@ class ProjectionTest {
         assertTrue(empty.contains("None."), empty);
         assertFalse(empty.contains("`goblin`"), empty);
 
-        engine.spawnGoblin(6, 6);
-        var withGoblin = section(projection(engine), "## Entities present");
-        assertFalse(withGoblin.contains("None"), withGoblin);
-        assertTrue(withGoblin.contains("`goblin`"), withGoblin);
+        engine.spawnSkeleton(6, 6);
+        var withSkeleton = section(projection(engine), "## Entities present");
+        assertFalse(withSkeleton.contains("None"), withSkeleton);
+        assertTrue(withSkeleton.contains("`goblin`"), withSkeleton);
     }
 
     @Test
@@ -238,7 +238,7 @@ class ProjectionTest {
     void noHpFractionsOrStrayCoordinates() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         damageFighterTo(log, engine, 10);
 
         var text = projection(engine);

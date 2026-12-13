@@ -188,7 +188,7 @@ func _apply_now(list: Array) -> void:
 					scene["entities"].append(added)
 					announcements.append(func() -> void: entity_added.emit(added))
 				else:
-					# Idempotent by id. A replaced goblin is a debug respawn, not a lid coming
+					# Idempotent by id. A replaced skeleton is a debug respawn, not a lid coming
 					# off a second time.
 					scene["entities"][_index_of_entity(String(added["id"]))] = added
 					announcements.append(func() -> void: scene_changed.emit())

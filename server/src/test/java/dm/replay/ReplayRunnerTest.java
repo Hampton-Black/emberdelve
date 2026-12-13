@@ -53,14 +53,14 @@ class ReplayRunnerTest {
 
     @Test
     @DisplayName("a fight the goblin won initiative in replays without a false divergence")
-    void goblinWonInitiativeReplays(@TempDir Path dir) {
+    void skeletonWonInitiativeReplays(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
         log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
-        // livingEntities() is id order: fighter then goblin. 1+1=2 vs 20+2=22 — goblin first.
+        // livingEntities() is id order: fighter then skeleton. 1+1=2 vs 20+2=22 — skeleton first.
         var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(1, 20));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
         writer.close();
 
@@ -74,12 +74,12 @@ class ReplayRunnerTest {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
         log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
-        // Fighter init 1, goblin 20 — goblin first. Goblin hits (19) for 4. Fighter hits (14) for 4.
+        // Fighter init 1, skeleton 20 — skeleton first. Skeleton hits (19) for 4. Fighter hits (14) for 4.
         var engine = new GameEngine(new ContentLoader(), log,
                 new ScriptedDiceRoller(1, 20, 19, 4, 14, 4));
         var sink = new CombatSink.Buffer();
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(sink);
         engine.combat().runAutomaticTurns(sink, () -> {});
         engine.combat().attack("fighter", "goblin", sink);
@@ -146,7 +146,7 @@ class ReplayRunnerTest {
         var engine = new GameEngine(content, log, new ScriptedDiceRoller(10),
                 dm.engine.Rooms.authored(content, "crypt", "gallery"));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.revealProp("alcove");
         engine.crossExit("door-north");
         engine.crossExit("door-south");
@@ -223,7 +223,7 @@ class ReplayRunnerTest {
 
     @Test
     @DisplayName("an ALERT fill that spawns a goblin replays without double-spawning")
-    void alertFillSpawnsGoblinReplays(@TempDir Path dir) {
+    void alertFillSpawnsSkeletonReplays(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
         log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L,

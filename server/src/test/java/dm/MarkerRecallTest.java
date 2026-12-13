@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * call about what is established — never a turn with checks and spawns behind it.
  *
  * <p>The greed run clicked an emptied niche's SIGIL four times; three of those rolled a check and
- * one spawned the goblin that made the gallery's only costly fight.
+ * one spawned the skeleton that made the gallery's only costly fight.
  */
 class MarkerRecallTest {
 
@@ -90,7 +90,7 @@ class MarkerRecallTest {
         fail("timed out waiting for NarrationEnd #" + count + ": " + outbound);
     }
 
-    /** Offers a check and a spawn every time it is asked, so any call at all shows up as dice or a goblin. */
+    /** Offers a check and a spawn every time it is asked, so any call at all shows up as dice or a skeleton. */
     private static final class TrippingToolsClient implements DmClient {
         volatile int calls;
 

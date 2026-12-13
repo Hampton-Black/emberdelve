@@ -37,7 +37,7 @@ public record EntityDefinition(
 
     /**
      * The same, under another display name. {@code names} is the pool a second creature of this
-     * kind draws from, so two goblins in one site are never both Vessk (emberdelve-5yj).
+     * kind draws from, so two skeletons in one site are never both Vessk (emberdelve-5yj).
      */
     public Entity spawn(String entityId, String displayName, String roomId, int x, int y) {
         return new Entity(entityId, kind, displayName, ac, maxHp, maxHp, toHit, damageDice,

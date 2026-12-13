@@ -79,7 +79,7 @@ static func reveal_at(die_count: int) -> int:
 
 
 ## "Do not animate every roll." Purpose decides, not who rolled: an incoming attack is the
-## tensest die in the game and the goblin throws it.
+## tensest die in the game and the skeleton throws it.
 static func is_dramatic(result: Dictionary) -> bool:
 	var purpose: String = result["request"]["purpose"]
 	# Initiative is every combatant at once and the tray throws one roll at a time. Damage is

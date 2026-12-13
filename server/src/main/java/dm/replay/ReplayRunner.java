@@ -184,7 +184,7 @@ public final class ReplayRunner {
 
     /**
      * The log stores initiative in turn order; the engine asks in livingEntities() order
-     * (entity id). A goblin-first fight must not falsely diverge.
+     * (entity id). A skeleton-first fight must not falsely diverge.
      */
     private static java.util.stream.Stream<RollResult> initiativeInAskOrder(Event.CombatStarted e) {
         var byId = new HashMap<String, RollResult>();

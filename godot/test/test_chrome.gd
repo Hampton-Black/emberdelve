@@ -1222,7 +1222,7 @@ const DEBUG_BUTTONS := [
 	["roll d20", {"type": "debugRoll", "actorId": "fighter", "skill": "PERCEPTION",
 		"difficulty": "MEDIUM"}],
 	["reveal", {"type": "debugReveal", "propId": "alcove"}],
-	["spawn goblin", {"type": "debugSpawnGoblin"}],
+	["spawn skeleton", {"type": "debugSpawnSkeleton"}],
 	["start combat", {"type": "debugStartCombat"}],
 	["combat mode", {"type": "debugSetMode", "mode": "COMBAT"}],
 	["explore mode", {"type": "debugSetMode", "mode": "EXPLORATION"}],

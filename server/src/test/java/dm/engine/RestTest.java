@@ -82,7 +82,7 @@ class RestTest {
     @Test
     @DisplayName("rest is refused with a living hostile in the room")
     void restRefusedWithHostile() {
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
 
         assertThrows(IllegalArgumentException.class, () -> engine.rest("fighter"));
         assertTrue(eventsOf(Event.Rested.class).isEmpty());
@@ -94,7 +94,7 @@ class RestTest {
         var rooms = Rooms.authored(new ContentLoader(), "crypt", "gallery");
         engine = new GameEngine(new ContentLoader(), log, new RandomDiceRoller(), rooms);
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         assertThrows(IllegalArgumentException.class, () -> engine.rest("fighter"));
 
         engine.crossExit("door-north");
@@ -105,7 +105,7 @@ class RestTest {
     @Test
     @DisplayName("rest is refused in combat")
     void restRefusedInCombat() {
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         assertThrows(IllegalArgumentException.class, () -> engine.rest("fighter"));
@@ -120,7 +120,7 @@ class RestTest {
                 .contains(ToolSchema.REST));
         assertFalse(ToolSchema.allowedInReconcile(ToolSchema.REST));
 
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         assertFalse(ToolSchema.forTurn(engine).findValuesAsText("name").contains(ToolSchema.REST));
     }
 
@@ -128,7 +128,7 @@ class RestTest {
     @DisplayName("the dispatcher rejects illegal rest calls")
     void dispatcherRejects() {
         var dispatcher = new ToolDispatcher(engine);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
 
         var rejected = dispatcher.dispatch(new dm.ai.DmClient.ToolCall(
                 "test", ToolSchema.REST, "{\"actor_id\":\"fighter\"}"));
@@ -173,14 +173,14 @@ class RestTest {
     void sceneState() {
         assertTrue(engine.scene().canRest());
 
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         assertFalse(engine.scene().canRest());
     }
 
     @Test
-    @DisplayName("spawnGoblin diffs carry CanRestChanged when a hostile walks in")
-    void spawnGoblinGreysRest() {
-        var diffs = engine.spawnGoblin(6, 6);
+    @DisplayName("spawnSkeleton diffs carry CanRestChanged when a hostile walks in")
+    void spawnSkeletonGreysRest() {
+        var diffs = engine.spawnSkeleton(6, 6);
 
         assertFalse(engine.scene().canRest());
         assertTrue(diffs.stream().anyMatch(d -> d instanceof Diff.CanRestChanged cc

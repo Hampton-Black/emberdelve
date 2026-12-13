@@ -28,12 +28,12 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class CombatEngineTest {
 
-    /** Fighter: AC 16, 20 hp, +5 to hit, 1d8+3, DEX +1. Goblin: AC 12, 6 hp, +3, 1d4+1, DEX +2. */
+    /** Fighter: AC 16, 20 hp, +5 to hit, 1d8+3, DEX +1. Skeleton: AC 12, 6 hp, +3, 1d4+1, DEX +2. */
     private static Fixture fight(Integer... faces) {
         var log = new EventLog();
         var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(faces));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         return new Fixture(engine, log);
     }
 
@@ -67,7 +67,7 @@ class CombatEngineTest {
         var content = new ContentLoader();
         var game = new GameEngine(content, log, new ScriptedDiceRoller(faces));
         game.start();
-        game.spawnGoblin(game.defaultGoblinSpawn().x(), game.defaultGoblinSpawn().y());
+        game.spawnSkeleton(game.defaultSkeletonSpawn().x(), game.defaultSkeletonSpawn().y());
         return game.combat();
     }
 
@@ -115,7 +115,7 @@ class CombatEngineTest {
     @Test
     @DisplayName("initiative sorts by total, highest first")
     void initiativeOrder() {
-        // Rolled in id order: fighter 5+1=6, goblin 15+2=17.
+        // Rolled in id order: fighter 5+1=6, skeleton 15+2=17.
         var fixture = fight(5, 15);
         fixture.start();
 
@@ -129,7 +129,7 @@ class CombatEngineTest {
     @Test
     @DisplayName("a tie on the total is broken by the higher DEX, not by map order")
     void tiesBreakOnDexterity() {
-        // fighter 10+1=11, goblin 9+2=11.
+        // fighter 10+1=11, skeleton 9+2=11.
         var fixture = fight(10, 9);
         fixture.start();
 
@@ -331,12 +331,12 @@ class CombatEngineTest {
         assertEquals(2, fixture.engine.combat().view().round());
     }
 
-    // ---- The goblin ----
+    // ---- The skeleton ----
 
     @Test
     @DisplayName("the goblin closes the distance and swings in the same turn")
-    void goblinClosesAndAttacks() {
-        // initiative 1/20 (goblin first), then its attack 19 (+3 = 22 vs AC 16), damage 4.
+    void skeletonClosesAndAttacks() {
+        // initiative 1/20 (skeleton first), then its attack 19 (+3 = 22 vs AC 16), damage 4.
         var fixture = fight(1, 20, 19, 4);
         fixture.start();
         fixture.place("fighter", 6, 1);
@@ -375,7 +375,7 @@ class CombatEngineTest {
     @Test
     @DisplayName("a wound is described, never counted — the narrator must not read hit points out")
     void woundIsDescribedNotCounted() {
-        // One goblin hit is 1d4+1; from 16 that lands in the bloodied band (11/20), never a count.
+        // One skeleton hit is 1d4+1; from 16 that lands in the bloodied band (11/20), never a count.
         var fixture = fight(1, 20, 14, 4);
         fixture.start();
         fixture.place("goblin", 6, 5);
@@ -451,7 +451,7 @@ class CombatEngineTest {
 
     @Test
     @DisplayName("a goblin already in reach swings without shuffling")
-    void adjacentGoblinDoesNotMove() {
+    void adjacentSkeletonDoesNotMove() {
         var fixture = fight(1, 20, 19, 4);
         fixture.start();
         fixture.place("fighter", 6, 5);
@@ -475,7 +475,7 @@ class CombatEngineTest {
         fixture.put(fixture.get("goblin").damaged(99));
         assertFalse(fixture.get("goblin").isAlive(), "setup: the goblin should be dead");
 
-        fixture.engine().spawnGoblin(5, 6);
+        fixture.engine().spawnSkeleton(5, 6);
 
         assertFalse(fixture.get("goblin").isAlive(),
                 "a spawn brought the dead goblin back to full health");

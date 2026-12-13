@@ -145,7 +145,7 @@
   ],
   "startPositions": {
     "party": [{ "x": 5, "y": 1 }],
-    "goblinSpawn": { "x": 7, "y": 8 }
+    "skeletonSpawn": { "x": 7, "y": 8 }
   },
   "dmNotes": {
     "overview": "A chapel cut into the stone, narrower than the gallery. A shrine stands in the west aisle with a small reliquary before it. Sconces line the walls, cold. An open door north, an open door south.",

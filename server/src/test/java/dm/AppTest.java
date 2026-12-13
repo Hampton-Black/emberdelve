@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The TTS kind resolver lives in {@link App} as a one-line fallback, and that one line is
- * the difference between a goblin arriving in its own voice and the narrator stealing the line.
+ * the difference between a skeleton arriving in its own voice and the narrator stealing the line.
  */
 class AppTest {
 
@@ -22,7 +22,7 @@ class AppTest {
 
     @Test
     @DisplayName("an unresolved goblin id is itself the kind, so the arrival line keeps the goblin voice")
-    void unresolvedGoblinKeepsItsKind() {
+    void unresolvedSkeletonKeepsItsKind() {
         assertEquals("goblin", App.kindForVoice(WorldState.EMPTY, "goblin"),
                 "[[goblin]] is attributed before reconcile has spawned the creature");
         assertEquals("narrator", App.kindForVoice(WorldState.EMPTY, "narrator"));
