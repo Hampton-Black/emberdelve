@@ -5,7 +5,7 @@
   "height": 12,
   "floorType": "TILED",
   "wallType": "CARVED",
-  "lighting": "DIM",
+  "lighting": "DARK",
   "props": [
     {
       "id": "door-south",

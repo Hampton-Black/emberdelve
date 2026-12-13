@@ -196,7 +196,7 @@ class ClockTriggersTest {
     }
 
     @Test
-    @DisplayName("a room the torch took dark flares to its to when ALERT fills")
+    @DisplayName("a dark room flares to its to when ALERT fills, dead torch or not")
     void alertFillAfterLightOutFlaresChapel() {
         var engine = new GameEngine(CONTENT, new EventLog(), new ScriptedDiceRoller(10, 10, 10, 10),
                 Rooms.authored(CONTENT, "crypt", "gallery", "chapel"),
@@ -205,13 +205,13 @@ class ClockTriggersTest {
         engine.crossExit("door-north");
         engine.crossExit("door-north");
         assertEquals("chapel", engine.state().roomId());
-        assertEquals(LightingPreset.DIM, engine.scene().currentRoom().lighting());
+        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting(),
+                "the chapel's sconces are cold until ALERT lights them");
 
         for (int i = 0; i < 6; i++) {
             engine.tickClock(ClockId.LIGHT);
         }
-        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting(),
-                "the cold sconces' DIM goes with the torch");
+        assertEquals(LightingPreset.DARK, engine.scene().currentRoom().lighting());
 
         while (!fired(engine).contains(ConsequenceId.IT_PASSES_BY)) {
             engine.tickClock(ClockId.ALERT);
@@ -219,7 +219,7 @@ class ClockTriggersTest {
         assertEquals(LightingPreset.TORCHLIT, engine.scene().currentRoom().lighting(),
                 "the patrol bringing fire");
         var events = lightingEvents(engine);
-        assertEquals(2, events.size());
+        assertEquals(1, events.size(), "already dark: the dead torch had nothing to put out");
         assertEquals(LightingPreset.DARK, events.getLast().from());
     }
 
