@@ -177,12 +177,12 @@ class SceneRoomsTest {
     @DisplayName("entities never ride along on a room that is not current")
     void entitiesStayCurrentRoomOnly() {
         var engine = started(Rooms.authored(CONTENT, "crypt", "gallery"));
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
 
         engine.crossExit("door-north");
 
         var ids = engine.scene().entities().stream().map(EntityView::id).toList();
         assertEquals(List.of("fighter"), ids,
-                "the goblin was left in the crypt, not carried into the gallery");
+                "the skeleton was left in the crypt, not carried into the gallery");
     }
 }

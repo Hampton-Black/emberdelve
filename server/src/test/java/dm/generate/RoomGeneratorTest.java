@@ -31,12 +31,12 @@ class RoomGeneratorTest {
     }
 
     @Test
-    @DisplayName("the party and the goblin do not start on the same square")
+    @DisplayName("the party and the skeleton do not start on the same square")
     void startsAreDistinct() {
         for (long seed = 0; seed < 200; seed++) {
             var room = GENERATOR.generate("crypt", seed);
 
-            assertNotEquals(room.partyStart(), room.goblinSpawn(), "seed " + seed);
+            assertNotEquals(room.partyStart(), room.skeletonSpawn(), "seed " + seed);
         }
     }
 

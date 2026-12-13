@@ -56,6 +56,62 @@ class AssertFactTest {
         assertTrue(result.message().contains("nobody"));
     }
 
+    private static long facts(DispatcherFixture fixture) {
+        return fixture.engine().log().events().stream()
+                .filter(Event.FactAsserted.class::isInstance).count();
+    }
+
+    @Test
+    @DisplayName("a verbatim repeat in the same room records nothing, whatever its anchor (pa8)")
+    void verbatimRepeatIsNotRecordedTwice() {
+        var fixture = DispatcherFixture.inCrypt();
+        fixture.dispatch("assert_fact", """
+                {"text":"Their fingers found no seam in the fluted pillars.","anchor":"ambient"}""");
+
+        var again = fixture.dispatch("assert_fact", """
+                {"text":"Their fingers found no seam in the fluted pillars.","anchor":"at_square","x":5,"y":0}""");
+
+        assertTrue(again.ok(), "a repeat is harmless; it is not an error to retry");
+        assertEquals(1, facts(fixture));
+        assertEquals(1, fixture.engine().state().factsHere().size());
+    }
+
+    @Test
+    @DisplayName("restating the room's own prop description records nothing (pa8)")
+    void authoredDressingIsNotReasserted() {
+        var fixture = DispatcherFixture.inCrypt();
+
+        fixture.dispatch("assert_fact", """
+                {"text":"A stone sarcophagus on a low dais; the lid is carved with a robed figure whose face has been deliberately chiselled away, and the seam is scored with fresh scratches.","anchor":"on","target_id":"sarcophagus"}""");
+
+        assertEquals(0, facts(fixture));
+    }
+
+    @Test
+    @DisplayName("a fact whose text carries a grid coordinate is refused (pa8)")
+    void gridCoordinatesAreRefused() {
+        var fixture = DispatcherFixture.inCrypt();
+
+        var result = fixture.dispatch("assert_fact", """
+                {"text":"A shallow alcove at (9,6) holds a cracked urn.","anchor":"ambient"}""");
+
+        assertFalse(result.ok());
+        assertTrue(result.message().contains("coordinate"), result.message());
+        assertEquals(0, facts(fixture));
+    }
+
+    @Test
+    @DisplayName("two different facts about one thing are both kept")
+    void differentFactsAreBothKept() {
+        var fixture = DispatcherFixture.inCrypt();
+        fixture.dispatch("assert_fact", """
+                {"text":"The lid has fresh scratches near the head.","anchor":"on","target_id":"sarcophagus"}""");
+        fixture.dispatch("assert_fact", """
+                {"text":"Something inside the sarcophagus is breathing.","anchor":"on","target_id":"sarcophagus"}""");
+
+        assertEquals(2, facts(fixture));
+    }
+
     @Test
     @DisplayName("assert_fact is offered to the reconcile pass and to nothing else")
     void onlyOnReconcile() {

@@ -43,27 +43,27 @@ class WorldStateTest {
     @DisplayName("spawns and moves fold to positions")
     void spawnAndMove() {
         var state = WorldState.fold(List.of(
-                new Event.EntitySpawned(T, entity("goblin", "goblin", 7, 2, 2, false)),
-                new Event.EntityMoved(T, "goblin", 2, 2, 3, 4, 2)));
+                new Event.EntitySpawned(T, entity("skeleton", "skeleton", 7, 2, 2, false)),
+                new Event.EntityMoved(T, "skeleton", 2, 2, 3, 4, 2)));
 
-        var goblin = state.find("goblin").orElseThrow();
-        assertEquals(3, goblin.x());
-        assertEquals(4, goblin.y());
+        var skeleton = state.find("skeleton").orElseThrow();
+        assertEquals(3, skeleton.x());
+        assertEquals(4, skeleton.y());
     }
 
     @Test
     @DisplayName("an attack folds to damage, and a kill folds to a corpse that stays put")
     void attackFolds() {
         var state = WorldState.fold(List.of(
-                new Event.EntitySpawned(T, entity("goblin", "goblin", 7, 2, 2, false)),
-                new Event.AttackResolved(T, "fighter", "goblin",
+                new Event.EntitySpawned(T, entity("skeleton", "skeleton", 7, 2, 2, false)),
+                new Event.AttackResolved(T, "fighter", "skeleton",
                         roll(18, 22, Outcome.HIT),
                         Optional.of(roll(5, 8, Outcome.HIT)), 8, true, true)));
 
-        var goblin = state.find("goblin").orElseThrow();
-        assertEquals(0, goblin.hp(), "hp is clamped at zero, not negative");
-        assertFalse(goblin.isAlive());
-        assertTrue(state.entities().containsKey("goblin"), "the dead stay on the board");
+        var skeleton = state.find("skeleton").orElseThrow();
+        assertEquals(0, skeleton.hp(), "hp is clamped at zero, not negative");
+        assertFalse(skeleton.isAlive());
+        assertTrue(state.entities().containsKey("skeleton"), "the dead stay on the board");
         assertTrue(state.living().isEmpty());
     }
 
@@ -71,11 +71,11 @@ class WorldStateTest {
     @DisplayName("a miss changes nothing but is still an event")
     void missFolds() {
         var state = WorldState.fold(List.of(
-                new Event.EntitySpawned(T, entity("goblin", "goblin", 7, 2, 2, false)),
-                new Event.AttackResolved(T, "fighter", "goblin",
+                new Event.EntitySpawned(T, entity("skeleton", "skeleton", 7, 2, 2, false)),
+                new Event.AttackResolved(T, "fighter", "skeleton",
                         roll(3, 7, Outcome.MISS), Optional.empty(), 0, false, false)));
 
-        assertEquals(7, state.find("goblin").orElseThrow().hp());
+        assertEquals(7, state.find("skeleton").orElseThrow().hp());
     }
 
     @Test
@@ -84,10 +84,10 @@ class WorldStateTest {
         var fighter = entity("fighter", "fighter", 12, 1, 1, true);
         var state = WorldState.fold(List.of(
                 new Event.EntitySpawned(T, fighter),
-                new Event.EntitySpawned(T, entity("goblin", "goblin", 7, 2, 2, false)),
+                new Event.EntitySpawned(T, entity("skeleton", "skeleton", 7, 2, 2, false)),
                 new Event.CombatStarted(T, List.of(
                         new Combatant("fighter", "fighter", 18, true),
-                        new Combatant("goblin", "goblin", 9, false)),
+                        new Combatant("skeleton", "skeleton", 9, false)),
                         List.of(roll(16, 18, Outcome.SUCCESS), roll(7, 9, Outcome.SUCCESS)))));
 
         var combat = state.combat().orElseThrow();
@@ -103,13 +103,13 @@ class WorldStateTest {
     void turnResourcesFold() {
         var events = List.<Event>of(
                 new Event.EntitySpawned(T, entity("fighter", "fighter", 12, 1, 1, true)),
-                new Event.EntitySpawned(T, entity("goblin", "goblin", 7, 2, 2, false)),
+                new Event.EntitySpawned(T, entity("skeleton", "skeleton", 7, 2, 2, false)),
                 new Event.CombatStarted(T, List.of(
                         new Combatant("fighter", "fighter", 18, true),
-                        new Combatant("goblin", "goblin", 9, false)),
+                        new Combatant("skeleton", "skeleton", 9, false)),
                         List.of(roll(16, 18, Outcome.SUCCESS), roll(7, 9, Outcome.SUCCESS))),
                 new Event.EntityMoved(T, "fighter", 1, 1, 2, 1, 2),
-                new Event.AttackResolved(T, "fighter", "goblin",
+                new Event.AttackResolved(T, "fighter", "skeleton",
                         roll(3, 7, Outcome.MISS), Optional.empty(), 0, false, false));
 
         var spent = WorldState.fold(events).combat().orElseThrow();
@@ -118,9 +118,9 @@ class WorldStateTest {
 
         var next = WorldState.fold(
                 java.util.stream.Stream.concat(events.stream(),
-                        java.util.stream.Stream.of(new Event.TurnAdvanced(T, "goblin", 1)))
+                        java.util.stream.Stream.of(new Event.TurnAdvanced(T, "skeleton", 1)))
                         .toList()).combat().orElseThrow();
-        assertEquals("goblin", next.activeId());
+        assertEquals("skeleton", next.activeId());
         assertTrue(next.actionAvailable(), "a new turn arrives with its action unspent");
     }
 
@@ -157,8 +157,8 @@ class WorldStateTest {
     @DisplayName("the fold is the same however it is reached")
     void foldEqualsIncrementalApply() {
         var events = List.<Event>of(
-                new Event.EntitySpawned(T, entity("goblin", "goblin", 7, 2, 2, false)),
-                new Event.EntityMoved(T, "goblin", 2, 2, 3, 3, 1),
+                new Event.EntitySpawned(T, entity("skeleton", "skeleton", 7, 2, 2, false)),
+                new Event.EntityMoved(T, "skeleton", 2, 2, 3, 3, 1),
                 new Event.PropRevealed(T, "crypt", "loose-flagstone"));
 
         var byFold = WorldState.fold(events);

@@ -75,9 +75,9 @@ public record RoomDefinition(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Occupant(String kind, int x, int y, Disposition disposition) {
         public Occupant {
-            if (kind == null || !(kind.equals("goblin") || kind.equals("brute"))) {
+            if (kind == null || !(kind.equals("skeleton") || kind.equals("brute"))) {
                 throw new IllegalArgumentException(
-                        "occupant kind must be goblin or brute, got '" + kind + "'");
+                        "occupant kind must be skeleton or brute, got '" + kind + "'");
             }
             if (disposition == null) {
                 throw new IllegalArgumentException("occupant needs a disposition");
@@ -117,7 +117,7 @@ public record RoomDefinition(
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record StartPositions(List<Point> party, Point goblinSpawn) {
+    public record StartPositions(List<Point> party, Point skeletonSpawn) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

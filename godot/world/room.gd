@@ -30,12 +30,16 @@ const EMBER := Color(1.0, 0.6039216, 0.2392157)
 const FLAME_CORE := Color(1.0, 0.8313726, 0.5372549)
 ## BRAZIERLIT is zero on purpose: the room's fires stand on its floor as props, and a wall full of
 ## torches is what made a carried light pointless. See `LightingPreset`.
+## DARK hangs DIM's brackets and never lights them. Played 2026-12-13: a dead torch, or a chapel
+## whose notes say its sconces are cold, must show cold sconces — not burning ones, and not bare
+## walls that make the narrator's sconces a lie.
 const TORCH_SPACING := {
 	"TORCHLIT": 3,
 	"BRAZIERLIT": 0,
 	"DIM": 5,
-	"DARK": 0,
+	"DARK": 5,
 }
+const UNLIT_PRESETS := ["DARK"]
 
 ## STONE is mostly a plain slab, with wear as the rare hole. CARVED spends its weight on
 ## cracked, broken, windowed and gated faces — the reason wallType is finally read.
@@ -354,6 +358,8 @@ func _build_wall_torches(size: Vector2i, lighting: String, burning: bool) -> voi
 		mounts.append({"x": -half_w + TORCH_INSET + origin.x, "z": z, "ry": PI / 2.0})
 		mounts.append({"x": half_w - TORCH_INSET + origin.x, "z": z, "ry": -PI / 2.0})
 
+	if lighting in UNLIT_PRESETS:
+		burning = false
 	var lights := 0
 	var holder: Node3D = _ensure_group("Torches")
 	for mount in mounts:

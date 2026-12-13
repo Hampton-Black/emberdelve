@@ -5,6 +5,7 @@ import dm.engine.ClockDraw;
 import dm.engine.ClockTables;
 import dm.engine.CombatSink;
 import dm.engine.GameEngine;
+import dm.engine.NameDraw;
 import dm.engine.Rooms;
 import dm.engine.ScriptedClockDraw;
 import dm.model.ClockId;
@@ -54,7 +55,7 @@ public final class ReplayRunner {
         var content = new ContentLoader();
         var log = new EventLog();
         var engine = new GameEngine(content, log, dice, roomsIn(content, recorded),
-                drawIn(recorded));
+                drawIn(recorded), namesIn(recorded));
 
         var skipBundle = new HashSet<Class<? extends Event>>();
         for (var event : recorded) {
@@ -141,6 +142,17 @@ public final class ReplayRunner {
      * Reconstruct the ALERT fill draws from recorded {@code ConsequenceFired} ids, so a replay
      * that fills ALERT does not consume scripted combat faces and does not re-roll the table.
      */
+    /** The names the session recorded, fed back by entity id. Spec §7d: replay needs no draw. */
+    private static NameDraw namesIn(List<Event> recorded) {
+        var byId = new java.util.HashMap<String, String>();
+        for (var event : recorded) {
+            if (event instanceof Event.EntitySpawned spawned) {
+                byId.putIfAbsent(spawned.entity().id(), spawned.entity().name());
+            }
+        }
+        return (entityId, options) -> byId.getOrDefault(entityId, options.getFirst());
+    }
+
     private static ClockDraw drawIn(List<Event> recorded) {
         var fills = recorded.stream()
                 .filter(Event.ConsequenceFired.class::isInstance)
@@ -172,7 +184,7 @@ public final class ReplayRunner {
 
     /**
      * The log stores initiative in turn order; the engine asks in livingEntities() order
-     * (entity id). A goblin-first fight must not falsely diverge.
+     * (entity id). A skeleton-first fight must not falsely diverge.
      */
     private static java.util.stream.Stream<RollResult> initiativeInAskOrder(Event.CombatStarted e) {
         var byId = new HashMap<String, RollResult>();

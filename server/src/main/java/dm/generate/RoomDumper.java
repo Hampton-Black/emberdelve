@@ -26,7 +26,7 @@ public final class RoomDumper {
 
         // North-up: larger y is north on the board and in worldState, so the far row prints
         // first. Printed y=0-first the dump reads as a mirror of the screen — the party at
-        // the top, the goblin at the bottom.
+        // the top, the skeleton at the bottom.
         for (int y = room.shape().height() - 1; y >= 0; y--) {
             out.append('|');
             for (int x = 0; x < room.shape().width(); x++) {
@@ -35,7 +35,7 @@ public final class RoomDumper {
             out.append("|\n");
         }
 
-        out.append("@ party  g goblin  S sarcophagus  b brazier  | pillar  % rubble  a alcove\n");
+        out.append("@ party  g skeleton  S sarcophagus  b brazier  | pillar  % rubble  a alcove\n");
         return out.toString();
     }
 
@@ -44,7 +44,7 @@ public final class RoomDumper {
         if (square.equals(room.partyStart())) {
             return '@';
         }
-        if (square.equals(room.goblinSpawn())) {
+        if (square.equals(room.skeletonSpawn())) {
             return 'g';
         }
         return room.props().stream()

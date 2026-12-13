@@ -15,14 +15,14 @@ import java.util.List;
  * consumer about a second room type — would spend M1's budget on plumbing.
  *
  * @param partyStart  where the fighter stands when the session opens
- * @param goblinSpawn where a hostile arrives, when one does
+ * @param skeletonSpawn where a hostile arrives, when one does
  */
 public record GeneratedRoom(
         String roomId,
         RoomShape shape,
         List<Prop> props,
         Square partyStart,
-        Square goblinSpawn
+        Square skeletonSpawn
 ) {
 
     /** Replaced by {@code RoomDresser} before a player ever reads it. */
@@ -47,7 +47,7 @@ public record GeneratedRoom(
                 List.of(),
                 new RoomDefinition.StartPositions(
                         List.of(new RoomDefinition.Point(partyStart.x(), partyStart.y())),
-                        new RoomDefinition.Point(goblinSpawn.x(), goblinSpawn.y())),
+                        new RoomDefinition.Point(skeletonSpawn.x(), skeletonSpawn.y())),
                 new RoomDefinition.DmNotes(UNDRESSED, UNDRESSED, null, null, null));
     }
 

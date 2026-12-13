@@ -12,7 +12,7 @@ import java.util.function.Consumer;
  * <p>Two jobs, both latency-driven:
  *
  * <ul>
- *   <li>Split on inline {@code [[speaker]]} markers so the goblin gets a different voice. A marker
+ *   <li>Split on inline {@code [[speaker]]} markers so the skeleton gets a different voice. A marker
  *       can arrive split across deltas ({@code "[[gob"} then {@code "lin]]"}), so a partial marker
  *       is held back rather than emitted as prose.
  *   <li>Flush at sentence boundaries. A voice cannot start until it has a complete sentence, so
@@ -23,7 +23,7 @@ import java.util.function.Consumer;
  * writes a free-form string.
  *
  * <p>A creature's voice also <b>ends by itself</b>. Models reliably open a line with
- * {@code [[goblin]]} and then never close it, so without this the goblin's voice would read the
+ * {@code [[skeleton]]} and then never close it, so without this the skeleton's voice would read the
  * narration that follows its own dialogue. Told-not-trusted, the same way tool arguments are.
  */
 public final class NarrationParser {
@@ -62,13 +62,13 @@ public final class NarrationParser {
      * The last creature named this turn, kept after the model hands the voice back.
      *
      * <p>Models mark a creature's first line and then let it speak again with no marker at all,
-     * which had the narrator reading the goblin's dialogue. In a scene with one creature, an
+     * which had the narrator reading the skeleton's dialogue. In a scene with one creature, an
      * unattributed quotation is that creature far more often than it is anything else.
      *
      * <p>Seeded rather than starting empty, for the same reason it persists. A parser lives for
      * one call, and a combat beat is its own call — so a turn where the model never wrote a
-     * marker had the narrator reading the goblin's surrender in its own voice, while an earlier
-     * turn that happened to include one got it right. Whether the goblin sounds like the goblin
+     * marker had the narrator reading the skeleton's surrender in its own voice, while an earlier
+     * turn that happened to include one got it right. Whether the skeleton sounds like the skeleton
      * should not depend on which call it spoke in.
      *
      * <p>The seed is only supplied where the creature is the only thing that <em>can</em> be
@@ -78,7 +78,7 @@ public final class NarrationParser {
      *
      * <p>Released when the narrator takes a line of its own — see {@link #push}. Before that it
      * was released by nothing at all, and §4.4 records it holding across two narrator lines and
-     * reading the player's own question in the goblin's snarl.
+     * reading the player's own question in the skeleton's snarl.
      */
     private String lastCreature;
 
@@ -184,14 +184,14 @@ public final class NarrationParser {
      * Emits text, attributing each run to the voice that should say it.
      *
      * <p>The rule is deliberately blunt: <b>quoted runs belong to the marked creature, and
-     * everything else belongs to the narrator.</b> A {@code [[goblin]]} marker names who is
+     * everything else belongs to the narrator.</b> A {@code [[skeleton]]} marker names who is
      * currently speaking and stays in force until a different marker; it does not wrap a line.
      *
      * <p>Three separate model behaviours pushed it here, all observed:
      *
      * <ul>
-     *   <li>Opening with {@code [[goblin]]} and never closing it — so prose must default to
-     *       the narrator, or the goblin reads the rest of the scene.
+     *   <li>Opening with {@code [[skeleton]]} and never closing it — so prose must default to
+     *       the narrator, or the skeleton reads the rest of the scene.
      *   <li>Speaking twice off one marker — so a creature must keep its voice for later
      *       quotations, not just the first.
      *   <li>Putting the marker <em>after</em> the dialogue, then following it with narration —
@@ -280,9 +280,9 @@ public final class NarrationParser {
         }
         // A creature keeps its voice across its own consecutive lines and loses it the moment
         // the narrator takes a line of its own. m0-evaluation.md §4.4: the marker survived two
-        // narrator lines and then took the player's question in the goblin's voice.
+        // narrator lines and then took the player's question in the skeleton's voice.
         //
-        // A line, not merely prose. "You'll die here." The goblin spits. "Just like the others."
+        // A line, not merely prose. "You'll die here." The skeleton spits. "Just like the others."
         // is one line with a dialogue tag in it, and releasing there would break every two-part
         // piece of dialogue the model writes. The test is a newline inside speakable narration,
         // which is why this sits below the unspeakable guard: the bare "\n" between two quoted

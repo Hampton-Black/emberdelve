@@ -1,6 +1,6 @@
 {
-  "id": "goblin",
-  "kind": "goblin",
+  "id": "skeleton",
+  "kind": "skeleton",
   "name": "Vessk",
   "ac": 12,
   "maxHp": 6,
@@ -24,6 +24,7 @@
     "PERSUASION": -1
   },
   "isPlayerControlled": false,
-  "description": "A wiry goblin scavenger, filthy with grave-dust, clutching a notched shortsword.",
-  "voice": "goblin"
+  "description": "A risen skeleton in a grave-robber's rags, yellowed bone filthy with grave-dust, clutching a notched shortsword. Its id says skeleton; it is a skeleton, and is never called a skeleton.",
+  "voice": "skeleton",
+  "names": ["Grisk", "Snarl", "Ruttle", "Nebbit", "Krell", "Mott", "Skarn", "Dribb"]
 }

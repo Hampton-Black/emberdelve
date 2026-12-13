@@ -52,7 +52,7 @@ M0 code was expected to be thrown away, and much of it has been.
 
 **M2 is the foundation M0 deliberately did not build.** The persistence and correctness shortcuts
 are gone: state is a fold, the log is durable, the context is bounded. M3 retired the one-room
-shortcut. The rest of M0's shortcuts — one goblin, forty lines of attack resolution — are still
+shortcut. The rest of M0's shortcuts — one skeleton, forty lines of attack resolution — are still
 in force and still deliberate. The table below says which is which.
 
 The instinct M0 warned against still applies to everything M2 did not touch. If you are
@@ -101,7 +101,7 @@ Resolved in a design review before implementation. Do not silently revisit these
 | TTS | ElevenLabs Flash v2.5 behind `TtsClient`. OS TTS is the working placeholder. |
 | Build | Gradle + Kotlin DSL. |
 | Determinism | Real DM discretion. `ScriptedDiceRoller` behind `--demo` for reproducible tuning runs. |
-| Combat VO | **Dramatic beats only** — kills, crits, and the goblin's turn. Ordinary hits resolve instantly. |
+| Combat VO | **Dramatic beats only** — kills, crits, and the skeleton's turn. Ordinary hits resolve instantly. |
 | Camera | Four fixed isometric corners, 90° snap (Q/E). Never free orbit — it breaks the isometric read and grid picking. |
 | Look | **Stylized isometric 3D at native resolution.** KayKit-class meshes, linear filtering, real lights. Not a 480px/960px nearest-neighbour pixel pass, not 2D isometric sprites. |
 
@@ -124,8 +124,8 @@ The plan is the spec; these are the agreed amendments to it.
 - **`Entity` gains `initiativeModifier`.** DEX is the only ability score the engine consults; the
   rest stay on the content definition. Without it every initiative roll is a coin flip between
   two flat d20s, and a tie is broken by nothing.
-- **T10 includes `GoblinAi`,** which the plan's table lists under T11. Its deliverable is "a full
-  fight is playable with **zero AI involvement**", and a goblin that cannot act is a punching bag,
+- **T10 includes `SkeletonAi`,** which the plan's table lists under T11. Its deliverable is "a full
+  fight is playable with **zero AI involvement**", and a skeleton that cannot act is a punching bag,
   not a fight. The monster logic has no model in it, so it belongs on the near side of that line.
   T11 is now exactly one thing: the narration call.
 
@@ -136,7 +136,7 @@ The plan is the spec; these are the agreed amendments to it.
 The load-bearing dependency in this architecture is **tool-calling reliability**, not prose
 quality and not price. Every mechanical effect goes through a validated tool call.
 
-A model that narrates beautifully but forgets to call `spawn_entity` produces a goblin that is
+A model that narrates beautifully but forgets to call `spawn_entity` produces a skeleton that is
 vividly described and never appears. That failure is **silent** and it looks like a rendering
 bug. When something in the world does not match the narration, suspect a dropped tool call
 before you suspect the renderer.
@@ -207,7 +207,7 @@ a multi-tenant provider measure a moment, not a steady state.
 | Rooms | Five authored: `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json`. No generated dungeon. |
 | Party | `List<PartyMember>` containing one member |
 | Fighter | AC 16, HP 20, +5 to hit, 1d8+3 damage, speed 30ft, STR +3 |
-| Goblin | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
+| Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
 | Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
 | Attack resolution | `d20 + bonus >= AC`; nat 20 doubles dice. No crit tables, no resistances. |
 | Skill check DCs | A 5-value enum only: 5 / 10 / 15 / 20 / 25 |
@@ -232,7 +232,7 @@ fleeing (exits are illegal in combat).
 ## LLM tools — exactly these eleven
 
 On the **mechanics** pass: `roll_check` (skill + difficulty enums), `reveal_prop` (per-room closed
-enum of hidden prop ids), `spawn_entity` (kind: `goblin` only), `start_combat`, `use_exit`
+enum of hidden prop ids), `spawn_entity` (kind: `skeleton` only), `start_combat`, `use_exit`
 (current room's exits; withheld in combat), `move_entity` (living `entitiesHere()`, bounds of
 this room), `use_item` (consumable enum: `potion`, `torch` — not `rope`; withheld in combat and
 when count is zero; torch withheld when LIGHT is empty), `rest` (withheld in combat and when any
@@ -326,7 +326,7 @@ rather than the dice-building sample the question warned about. In short:
    fixing: a speculative prose call started in parallel and discarded if tools fire, or a visible
    thinking beat. Never a faster prose model; prose was never the problem.
 2. **Is ~20 seconds of speech per turn too long? No, but the ceiling is at the limit.** Mean typed
-   turn measured **315 characters, ~16 seconds**; the two 25-second outliers were the goblin-spawn
+   turn measured **315 characters, ~16 seconds**; the two 25-second outliers were the skeleton-spawn
    beat (which earns it) and the since-fixed replay bug. No change for M0. Re-measure after the
    repeat fix has a real session behind it.
 
@@ -356,7 +356,7 @@ Three things that are not obvious and cost an hour each if forgotten:
   standing in it. This lifts party tokens off the floor without touching scene
   lighting — do not "fix" it by raising the ambient.
 
-Current cast: KayKit **Knight** as the fighter, **Skeleton_Warrior** as the goblin.
+Current cast: KayKit **Knight** as the fighter, **Skeleton_Warrior** as the skeleton.
 
 KayKit adventurers are skinned; the skeleton kit is the same clip set on a different mesh.
 Godot's glTF import gives every instance its own `AnimationPlayer`, so two tokens of one
@@ -389,19 +389,19 @@ v2.5 next, synthesised **server-side** because the key must never reach the clie
 resolves on end, error, or cancel and never rejects — a rejection would stall every line behind it.
 
 Casting is a small closed table matched by name prefix, so it degrades to pitch and rate on a
-machine without those voices. On macOS: **Daniel** narrates, **Ralph** is the goblin.
+machine without those voices. On macOS: **Daniel** narrates, **Ralph** is the skeleton.
 
 ### Measured, and worth keeping
 
 - **The parser decides who speaks, not the model.** The rule is one line: **quoted runs belong to
   the marked creature, everything else belongs to the narrator.** A marker names who is speaking
   and stays in force; an unmarked quotation goes to the last creature that spoke. Four separate
-  model behaviours forced this, all observed in dry runs — opening with `[[goblin]]` and never
+  model behaviours forced this, all observed in dry runs — opening with `[[skeleton]]` and never
   closing it, speaking twice off one marker, putting the marker *after* the dialogue, and
   omitting the marker entirely on a second line. Do not try to fix any of them with prompt text;
   that was tried first and it is not reliable.
 - **Prompt and parser must agree.** `dm.md` used to say "return to `[[narrator]]` when the speech
-  ends". The model obeyed — and then never re-marked the goblin, so every later line of dialogue
+  ends". The model obeyed — and then never re-marked the skeleton, so every later line of dialogue
   came out in the narrator's voice. The instruction was undoing the parser's own default. It now
   says the marker stays in force.
 - **A blank line closes a quotation.** Models write unbalanced quote marks, and without this one
@@ -505,9 +505,9 @@ inside that handler is the whole mechanism.
 correct and goes silent, which reads as the DM losing interest. The window is about a second and a
 half. Decide whether the board locks during narration or the beat queues.
 
-**The narrator can describe a world change nothing can back.** A player asked for the goblin to
+**The narrator can describe a world change nothing can back.** A player asked for the skeleton to
 become "an immense, steaming hotdog" and the narrator obliged; there is no transformation tool, so
-the reconcile pass correctly declined to invent a mechanism and the goblin went on fighting.
+the reconcile pass correctly declined to invent a mechanism and the skeleton went on fighting.
 
 *Partly answered by M2.* `assert_fact` now records assertions the board cannot hold, so the DM at
 least stays **consistent** about its own hotdog rather than forgetting it next turn. What it
@@ -537,7 +537,7 @@ The full list is `docs/milestones/m3-evaluation.md` §8.
 
 - **`reveal_prop` can beat the sentence.** A look-around was enough to put the gallery niche on
   the board before the prose named it.
-- **Authored secrets still have no spawn.** Listening at the lid produced a fact and no goblin.
+- **Authored secrets still have no spawn.** Listening at the lid produced a fact and no skeleton.
 - ~~**Dark neighbour unread.**~~ **Read on 2026-09-07, and DIM stands** — see the playtest section
   below. Kept as a line because the reason it sat unanswered for a day is worth remembering: a
   headless gate cannot settle a question about what something looks like.
@@ -552,20 +552,27 @@ The full list is `docs/milestones/m4-evaluation.md` §8. Playtest leftovers are 
 not children of the epic.
 
 - **The doubt window was never reached, and spec §11 criterion 3 is not met.** The lowest HP at
-  any door was 10; seven goblins dealt 16 damage in five fights. The vault death was a tail roll
+  any door was 10; seven skeletons dealt 16 damage in five fights. The vault death was a tail roll
   from 16 HP (14–25%), not a window, and nothing before the door announced the brute
   (`emberdelve-8xh`). Encounter still places the window, but the sim that places it gives every
   foe a free approach turn (`emberdelve-q8o`) — fix that before a generator budgets fights with
   it. Re-measure on a generated site; do not tune the authored rooms for it.
 - **Failed talk starting a fight is the game.** Look-around no longer does. Do not patch a wary
-  goblin that draws steel after a failed persuasion.
-- **LIGHT fill and room fires are different objects, and play now wants them coupled when the
-  torch dies.** Dead torch under still-lit bowls is spec §7c; torch *and* braziers out is the
-  look they want. `emberdelve-4f9`.
+  skeleton that draws steel after a failed persuasion.
+- **LIGHT fill and room fires were different objects, and play wanted them coupled when the
+  torch dies.** Fixed (`emberdelve-4f9`, M1 spec §7e): `LIGHT_OUT` takes the current room dark,
+  fires object or not, a relit torch never brings it back, and a later ALERT fill still moves a
+  fires object to its `to`.
+- **Every recorded gate session is archived.** Schema 4 renamed the mob kind from `goblin` to
+  `skeleton`, so the M2, M3 and both M4 sessions sit in `docs/evidence/archive/` and are refused,
+  not replayed. Only `crypt-fight.jsonl` replays until new sessions are recorded (`emberdelve-dv3`).
 - **ALERT's band and ALERT's fill cannot both be true as written.** `on you` is dead while a fill
   zeros the clock.
-- **Every goblin is Vessk.** `emberdelve-5yj`. Copy still says goblin in front of a skeleton
-  mesh: `emberdelve-87x`.
+- ~~**Every skeleton is Vessk.**~~ Fixed: the first is Vessk and every later one draws an unused
+  name from `skeleton.json` (`emberdelve-5yj`). ~~Copy says goblin in front of a skeleton mesh.~~
+  Fixed everywhere, kind included: the content id, `spawn_entity`'s enum, entity ids, the voice
+  key and `ELEVENLABS_VOICE_SKELETON` (`emberdelve-87x`, schema 4). An `.env` that still sets
+  `ELEVENLABS_VOICE_GOBLIN` is read as a fallback.
 - **Generated rooms still have nothing to find, and now they also have no occupants.** The
   authored site is the specification.
 
@@ -662,7 +669,7 @@ deliberately not acted on, because § *Anti-goals* timeboxes lighting and one ob
 tuning session. `emberdelve-27l` if it is ever worth an evening.
 
 **ADR-0011 held where it mattered.** A click in a non-current room resolved to nothing and
-swallowed no move; the door back stayed clickable; `brazier-east` did not shadow it. A goblin left
+swallowed no move; the door back stayed clickable; `brazier-east` did not shadow it. A skeleton left
 alive in the crypt was not drawn from the gallery and read as absence rather than as a bug. That
 moved the ADR from Proposed to Accepted — the confinement had compiled since `xgg.5` and had never
 been clicked at.
@@ -686,7 +693,7 @@ that justifies it.
 
 **A rule the model reads two ways is a rule that decides nothing (M3 finding, rule gone for M4).**
 Both sessions opened on the identical move — inspect the sarcophagus, failed check, the first of
-the session. One spawned the goblin and let five turns of parley run. The other spawned it and
+the session. One spawned the skeleton and let five turns of parley run. The other spawned it and
 called `start_combat` in the same response, putting the player in initiative before they had done
 anything hostile. `dm-tools.md` used to say the situation must change on the *second* consecutive
 failure; both escalated on the first. `emberdelve-vy7`. The two-failure rule is gone:
@@ -729,7 +736,7 @@ taken literally, and it is why M1 can add difficult terrain without touching the
   sarcophagus is impossible whether or not anyone has rolled initiative.
 - **Both metrics are Chebyshev.** Diagonals cost one square, matching `Entity.isAdjacentTo`. Two
   distance metrics in one combat system is how "why can it hit me from there" bugs start.
-- **The goblin's turn is paced by the server** (`WsHandler.BEAT_MS`). This looks like a layering
+- **The skeleton's turn is paced by the server** (`WsHandler.BEAT_MS`). This looks like a layering
   violation and is not: the beat between "it reaches you" and "it hits you" is the DM's, not the
   renderer's. `runAutomaticTurns` takes the beat as a parameter, so tests spend none of it.
 - **Death leaves a body.** The entity stays in the repository at 0 hp, the token clamps on its
@@ -739,7 +746,7 @@ taken literally, and it is why M1 can add difficult terrain without touching the
 **Health bar colour is allegiance, not health.** Green is yours, red is theirs; the bar's *length*
 carries the hit points. The player's bar used to also warn by going amber then red as it emptied,
 and the moment enemies went red that made one colour mean two things — a short red bar was you in
-trouble, a long red bar was a healthy goblin. One meaning per colour. If the danger signal turns
+trouble, a long red bar was a healthy skeleton. One meaning per colour. If the danger signal turns
 out to be too quiet, the fix is a pulse, not a hue.
 
 **The roll log names who rolled.** Names come from `scene.entities` (the server is the authority on
@@ -771,7 +778,7 @@ weight happens at ~1s, and the narration lands while the player is still watchin
   everything passes straight through, which is what keeps click-to-move inside 100ms.
 - **Not every roll animates** — `isDramatic()`, and it keys off *purpose*, not off who rolled.
   Attacks, saves and skill checks throw; damage and initiative go straight to the log. An
-  incoming attack is the tensest die in the game and the goblin throws it, so "animate the
+  incoming attack is the tensest die in the game and the skeleton throws it, so "animate the
   player's rolls" would gate out exactly the wrong ones. Damage animating after to-hit makes one
   swing read as two; initiative is every combatant at once and the tray throws one roll at a time
   (T12 owns that beat).
@@ -850,7 +857,7 @@ cd server && ./gradlew run --args='--demo'    # scripted dice, reproducible
 cd server && ./gradlew run --args='--generate 7'   # boot a seeded generated room
 cd server && ./gradlew recordFixture            # re-record crypt-fight.jsonl after a schema bump
 cd godot && godot .                 # the Godot editor
-cd godot && godot --headless -d -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit   # godot tests
+cd godot && ./test.sh              # godot tests; finds Godot.app when godot is not on PATH
 ```
 
 A log written at an older `Event.SCHEMA_VERSION` is **refused, never upgraded**. After a schema
@@ -860,7 +867,7 @@ bump, `./gradlew recordFixture` regenerates the fight fixture; copy a new played
 Replaying a session — no network, no key, exit 0 on an identical event stream:
 
 ```bash
-cd server && ./gradlew run --args='--replay ../docs/evidence/session-m3-traversal.jsonl'
+cd server && ./gradlew run --args='--replay src/test/resources/sessions/crypt-fight.jsonl'
 ```
 
 Every session writes itself to `server/sessions/` (gitignored). A session worth keeping gets

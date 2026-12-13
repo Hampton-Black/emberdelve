@@ -292,7 +292,7 @@ func test_exploration_follow_is_the_party_centroid_not_the_fighter() -> void:
 	party["entities"] = [
 		{"id": "keeper", "kind": "fighter", "name": "Alda", "x": 1, "y": 1,
 			"hp": 12, "maxHp": 12, "isPlayerControlled": true},
-		{"id": "fighter", "kind": "goblin", "name": "Decoy", "x": 10, "y": 10,
+		{"id": "fighter", "kind": "skeleton", "name": "Decoy", "x": 10, "y": 10,
 			"hp": 7, "maxHp": 7, "isPlayerControlled": false},
 		{"id": "ally", "kind": "fighter", "name": "Bram", "x": 7, "y": 3,
 			"hp": 12, "maxHp": 12, "isPlayerControlled": true},
@@ -318,7 +318,7 @@ func _combat() -> Dictionary:
 		"order": [
 			{"entityId": "fighter", "name": "Roderick", "initiative": 18,
 				"isPlayerControlled": true},
-			{"entityId": "goblin", "name": "Vessk", "initiative": 11,
+			{"entityId": "skeleton", "name": "Vessk", "initiative": 11,
 				"isPlayerControlled": false},
 		],
 		"activeId": "fighter", "round": 1, "movementRemaining": 6, "actionAvailable": true,

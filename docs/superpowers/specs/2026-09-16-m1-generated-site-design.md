@@ -302,6 +302,12 @@ approach turn that play never gave. Without that turn, one brute from 16 HP goes
 three mobs" should read "two", and whether a goblin should hit harder (seven goblins, 16 damage).
 Correct the sim before the generator encodes a budget in code.
 
+*Corrected 2026-12-12.* The sim now defaults to play, and M4 §5a carries both columns. Every doubt
+window moved up four to five hit points: two mobs drop the fighter from full 3.3% of the time, three
+mobs 23.8%, one brute 15.0%, and a careful three-fight delve is lost 46.7% rather than 26.1%. Whether
+`DEPTH` should read "two" is still open, and is the generator's first tuning question, not this
+table's.
+
 **Brute plus mobs is never generated.** It is what ALERT does to a party that let it fill.
 
 ### 7d. Creatures have names
@@ -329,7 +335,13 @@ The dress pass writes `lit` and `moved` (§8b).
 **`emberdelve-4f9` lands first, because it changes what a fires object means.** Ruled in review
 (§15, Q5), and written into that bead's acceptance criteria:
 
-- **`LIGHT_OUT` puts the current room's fires out.** The room goes dark with the torch.
+- **`LIGHT_OUT` puts the current room's fires out.** The room goes dark with the torch — every
+  room, with or without a fires object. *Widened 2026-12-13 in play:* a DIM room keeping its
+  sconces under a dead torch read as half the room ignoring it. A room with no fires object has no
+  ALERT move, so it stays dark.
+- **An ALERT fill on the torch's own tick does not move the fires.** The clocks tick in step, so
+  LIGHT_OUT's own ALERT tick fills ALERT more often than not, and in play the chapel went dark and
+  relit in the same breath, twice. The darkness lands; the move waits for the next fill.
 - **A later ALERT fill whose move is brighter still applies it.** A room that went dark with the
   torch flares to its `to` when ALERT fills, which reads as the patrol bringing fire.
 - **Any later ALERT move applies to its target, whatever its direction from the initial preset.**

@@ -28,12 +28,12 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class CombatEngineTest {
 
-    /** Fighter: AC 16, 20 hp, +5 to hit, 1d8+3, DEX +1. Goblin: AC 12, 6 hp, +3, 1d4+1, DEX +2. */
+    /** Fighter: AC 16, 20 hp, +5 to hit, 1d8+3, DEX +1. Skeleton: AC 12, 6 hp, +3, 1d4+1, DEX +2. */
     private static Fixture fight(Integer... faces) {
         var log = new EventLog();
         var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(faces));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         return new Fixture(engine, log);
     }
 
@@ -67,7 +67,7 @@ class CombatEngineTest {
         var content = new ContentLoader();
         var game = new GameEngine(content, log, new ScriptedDiceRoller(faces));
         game.start();
-        game.spawnGoblin(game.defaultGoblinSpawn().x(), game.defaultGoblinSpawn().y());
+        game.spawnSkeleton(game.defaultSkeletonSpawn().x(), game.defaultSkeletonSpawn().y());
         return game.combat();
     }
 
@@ -115,25 +115,25 @@ class CombatEngineTest {
     @Test
     @DisplayName("initiative sorts by total, highest first")
     void initiativeOrder() {
-        // Rolled in id order: fighter 5+1=6, goblin 15+2=17.
+        // Rolled in id order: fighter 5+1=6, skeleton 15+2=17.
         var fixture = fight(5, 15);
         fixture.start();
 
         var view = fixture.engine.combat().view();
-        assertEquals(List.of("goblin", "fighter"),
+        assertEquals(List.of("skeleton", "fighter"),
                 view.order().stream().map(dm.model.Combatant::entityId).toList());
-        assertEquals("goblin", view.activeId());
+        assertEquals("skeleton", view.activeId());
         assertEquals(1, view.round());
     }
 
     @Test
     @DisplayName("a tie on the total is broken by the higher DEX, not by map order")
     void tiesBreakOnDexterity() {
-        // fighter 10+1=11, goblin 9+2=11.
+        // fighter 10+1=11, skeleton 9+2=11.
         var fixture = fight(10, 9);
         fixture.start();
 
-        assertEquals("goblin", fixture.engine.combat().view().order().getFirst().entityId());
+        assertEquals("skeleton", fixture.engine.combat().view().order().getFirst().entityId());
     }
 
     @Test
@@ -160,11 +160,11 @@ class CombatEngineTest {
         fixture.place("fighter", 6, 5);
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", sink);
+        fixture.engine.combat().attack("fighter", "skeleton", sink);
 
-        assertEquals(0, fixture.get("goblin").hp());
+        assertEquals(0, fixture.get("skeleton").hp());
         assertTrue(sink.collectedDiffs().stream().anyMatch(d ->
-                d instanceof Diff.StatChanged s && s.entityId().equals("goblin") && s.to() == 0));
+                d instanceof Diff.StatChanged s && s.entityId().equals("skeleton") && s.to() == 0));
     }
 
     @Test
@@ -174,12 +174,12 @@ class CombatEngineTest {
         var fixture = fight(20, 1, 20, 3, 3);
         fixture.start();
         fixture.place("fighter", 6, 5);
-        fixture.place("goblin", 6, 6);
+        fixture.place("skeleton", 6, 6);
         // A 12 hp target, so the crit's total is readable instead of clamping at zero.
-        fixture.put(fixture.get("goblin").withHp(12));
+        fixture.put(fixture.get("skeleton").withHp(12));
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", sink);
+        fixture.engine.combat().attack("fighter", "skeleton", sink);
 
         var damage = sink.collectedRolls().stream()
                 .filter(r -> r.request().purpose() == RollPurpose.DAMAGE)
@@ -196,9 +196,9 @@ class CombatEngineTest {
         fixture.place("fighter", 6, 5);
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", sink);
+        fixture.engine.combat().attack("fighter", "skeleton", sink);
 
-        assertEquals(6, fixture.get("goblin").hp());
+        assertEquals(6, fixture.get("skeleton").hp());
         assertTrue(sink.collectedRolls().stream()
                 .noneMatch(r -> r.request().purpose() == RollPurpose.DAMAGE));
     }
@@ -211,7 +211,7 @@ class CombatEngineTest {
         fixture.place("fighter", 6, 5);
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", sink);
+        fixture.engine.combat().attack("fighter", "skeleton", sink);
 
         assertFalse(fixture.engine.combat().isActive());
         assertEquals(Mode.EXPLORATION, fixture.engine.state().mode());
@@ -227,10 +227,10 @@ class CombatEngineTest {
         fixture.place("fighter", 6, 5);
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", sink);
+        fixture.engine.combat().attack("fighter", "skeleton", sink);
 
         assertThrows(IllegalArgumentException.class,
-                () -> fixture.engine.combat().attack("fighter", "goblin", sink));
+                () -> fixture.engine.combat().attack("fighter", "skeleton", sink));
     }
 
     @Test
@@ -239,11 +239,11 @@ class CombatEngineTest {
         var fixture = fight(20, 1);
         fixture.start();
         fixture.place("fighter", 6, 4);
-        fixture.place("goblin", 6, 6);
+        fixture.place("skeleton", 6, 6);
 
         assertEquals(List.of(), fixture.engine.combat().view().legalTargets());
         assertThrows(IllegalArgumentException.class, () ->
-                fixture.engine.combat().attack("fighter", "goblin", new CombatSink.Buffer()));
+                fixture.engine.combat().attack("fighter", "skeleton", new CombatSink.Buffer()));
     }
 
     // ---- Legality the client is handed rather than computing ----
@@ -255,7 +255,7 @@ class CombatEngineTest {
         fixture.start();
         // The southern row is clear of props, so this measures speed and nothing else.
         fixture.place("fighter", 0, 0);
-        fixture.place("goblin", 11, 11);
+        fixture.place("skeleton", 11, 11);
 
         var moves = fixture.engine.combat().view().legalMoves();
 
@@ -270,7 +270,7 @@ class CombatEngineTest {
         var fixture = fight(20, 1);
         fixture.start();
         fixture.place("fighter", 6, 5);
-        fixture.place("goblin", 0, 0);
+        fixture.place("skeleton", 0, 0);
 
         var moves = fixture.engine.combat().view().legalMoves();
 
@@ -285,7 +285,7 @@ class CombatEngineTest {
         var fixture = fight(20, 1);
         fixture.start();
         fixture.place("fighter", 6, 4);
-        fixture.place("goblin", 6, 5);
+        fixture.place("skeleton", 6, 5);
 
         assertFalse(fixture.engine.combat().view().legalMoves().contains(new Square(6, 5)));
     }
@@ -296,7 +296,7 @@ class CombatEngineTest {
         var fixture = fight(20, 1);
         fixture.start();
         fixture.place("fighter", 0, 0);
-        fixture.place("goblin", 11, 11);
+        fixture.place("skeleton", 11, 11);
 
         fixture.engine.combat().moveTo("fighter", 4, 0, new CombatSink.Buffer());
 
@@ -308,7 +308,7 @@ class CombatEngineTest {
     @Test
     @DisplayName("nobody may act out of turn")
     void turnOrderIsEnforced() {
-        var fixture = fight(1, 20); // goblin first
+        var fixture = fight(1, 20); // skeleton first
         fixture.start();
 
         assertThrows(IllegalArgumentException.class, () ->
@@ -323,29 +323,29 @@ class CombatEngineTest {
 
         assertEquals("fighter", fixture.engine.combat().activeId());
         fixture.engine.combat().endTurn("fighter", new CombatSink.Buffer());
-        assertEquals("goblin", fixture.engine.combat().activeId());
+        assertEquals("skeleton", fixture.engine.combat().activeId());
         assertEquals(1, fixture.engine.combat().view().round());
 
-        fixture.engine.combat().endTurn("goblin", new CombatSink.Buffer());
+        fixture.engine.combat().endTurn("skeleton", new CombatSink.Buffer());
         assertEquals("fighter", fixture.engine.combat().activeId());
         assertEquals(2, fixture.engine.combat().view().round());
     }
 
-    // ---- The goblin ----
+    // ---- The skeleton ----
 
     @Test
-    @DisplayName("the goblin closes the distance and swings in the same turn")
-    void goblinClosesAndAttacks() {
-        // initiative 1/20 (goblin first), then its attack 19 (+3 = 22 vs AC 16), damage 4.
+    @DisplayName("the skeleton closes the distance and swings in the same turn")
+    void skeletonClosesAndAttacks() {
+        // initiative 1/20 (skeleton first), then its attack 19 (+3 = 22 vs AC 16), damage 4.
         var fixture = fight(1, 20, 19, 4);
         fixture.start();
         fixture.place("fighter", 6, 1);
-        fixture.place("goblin", 6, 6);
+        fixture.place("skeleton", 6, 6);
 
         var sink = new CombatSink.Buffer();
         fixture.engine.combat().runAutomaticTurns(sink, () -> {});
 
-        assertTrue(fixture.get("goblin").isAdjacentTo(fixture.get("fighter")),
+        assertTrue(fixture.get("skeleton").isAdjacentTo(fixture.get("fighter")),
                 "it should have moved into reach");
         assertEquals(15, fixture.get("fighter").hp(), "20 hp less 4+1 damage");
         assertEquals("fighter", fixture.engine.combat().activeId(), "and then ended its turn");
@@ -359,10 +359,10 @@ class CombatEngineTest {
         var fixture = fight(20, 1, 14, 4);
         fixture.start();
         fixture.place("fighter", 6, 5);
-        fixture.put(fixture.get("goblin").withHp(7));
+        fixture.put(fixture.get("skeleton").withHp(7));
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", sink);
+        fixture.engine.combat().attack("fighter", "skeleton", sink);
 
         // The display name above is what this beat is for, and the old assertion did not hold
         // the engine to it: a killing blow used to report only the death, with no attacker in
@@ -375,15 +375,15 @@ class CombatEngineTest {
     @Test
     @DisplayName("a wound is described, never counted — the narrator must not read hit points out")
     void woundIsDescribedNotCounted() {
-        // One goblin hit is 1d4+1; from 16 that lands in the bloodied band (11/20), never a count.
+        // One skeleton hit is 1d4+1; from 16 that lands in the bloodied band (11/20), never a count.
         var fixture = fight(1, 20, 14, 4);
         fixture.start();
-        fixture.place("goblin", 6, 5);
+        fixture.place("skeleton", 6, 5);
         fixture.place("fighter", 6, 4);
         fixture.put(fixture.get("fighter").withHp(16));
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("goblin", "fighter", sink);
+        fixture.engine.combat().attack("skeleton", "fighter", sink);
 
         var beat = sink.collectedBeats().getLast();
         assertEquals("Vessk hits you for 5 damage. You are now bloodied.", beat);
@@ -397,14 +397,14 @@ class CombatEngineTest {
         var fixture = fight(20, 1, 20, 3, 3);
         fixture.start();
         fixture.place("fighter", 6, 5);
-        var goblin = fixture.get("goblin");
-        fixture.put(new Entity(goblin.id(), goblin.kind(), goblin.name(), goblin.ac(),
-                20, 20, goblin.toHit(), goblin.damageDice(), goblin.damageModifier(),
-                goblin.speedFeet(), goblin.initiativeModifier(), "crypt", goblin.x(), goblin.y(),
-                goblin.isPlayerControlled(), goblin.skillModifiers()));
+        var skeleton = fixture.get("skeleton");
+        fixture.put(new Entity(skeleton.id(), skeleton.kind(), skeleton.name(), skeleton.ac(),
+                20, 20, skeleton.toHit(), skeleton.damageDice(), skeleton.damageModifier(),
+                skeleton.speedFeet(), skeleton.initiativeModifier(), "crypt", skeleton.x(), skeleton.y(),
+                skeleton.isPlayerControlled(), skeleton.skillModifiers()));
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", sink);
+        fixture.engine.combat().attack("fighter", "skeleton", sink);
 
         assertTrue(sink.collectedBeats().getFirst().contains("critical"),
                 sink.collectedBeats().toString());
@@ -418,25 +418,25 @@ class CombatEngineTest {
         fixture.place("fighter", 6, 5);
 
         var sink = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", sink);
+        fixture.engine.combat().attack("fighter", "skeleton", sink);
         assertEquals(List.of("You swing at Vessk and miss."), sink.collectedBeats());
 
         var fumble = new CombatSink.Buffer();
         fixture.engine.combat().endTurn("fighter", fumble);
-        fixture.engine.combat().endTurn("goblin", fumble);
+        fixture.engine.combat().endTurn("skeleton", fumble);
         var second = new CombatSink.Buffer();
-        fixture.engine.combat().attack("fighter", "goblin", second);
+        fixture.engine.combat().attack("fighter", "skeleton", second);
         assertTrue(second.collectedBeats().getFirst().contains("fumble"),
                 second.collectedBeats().toString());
     }
 
     @Test
-    @DisplayName("the goblin's whole turn arrives as one set of facts, movement included")
+    @DisplayName("the skeleton's whole turn arrives as one set of facts, movement included")
     void enemyTurnReportsMovementAndAttack() {
         var fixture = fight(1, 20, 19, 4);
         fixture.start();
         fixture.place("fighter", 6, 1);
-        fixture.place("goblin", 6, 6);
+        fixture.place("skeleton", 6, 6);
 
         var sink = new CombatSink.Buffer();
         fixture.engine.combat().runAutomaticTurns(sink, () -> {});
@@ -450,36 +450,36 @@ class CombatEngineTest {
     }
 
     @Test
-    @DisplayName("a goblin already in reach swings without shuffling")
-    void adjacentGoblinDoesNotMove() {
+    @DisplayName("a skeleton already in reach swings without shuffling")
+    void adjacentSkeletonDoesNotMove() {
         var fixture = fight(1, 20, 19, 4);
         fixture.start();
         fixture.place("fighter", 6, 5);
-        fixture.place("goblin", 6, 6);
+        fixture.place("skeleton", 6, 6);
 
         fixture.engine.combat().runAutomaticTurns(new CombatSink.Buffer(), () -> {});
 
         assertEquals(new Square(6, 6),
-                new Square(fixture.get("goblin").x(), fixture.get("goblin").y()));
+                new Square(fixture.get("skeleton").x(), fixture.get("skeleton").y()));
     }
 
     // ---- The dead stay dead ----
 
     @Test
-    @DisplayName("spawning again does not raise the goblin that already died")
+    @DisplayName("spawning again does not raise the skeleton that already died")
     void spawningDoesNotResurrect() {
         var fixture = fight(20, 20, 20, 20, 20, 20);
 
         // Kill him outright rather than rolling for it: this is about what a spawn does to a
         // corpse, not about how the corpse got there.
-        fixture.put(fixture.get("goblin").damaged(99));
-        assertFalse(fixture.get("goblin").isAlive(), "setup: the goblin should be dead");
+        fixture.put(fixture.get("skeleton").damaged(99));
+        assertFalse(fixture.get("skeleton").isAlive(), "setup: the skeleton should be dead");
 
-        fixture.engine().spawnGoblin(5, 6);
+        fixture.engine().spawnSkeleton(5, 6);
 
-        assertFalse(fixture.get("goblin").isAlive(),
-                "a spawn brought the dead goblin back to full health");
-        assertTrue(fixture.get("goblin-2").isAlive());
+        assertFalse(fixture.get("skeleton").isAlive(),
+                "a spawn brought the dead skeleton back to full health");
+        assertTrue(fixture.get("skeleton-2").isAlive());
     }
 
     @Test
@@ -487,14 +487,14 @@ class CombatEngineTest {
     void deadHostileNeverRollsInitiative() {
         var fixture = fight(20, 20, 20, 20, 20, 20);
 
-        fixture.put(fixture.get("goblin").damaged(99));
+        fixture.put(fixture.get("skeleton").damaged(99));
 
         var sink = fixture.start();
 
         assertTrue(
                 sink.collectedRolls().stream().noneMatch(
                         r -> r.request().purpose() == RollPurpose.INITIATIVE
-                                && "goblin".equals(r.request().actorId())),
-                "a dead goblin rolled for initiative");
+                                && "skeleton".equals(r.request().actorId())),
+                "a dead skeleton rolled for initiative");
     }
 }

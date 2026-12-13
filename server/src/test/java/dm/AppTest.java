@@ -14,27 +14,27 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The TTS kind resolver lives in {@link App} as a one-line fallback, and that one line is
- * the difference between a goblin arriving in its own voice and the narrator stealing the line.
+ * the difference between a skeleton arriving in its own voice and the narrator stealing the line.
  */
 class AppTest {
 
     private static final Instant T = Instant.parse("2026-08-24T12:00:00Z");
 
     @Test
-    @DisplayName("an unresolved goblin id is itself the kind, so the arrival line keeps the goblin voice")
-    void unresolvedGoblinKeepsItsKind() {
-        assertEquals("goblin", App.kindForVoice(WorldState.EMPTY, "goblin"),
-                "[[goblin]] is attributed before reconcile has spawned the creature");
+    @DisplayName("an unresolved skeleton id is itself the kind, so the arrival line keeps the skeleton voice")
+    void unresolvedSkeletonKeepsItsKind() {
+        assertEquals("skeleton", App.kindForVoice(WorldState.EMPTY, "skeleton"),
+                "[[skeleton]] is attributed before reconcile has spawned the creature");
         assertEquals("narrator", App.kindForVoice(WorldState.EMPTY, "narrator"));
     }
 
     @Test
     @DisplayName("a spawned creature's kind wins over its id")
     void spawnedKindWins() {
-        var goblin = new Entity("goblin-1", "goblin", "Vessk",
+        var skeleton = new Entity("skeleton-1", "skeleton", "Vessk",
                 15, 7, 7, 4, "1d6", 2, 30, 2, "crypt", 3, 3, false, Map.of());
-        var state = WorldState.fold(List.of(new Event.EntitySpawned(T, goblin)));
+        var state = WorldState.fold(List.of(new Event.EntitySpawned(T, skeleton)));
 
-        assertEquals("goblin", App.kindForVoice(state, "goblin-1"));
+        assertEquals("skeleton", App.kindForVoice(state, "skeleton-1"));
     }
 }

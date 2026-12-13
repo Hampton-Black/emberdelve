@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * A deliberate narrow exception to shortcut #14 (dice and attack resolution only).
  *
  * <p>This parser holds streaming state, and its failure modes are silent or near-silent: a
- * mis-buffered marker either swallows narration or leaks "[[goblin]]" into text that gets read
+ * mis-buffered marker either swallows narration or leaks "[[skeleton]]" into text that gets read
  * aloud. The split-across-deltas case in particular cannot realistically be triggered by hand.
  */
 class NarrationParserTest {
@@ -24,7 +24,7 @@ class NarrationParserTest {
 
     /** Ids and display names both, as {@code DmService.liveSpeakers} builds it. */
     private static final Map<String, String> SPEAKERS = Map.of(
-            "goblin", "goblin", "vessk", "goblin",
+            "skeleton", "skeleton", "vessk", "skeleton",
             "fighter", "fighter", "roderick", "fighter");
 
     private NarrationParser parser() {
@@ -33,7 +33,7 @@ class NarrationParserTest {
 
     /** As the game builds it for a combat beat, where the creature is the only one talking. */
     private NarrationParser parserWithCreature() {
-        return new NarrationParser(SPEAKERS, "goblin", segments::add);
+        return new NarrationParser(SPEAKERS, "skeleton", segments::add);
     }
 
     private String textOf(String speaker) {
@@ -51,8 +51,8 @@ class NarrationParserTest {
                 + "The shortsword clatters to the stone.");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("sssurrender"),
-                "a quotation in a turn the model never marked is still the goblin talking");
+        assertTrue(textOf("skeleton").contains("sssurrender"),
+                "a quotation in a turn the model never marked is still the skeleton talking");
         assertFalse(textOf("narrator").contains("sssurrender"));
         // The prose around it is still the narrator's — the marker names a speaker, not a span.
         assertTrue(textOf("narrator").contains("skids to a halt"));
@@ -67,14 +67,14 @@ class NarrationParserTest {
         p.finish();
 
         assertTrue(textOf("narrator").contains("Who goes there"));
-        assertEquals("", textOf("goblin"));
+        assertEquals("", textOf("skeleton"));
     }
 
     @Test
     @DisplayName("a leaked tool call never reaches the voice")
     void toolCallStripped() {
         var p = parser();
-        p.accept("The goblin scrambles clear of the lid. start_combat()");
+        p.accept("The skeleton scrambles clear of the lid. start_combat()");
         p.finish();
 
         assertFalse(textOf("narrator").contains("start_combat"),
@@ -87,7 +87,7 @@ class NarrationParserTest {
     @DisplayName("a tool call with arguments goes too, and takes its arguments with it")
     void toolCallWithArgumentsStripped() {
         var p = parser();
-        p.accept("Something moves in the dark. spawn_entity({\"kind\": \"goblin\"}) It hisses.");
+        p.accept("Something moves in the dark. spawn_entity({\"kind\": \"skeleton\"}) It hisses.");
         p.finish();
 
         String spoken = textOf("narrator");
@@ -123,10 +123,10 @@ class NarrationParserTest {
     @DisplayName("a speaker marker switches attribution")
     void markerSwitchesSpeaker() {
         var p = parser();
-        p.accept("The lid shifts. [[goblin]] \"Ssstay back!\" [[narrator]] Something scrabbles.");
+        p.accept("The lid shifts. [[skeleton]] \"Ssstay back!\" [[narrator]] Something scrabbles.");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("Ssstay back!"));
+        assertTrue(textOf("skeleton").contains("Ssstay back!"));
         assertTrue(textOf("narrator").contains("The lid shifts."));
         assertTrue(textOf("narrator").contains("Something scrabbles."));
     }
@@ -136,7 +136,7 @@ class NarrationParserTest {
     void markerSplitAcrossDeltas() {
         var p = parser();
         // The exact shape a token stream produces.
-        for (String delta : List.of("The lid shifts. ", "[[", "gob", "lin]]", " \"Back!\"")) {
+        for (String delta : List.of("The lid shifts. ", "[[", "skel", "eton]]", " \"Back!\"")) {
             p.accept(delta);
         }
         p.finish();
@@ -144,7 +144,7 @@ class NarrationParserTest {
         String all = segments.stream().map(NarrationSegment::text).reduce("", String::concat);
         assertFalse(all.contains("[["), "marker leaked into narration: " + all);
         assertFalse(all.contains("]]"), "marker leaked into narration: " + all);
-        assertTrue(textOf("goblin").contains("Back!"));
+        assertTrue(textOf("skeleton").contains("Back!"));
     }
 
     @Test
@@ -156,9 +156,9 @@ class NarrationParserTest {
                 segments.stream().anyMatch(s -> s.text().contains("[")),
                 "a lone '[' was emitted before its marker could close");
 
-        p.accept("[goblin]] \"Mine!\"");
+        p.accept("[skeleton]] \"Mine!\"");
         p.finish();
-        assertTrue(textOf("goblin").contains("Mine!"));
+        assertTrue(textOf("skeleton").contains("Mine!"));
     }
 
     @Test
@@ -193,7 +193,7 @@ class NarrationParserTest {
     @DisplayName("no text is lost across the whole stream")
     void losesNothing() {
         var p = parser();
-        String source = "It gives. [[goblin]] \"Nnno!\" [[narrator]] A hand claws at the rim.";
+        String source = "It gives. [[skeleton]] \"Nnno!\" [[narrator]] A hand claws at the rim.";
         for (int i = 0; i < source.length(); i += 3) {
             p.accept(source.substring(i, Math.min(i + 3, source.length())));
         }
@@ -209,12 +209,12 @@ class NarrationParserTest {
     @DisplayName("a creature's voice ends with its quotation, without a closing marker")
     void speakerRevertsAfterQuote() {
         var p = parser();
-        // The failure this exists for: models open with [[goblin]] and never close it, so
-        // every line of narration that follows gets read in the goblin's voice.
-        p.accept("[[goblin]] \"Ssstay back!\" The braziers hiss low. A finger pokes through.");
+        // The failure this exists for: models open with [[skeleton]] and never close it, so
+        // every line of narration that follows gets read in the skeleton's voice.
+        p.accept("[[skeleton]] \"Ssstay back!\" The braziers hiss low. A finger pokes through.");
         p.finish();
 
-        assertEquals("\"Ssstay back!\"", textOf("goblin").strip());
+        assertEquals("\"Ssstay back!\"", textOf("skeleton").strip());
         assertTrue(textOf("narrator").contains("braziers hiss low"));
         assertTrue(textOf("narrator").contains("finger pokes through"));
     }
@@ -225,12 +225,12 @@ class NarrationParserTest {
         var p = parser();
         // Models mark a creature once and then let it speak several times, with narration in
         // between. Both halves have to land: the speech stays the creature's, the prose does not.
-        p.accept("[[goblin]] \"I am Vessk.\" It shuffles closer. \"I am hungry.\" Then silence.");
+        p.accept("[[skeleton]] \"I am Vessk.\" It shuffles closer. \"I am hungry.\" Then silence.");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("I am Vessk."));
-        assertTrue(textOf("goblin").contains("I am hungry."), "second line lost the goblin voice");
-        assertFalse(textOf("goblin").contains("shuffles closer"));
+        assertTrue(textOf("skeleton").contains("I am Vessk."));
+        assertTrue(textOf("skeleton").contains("I am hungry."), "second line lost the skeleton voice");
+        assertFalse(textOf("skeleton").contains("shuffles closer"));
         assertTrue(textOf("narrator").contains("shuffles closer"));
         assertTrue(textOf("narrator").contains("Then silence."));
     }
@@ -239,26 +239,26 @@ class NarrationParserTest {
     @DisplayName("a creature's voice survives being flushed sentence by sentence")
     void voiceSurvivesStreamingBoundaries() {
         var p = parser();
-        p.accept("[[goblin]] \"I am Vessk.\"");
+        p.accept("[[skeleton]] \"I am Vessk.\"");
         p.accept(" It shuffles closer.");
         p.accept(" \"I am hungry.\"");
         p.accept(" The braziers gutter.");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("I am Vessk."));
-        assertTrue(textOf("goblin").contains("I am hungry."));
-        assertFalse(textOf("goblin").contains("shuffles"));
-        assertFalse(textOf("goblin").contains("braziers"));
+        assertTrue(textOf("skeleton").contains("I am Vessk."));
+        assertTrue(textOf("skeleton").contains("I am hungry."));
+        assertFalse(textOf("skeleton").contains("shuffles"));
+        assertFalse(textOf("skeleton").contains("braziers"));
     }
 
     @Test
     @DisplayName("a different marker hands the voice over")
     void markerHandsOver() {
         var p = parser();
-        p.accept("[[goblin]] \"Mine!\" [[fighter]] \"Not any more.\" The blade clears its sheath.");
+        p.accept("[[skeleton]] \"Mine!\" [[fighter]] \"Not any more.\" The blade clears its sheath.");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("Mine!"));
+        assertTrue(textOf("skeleton").contains("Mine!"));
         assertTrue(textOf("fighter").contains("Not any more."));
         assertFalse(textOf("fighter").contains("blade clears"));
         assertTrue(textOf("narrator").contains("blade clears"));
@@ -271,11 +271,11 @@ class NarrationParserTest {
         // Models put the marker after the dialogue and then keep narrating. Giving a creature
         // any unquoted text costs more than it saves: the price is that genuinely unquoted
         // dialogue is read by the narrator, which has not been observed in practice.
-        p.accept("[[goblin]] It hurls itself at you, claws extended.");
+        p.accept("[[skeleton]] It hurls itself at you, claws extended.");
         p.accept(" The lid grinds another inch.");
         p.finish();
 
-        assertEquals("", textOf("goblin"), "narration leaked into the creature voice");
+        assertEquals("", textOf("skeleton"), "narration leaked into the creature voice");
         assertTrue(textOf("narrator").contains("hurls itself"));
         assertTrue(textOf("narrator").contains("grinds another inch"));
     }
@@ -286,11 +286,11 @@ class NarrationParserTest {
         var p = parser();
         // Observed: the model wrote a closing quote with no opening one, which flipped the
         // parity and put every voice after it on the wrong side for the rest of the turn.
-        p.accept("[[goblin]] \"Ssstop!\" It raises a fist with blackened fingernails.\"");
+        p.accept("[[skeleton]] \"Ssstop!\" It raises a fist with blackened fingernails.\"");
         p.accept("\n\nThe braziers gutter and the room goes dim.");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("Ssstop!"));
+        assertTrue(textOf("skeleton").contains("Ssstop!"));
         assertTrue(textOf("narrator").contains("braziers gutter"),
                 "a stray quote captured the narration: " + segments);
     }
@@ -310,12 +310,12 @@ class NarrationParserTest {
     @DisplayName("markdown artifacts are never handed to the voice")
     void dropsUnspeakableSegments() {
         var p = parser();
-        p.accept("The lid gives. \n\n```\n [[goblin]] \"Nnnoooo!\" Then silence.");
+        p.accept("The lid gives. \n\n```\n [[skeleton]] \"Nnnoooo!\" Then silence.");
         p.finish();
 
         assertTrue(segments.stream().noneMatch(x -> x.text().contains("`")),
                 "a code fence reached the voice: " + segments);
-        assertTrue(textOf("goblin").contains("Nnnoooo!"));
+        assertTrue(textOf("skeleton").contains("Nnnoooo!"));
         assertTrue(textOf("narrator").contains("Then silence."));
     }
 
@@ -338,12 +338,12 @@ class NarrationParserTest {
         var p = parser();
         // Observed constantly: the model marks the first line, hands back with [[narrator]],
         // then lets the creature speak again with no marker. The narrator read those lines.
-        p.accept("[[goblin]] \"Hrrk!\" [[narrator]] It presses back against the stone.");
+        p.accept("[[skeleton]] \"Hrrk!\" [[narrator]] It presses back against the stone.");
         p.accept(" \"Vessk no like questions!\" it spits.");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("Hrrk!"));
-        assertTrue(textOf("goblin").contains("Vessk no like questions!"),
+        assertTrue(textOf("skeleton").contains("Hrrk!"));
+        assertTrue(textOf("skeleton").contains("Vessk no like questions!"),
                 "an unmarked creature line stayed with the narrator: " + segments);
         assertTrue(textOf("narrator").contains("presses back"));
         assertTrue(textOf("narrator").contains("it spits"));
@@ -363,11 +363,11 @@ class NarrationParserTest {
     @DisplayName("a speaker marked by display name resolves to the entity")
     void displayNameResolvesToId() {
         var p = parser();
-        // The state lists `goblin` — Vessk, and the model marks with whichever it feels like.
+        // The state lists `skeleton` — Vessk, and the model marks with whichever it feels like.
         p.accept("It shoulders the lid aside. [[Vessk]] \"Sssomeone elssse can have it.\"");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("Sssomeone elssse"),
+        assertTrue(textOf("skeleton").contains("Sssomeone elssse"),
                 "a name-marked line was demoted to narration: " + segments);
         assertEquals("", textOf("Vessk"));
     }
@@ -381,7 +381,7 @@ class NarrationParserTest {
         p.finish();
 
         assertTrue(textOf("fighter").contains("Come out of the box"));
-        assertEquals("", textOf("goblin"),
+        assertEquals("", textOf("skeleton"),
                 "the player's taunt landed in the mouth of the thing being taunted: " + segments);
         assertTrue(textOf("narrator").contains("flatter than you meant"));
     }
@@ -390,12 +390,12 @@ class NarrationParserTest {
     @DisplayName("on a free-text turn an unmarked quotation is nobody's but the narrator's")
     void unmarkedQuoteIsNotGuessedOnAFreeTextTurn() {
         var p = parser();
-        // Both the goblin and the player can be talking here, so there is nothing to infer from.
+        // Both the skeleton and the player can be talking here, so there is nothing to infer from.
         // parserWithCreature() is the combat beat, where only the creature can be.
         p.accept("The sound bounces off the vault. \"Come out of the box, then.\"");
         p.finish();
 
-        assertEquals("", textOf("goblin"));
+        assertEquals("", textOf("skeleton"));
         assertTrue(textOf("narrator").contains("Come out of the box"));
     }
 
@@ -417,10 +417,10 @@ class NarrationParserTest {
     @DisplayName("an empty quotation inside real prose is dropped without taking the prose")
     void emptyQuotationInsideProseIsDropped() {
         var p = parser();
-        p.accept("[[goblin]] \"\" [[narrator]] It works its jaw and manages nothing.");
+        p.accept("[[skeleton]] \"\" [[narrator]] It works its jaw and manages nothing.");
         p.finish();
 
-        assertEquals("", textOf("goblin"));
+        assertEquals("", textOf("skeleton"));
         assertTrue(textOf("narrator").contains("works its jaw"));
     }
 
@@ -428,17 +428,17 @@ class NarrationParserTest {
     @DisplayName("a creature loses its voice once the narrator takes a line of its own")
     void creatureReleasesVoiceOnANarratorLine() {
         var p = parser();
-        // The §4.4 sequence: the goblin speaks, the narrator takes two lines, and then the
-        // player asks a question the model never marked. It used to come out as the goblin.
-        p.accept("[[goblin]] \"Ssstay back!\"\n"
+        // The §4.4 sequence: the skeleton speaks, the narrator takes two lines, and then the
+        // player asks a question the model never marked. It used to come out as the skeleton.
+        p.accept("[[skeleton]] \"Ssstay back!\"\n"
                 + "The thing crouches lower, watching the door.\n"
                 + "Somewhere behind the wall, water drips.\n"
                 + "\"What else did you see in there?\"");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("Ssstay back"));
-        assertFalse(textOf("goblin").contains("What else did you see"),
-                "the player's question is not the goblin's, two narrator lines later");
+        assertTrue(textOf("skeleton").contains("Ssstay back"));
+        assertFalse(textOf("skeleton").contains("What else did you see"),
+                "the player's question is not the skeleton's, two narrator lines later");
         assertTrue(textOf("narrator").contains("What else did you see"));
     }
 
@@ -446,12 +446,12 @@ class NarrationParserTest {
     @DisplayName("a creature keeps its voice across its own consecutive lines")
     void creatureKeepsVoiceAcrossItsOwnLines() {
         var p = parser();
-        p.accept("[[goblin]] \"You came down here for gold.\"\n"
+        p.accept("[[skeleton]] \"You came down here for gold.\"\n"
                 + "\"There isss no gold.\"");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("came down here"));
-        assertTrue(textOf("goblin").contains("isss no gold"),
+        assertTrue(textOf("skeleton").contains("came down here"));
+        assertTrue(textOf("skeleton").contains("isss no gold"),
                 "consecutive quoted lines with no narration between them are one speech");
     }
 
@@ -459,12 +459,12 @@ class NarrationParserTest {
     @DisplayName("a dialogue tag on the same line does not release the voice")
     void dialogueTagDoesNotRelease() {
         var p = parser();
-        p.accept("[[goblin]] \"You'll die here.\" The goblin spits on the stone. "
+        p.accept("[[skeleton]] \"You'll die here.\" The skeleton spits on the stone. "
                 + "\"Just like the othersss.\"");
         p.finish();
 
-        assertTrue(textOf("goblin").contains("die here"));
-        assertTrue(textOf("goblin").contains("othersss"),
+        assertTrue(textOf("skeleton").contains("die here"));
+        assertTrue(textOf("skeleton").contains("othersss"),
                 "prose between two quotes on one line is a dialogue tag, not a narrator line");
         assertTrue(textOf("narrator").contains("spits on the stone"));
     }

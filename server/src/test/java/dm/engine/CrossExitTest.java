@@ -29,11 +29,11 @@ class CrossExitTest {
 
     private static void damage(GameEngine engine, String targetId, int damage) {
         var attackRoll = new RollResult(
-                RollRequest.attack("goblin", targetId, 4, 16),
+                RollRequest.attack("skeleton", targetId, 4, 16),
                 List.of(18), 22, Outcome.HIT);
         var damageRoll = new RollResult(
-                RollRequest.damage("goblin", "1d6", 2), List.of(damage), damage + 2, Outcome.HIT);
-        engine.log().append(new Event.AttackResolved(Instant.now(), "goblin", targetId,
+                RollRequest.damage("skeleton", "1d6", 2), List.of(damage), damage + 2, Outcome.HIT);
+        engine.log().append(new Event.AttackResolved(Instant.now(), "skeleton", targetId,
                 attackRoll, Optional.of(damageRoll), damage, true, false));
     }
 
@@ -90,18 +90,18 @@ class CrossExitTest {
     void deadPartyMembersStayBehind() {
         var log = new EventLog();
         var engine = started(log);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
 
         engine.crossExit("door-north");
 
-        // The goblin was never party, so it stays regardless; the assertion that matters is
+        // The skeleton was never party, so it stays regardless; the assertion that matters is
         // that entityIds is the living party and not "everything in the room".
         var moved = log.events().stream()
                 .filter(Event.PartyMoved.class::isInstance)
                 .map(Event.PartyMoved.class::cast)
                 .findFirst().orElseThrow();
-        assertFalse(moved.entityIds().contains("goblin"));
-        assertEquals("crypt", engine.state().find("goblin").orElseThrow().roomId());
+        assertFalse(moved.entityIds().contains("skeleton"));
+        assertEquals("crypt", engine.state().find("skeleton").orElseThrow().roomId());
     }
 
     @Test
@@ -136,7 +136,7 @@ class CrossExitTest {
     @DisplayName("you cannot walk out of a fight")
     void exitsAreIllegalInCombat() {
         var engine = started(new EventLog());
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
 
         var thrown = assertThrows(IllegalArgumentException.class,
@@ -155,7 +155,7 @@ class CrossExitTest {
     }
 
     @Test
-    @DisplayName("a wound and a secret survive the round trip, and the goblin you left is still there")
+    @DisplayName("a wound and a secret survive the round trip, and the skeleton you left is still there")
     void partyStateSurvivesCrossing() {
         var engine = started(new EventLog());
         int maxHp = CONTENT.entity("fighter").maxHp();
@@ -164,8 +164,8 @@ class CrossExitTest {
 
         damage(engine, "fighter", cryptDamage);
         engine.revealProp("alcove");
-        engine.spawnGoblin(6, 6);
-        var goblinBefore = engine.state().find("goblin").orElseThrow();
+        engine.spawnSkeleton(6, 6);
+        var skeletonBefore = engine.state().find("skeleton").orElseThrow();
 
         engine.crossExit("door-north");
 
@@ -189,21 +189,21 @@ class CrossExitTest {
         assertTrue(engine.state().revealedHere().contains("alcove"),
                 "the alcove you found is still found");
 
-        var goblinAfter = engine.state().find("goblin").orElseThrow();
-        assertEquals(goblinBefore.id(), goblinAfter.id());
-        assertEquals(goblinBefore.hp(), goblinAfter.hp());
-        assertEquals(goblinBefore.x(), goblinAfter.x());
-        assertEquals(goblinBefore.y(), goblinAfter.y());
-        assertEquals("crypt", goblinAfter.roomId(),
-                "the goblin you left in the crypt is still the same one");
+        var skeletonAfter = engine.state().find("skeleton").orElseThrow();
+        assertEquals(skeletonBefore.id(), skeletonAfter.id());
+        assertEquals(skeletonBefore.hp(), skeletonAfter.hp());
+        assertEquals(skeletonBefore.x(), skeletonAfter.x());
+        assertEquals(skeletonBefore.y(), skeletonAfter.y());
+        assertEquals("crypt", skeletonAfter.roomId(),
+                "the skeleton you left in the crypt is still the same one");
     }
 
     @Test
     @DisplayName("a hostile left in another room is not in this fight")
     void combatIgnoresHostilesInOtherRooms() {
         var engine = started(new EventLog());
-        engine.spawnGoblin(6, 6);
-        var goblinBefore = engine.state().find("goblin").orElseThrow();
+        engine.spawnSkeleton(6, 6);
+        var skeletonBefore = engine.state().find("skeleton").orElseThrow();
 
         engine.crossExit("door-north");
 
@@ -213,12 +213,12 @@ class CrossExitTest {
         assertFalse(engine.combat().isActive(),
                 "only the fighter is here — start() treats that as nothing to fight");
         assertTrue(sink.collectedRolls().stream()
-                .noneMatch(r -> "goblin".equals(r.request().actorId())),
-                "a goblin in another room must not roll initiative");
+                .noneMatch(r -> "skeleton".equals(r.request().actorId())),
+                "a skeleton in another room must not roll initiative");
 
-        var goblinAfter = engine.state().find("goblin").orElseThrow();
-        assertEquals("crypt", goblinAfter.roomId());
-        assertEquals(goblinBefore.x(), goblinAfter.x());
-        assertEquals(goblinBefore.y(), goblinAfter.y());
+        var skeletonAfter = engine.state().find("skeleton").orElseThrow();
+        assertEquals("crypt", skeletonAfter.roomId());
+        assertEquals(skeletonBefore.x(), skeletonAfter.x());
+        assertEquals(skeletonBefore.y(), skeletonAfter.y());
     }
 }

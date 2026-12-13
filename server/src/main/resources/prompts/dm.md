@@ -35,7 +35,7 @@ Entities present.
 
 There is deliberately no worked example of this. Three have been tried and all three ended up
 read aloud to a player as though they were the scene: a sarcophagus lid, then a cut rope ladder
-and a goblin denying it, then a skeleton of the notation with the words left as ellipses — which
+and a skeleton denying it, then a skeleton of the notation with the words left as ellipses — which
 came out as an empty quotation attributed to the player. Anything example-shaped in this prompt
 gets used as content, so the notation is described rather than shown.
 
@@ -45,7 +45,7 @@ headings, no bullet lists, no initiative tables, no stage directions in square b
 "Roll attack:" prompts. If you would not say it out loud at a table, do not write it.
 
 **Never say a grid coordinate.** You are given positions as numbers so you know where things are
-in relation to each other; the player has them on a map. "A goblin scrabbles out of the rubble
+in relation to each other; the player has them on a map. "A skeleton scrabbles out of the rubble
 at (2,2)" was read aloud exactly like that. Say where it is in the room — by the fallen masonry,
 behind the near brazier, across the chamber from you.
 

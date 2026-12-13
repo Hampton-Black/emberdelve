@@ -25,8 +25,8 @@ class EventLogTest {
 
     private static final Instant T = Instant.parse("2026-08-23T12:00:00Z");
 
-    private static Entity goblin() {
-        return new Entity("goblin", "goblin", "Vessk", 15, 7, 7, 4, "1d6", 2, 30, 2, "crypt",
+    private static Entity skeleton() {
+        return new Entity("skeleton", "skeleton", "Vessk", 15, 7, 7, 4, "1d6", 2, 30, 2, "crypt",
                 2, 2, false, Map.of());
     }
 
@@ -38,10 +38,10 @@ class EventLogTest {
     @DisplayName("appending folds as it goes")
     void appendFolds() {
         var log = new EventLog();
-        log.append(new Event.EntitySpawned(T, goblin()));
-        log.append(new Event.EntityMoved(T, "goblin", 2, 2, 4, 4, 2));
+        log.append(new Event.EntitySpawned(T, skeleton()));
+        log.append(new Event.EntityMoved(T, "skeleton", 2, 2, 4, 4, 2));
 
-        assertEquals(4, log.state().find("goblin").orElseThrow().x());
+        assertEquals(4, log.state().find("skeleton").orElseThrow().x());
         assertEquals(2, log.events().size());
     }
 
@@ -52,8 +52,8 @@ class EventLogTest {
         var log = new EventLog(writer);
 
         log.append(new Event.SessionStarted(T, Event.SCHEMA_VERSION, 7L, "tools", "prose"));
-        log.append(new Event.EntitySpawned(T, goblin()));
-        log.append(new Event.EntityMoved(T, "goblin", 2, 2, 4, 4, 2));
+        log.append(new Event.EntitySpawned(T, skeleton()));
+        log.append(new Event.EntityMoved(T, "skeleton", 2, 2, 4, 4, 2));
         log.append(new Event.FactAsserted(T, "f1", "crypt", "Iron on the air.", Anchor.AMBIENT));
         log.append(new Event.ModeEntered(T, Mode.EXPLORATION));
         writer.close();
@@ -77,11 +77,11 @@ class EventLogTest {
         log.append(new Event.SessionStarted(T, Event.SCHEMA_VERSION, 7L, "tools", "prose"));
         log.append(new Event.CheckResolved(T, "fighter", Optional.empty(), 15,
                 roll(18, 21, Outcome.SUCCESS), Outcome.SUCCESS));
-        log.append(new Event.AttackResolved(T, "fighter", "goblin",
+        log.append(new Event.AttackResolved(T, "fighter", "skeleton",
                 roll(20, 25, Outcome.CRIT), Optional.of(roll(6, 9, Outcome.HIT)), 9, true, false));
         log.append(new Event.CombatStarted(T, List.of(
                 new Combatant("fighter", "fighter", 18, true),
-                new Combatant("goblin", "goblin", 9, false)),
+                new Combatant("skeleton", "skeleton", 9, false)),
                 List.of(roll(16, 18, Outcome.SUCCESS), roll(7, 9, Outcome.SUCCESS))));
         writer.close();
 
@@ -106,7 +106,7 @@ class EventLogTest {
     @DisplayName("clearing starts a new session, and forgets the old one")
     void clearForgets() {
         var log = new EventLog();
-        log.append(new Event.EntitySpawned(T, goblin()));
+        log.append(new Event.EntitySpawned(T, skeleton()));
         log.clear();
 
         assertTrue(log.events().isEmpty());

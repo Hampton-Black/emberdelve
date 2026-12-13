@@ -140,10 +140,13 @@ public final class App {
             tts = new TtsClient(
                     config.require("ELEVENLABS_API_KEY"),
                     config.require("ELEVENLABS_VOICE_NARRATOR"),
-                    config.require("ELEVENLABS_VOICE_GOBLIN"),
-                    // Falls back to the speaker id: [[goblin]] is attributed before reconcile
+                    config.get("ELEVENLABS_VOICE_SKELETON")
+                            // The kind was called goblin until schema 4; an older .env still works.
+                            .or(() -> config.get("ELEVENLABS_VOICE_GOBLIN"))
+                            .orElseGet(() -> config.require("ELEVENLABS_VOICE_SKELETON")),
+                    // Falls back to the speaker id: [[skeleton]] is attributed before reconcile
                     // has spawned the creature, and treating the unresolved id as a kind is
-                    // what keeps the arrival line in the goblin's voice.
+                    // what keeps the arrival line in the skeleton's voice.
                     id -> kindForVoice(engine.state(), id));
             final TtsClient voice = tts;
 
@@ -187,8 +190,8 @@ public final class App {
     }
 
     /**
-     * Kind for TTS. Falls back to the speaker id itself so a {@code [[goblin]]} line that
-     * arrives before reconcile has spawned the creature still gets the goblin voice.
+     * Kind for TTS. Falls back to the speaker id itself so a {@code [[skeleton]]} line that
+     * arrives before reconcile has spawned the creature still gets the skeleton voice.
      */
     static String kindForVoice(WorldState state, String speakerId) {
         return state.find(speakerId).map(Entity::kind).orElse(speakerId);
