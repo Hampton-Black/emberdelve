@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dm.ai.DmClient;
 import dm.content.RoomDefinition;
+import dm.model.LightingPreset;
 import dm.model.PropType;
 import dm.model.RoomRole;
 import dm.wire.Json;
@@ -142,8 +143,52 @@ public final class SiteDresser {
 
     // ---- What each call is told -----------------------------------------------------------
 
+    /**
+     * What a site is built on, drawn from its seed so the same seed always gets the same place.
+     * Left to itself the dress model falls into one premise and one family of names for every
+     * site: twenty seeds gave nineteen cults that sealed their dead, then, told to vary, eleven
+     * salt merchants and moneylenders under flooded mills. Prompt text moves the rut; a draw
+     * removes it.
+     */
+    static final List<String> SHAPES = List.of(
+            "a family tomb under a manor that no longer stands",
+            "a chapel cut for the men of a mine that flooded",
+            "a plague pit walled over and consecrated after the fact",
+            "a bandit's cache hidden in older catacombs",
+            "a hermit's cell that pilgrims dug outward into a shrine",
+            "a prison whose cells were sealed with the prisoners inside",
+            "a guild's strongroom that became its members' grave",
+            "a war grave dug in haste after a siege",
+            "the undercroft of an abbey drowned when a river was dammed",
+            "a crypt built into the pier of a bridge long since fallen",
+            "a smugglers' cistern beneath a harbour town",
+            "a giant's barrow reused by the dead who came after");
+
+    static final List<String> SYLLABLES = List.of(
+            "ash", "bel", "cor", "dun", "eth", "fal", "gar", "hesk", "ilm", "jor", "kel", "lom",
+            "mar", "nev", "orl", "pell", "quil", "rath", "sev", "tor", "ulv", "vane", "wick", "yarn");
+
+    record Draw(String shape, String first, String second) { }
+
+    static Draw draw(long seed) {
+        // SplittableRandom, not Random: Random's first draws from neighbouring small seeds are
+        // correlated, and seeds 1-20 drew only three different first syllables.
+        var random = new java.util.SplittableRandom(seed);
+        var shape = SHAPES.get(random.nextInt(SHAPES.size()));
+        var first = SYLLABLES.get(random.nextInt(SYLLABLES.size()));
+        String second;
+        do {
+            second = SYLLABLES.get(random.nextInt(SYLLABLES.size()));
+        } while (second.equals(first));
+        return new Draw(shape, first, second);
+    }
+
     static String describeSite(SiteGenerator.GeneratedSite site) {
-        var sb = new StringBuilder("The site has five rooms, entered from above.\n\n");
+        var draw = draw(site.seed());
+        var sb = new StringBuilder("Build the place on this: ").append(draw.shape())
+                .append(". Make the place's name from these sounds: ").append(draw.first())
+                .append(", ").append(draw.second()).append(".\n\n");
+        sb.append("The site has five rooms, entered from above.\n\n");
         for (var room : site.rooms()) {
             sb.append("- ").append(roleLine(room.role()));
             var kit = site.kits().get(room.roomId());
@@ -165,7 +210,11 @@ public final class SiteDresser {
                 .append(room.floorType().name().toLowerCase().replace('_', ' '))
                 .append(", the walls are ").append(room.wallType().name().toLowerCase())
                 .append(", and it is ").append(room.lighting().name().toLowerCase())
-                .append(".\n\n");
+                .append(".\n");
+        if (room.lighting() == LightingPreset.DARK) {
+            sb.append("No fire burns here: any brazier or sconce in this room is cold and dead.\n");
+        }
+        sb.append("\n");
 
         sb.append("Objects in it, by id — describe these and only these:\n");
         for (var prop : room.props()) {
@@ -208,7 +257,7 @@ public final class SiteDresser {
             sb.append("\nDoors with danger behind them, for \"signs\":\n");
             dangers.forEach((exitId, danger) -> sb.append("- ").append(exitId).append(": ")
                     .append(danger == Danger.BRUTE ? "something large and heavy"
-                            : "several smaller things")
+                            : "something that moves, no bigger than a man")
                     .append("\n"));
         }
         return sb.toString();
@@ -235,8 +284,7 @@ public final class SiteDresser {
             case PASSAGE -> "a passage between the entrance and the reliquary's room.";
             case OBJECTIVE -> "the room that holds the reliquary.";
             case DEPTH -> "a room deeper in than the reliquary.";
-            case HOARD -> "the deepest room, with a greater prize than the reliquary and "
-                    + "what guards it.";
+            case HOARD -> "the deepest room, where gold is kept and something guards it.";
         };
     }
 
@@ -294,6 +342,9 @@ public final class SiteDresser {
         var descriptions = new LinkedHashMap<String, String>();
         var props = node.path("props");
         props.fieldNames().forEachRemaining(id -> {
+            if (id.isBlank()) {
+                return;
+            }
             if (known.contains(id)) {
                 if (!props.get(id).asText("").isBlank()) {
                     descriptions.put(id, props.get(id).asText().strip());

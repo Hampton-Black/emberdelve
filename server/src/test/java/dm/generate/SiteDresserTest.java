@@ -262,6 +262,32 @@ class SiteDresserTest {
     }
 
     @Test
+    @DisplayName("a seed always draws the same premise shape and name sounds, and seeds spread")
+    void premiseIsDrawnFromTheSeed() {
+        assertEquals(SiteDresser.draw(7), SiteDresser.draw(7));
+        var shapes = new java.util.HashSet<String>();
+        var firsts = new java.util.HashSet<String>();
+        for (long seed = 1; seed <= 20; seed++) {
+            var draw = SiteDresser.draw(seed);
+            assertNotEquals(draw.first(), draw.second());
+            shapes.add(draw.shape());
+            firsts.add(draw.first());
+        }
+        assertTrue(shapes.size() >= 8, "20 seeds drew only " + shapes.size() + " shapes");
+        assertTrue(firsts.size() >= 8, "20 seeds drew only " + firsts.size() + " first sounds");
+    }
+
+    @Test
+    @DisplayName("the site call carries the drawn shape and sounds")
+    void siteCallCarriesTheDraw() {
+        var site = new SiteGenerator(CONTENT).generate(7);
+        var draw = SiteDresser.draw(7);
+        var said = SiteDresser.describeSite(site);
+        assertTrue(said.contains(draw.shape()));
+        assertTrue(said.contains(draw.first() + ", " + draw.second()));
+    }
+
+    @Test
     @DisplayName("a reply cut off mid-object says so, with its length and how it ends")
     void truncatedReplySaysSo() {
         var site = siteWithSigns();
