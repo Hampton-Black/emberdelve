@@ -286,7 +286,7 @@
     "dmNotes": {
     "overview": "A single burial chamber beneath a ruined chapel. Cold, close. The stair they came down is south; an open door leads north.",
     "sensory": "Air like a held breath. The braziers hiss. Every sound arrives a half-second late, as if the room is deciding whether to allow it.",
-    "theSarcophagus": "A goblin scavenger named Vessk crawled in through a collapsed shaft two days ago, levered the lid aside looking for grave-goods, and got trapped when it settled back. It is hungry, frightened, and will come out fighting. The scratches on the seam are its work.",
+    "theSarcophagus": "A grave-robber named Vessk crawled in through a collapsed shaft long ago, levered the lid aside looking for grave-goods, and died trapped when it settled back. What is left of him has risen: a skeleton, restless, wanting out, and it will come out fighting. The scratches on the seam are its work.",
     "theDoor": "The north door opens onto a stair up into a long gallery. It is open; a fight is the only thing that would stop them walking through.",
     "theSarcophagusOpened": "Vessk is out and on the grid. However he got out is whatever the narration said \u2014 do not contradict it, and do not put him back. The sarcophagus held nothing else: no body, no occupant, no second thing clawing at the lid, just grave-dust in the bottom of a stone box. If the player looks inside or listens at it, that is what they find. The scratching has stopped, because the thing making it is in the room with them."
   },

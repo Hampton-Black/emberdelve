@@ -24,7 +24,7 @@
     "PERSUASION": -1
   },
   "isPlayerControlled": false,
-  "description": "A wiry goblin scavenger, filthy with grave-dust, clutching a notched shortsword.",
+  "description": "A risen skeleton in a grave-robber's rags, yellowed bone filthy with grave-dust, clutching a notched shortsword. Its id says goblin; it is a skeleton, and is never called a goblin.",
   "voice": "goblin",
   "names": ["Grisk", "Snarl", "Ruttle", "Nebbit", "Krell", "Mott", "Skarn", "Dribb"]
 }

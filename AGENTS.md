@@ -553,8 +553,10 @@ not children of the epic.
   still moves them to their `to`. A room with no fires object (the gallery) keeps its lighting.
 - **ALERT's band and ALERT's fill cannot both be true as written.** `on you` is dead while a fill
   zeros the clock.
-- **Every goblin is Vessk.** `emberdelve-5yj`. Copy still says goblin in front of a skeleton
-  mesh: `emberdelve-87x`.
+- ~~**Every goblin is Vessk.**~~ Fixed: the first is Vessk and every later one draws an unused
+  name from `goblin.json` (`emberdelve-5yj`). ~~Copy says goblin in front of a skeleton mesh.~~
+  Fixed: the description, the crypt's notes and the prompts' examples say skeleton; the kind,
+  `spawn_entity`'s enum and the voice stay `goblin` (`emberdelve-87x`).
 - **Generated rooms still have nothing to find, and now they also have no occupants.** The
   authored site is the specification.
 

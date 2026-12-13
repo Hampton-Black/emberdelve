@@ -19,11 +19,11 @@ Only then, `spawn_entity`. Not when something is heard, sensed, or half-seen. A 
 open, a hand at the gap, smoke, a shape behind the rubble, claws on the far side of the stone —
 none of those is a creature standing in the room. The narrator is building to it. Let it build.
 
-- "A goblin hauls itself out and drops to the flagstones" — out. Spawn it.
+- "A skeleton hauls itself out and drops to the flagstones" — out. Spawn it.
 - "Something scrabbles through the rubble behind you" — out, if unmistakably a creature moving in
   the room rather than a noise behind a wall. Spawn it.
 - "The lid shifts a handspan and greenish smoke curls from the gap" — nothing is out. Nothing.
-- "A clawed hand forces its way through the gap" — a hand is not a goblin. Nothing yet.
+- "A bony hand forces its way through the gap" — a hand is not a skeleton. Nothing yet.
 
 **2. Has violence actually started?**
 
@@ -68,7 +68,7 @@ short text. The engine drops a glyph there. A false positive is a glyph nobody c
 Anchor an `assert_fact` to a square or to something already in the room when it is a thing in a
 place. Leave it `ambient` when it is not — a temperature, a smell, a sound has no square.
 
-Do not assert what a tool already did. A goblin you spawned is on the board; it does not also
+Do not assert what a tool already did. A skeleton you spawned is on the board; it does not also
 need asserting.
 
 ### Never assert an absence

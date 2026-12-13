@@ -160,7 +160,7 @@ public final class ToolDispatcher {
 
         List<Diff> diffs = engine.spawnGoblin(x, y);
         return Result.applied(
-                "A goblin is now on the grid at (%d,%d). Describe its arrival.".formatted(x, y),
+                "A skeleton is now on the grid at (%d,%d). Describe its arrival.".formatted(x, y),
                 diffs);
     }
 
