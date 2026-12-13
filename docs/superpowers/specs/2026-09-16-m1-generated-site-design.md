@@ -4,7 +4,8 @@
 asks has changed, because there is now an authored world to measure a made one against.
 
 **Status:** Approved, 2026-11-01. Drafted 2026-09-16; the six review questions are settled in §15,
-and the sections they touched say so. Supersedes
+and the sections they touched say so. Five more, raised while scoping step 2 (`emberdelve-m1s.1`),
+and the fires revision after the 2026-12-12 play sessions, are settled in §16. Supersedes
 `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` for M1's outstanding half and
 retires `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` (§12 says what lifts from it).
 Builds on M3's traversal spine and M4's delve. The single-room generator that merged under the
@@ -165,15 +166,15 @@ One validator, pure, returning violations the way `SpatialValidator` does. It ch
 
 - **Topology.** Five rooms, a tree, every room reachable from the entrance, exactly one exit with
   `wayOut` (on the entrance), and every exit reciprocated.
-- **Roles.** Exactly one `ENTRANCE`, one `OBJECTIVE` and one `HOARD`. The objective within two
-  crossings of the entrance. The hoard at maximum depth and not on the objective's path.
-- **Contents.** Every room has at least one hidden prop with a host (§7b). The reliquary is in the
-  objective room and nowhere else. The objective room holds no brute. No room holds a brute plus
-  mobs.
-- **Fires.** Where a room has a fires object, `to` differs from the initial preset in an allowed
-  direction (§7e). At least one room per site moves brighter.
-- **Budget.** Authored fights within §7c's bounds. Mobs in the objective room count against the
-  site's budget like any other room's.
+- **Roles.** Every room has a role; a missing one is a violation (§16, Q5). Exactly one
+  `ENTRANCE`, one `OBJECTIVE` and one `HOARD`. The objective within two crossings of the entrance.
+  The hoard at maximum depth and not on the objective's path.
+- **Contents.** Every room has at least one hidden prop with a recorded host (§7b, §16 Q1). The
+  reliquary is in the objective room and nowhere else. The hoard holds a second takeable, its greed
+  prize (§7a, §16 Q4). The objective room holds no brute. No room holds a brute plus mobs.
+- **Fires.** Where a room has a fires object, its `to` is `DARK` (§7e, as revised in §16).
+- **Budget.** At most three rooms with authored occupants and at most three skeletons per site,
+  plus the hoard's one brute (§7c, §16 Q2). Mobs in the objective room count toward both.
 
 **The authored five-room site must pass `SiteRules`.** If the authored site fails a rule, then
 either the rule is wrong or the authored site broke the specification. Both are findings, and
@@ -238,7 +239,8 @@ record SiteLaidOut(Instant at, long seed, List<RoomDefinition> rooms) implements
   and `--dump <seed>` reproduce *on this build*, which is all a seed needs to do.
 
 This adds events (`SiteLaidOut` here, and `SiteDressed` for the site call's words, §8a), so
-`Event.SCHEMA_VERSION` goes to 4 and the M4 evidence sessions are refused,
+`Event.SCHEMA_VERSION` goes up one (to 5: the skeleton rename already took it to 4) and the M4
+evidence sessions are refused,
 per the standing rule. Re-record `crypt-fight.jsonl`. Keep the M4 logs in `docs/evidence/` as a
 record, and replace them in the suite with an M1 session once one is played.
 
@@ -269,6 +271,13 @@ visible solid prop a player would search, preferring a `CONTAINER`, `FURNITURE`,
 the sarcophagus, the brazier and pillars, the shrine, the bookcase, or the gold chest. It became the
 rule after M3, when the gallery niche was hinted on a west wall and both players searched the
 brazier instead (M4 §12).
+
+**The host is recorded, not read out of the hint** (§16, Q1). The hidden prop carries a `host`
+prop id. `SiteRules` checks that the host exists, is visible and solid, is a `CONTAINER`,
+`FURNITURE`, `STATUE`, `SARCOPHAGUS`, `BRAZIER` or `PILLAR`, and stands within two squares of the
+alcove. The gallery niche moves beside the brazier and the crypt alcove beside the sarcophagus, so
+the board says what the hint says; the hints stay as written. Recording it makes gate criterion 2
+something a test can count.
 
 The generator decides that a secret exists, and where. The dress pass writes the `revealHint`,
 which names the host, and the `description`, and may write `contains`. `reveal_prop` is then
@@ -308,6 +317,11 @@ mobs 23.8%, one brute 15.0%, and a careful three-fight delve is lost 46.7% rathe
 `DEPTH` should read "two" is still open, and is the generator's first tuning question, not this
 table's.
 
+**The site's budget is a count of both** (§16, Q2): at most three rooms with authored occupants
+and at most three skeletons, plus the hoard's one brute. The authored site has two of each. A cap on
+skeletons alone would let a generator spread four one-skeleton fights through five rooms. The
+numbers are constants in `SiteRules` for step 6 to tune.
+
 **Brute plus mobs is never generated.** It is what ALERT does to a party that let it fill.
 
 ### 7d. Creatures have names
@@ -319,6 +333,11 @@ mesh and voice stay keyed on kind. A creature's name reaches the roll log and th
 so it comes from a list, not from a model.
 
 ### 7e. Fires, and the direction they move
+
+> **Superseded 2026-12-13 by `emberdelve-ujz`** (§16). Each light now has one clock: an ALERT fill
+> puts the room's wall torches out, what ALERT brings in carries a handheld torch, and `LIGHT_OUT`
+> darkens only the party's own light. A fires object's `to` is always `DARK`. The table and the
+> `LIGHT_OUT` rules below are the 2026-11-01 ruling, kept as the record of what was replaced.
 
 Each room gets a fires object or none. The generator picks the direction from the initial preset,
 so no room is told to move somewhere it cannot:
@@ -378,7 +397,7 @@ down.
 under §8b's lifetime rule: anything a model wrote is recorded. It goes into the log at session start
 as a `SiteDressed` event (name, premise, why the reliquary is here), beside `SiteLaidOut` and ahead
 of the `RoomDressed` events, and replay reads it back rather than calling a model. It is part of
-§6's schema 4.
+§6's schema bump (to 5).
 
 The site call was kept in review (§15, Q2). It costs one serial call ahead of the parallel five, and
 cohesion is the biggest immersion risk a generated site carries. Five rooms that do not belong to
@@ -607,3 +626,34 @@ section it touched now says so.
 | 4 | Should the objective room be guaranteed empty (§7c)? | **No.** Empty, or mobs in about one site in three; never a brute. Those mobs count against the site's fight budget and `SiteRules` checks it. The rest after the grab is earned by clearing the room. |
 | 5 | What does `LIGHT_OUT` do to a room whose fires were due to move brighter (§7e)? | `LIGHT_OUT` puts the room's fires out. A later ALERT move still applies to its target, so the room flares, and a move to `DIM` puts the dark room at `DIM` (settled as a follow-up, same day). The party's own relight never restores the room's fires. The generator may write a brighter `to` freely. Carried into `emberdelve-4f9`. |
 | 6 | Does criterion 4 gate M1? | **Yes**, and it passes if either of the two sessions delivers it (§11). |
+
+## 16. Questions settled 2026-12-13, scoping step 2
+
+Raised while scoping `emberdelve-m1s.1`, where §5a names a check and nothing said how to compute it.
+Settled one at a time with Hampton; the sections they touch say so. The bead carries the same
+answers as acceptance criteria.
+
+| # | Question | Settled |
+|---|---|---|
+| 1 | How does `SiteRules` know a secret's host? | **Record it.** `PropDefinition` gains `host`, checked to exist, be visible, solid, a searchable type, and within two squares. Each authored alcove names its host; the gallery niche and crypt alcove move beside theirs (§7b). |
+| 2 | What is the site's fight budget? | **Cap both:** at most three rooms with authored occupants and at most three skeletons, plus the hoard's brute. Objective-room skeletons count toward both (§7c). |
+| 3 | Where may a `BRAZIERLIT` room's fires go? | Like `TORCHLIT`. **Moot after the fires revision below**, which sends every fires object to `DARK`. |
+| 4 | Should `SiteRules` check the hoard's greed prize? | **Yes.** The hoard holds a takeable that is not the reliquary (§5a). |
+| 5 | What role does the single generated room (`--generate 7`) get? | **None.** `role` is nullable; `--generate` leaves it empty; authored room files must carry one, and `SiteRules` reports a missing role. |
+
+**Fires, revised after play.** In the 2026-12-12 sessions the torch clock and the ALERT clock both
+moved the wall torches, and that read as confusing. Settled: each light has one clock.
+
+- **ALERT owns the room's fires.** An ALERT fill puts the current room's wall torches out. That is
+  the big ambient shift, and the warning. No ALERT move makes a room brighter.
+- **The torch clock owns the party's light only.** `LIGHT_OUT` darkens the party's own light and
+  leaves the room's fires alone. The narrator's `LIGHT_OUT` clause says what is still burning, so
+  `emberdelve-4f9`'s "pitch darkness under lit wall torches" does not come back.
+- **What ALERT brings carries its own light.** `PATROL_ARRIVES` and `SOMETHING_WANDERS_IN` bring a
+  handheld torch: a small light on the token. A torch moving through a dark room means the site is
+  awake.
+
+This supersedes §7e's direction table, §15 Q5, the half of `emberdelve-4f9` that widened
+`LIGHT_OUT` to the room, and M4 §14's "at least one room per site moves brighter". The chapel's
+sconces never light, so it needs new `lit` / `moved` copy or no fires object. It is
+`emberdelve-ujz`, which blocks `m1s.1`.
