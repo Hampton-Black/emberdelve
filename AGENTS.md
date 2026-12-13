@@ -841,7 +841,7 @@ cd server && ./gradlew run --args='--demo'    # scripted dice, reproducible
 cd server && ./gradlew run --args='--generate 7'   # boot a seeded generated room
 cd server && ./gradlew recordFixture            # re-record crypt-fight.jsonl after a schema bump
 cd godot && godot .                 # the Godot editor
-cd godot && godot --headless -d -s addons/gut/gut_cmdln.gd -gdir=res://test -gexit   # godot tests
+cd godot && ./test.sh              # godot tests; finds Godot.app when godot is not on PATH
 ```
 
 A log written at an older `Event.SCHEMA_VERSION` is **refused, never upgraded**. After a schema
