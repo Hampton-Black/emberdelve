@@ -10,7 +10,12 @@ import java.util.Optional;
  * load-bearing: the Godot client derives every URL it uses from one setting, and a port the
  * server misreads is a client that attaches to nothing with no error worth reading.
  */
-public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path> replay) {
+public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path> replay,
+                   Long dumpSeed) {
+
+    public Args(boolean demoMode, int port, Long generateSeed, Optional<Path> replay) {
+        this(demoMode, port, generateSeed, replay, null);
+    }
 
     private static final int DEFAULT_PORT = 7070;
 
@@ -19,6 +24,7 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
         int port = DEFAULT_PORT;
         Long seed = null;
         Optional<Path> replay = Optional.empty();
+        Long dump = null;
 
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
@@ -31,6 +37,10 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
                     seed = Long.parseLong(value(args, i, "--generate"));
                     i++;
                 }
+                case "--dump" -> {
+                    dump = Long.parseLong(value(args, i, "--dump"));
+                    i++;
+                }
                 case "--replay" -> {
                     replay = Optional.of(Path.of(value(args, i, "--replay")));
                     i++;
@@ -39,7 +49,7 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
             }
         }
 
-        return new Args(demo, port, seed, replay);
+        return new Args(demo, port, seed, replay, dump);
     }
 
     private static String value(String[] args, int at, String flag) {

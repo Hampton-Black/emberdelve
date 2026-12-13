@@ -91,11 +91,6 @@ public final class GameEngine {
         this.dice = dice;
         this.rooms = rooms;
         this.draw = draw;
-        if (!WorldState.EMPTY.roomId().equals(rooms.first().roomId())) {
-            throw new IllegalArgumentException(
-                    "The entrance must be '" + WorldState.EMPTY.roomId() + "' until the fold's "
-                            + "starting room is configurable, got '" + rooms.first().roomId() + "'");
-        }
         this.combat = new CombatEngine(log, dice, this::room, this::onFightStart,
                 this::canRest, this::withCanRestIfChanged, this::endingReport);
         this.directives = new DirectiveRail(() -> this.combat.isActive());

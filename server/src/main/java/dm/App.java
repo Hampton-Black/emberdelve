@@ -43,6 +43,11 @@ public final class App {
 
     public static void main(String[] args) {
         var cli = Args.parse(args);
+        if (cli.dumpSeed() != null) {
+            // No key and no server: the site as text, for the mush check (M1 spec §9, §10).
+            System.out.print(dm.generate.SiteDumper.dump(new ContentLoader(), cli.dumpSeed()));
+            return;
+        }
         if (cli.replay().isPresent()) {
             var result = ReplayRunner.replay(cli.replay().get());
             log.info("replayed {} events: {}", result.compared(),

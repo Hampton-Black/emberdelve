@@ -53,6 +53,19 @@ public final class SiteRules {
             PropType.CONTAINER, PropType.FURNITURE, PropType.STATUE,
             PropType.SARCOPHAGUS, PropType.BRAZIER, PropType.PILLAR);
 
+    /**
+     * Topology and roles only: what a layout can be held to before anything is placed in it
+     * (order of work step 4).
+     */
+    public static List<String> checkTopologyAndRoles(List<RoomDefinition> rooms) {
+        var violations = new ArrayList<String>();
+        var byId = new LinkedHashMap<String, RoomDefinition>();
+        rooms.forEach(r -> byId.put(r.roomId(), r));
+        topology(rooms, byId, violations);
+        roles(rooms, byId, depths(rooms.getFirst(), byId), violations);
+        return List.copyOf(violations);
+    }
+
     public static List<String> check(List<RoomDefinition> rooms) {
         var violations = new ArrayList<String>();
         if (rooms.isEmpty()) {
