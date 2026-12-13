@@ -1,7 +1,7 @@
 # M5 phase 0 — the seam and the harness
 
 **Status:** Draft, 2026-12-13. Seven open questions in §7, settled one at a time before any code
-lands; Q1 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
+lands; Q1–Q2 settled. Implements `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md` §11
 *Phase 0*, which §14 Q1 settled to run alongside M1. Nothing in this plan changes a number a player
 sees, an event, or `Event.SCHEMA_VERSION`.
 
@@ -184,6 +184,8 @@ history; (b) add a harness switch that skips each foe's first turn, only to repr
 reproducing a known misreading proves nothing new.
 *Pushback:* M4's gate was signed against the old numbers. Is it worth one flag to show the two
 implementations agree on those too?
+**Settled 2026-12-13:** corrected figures only. The harness has no approach switch; the old
+figures stay in M4 §5a as history, and `--approach` stays the Python sim's alone.
 
 **Q3. How does the scripted hero fight?**
 The Python hero swings at the first living foe in list order, so against brute + 2 mobs it takes
