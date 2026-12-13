@@ -176,7 +176,7 @@ func test_round_trip_moves_one_prop_and_leaves_every_other_field() -> void:
 		assert_eq(other, prop, "prop '%s' must be unchanged" % id)
 
 	var tomb := _prop(after, "sarcophagus")
-	assert_eq(tomb.get("contains"), "goblin")
+	assert_eq(tomb.get("contains"), "skeleton")
 
 
 func test_grid_to_world_is_extracted_for_a_self_centred_room() -> void:

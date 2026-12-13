@@ -13,11 +13,11 @@ import java.util.Optional;
  * behaviour M0 asks for (§4), and it is deliberately not a behaviour tree.
  *
  * <p>It is worth being clear about what this is not: it does not flee at low health, focus the
- * weakest target, or use the pillars for cover. A goblin that fought cleverly would be a better
- * goblin and a worse answer to the question M0 is asking, which is whether the <em>loop</em>
+ * weakest target, or use the pillars for cover. A skeleton that fought cleverly would be a better
+ * skeleton and a worse answer to the question M0 is asking, which is whether the <em>loop</em>
  * feels like a game.
  */
-final class GoblinAi {
+final class SkeletonAi {
 
     static void takeTurn(CombatEngine combat, Entity actor, CombatSink sink, Runnable beat) {
         Optional<Entity> nearest = nearestFoe(combat, actor);
@@ -36,7 +36,7 @@ final class GoblinAi {
             if (step.isPresent()) {
                 self = combat.step(self, step.get(), sink);
                 // From here rather than from moveTo: a move only knows a destination, and what
-                // the narrator needs is why. Only this class knows the goblin was closing.
+                // the narrator needs is why. Only this class knows the skeleton was closing.
                 sink.beat(self.isAdjacentTo(foe)
                         ? BeatRenderer.renderClose(combat.state(), self.id(), foe.id())
                         : BeatRenderer.renderAdvance(combat.state(), self.id(), foe.id()));
@@ -49,7 +49,7 @@ final class GoblinAi {
         }
     }
 
-    /** Ties broken by id so a goblin between two identical targets does not pick at random. */
+    /** Ties broken by id so a skeleton between two identical targets does not pick at random. */
     private static Optional<Entity> nearestFoe(CombatEngine combat, Entity actor) {
         return combat.livingEntities().stream()
                 .filter(e -> e.isPlayerControlled() != actor.isPlayerControlled())
@@ -58,7 +58,7 @@ final class GoblinAi {
 
     /**
      * The reachable square that ends up nearest the target, preferring the cheapest one — so a
-     * goblin that could stop three squares away or six does not burn movement to stand still.
+     * skeleton that could stop three squares away or six does not burn movement to stand still.
      */
     private static Optional<Square> closestStep(CombatEngine combat, Entity actor, Entity foe) {
         return combat.reachable(actor).entrySet().stream()
@@ -74,6 +74,6 @@ final class GoblinAi {
         return Math.max(Math.abs(square.x() - entity.x()), Math.abs(square.y() - entity.y()));
     }
 
-    private GoblinAi() {
+    private SkeletonAi() {
     }
 }

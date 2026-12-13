@@ -57,9 +57,9 @@ class DelveEndingTest {
     @DisplayName("killing the last player-controlled entity emits PARTY_LOST then CombatEnded")
     void killingThePartyEndsTheDelve() {
         var log = new EventLog();
-        // Goblin wins initiative, hits, 4+2 damage. Fighter is dropped to 1 hp first.
+        // Skeleton wins initiative, hits, 4+2 damage. Fighter is dropped to 1 hp first.
         var engine = started(log, 1, 20, 19, 4);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
         log.append(new Event.EntitySpawned(Instant.now(), fighter.withHp(1)));
 
@@ -89,20 +89,20 @@ class DelveEndingTest {
     }
 
     @Test
-    @DisplayName("killing the last goblin ends combat and does not end the delve")
-    void killingTheGoblinDoesNotEndTheDelve() {
+    @DisplayName("killing the last skeleton ends combat and does not end the delve")
+    void killingTheSkeletonDoesNotEndTheDelve() {
         var log = new EventLog();
         var engine = started(log, 20, 1, 18, 4);
-        engine.spawnGoblin(6, 6);
-        var goblin = engine.state().find("goblin").orElseThrow();
-        log.append(new Event.EntitySpawned(Instant.now(), goblin.withHp(1)));
+        engine.spawnSkeleton(6, 6);
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        log.append(new Event.EntitySpawned(Instant.now(), skeleton.withHp(1)));
 
         var sink = new CombatSink.Buffer();
         engine.combat().start(sink);
         engine.combat().moveTo("fighter", 6, 5, sink);
-        engine.combat().attack("fighter", "goblin", sink);
+        engine.combat().attack("fighter", "skeleton", sink);
 
-        assertFalse(engine.state().find("goblin").orElseThrow().isAlive());
+        assertFalse(engine.state().find("skeleton").orElseThrow().isAlive());
         assertTrue(eventsOf(log, Event.DelveEnded.class).isEmpty());
         assertTrue(engine.state().ending().isEmpty());
         assertFalse(engine.combat().isActive());
@@ -114,7 +114,7 @@ class DelveEndingTest {
     void refuseAfterPartyLost() {
         var log = new EventLog();
         var engine = started(log, 1, 20, 19, 4);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
         log.append(new Event.EntitySpawned(Instant.now(), fighter.withHp(1)));
         engine.combat().start(new CombatSink.Buffer());
@@ -148,7 +148,7 @@ class DelveEndingTest {
         assertEquals("reliquary", report.objectiveName());
         assertNull(report.hurt());
         assertEquals(ObjectiveFate.LEFT_WHERE_IT_LAY, report.objective());
-        assertEquals(3, Event.SCHEMA_VERSION);
+        assertEquals(4, Event.SCHEMA_VERSION);
         assertEquals(1, report.roomsEntered());
         assertEquals(2, report.roomsInSite());
     }
@@ -199,13 +199,13 @@ class DelveEndingTest {
         engine.useItem("fighter", Consumable.TORCH);
         engine.crossExit("door-north");
         engine.crossExit("door-south");
-        engine.spawnGoblin(6, 6);
-        var goblin = engine.state().find("goblin").orElseThrow();
-        log.append(new Event.EntitySpawned(Instant.now(), goblin.withHp(1)));
+        engine.spawnSkeleton(6, 6);
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        log.append(new Event.EntitySpawned(Instant.now(), skeleton.withHp(1)));
         var sink = new CombatSink.Buffer();
         engine.combat().start(sink);
         engine.combat().moveTo("fighter", 6, 5, sink);
-        engine.combat().attack("fighter", "goblin", sink);
+        engine.combat().attack("fighter", "skeleton", sink);
 
         engine.crossExit("stair-south");
 
@@ -228,7 +228,7 @@ class DelveEndingTest {
         var engine = siteStarted(log, 1, 20, 19, 4);
         toChapel(engine);
         engine.takeProp("reliquary");
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
         log.append(new Event.EntitySpawned(Instant.now(), fighter.withHp(1)));
         engine.combat().start(new CombatSink.Buffer());
@@ -242,7 +242,7 @@ class DelveEndingTest {
 
     private static GameEngine lost(EventLog log) {
         var engine = started(log, 1, 20, 19, 4);
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
         log.append(new Event.EntitySpawned(Instant.now(), fighter.withHp(1)));
         engine.combat().start(new CombatSink.Buffer());

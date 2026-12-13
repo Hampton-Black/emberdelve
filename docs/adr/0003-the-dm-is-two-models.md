@@ -83,6 +83,9 @@ world-state footer into spoken narration — the prompt scaffolding read aloud t
 though it were prose — and it drifted off the DM rules it was given. Neither failure is a tool
 call. Both reach the player directly.
 
+*Superseded as the pick on 2026-12-13 by Haiku 5.5 on tools and Opus 5.5 on prose — see
+ADR-0008, "Re-signed". The split itself stands.*
+
 **`DM_MODEL_PROSE=gemini-3-8-flash` with `DM_REASONING_EFFORT_PROSE=low`.** This is the split
 `../milestones/m2-evaluation.md` and `../milestones/m3-evaluation.md` were played and signed on, alongside
 `DM_MODEL_TOOLS=qwen3-next-80b`.

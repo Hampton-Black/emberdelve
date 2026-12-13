@@ -14,6 +14,8 @@ import dm.state.EventLog;
 import dm.state.SessionWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
@@ -42,7 +44,7 @@ class ReplayRunnerTest {
         assertTrue(result.matched(),
                 "divergence at: " + result.firstDivergence());
         assertTrue(result.compared() >= 11,
-                "the fixture must cover a goblin turn, not a one-swing kill; compared="
+                "the fixture must cover a skeleton turn, not a one-swing kill; compared="
                         + result.compared());
         String jsonl = Files.readString(SESSION);
         assertTrue(jsonl.contains("\"type\":\"turn_advanced\""),
@@ -52,15 +54,15 @@ class ReplayRunnerTest {
     }
 
     @Test
-    @DisplayName("a fight the goblin won initiative in replays without a false divergence")
-    void goblinWonInitiativeReplays(@TempDir Path dir) {
+    @DisplayName("a fight the skeleton won initiative in replays without a false divergence")
+    void skeletonWonInitiativeReplays(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
         log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
-        // livingEntities() is id order: fighter then goblin. 1+1=2 vs 20+2=22 — goblin first.
+        // livingEntities() is id order: fighter then skeleton. 1+1=2 vs 20+2=22 — skeleton first.
         var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(1, 20));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(new CombatSink.Buffer());
         writer.close();
 
@@ -69,24 +71,24 @@ class ReplayRunnerTest {
     }
 
     @Test
-    @DisplayName("a fight that lasts past the first swing replays, goblin turn included")
+    @DisplayName("a fight that lasts past the first swing replays, skeleton turn included")
     void aFightThatLastsPastTheFirstSwingReplays(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
         log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
-        // Fighter init 1, goblin 20 — goblin first. Goblin hits (19) for 4. Fighter hits (14) for 4.
+        // Fighter init 1, skeleton 20 — skeleton first. Skeleton hits (19) for 4. Fighter hits (14) for 4.
         var engine = new GameEngine(new ContentLoader(), log,
                 new ScriptedDiceRoller(1, 20, 19, 4, 14, 4));
         var sink = new CombatSink.Buffer();
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.combat().start(sink);
         engine.combat().runAutomaticTurns(sink, () -> {});
-        engine.combat().attack("fighter", "goblin", sink);
+        engine.combat().attack("fighter", "skeleton", sink);
         writer.close();
 
         assertTrue(log.events().stream().anyMatch(Event.TurnAdvanced.class::isInstance),
-                "setup: the goblin's turn must advance");
+                "setup: the skeleton's turn must advance");
         assertTrue(log.events().stream().anyMatch(e ->
                 e instanceof Event.AttackResolved a && a.killed()));
 
@@ -146,7 +148,7 @@ class ReplayRunnerTest {
         var engine = new GameEngine(content, log, new ScriptedDiceRoller(10),
                 dm.engine.Rooms.authored(content, "crypt", "gallery"));
         engine.start();
-        engine.spawnGoblin(6, 6);
+        engine.spawnSkeleton(6, 6);
         engine.revealProp("alcove");
         engine.crossExit("door-north");
         engine.crossExit("door-south");
@@ -159,50 +161,19 @@ class ReplayRunnerTest {
         // criterion, asserted mechanically before anyone plays it.
         var replayed = EventLog.load(writer.path()).state();
         assertEquals("crypt", replayed.roomId());
-        assertEquals("crypt", replayed.find("goblin").orElseThrow().roomId());
+        assertEquals("crypt", replayed.find("skeleton").orElseThrow().roomId());
         assertTrue(replayed.revealedHere().contains("alcove"));
     }
 
-    @Test
-    @DisplayName("the M4 gate session replays identically")
-    void theM4GateSessionReplays() throws Exception {
-        var session = Path.of("../docs/evidence/session-m4-delve.jsonl");
-
-        var result = ReplayRunner.replay(session);
-
-        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
-        assertTrue(result.compared() >= 200,
-                "the gate session must cover the clocks, the occupants and the wipe; compared="
-                        + result.compared());
-        String jsonl = Files.readString(session);
-        assertTrue(jsonl.contains("\"objective_taken\""),
-                "the gate session took the reliquary");
-        assertTrue(jsonl.contains("\"PARTY_LOST\""),
-                "the gate session lost the delve");
-    }
-
-    @Test
-    @DisplayName("the M4 extract session replays identically")
-    void theM4ExtractSessionReplays() throws Exception {
-        var session = Path.of("../docs/evidence/session-m4-extract.jsonl");
-
-        var result = ReplayRunner.replay(session);
-
-        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
-        assertTrue(result.compared() >= 80,
-                "the extract session must cover the way out with the reliquary; compared="
-                        + result.compared());
-        String jsonl = Files.readString(session);
-        assertTrue(jsonl.contains("\"objective_taken\""),
-                "the extract session took the reliquary");
-        assertTrue(jsonl.contains("\"EXTRACTED_WITH_OBJECTIVE\""),
-                "the extract session left with it");
-    }
-
-    @Test
-    @DisplayName("the M3 gate session is refused at schema 3, never upgraded")
-    void theM3GateSessionIsRefusedAtSchema3() {
-        var session = Path.of("../docs/evidence/session-m3-traversal.jsonl");
+    @ParameterizedTest
+    @ValueSource(strings = {"session-m2-twenty-turns", "session-m3-traversal",
+            "session-m4-delve", "session-m4-extract"})
+    @DisplayName("an archived gate session is refused at the current schema, never upgraded")
+    void archivedSessionsAreRefused(String name) {
+        // Schema 4 renamed the mob kind from goblin to skeleton, which every one of these logs
+        // carries in its entity ids. They stay on disk as the evidence their gates cite.
+        // emberdelve-dv3 records their replacements.
+        var session = Path.of("../docs/evidence/archive/" + name + ".jsonl");
 
         var thrown = assertThrows(IllegalStateException.class, () -> EventLog.load(session));
         assertTrue(thrown.getMessage().contains("schema"), thrown.getMessage());
@@ -210,8 +181,8 @@ class ReplayRunnerTest {
     }
 
     @Test
-    @DisplayName("an ALERT fill that spawns a goblin replays without double-spawning")
-    void alertFillSpawnsGoblinReplays(@TempDir Path dir) {
+    @DisplayName("an ALERT fill that spawns a skeleton replays without double-spawning")
+    void alertFillSpawnsSkeletonReplays(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
         log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L,

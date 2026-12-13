@@ -233,7 +233,7 @@ public final class CombatEngine {
         resolveAttack(actor, target, sink);
 
         if (isOver()) {
-            // Only an empty party is a lost delve. Killing the last goblin just ends the fight.
+            // Only an empty party is a lost delve. Killing the last skeleton just ends the fight.
             boolean players = livingEntities().stream().anyMatch(Entity::isPlayerControlled);
             if (!players) {
                 log.append(new Event.DelveEnded(Instant.now(), Ending.PARTY_LOST, ""));
@@ -310,7 +310,7 @@ public final class CombatEngine {
         sink.diffs(List.of(new Diff.CombatChanged(view())));
     }
 
-    // ---- The goblin's turn ----
+    // ---- The skeleton's turn ----
 
     /**
      * Runs every consecutive non-player turn, ending each one.
@@ -327,7 +327,7 @@ public final class CombatEngine {
             if (actor == null || actor.isPlayerControlled()) {
                 return;
             }
-            GoblinAi.takeTurn(this, actor, sink, beat);
+            SkeletonAi.takeTurn(this, actor, sink, beat);
             if (isActive()) {
                 advanceTurn();
                 sink.diffs(List.of(new Diff.CombatChanged(view())));
@@ -336,7 +336,7 @@ public final class CombatEngine {
     }
 
     /**
-     * What {@link GoblinAi} is allowed to ask for. Package-private: the AI is not a client,
+     * What {@link SkeletonAi} is allowed to ask for. Package-private: the AI is not a client,
      * and it goes through the same legality checks the player's clicks do.
      *
      * @return the actor at its new square — entities are immutable, so the caller's copy is stale

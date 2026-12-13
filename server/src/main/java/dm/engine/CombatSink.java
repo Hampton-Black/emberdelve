@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Where a combat action's consequences go, in the order they happen.
  *
- * <p>A return value would not do. The goblin's turn is {@code move, pause, swing} — emitting the
+ * <p>A return value would not do. The skeleton's turn is {@code move, pause, swing} — emitting the
  * attack roll before the move diff would land the dice while the token was still sliding. Pushing
  * through a sink makes that ordering a property of the code rather than of a convention.
  */

@@ -14,7 +14,7 @@ extends Node
 ## changes and mode switches all queue here in arrival order and are released when the voice
 ## reaches them. Before this existed, only the transcript was paced by the voice and the rest of
 ## the world ran on timers — invisible while the browser's own synthesiser read, and obvious the
-## moment a real voice was three times slower: the goblin was landing blows twenty seconds
+## moment a real voice was three times slower: the skeleton was landing blows twenty seconds
 ## before the narrator got round to saying it had appeared.
 ##
 ## Ported from client/src/audio/narration.ts.

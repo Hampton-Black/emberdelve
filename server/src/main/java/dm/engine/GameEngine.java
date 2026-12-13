@@ -3,7 +3,9 @@ package dm.engine;
 import dm.ai.BeatRenderer;
 import dm.content.ContentLoader;
 import dm.content.Dressings;
+import dm.content.EntityDefinition;
 import dm.content.RoomDefinition;
+import dm.model.LightingPreset;
 import dm.model.ClockId;
 import dm.model.Consumable;
 import dm.model.ConsequenceId;
@@ -53,6 +55,9 @@ public final class GameEngine {
     private final Rooms rooms;
     private final CombatEngine combat;
     private final ClockDraw draw;
+    private final NameDraw names;
+    /** True only inside the ALERT tick that LIGHT_OUT itself causes. See {@link #fireFill}. */
+    private boolean torchJustDied;
     private final DirectiveRail directives;
     private List<Diff> pendingDiffs = List.of();
 
@@ -70,7 +75,13 @@ public final class GameEngine {
 
     public GameEngine(ContentLoader content, EventLog log, DiceRoller dice, Rooms rooms,
                       ClockDraw draw) {
+        this(content, log, dice, rooms, draw, NameDraw.random());
+    }
+
+    public GameEngine(ContentLoader content, EventLog log, DiceRoller dice, Rooms rooms,
+                      ClockDraw draw, NameDraw names) {
         this.content = content;
+        this.names = names;
         this.log = log;
         this.dice = dice;
         this.rooms = rooms;
@@ -159,7 +170,17 @@ public final class GameEngine {
         var diffs = new ArrayList<Diff>();
         if (id == ClockId.LIGHT) {
             fire(id, ClockTables.LIGHT_FILL);
-            diffs.addAll(tickClock(ClockId.ALERT));
+            diffs.addAll(putFiresOut());
+            // The clocks tick in step, so LIGHT's own ALERT tick fills ALERT on the same crossing
+            // more often than not. Played 2026-12-13: the chapel went dark and its sconces caught
+            // again in the same breath, twice, so a dead torch never read as dark there. The
+            // darkness lands now; the fires' move waits for the next fill.
+            torchJustDied = true;
+            try {
+                diffs.addAll(tickClock(ClockId.ALERT));
+            } finally {
+                torchJustDied = false;
+            }
             return diffs;
         }
         var options = alertFillOptions();
@@ -174,10 +195,10 @@ public final class GameEngine {
                 if (!clause.isBlank()) {
                     directives.latch(Directive.aboutRoom(state().roomId(), clause));
                 }
-                diffs.addAll(spawnGoblinHere());
+                diffs.addAll(spawnSkeletonHere());
             }
             case PATROL_ARRIVES -> {
-                diffs.addAll(spawnGoblinHere());
+                diffs.addAll(spawnSkeletonHere());
                 var buffer = new CombatSink.Buffer();
                 combat.start(buffer);
                 diffs.addAll(buffer.collectedDiffs());
@@ -185,7 +206,7 @@ public final class GameEngine {
             case DRAWN_BY_THE_NOISE -> {
                 boolean canRestBefore = canRest();
                 hostileElsewhere().ifPresent(hostile -> {
-                    var at = defaultGoblinSpawn();
+                    var at = defaultSkeletonSpawn();
                     log.append(new Event.EntityMoved(Instant.now(), hostile.id(),
                             hostile.x(), hostile.y(), at.x(), at.y(), 0));
                     state().find(hostile.id()).ifPresent(moved ->
@@ -224,26 +245,51 @@ public final class GameEngine {
                 .findFirst();
     }
 
-    private List<Diff> spawnGoblinHere() {
-        var at = defaultGoblinSpawn();
-        return spawnGoblin(at.x(), at.y());
+    private List<Diff> spawnSkeletonHere() {
+        var at = defaultSkeletonSpawn();
+        return spawnSkeleton(at.x(), at.y());
     }
 
+    /**
+     * ALERT moves the room's fires to their {@code to}. Applies whenever the room is not already
+     * there — so a room the torch took dark flares to its {@code to}, whatever direction that is
+     * from the authored preset, and a room already moved stays moved (M1 spec §7e).
+     */
     private List<Diff> moveFires() {
         var structure = rooms.structure(state().roomId());
-        if (structure.fires() == null) {
+        if (structure.fires() == null || torchJustDied) {
             return List.of();
         }
-        if (state().lightingIn(structure.roomId()).isPresent()) {
-            return List.of();
-        }
-        var from = structure.lighting();
         var to = structure.fires().to();
-        log.append(new Event.RoomLightingChanged(Instant.now(), structure.roomId(), from, to));
+        var diffs = setLighting(structure, to);
         var moved = structure.fires().moved();
-        if (moved != null && !moved.isBlank()) {
+        if (!diffs.isEmpty() && moved != null && !moved.isBlank()) {
             directives.latch(Directive.aboutRoom(structure.roomId(), moved));
         }
+        return diffs;
+    }
+
+    /**
+     * {@code LIGHT_OUT} takes every wall torch and fire in the current room with it, whether or not
+     * the room has a fires object — played 2026-12-13, a dead torch under a DIM room's still-lit
+     * sconces read as half the room ignoring it. A relit torch never brings them back; only ALERT
+     * moves a room's fires (emberdelve-4f9, M1 spec §7e).
+     */
+    private List<Diff> putFiresOut() {
+        var structure = rooms.structure(state().roomId());
+        var diffs = setLighting(structure, LightingPreset.DARK);
+        if (!diffs.isEmpty()) {
+            directives.latch(Directive.aboutRoom(structure.roomId(), ClockTables.FIRES_OUT));
+        }
+        return diffs;
+    }
+
+    private List<Diff> setLighting(RoomDefinition structure, LightingPreset to) {
+        var from = state().lightingIn(structure.roomId()).orElse(structure.lighting());
+        if (from == to) {
+            return List.of();
+        }
+        log.append(new Event.RoomLightingChanged(Instant.now(), structure.roomId(), from, to));
         return List.of(new Diff.RoomLightingChanged(structure.roomId(), to));
     }
 
@@ -317,7 +363,7 @@ public final class GameEngine {
      *
      * <p>Not save/load, which §12 rules out — there is nothing to load. It is the same thing
      * restarting the process does, reached without restarting the process, which matters because
-     * the goblin is genuinely dangerous and a playtest that ends in death should not also end in
+     * the skeleton is genuinely dangerous and a playtest that ends in death should not also end in
      * a terminal.
      */
     public void restart() {
@@ -704,7 +750,7 @@ public final class GameEngine {
     }
 
     /**
-     * In combat this is the same call the goblin makes, spending the same movement and checked
+     * In combat this is the same call the skeleton makes, spending the same movement and checked
      * against the same reachable set. Out of combat there is nothing to spend, so a move is
      * whatever the player clicked.
      */
@@ -796,19 +842,20 @@ public final class GameEngine {
     }
 
     /**
-     * Puts a hostile on the grid under a unique id ({@code goblin}, {@code goblin-2},
-     * {@code brute}, …). Kind, not id, keys voice and mesh. A dead occupant of {@code goblin}
+     * Puts a hostile on the grid under a unique id ({@code skeleton}, {@code skeleton-2},
+     * {@code brute}, …). Kind, not id, keys voice and mesh. A dead occupant of {@code skeleton}
      * stays dead; the next spawn is a different creature.
      */
-    public List<Diff> spawnGoblin(int x, int y) {
-        return spawnHostile("goblin", x, y);
+    public List<Diff> spawnSkeleton(int x, int y) {
+        return spawnHostile("skeleton", x, y);
     }
 
     public List<Diff> spawnHostile(String kind, int x, int y) {
         requireOpen();
         boolean canRestBefore = canRest();
         var definition = content.entity(kind);
-        var spawned = definition.spawn(nextEntityId(kind), room().roomId(), x, y);
+        var id = nextEntityId(kind);
+        var spawned = definition.spawn(id, nameFor(definition, id), room().roomId(), x, y);
         log.append(new Event.EntitySpawned(Instant.now(), spawned));
         var diffs = new ArrayList<Diff>();
         diffs.add(new Diff.EntityAdded(spawned.toView()));
@@ -817,7 +864,7 @@ public final class GameEngine {
     }
 
     /**
-     * Replay path: the log already named the creature. Do not mint a fresh goblin from
+     * Replay path: the log already named the creature. Do not mint a fresh skeleton from
      * content — that would ignore a recorded brute and restat an old fight.
      */
     public List<Diff> spawnRecorded(Entity entity) {
@@ -831,7 +878,7 @@ public final class GameEngine {
     }
 
     /**
-     * Debug start-combat's pack: two goblins and a brute, so a fight has composition with
+     * Debug start-combat's pack: two skeletons and a brute, so a fight has composition with
      * no model in the path. Leaves an already-present hostile alone.
      */
     public List<Diff> ensureDebugHostiles() {
@@ -842,8 +889,8 @@ public final class GameEngine {
             return List.of();
         }
         var diffs = new ArrayList<Diff>();
-        diffs.addAll(spawnHostile("goblin", openSquare().x(), openSquare().y()));
-        diffs.addAll(spawnHostile("goblin", openSquare().x(), openSquare().y()));
+        diffs.addAll(spawnHostile("skeleton", openSquare().x(), openSquare().y()));
+        diffs.addAll(spawnHostile("skeleton", openSquare().x(), openSquare().y()));
         diffs.addAll(spawnHostile("brute", openSquare().x(), openSquare().y()));
         return diffs;
     }
@@ -853,7 +900,7 @@ public final class GameEngine {
         if (kind == null || kind.isBlank() || kindHere(kind, false)) {
             return List.of();
         }
-        var at = defaultGoblinSpawn();
+        var at = defaultSkeletonSpawn();
         if (!squareFree(at.x(), at.y())) {
             at = openSquare();
         }
@@ -898,6 +945,24 @@ public final class GameEngine {
         return diffs;
     }
 
+    /**
+     * The first creature of a kind keeps the content name — the crypt's notes are written about
+     * Vessk. Every later one draws from the names nobody in the site has had, dead or alive, and
+     * falls back to the content name only when the pool is spent. Kind, mesh and voice never
+     * change (emberdelve-5yj).
+     */
+    private String nameFor(EntityDefinition definition, String entityId) {
+        var used = state().entities().values().stream()
+                .filter(e -> definition.kind().equals(e.kind()))
+                .map(Entity::name)
+                .collect(java.util.stream.Collectors.toSet());
+        if (!used.contains(definition.name())) {
+            return definition.name();
+        }
+        var options = definition.names().stream().filter(n -> !used.contains(n)).toList();
+        return options.isEmpty() ? definition.name() : names.pick(entityId, options);
+    }
+
     private String nextEntityId(String kind) {
         if (state().find(kind).isEmpty()) {
             return kind;
@@ -910,7 +975,7 @@ public final class GameEngine {
     }
 
     private RoomDefinition.Point openSquare() {
-        var prefer = defaultGoblinSpawn();
+        var prefer = defaultSkeletonSpawn();
         int width = room().width();
         int height = room().height();
         for (int y = 0; y < height; y++) {
@@ -933,9 +998,9 @@ public final class GameEngine {
                 .noneMatch(e -> e.isAlive() && e.x() == x && e.y() == y);
     }
 
-    /** Where the goblin comes out of the sarcophagus, if the DM does not name a square. */
-    public RoomDefinition.Point defaultGoblinSpawn() {
-        return room().startPositions().goblinSpawn();
+    /** Where the skeleton comes out of the sarcophagus, if the DM does not name a square. */
+    public RoomDefinition.Point defaultSkeletonSpawn() {
+        return room().startPositions().skeletonSpawn();
     }
 
     /**

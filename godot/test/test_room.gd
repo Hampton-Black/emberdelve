@@ -238,7 +238,7 @@ func test_rebuild_fires_snaps_wall_torches_to_the_new_preset() -> void:
 	view["lighting"] = "DARK"
 	room.rebuild_fires(view, "crypt")
 	assert_eq(_omni_count(room), 0, "DARK carries no wall-torch lights")
-	assert_eq(room.get_node("Torches").get_child_count(), 0, "and no brackets either")
+	assert_gt(room.get_node("Torches").get_child_count(), 0, "its brackets hang cold")
 
 
 func test_carved_walls_differ_from_stone_in_geometry() -> void:

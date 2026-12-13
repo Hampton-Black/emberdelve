@@ -42,7 +42,7 @@ func test_a_scene_arrives_whole() -> void:
 
 func test_diffs_arrive_as_one_batch() -> void:
 	Net.dispatch({"type": "diffs", "diffs": [
-		{"kind": "EntityMoved", "entityId": "goblin"},
+		{"kind": "EntityMoved", "entityId": "skeleton"},
 		{"kind": "StatChanged", "entityId": "fighter"},
 	]})
 	assert_eq(seen.size(), 1, "one signal per batch, never one per diff")

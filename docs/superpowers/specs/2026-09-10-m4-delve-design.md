@@ -233,27 +233,37 @@ it is already described as.
 | Starting torches, potions | — | **2 and 2** |
 | Site | 2 rooms | **5 rooms, about 3 holding a fight** |
 
-The encounter ladder, at fighter HP 20:
+The encounter ladder, at fighter HP 20. **Corrected 2026-12-12 (`emberdelve-q8o`):** the figures
+as first published gave every foe a free first turn spent closing, on a misreading of `GoblinAi` as
+"moves or attacks". It moves *and* attacks, every authored occupant starts inside one move of the
+entry, and in both M4 sessions every hostile swung on its first turn. The first number in each cell
+is play; the bracketed one is as first published (`--approach` reproduces it).
 
 | Encounter | Dropped from full | Doubt window | Survives at 5 hp |
 |---|---|---|---|
-| 2 mobs | 1.3% | 1–5 | 63.3% |
-| **1 brute** | **8.2%** | **4–10** | **45.7%** |
-| 3 mobs | 12.0% | 8–13 | 27.5% |
-| brute + 2 mobs | 52.7% | 18–20 | 5.8% |
+| 2 mobs | 3.3% (1.3%) | 5–9 (1–5) | 40.7% (63.3%) |
+| **1 brute** | **15.0% (8.2%)** | **8–14 (4–10)** | **29.2% (45.7%)** |
+| 3 mobs | 23.8% (12.0%) | 12–18 (8–13) | 11.5% (27.5%) |
+| brute + 2 mobs | 70.9% (52.7%) | none, under 40% from full (18–20) | 1.6% (5.8%) |
+
+The correction moves every window up by four to five hit points and leaves the ladder's order alone.
+Play does not agree with it yet in the other direction: across both M4 sessions seven goblins in
+five fights dealt 16 damage, which is lighter than either column. Two sessions are not a
+distribution; re-measure on a generated site before tuning the stat blocks.
 
 **The brute makes §9's sentence arithmetically true** — a fight you almost never lose fresh and
 genuinely might lose hurt. One brute and three mobs land on comparable weight, which is variety
 without a cliff. **Brute plus two mobs is not a designed room.** It is what the ALERT clock does to
 a party that let it fill.
 
-Whole delves: a careful run — three fights, the objective, out — is lost **26.1%** of the time and
-leaves 10.8 of 20 hp. A greedy one — five fights, two rooms deeper — is lost **77.1%**. The careful
+Whole delves: a careful run — three fights, the objective, out — is lost **46.7%** of the time and
+leaves 8.6 of 20 hp (first published: 26.1%, 10.8). A greedy one — five fights, two rooms deeper — is
+lost **94.0%** (first published: 77.1%). The careful
 figure assumes the player fights everything and avoids nothing. Avoidance is what the ALERT signs
 are for, and it is not tuned lower to look better.
 
 **Rest and potion were chosen for legibility, not balance.** A 3-point and an 8-point rest differ by
-under 1.5% across a whole delve; the fights dominate. A fifth and two fifths of the bar are numbers
+under 2% across a whole delve (under 1.5% as first published); the fights dominate. A fifth and two fifths of the bar are numbers
 a player can hold in their head, and a potion visibly worth twice the free option is what justifies
 it being finite.
 

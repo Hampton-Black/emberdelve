@@ -86,14 +86,14 @@ func test_the_players_line_is_a_different_blue() -> void:
 	assert_eq(record.text, "[color=#7fa8d0]look at the sarcophagus[/color]")
 
 
-func test_a_second_goblins_line_uses_the_hostile_green_not_narrator_tan() -> void:
+func test_a_second_skeletons_line_uses_the_hostile_green_not_narrator_tan() -> void:
 	var crypt := CRYPT.duplicate(true)
 	crypt["entities"] = CRYPT["entities"] + [
-		{"id": "goblin-2", "kind": "goblin", "name": "Skrix", "x": 7, "y": 6,
+		{"id": "skeleton-2", "kind": "skeleton", "name": "Skrix", "x": 7, "y": 6,
 			"hp": 6, "maxHp": 6, "isPlayerControlled": false},
 	]
 	Table.set_scene(SceneFixtures.scene(crypt))
-	Table.transcript.append({"kind": "prose", "speakerId": "goblin-2",
+	Table.transcript.append({"kind": "prose", "speakerId": "skeleton-2",
 		"text": "Skrix hisses."})
 	var record := _transcript()
 	assert_eq(record.text, "[color=#8fae72]Skrix hisses.[/color]")
@@ -137,12 +137,12 @@ func test_a_parley_renders_without_empty_lines_between_speakers() -> void:
 	# emberdelve-7o6: narrator prose beside a quotation used to carry the model's newlines into
 	# the record, and every exchange rendered with blank lines stacked between the speakers.
 	var record := _transcript()
-	Table.append_narration({"speakerId": "narrator", "text": "\n\nThe goblin spits. \n\n\n"})
-	Table.append_narration({"speakerId": "goblin", "text": "None of your business."})
+	Table.append_narration({"speakerId": "narrator", "text": "\n\nThe skeleton spits. \n\n\n"})
+	Table.append_narration({"speakerId": "skeleton", "text": "None of your business."})
 	Table.append_narration({"speakerId": "narrator", "text": "\nIt waits.\n"})
 	await wait_frames(6)
 	assert_eq(record.text,
-		"[color=#cfc4ae]The goblin spits.[/color]\n\n"
+		"[color=#cfc4ae]The skeleton spits.[/color]\n\n"
 		+ "[color=#8fae72]None of your business.[/color]\n\n"
 		+ "[color=#cfc4ae]It waits.[/color]")
 
@@ -435,7 +435,7 @@ func test_the_party_badge_names_the_player_and_their_armour() -> void:
 	assert_eq(hp_l.text, "12/12")
 	assert_eq(ac_l.text, "AC 16")
 	assert_eq(badge.ac_for("fighter"), 16)
-	assert_eq(badge.ac_for("goblin"), 15)
+	assert_eq(badge.ac_for("skeleton"), 15)
 
 
 func test_the_hp_bar_shortens_without_changing_colour() -> void:
@@ -739,7 +739,7 @@ func _combat_view() -> Dictionary:
 		"order": [
 			{"entityId": "fighter", "name": "Roderick", "initiative": 18,
 				"isPlayerControlled": true},
-			{"entityId": "goblin", "name": "Vessk", "initiative": 11,
+			{"entityId": "skeleton", "name": "Vessk", "initiative": 11,
 				"isPlayerControlled": false},
 		],
 		"activeId": "fighter", "round": 1, "movementRemaining": 6, "actionAvailable": true,
@@ -939,7 +939,7 @@ func test_a_combat_attack_shows_the_die_beside_the_verbs() -> void:
 	await wait_process_frames(4)
 	var attack := {
 		"request": {"dice": "1d20", "modifier": 5, "advantage": "NORMAL",
-			"purpose": "ATTACK", "actorId": "fighter", "targetId": "goblin",
+			"purpose": "ATTACK", "actorId": "fighter", "targetId": "skeleton",
 			"dc": 15, "skill": null},
 		"faces": [14], "total": 19, "outcome": "HIT",
 	}
@@ -974,10 +974,10 @@ func test_an_enemy_turn_does_not_write_acting_in_the_chin() -> void:
 			"order": [
 				{"entityId": "fighter", "name": "Roderick", "initiative": 18,
 					"isPlayerControlled": true},
-				{"entityId": "goblin", "name": "Vessk", "initiative": 11,
+				{"entityId": "skeleton", "name": "Vessk", "initiative": 11,
 					"isPlayerControlled": false},
 			],
-			"activeId": "goblin", "round": 1, "movementRemaining": 6, "actionAvailable": true,
+			"activeId": "skeleton", "round": 1, "movementRemaining": 6, "actionAvailable": true,
 			"legalMoves": [], "legalTargets": [{"x": 2, "y": 2}],
 		},
 		"opened_at": Time.get_ticks_msec() - 1200,
@@ -1222,7 +1222,7 @@ const DEBUG_BUTTONS := [
 	["roll d20", {"type": "debugRoll", "actorId": "fighter", "skill": "PERCEPTION",
 		"difficulty": "MEDIUM"}],
 	["reveal", {"type": "debugReveal", "propId": "alcove"}],
-	["spawn goblin", {"type": "debugSpawnGoblin"}],
+	["spawn skeleton", {"type": "debugSpawnSkeleton"}],
 	["start combat", {"type": "debugStartCombat"}],
 	["combat mode", {"type": "debugSetMode", "mode": "COMBAT"}],
 	["explore mode", {"type": "debugSetMode", "mode": "EXPLORATION"}],
