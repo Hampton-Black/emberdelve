@@ -302,6 +302,12 @@ approach turn that play never gave. Without that turn, one brute from 16 HP goes
 three mobs" should read "two", and whether a goblin should hit harder (seven goblins, 16 damage).
 Correct the sim before the generator encodes a budget in code.
 
+*Corrected 2026-12-12.* The sim now defaults to play, and M4 §5a carries both columns. Every doubt
+window moved up four to five hit points: two mobs drop the fighter from full 3.3% of the time, three
+mobs 23.8%, one brute 15.0%, and a careful three-fight delve is lost 46.7% rather than 26.1%. Whether
+`DEPTH` should read "two" is still open, and is the generator's first tuning question, not this
+table's.
+
 **Brute plus mobs is never generated.** It is what ALERT does to a party that let it fill.
 
 ### 7d. Creatures have names

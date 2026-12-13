@@ -14,16 +14,26 @@ Mirrored rules, and they are the whole reason this is not a spreadsheet:
   - otherwise d20 + toHit >= AC.
   - initiative is d20 + DEX, ties to the higher DEX and then to the player. The goblin's DEX +2
     beats the fighter's +1, so the goblin wins ties.
-  - a creature that starts the fight away from its foe spends its first turn closing (GoblinAi
-    moves OR attacks, never both).
+  - every foe swings on its first turn. GoblinAi moves AND attacks in one turn, and every authored
+    occupant starts inside one move (speed 30ft, six squares) of the entry square. Both M4 sessions
+    agree: every hostile swung on its first turn (emberdelve-q8o).
 
 Run it: python3 docs/evidence/m4-attrition-sim.py
 Every figure quoted in emberdelve-ffi.6 and in the M4 spec comes out of this file, seeded.
+
+  python3 docs/evidence/m4-attrition-sim.py --approach
+reproduces the figures as first published, which gave every foe a free turn spent closing. That
+was wrong — GoblinAi was misread as "moves OR attacks" — and the spec keeps those numbers
+alongside the corrected ones so the size of the error stays visible.
 """
 import random
 import statistics
+import sys
 
 SEED = 20260909
+
+# False is play. True is the free approach turn the first published figures assumed.
+APPROACH = "--approach" in sys.argv
 
 
 class Stat:
@@ -56,8 +66,10 @@ def swing(rng, attacker, target_ac):
     return sum(rng.randint(1, attacker.d) for _ in range(dice)) + attacker.mod
 
 
-def fight(rng, hero, foes, start_hp, approach=True):
+def fight(rng, hero, foes, start_hp, approach=None):
     """One fight to the death — exits are illegal in combat, so nobody leaves. Returns hp left."""
+    if approach is None:
+        approach = APPROACH
     hp = start_hp
     fhp = [f.hp for f in foes]
     order = [("h", rng.randint(1, 20) + hero.dex, 0)]
@@ -87,7 +99,7 @@ def fight(rng, hero, foes, start_hp, approach=True):
     return hp
 
 
-def survival(hero, foes, hp, n=40000, approach=True, seed=SEED):
+def survival(hero, foes, hp, n=40000, approach=None, seed=SEED):
     rng = random.Random(seed)
     return sum(1 for _ in range(n) if fight(rng, hero, foes, hp, approach) > 0) / n
 
@@ -144,6 +156,9 @@ GREEDY = ["mob2", "brute", "mob3", "brute", "brute+mob2"]
 
 
 def main():
+    print("Foes " + ("spend their first turn closing (--approach, as first published)" if APPROACH
+                       else "swing on their first turn, as GoblinAi and both M4 sessions do"))
+    print()
     print("1. Today's numbers — why the ticket's premise was wrong")
     print("   The ticket said five hit points is 'one bad roll from over'. It is not:")
     for hp in (1, 5, 9, 12):
