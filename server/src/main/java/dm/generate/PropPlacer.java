@@ -60,8 +60,19 @@ public final class PropPlacer {
 
     public static List<Prop> place(GenRandom random, KitDefinition kit, RoomShape shape,
                                    Square partyStart) {
-        var placed = new ArrayList<Prop>();
-        var taken = new HashSet<Square>();
+        return place(random, kit, shape, partyStart, Set.of(), List.of());
+    }
+
+    /**
+     * The same, around squares something else already holds: doorways and the squares inside
+     * them, which nothing may stand on (M1 spec §5c), and props a site placed first.
+     */
+    public static List<Prop> place(GenRandom random, KitDefinition kit, RoomShape shape,
+                                   Square partyStart, Set<Square> reserved,
+                                   List<Prop> already) {
+        var placed = new ArrayList<Prop>(already);
+        var taken = new HashSet<Square>(reserved);
+        already.forEach(p -> taken.add(new Square(p.x(), p.y())));
 
         for (var entry : kit.props()) {
             int max = entry.unique() ? Math.min(1, entry.maxCount()) : entry.maxCount();
@@ -74,7 +85,7 @@ public final class PropPlacer {
                 }
                 taken.add(square);
                 placed.add(new Prop(
-                        entry.type().name().toLowerCase() + "-" + i,
+                        uniqueId(placed, entry.type().name().toLowerCase() + "-" + i),
                         entry.type(),
                         square.x(),
                         square.y(),
@@ -85,6 +96,18 @@ public final class PropPlacer {
             }
         }
         return List.copyOf(placed);
+    }
+
+    private static String uniqueId(List<Prop> placed, String id) {
+        var out = id;
+        int n = 2;
+        while (true) {
+            var candidate = out;
+            if (placed.stream().noneMatch(p -> p.id().equals(candidate))) {
+                return candidate;
+            }
+            out = id + "-" + n++;
+        }
     }
 
     /**
