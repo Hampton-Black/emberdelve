@@ -1,8 +1,9 @@
 package dm.model;
 
 /**
- * What an {@link ActiveEffect} is. Phase 1's closed three (M5 spec §15c P1-Q2); phase 2 grows the
- * list and adds the interpreter that reads it.
+ * What an {@link ActiveEffect} is: phase 1's three (M5 spec §15c P1-Q2), and since phase 2 the
+ * nine conditions of §3 item 9, read from SRD 5.2.1's rules glossary. What each one does lives in
+ * {@code CombatEngine}; here is only the name and a line.
  */
 public enum EffectKind {
     /** On the ground. Its own attacks at disadvantage, melee attacks against it at advantage. */
@@ -10,5 +11,34 @@ public enum EffectKind {
     /** Attacks against it at disadvantage; DEX saves at advantage. */
     DODGING,
     /** Leaving a foe's reach provokes nothing. */
-    DISENGAGED
+    DISENGAGED,
+    /** Attacks against it at advantage, its own at disadvantage. */
+    BLINDED,
+    /** Its attacks at disadvantage; it cannot willingly move closer to the source. */
+    FRIGHTENED,
+    /** Speed 0; its attacks at disadvantage against anyone but the grappler. */
+    GRAPPLED,
+    /** No action, bonus action or reaction. */
+    INCAPACITATED,
+    /** Incapacitated, speed 0, fails STR and DEX saves; attacks against it at advantage, and a
+     *  hit from within 5 feet is a critical hit. */
+    PARALYZED,
+    /** Its attacks at disadvantage. */
+    POISONED,
+    /** Speed 0; attacks against it at advantage, its own at disadvantage; DEX saves at
+     *  disadvantage. */
+    RESTRAINED,
+    /** Incapacitated and prone, speed 0, fails STR and DEX saves; attacks against it at
+     *  advantage, a hit from within 5 feet is a critical hit. Still prone when it ends. */
+    UNCONSCIOUS;
+
+    /** Dodge and Disengage are things a creature does, not conditions put on it. */
+    public boolean isCondition() {
+        return this != DODGING && this != DISENGAGED;
+    }
+
+    /** As the narrator says it: "Roderick is paralyzed". */
+    public String word() {
+        return this == PRONE ? "knocked prone" : name().toLowerCase(java.util.Locale.ROOT);
+    }
 }

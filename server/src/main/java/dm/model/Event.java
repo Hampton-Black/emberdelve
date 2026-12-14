@@ -197,7 +197,7 @@ public sealed interface Event {
      * movement provokes nothing.
      */
     record Shoved(Instant at, String actorId, String targetId, ShoveMode mode, Ability saveAbility,
-                  int dc, RollResult save, boolean succeeded, int fromX, int fromY, int toX,
+                  int dc, Optional<RollResult> save, boolean succeeded, int fromX, int fromY, int toX,
                   int toY) implements Event {}
 
     /**
@@ -206,8 +206,9 @@ public sealed interface Event {
      * save decided follows as its own {@link EffectApplied} or {@link EffectEnded}. Carries the
      * roll so replay hands it back in the order the engine asked for it.
      */
-    record SaveMade(Instant at, String saverId, String sourceId, RollResult save, boolean saved,
-                    java.util.Optional<String> against) implements Event {}
+    record SaveMade(Instant at, String saverId, String sourceId, Ability ability, int dc,
+                    Optional<RollResult> save, boolean saved, Optional<String> against)
+            implements Event {}
 
     /** Off the ground, for half the creature's speed. Its {@link EffectEnded} follows. */
     record StoodUp(Instant at, String entityId, int movementSpent) implements Event {}

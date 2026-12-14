@@ -1,5 +1,7 @@
 package dm.ai;
 
+import dm.model.EffectKind;
+
 import dm.model.Entity;
 import dm.model.Event;
 import dm.model.Outcome;
@@ -101,6 +103,17 @@ public final class BeatRenderer {
                     : capitalise(target) + " goes down.";
         }
         return who + " " + tried.formatted(target) + ". " + result;
+    }
+
+    /**
+     * A condition landing or ending, in plain words and never with a duration (M5 spec §6):
+     * "You are paralyzed." / "Vessk is no longer frightened."
+     */
+    public static String renderCondition(WorldState state, String holderId, EffectKind kind,
+            boolean landed) {
+        boolean player = isParty(state, holderId);
+        String who = player ? "You are" : nameOf(state, holderId) + " is";
+        return who + (landed ? " " : " no longer ") + kind.word() + ".";
     }
 
     public static String renderStand(WorldState state, String actorId) {

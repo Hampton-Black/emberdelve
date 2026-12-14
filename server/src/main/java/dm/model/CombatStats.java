@@ -18,6 +18,7 @@ import java.util.Set;
  *
  * @param onHit what the creature's attack does to a creature it hits, after the damage: the
  *              first trigger (M5 spec §4), and the ghoul's paralysis. Empty for most.
+ * @param conditionImmunities conditions that never land on it (an undead is never poisoned)
  */
 public record CombatStats(
         Map<Ability, Integer> abilities,
@@ -25,7 +26,8 @@ public record CombatStats(
         Set<Ability> saveProficiencies,
         DamageType damageType,
         Map<DamageType, Defense> defenses,
-        List<Effect> onHit
+        List<Effect> onHit,
+        Set<EffectKind> conditionImmunities
 ) {
     /** A creature with no stat block: every modifier 0, no proficiency, takes everything. */
     public static final CombatStats NONE = new CombatStats(
@@ -35,7 +37,8 @@ public record CombatStats(
     public CombatStats(Map<Ability, Integer> abilities, int proficiency,
                        Set<Ability> saveProficiencies, DamageType damageType,
                        Map<DamageType, Defense> defenses) {
-        this(abilities, proficiency, saveProficiencies, damageType, defenses, List.of());
+        this(abilities, proficiency, saveProficiencies, damageType, defenses, List.of(),
+                Set.of());
     }
 
     public CombatStats {
@@ -56,12 +59,17 @@ public record CombatStats(
         }
         defenses = Collections.unmodifiableMap(orderedDefenses);
         onHit = onHit == null ? List.of() : List.copyOf(onHit);
+        var immune = EnumSet.noneOf(EffectKind.class);
+        if (conditionImmunities != null) {
+            immune.addAll(conditionImmunities);
+        }
+        conditionImmunities = Collections.unmodifiableSet(immune);
     }
 
     /** The same stat block, with {@code effects} riding on its attack. */
     public CombatStats withOnHit(List<Effect> effects) {
         return new CombatStats(abilities, proficiency, saveProficiencies, damageType, defenses,
-                effects);
+                effects, conditionImmunities);
     }
 
     public int modifier(Ability ability) {

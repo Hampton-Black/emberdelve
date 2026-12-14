@@ -1019,6 +1019,7 @@ public final class DmService {
             sb.append("- `").append(entity.id()).append("` — ").append(entity.name())
                     .append(", at (").append(entity.x()).append(",").append(entity.y())
                     .append(")").append(entity.isAlive() ? "" : " [dead]")
+                    .append(conditionTags(engine.state(), entity.id()))
                     // What they look like and what they are holding. Props have carried their
                     // description here from the start and creatures never did, so the narrator
                     // was writing fights between two entities it knew nothing about beyond a
@@ -1212,6 +1213,21 @@ public final class DmService {
      * Session-scoped party state. Always present, never conditional — its absence would read as
      * "no pressure" on the turn a clock starts running. Spec §8b.
      */
+    /**
+     * The conditions on a creature in a fight, as " [paralyzed, prone]", so the narrator knows
+     * what the engine has done and has no reason to invent a condition it has not (M5 spec §6).
+     * Never a duration. Empty out of combat and for a creature holding nothing.
+     */
+    public static String conditionTags(WorldState state, String entityId) {
+        var words = state.combat().map(c -> c.effectsOn(entityId)).orElse(List.of()).stream()
+                .map(e -> e.kind())
+                .filter(k -> k.isCondition())
+                .distinct()
+                .map(k -> k == dm.model.EffectKind.PRONE ? "prone" : k.word())
+                .toList();
+        return words.isEmpty() ? "" : " [" + String.join(", ", words) + "]";
+    }
+
     static String theParty(WorldState state) {
         var sb = new StringBuilder();
         sb.append("\n## The party\n\n");
@@ -1224,7 +1240,7 @@ public final class DmService {
             sb.append("- `").append(entity.id()).append("` — ").append(entity.name())
                     .append(", ").append(BeatRenderer.condition(entity))
                     .append(", at (").append(entity.x()).append(",").append(entity.y())
-                    .append(")\n");
+                    .append(")").append(conditionTags(state, entity.id())).append("\n");
         }
         sb.append("- objective: ")
                 .append(state.holdingObjective() ? "held" : "not yet found")

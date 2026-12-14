@@ -53,7 +53,7 @@ class CombatPhaseTwoTest {
         var fighter = engine.state().find("fighter").orElseThrow();
         for (var ability : Ability.values()) {
             var sink = new CombatSink.Buffer();
-            var save = engine.combat().savingThrow(fighter, ability, 12, "skeleton", sink);
+            var save = engine.combat().savingThrow(fighter, ability, 12, "skeleton", sink).orElseThrow();
             assertEquals(RollPurpose.SAVE, save.request().purpose());
             assertEquals(ability, save.request().ability().orElseThrow());
             assertEquals(10 + fighter.stats().saveModifier(ability), save.total(), ability.name());
@@ -68,9 +68,9 @@ class CombatPhaseTwoTest {
         engine.combat().dodge("fighter", new CombatSink.Buffer());
         var fighter = engine.state().find("fighter").orElseThrow();
         var dex = engine.combat().savingThrow(fighter, Ability.DEX, 12, "skeleton",
-                new CombatSink.Buffer());
+                new CombatSink.Buffer()).orElseThrow();
         var str = engine.combat().savingThrow(fighter, Ability.STR, 12, "skeleton",
-                new CombatSink.Buffer());
+                new CombatSink.Buffer()).orElseThrow();
         assertEquals(Advantage.ADVANTAGE, dex.request().advantage());
         assertEquals(Advantage.NORMAL, str.request().advantage());
     }
@@ -84,7 +84,7 @@ class CombatPhaseTwoTest {
         var shoved = engine.log().events().stream()
                 .filter(Event.Shoved.class::isInstance).map(Event.Shoved.class::cast)
                 .findFirst().orElseThrow();
-        assertEquals(shoved.saveAbility(), shoved.save().request().ability().orElseThrow());
+        assertEquals(shoved.saveAbility(), shoved.save().orElseThrow().request().ability().orElseThrow());
         assertEquals(Ability.DEX, shoved.saveAbility(), "the skeleton's DEX beats its STR");
     }
 
@@ -113,7 +113,7 @@ class CombatPhaseTwoTest {
                 .map(Event.SaveMade.class::cast).toList();
         assertEquals(1, made.size());
         assertFalse(made.getFirst().saved());
-        assertEquals(Ability.CON, made.getFirst().save().request().ability().orElseThrow());
+        assertEquals(Ability.CON, made.getFirst().save().orElseThrow().request().ability().orElseThrow());
     }
 
     @Test
@@ -203,5 +203,188 @@ class CombatPhaseTwoTest {
 
         var result = ReplayRunner.replay(writer.path());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
+    }
+
+    // ---- m5c.11: the nine conditions ----
+
+    private static void put(GameEngine engine, String sourceId, String targetId, EffectKind kind,
+            CombatSink sink) {
+        engine.combat().applyEffects(sourceId, targetId, List.of(new Effect.ApplyCondition(kind,
+                EffectDuration.UNTIL_REMOVED, 0, Optional.empty())), sink);
+    }
+
+    private static void put(GameEngine engine, String sourceId, String targetId, EffectKind kind) {
+        put(engine, sourceId, targetId, kind, new CombatSink.Buffer());
+    }
+
+    @Test
+    @DisplayName("a paralyzed creature cannot act or move, fails STR and DEX saves without a roll")
+    void paralyzedIsHelpless() {
+        var engine = fight(20, 1, 10);
+        put(engine, "skeleton", "fighter", EffectKind.PARALYZED);
+        var view = engine.combat().view();
+        assertTrue(view.actions().isEmpty(), view.actions().toString());
+        assertTrue(view.legalMoves().isEmpty());
+        assertTrue(view.legalTargets().isEmpty());
+        assertThrows(IllegalArgumentException.class,
+                () -> engine.combat().attack("fighter", "skeleton", new CombatSink.Buffer()));
+
+        var fighter = engine.state().find("fighter").orElseThrow();
+        var sink = new CombatSink.Buffer();
+        assertTrue(engine.combat().savingThrow(fighter, Ability.DEX, 5, "skeleton", sink)
+                .isEmpty(), "an automatic failure throws no die");
+        assertTrue(sink.collectedRolls().isEmpty());
+        assertTrue(engine.combat().savingThrow(fighter, Ability.CON, 5, "skeleton", sink)
+                .isPresent(), "CON is still rolled");
+        engine.combat().endTurn("fighter", new CombatSink.Buffer());
+    }
+
+    @Test
+    @DisplayName("a hit from beside a paralyzed creature is a critical hit, at advantage")
+    void hitOnParalyzedIsCrit() {
+        // Initiative 20 / 1; the skeleton's kept die 14 (+3 hits AC 16), then its damage dice.
+        var engine = fight(20, 1, 14, 2, 3, 4);
+        put(engine, "skeleton", "fighter", EffectKind.PARALYZED);
+        engine.combat().endTurn("fighter", new CombatSink.Buffer());
+        engine.combat().runAutomaticTurns(new CombatSink.Buffer(), () -> { });
+        var attack = engine.log().events().stream().filter(Event.AttackResolved.class::isInstance)
+                .map(Event.AttackResolved.class::cast).findFirst().orElseThrow();
+        assertEquals(Advantage.ADVANTAGE, attack.attack().request().advantage());
+        assertTrue(attack.hit());
+        assertEquals("2d4", attack.damage().orElseThrow().request().dice(),
+                "the skeleton's 1d4 doubled");
+    }
+
+    @Test
+    @DisplayName("a paralyzed skeleton loses its turn and takes no opportunity attack")
+    void incapacitatedLosesTurnAndReaction() {
+        var engine = fight(20, 1);
+        put(engine, "fighter", "skeleton", EffectKind.PARALYZED);
+        // walk away: no opportunity attack from a creature that cannot react
+        engine.combat().moveTo("fighter", 6, 2, new CombatSink.Buffer());
+        assertTrue(engine.log().events().stream().noneMatch(Event.AttackResolved.class::isInstance));
+        engine.combat().endTurn("fighter", new CombatSink.Buffer());
+        engine.combat().runAutomaticTurns(new CombatSink.Buffer(), () -> { });
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        assertEquals(6, skeleton.y(), "it did not move");
+        assertEquals("fighter", engine.combat().activeId(), "its turn passed");
+    }
+
+    @Test
+    @DisplayName("restrained: attacks against at advantage, its own at disadvantage, DEX saves too")
+    void restrained() {
+        var engine = fight(20, 1, 10, 10);
+        put(engine, "skeleton", "fighter", EffectKind.RESTRAINED);
+        var fighter = engine.state().find("fighter").orElseThrow();
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        assertEquals(Advantage.ADVANTAGE, engine.combat().advantageFor(skeleton, fighter));
+        assertEquals(Advantage.DISADVANTAGE, engine.combat().advantageFor(fighter, skeleton));
+        var dex = engine.combat().savingThrow(fighter, Ability.DEX, 10, "skeleton",
+                new CombatSink.Buffer()).orElseThrow();
+        assertEquals(Advantage.DISADVANTAGE, dex.request().advantage());
+        assertTrue(engine.combat().view().legalMoves().isEmpty(), "speed 0");
+    }
+
+    @Test
+    @DisplayName("poisoned and blinded attackers swing at disadvantage; a blinded target is easier")
+    void poisonedAndBlinded() {
+        var engine = fight(20, 1);
+        var fighter = engine.state().find("fighter").orElseThrow();
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        put(engine, "skeleton", "fighter", EffectKind.POISONED);
+        assertEquals(Advantage.DISADVANTAGE, engine.combat().advantageFor(fighter, skeleton));
+        put(engine, "fighter", "skeleton", EffectKind.BLINDED);
+        assertEquals(Advantage.NORMAL, engine.combat().advantageFor(fighter, skeleton),
+                "poisoned and a blinded target cancel");
+        assertEquals(Advantage.DISADVANTAGE, engine.combat().advantageFor(skeleton, fighter),
+                "a blinded skeleton swings at disadvantage");
+    }
+
+    @Test
+    @DisplayName("a frightened creature is offered no square closer to what it fears")
+    void frightenedCannotApproach() {
+        var engine = fight(20, 1);
+        var log = engine.log();
+        log.append(new Event.EntityMoved(Instant.now(), "fighter", 6, 5, 6, 2, 0));
+        put(engine, "skeleton", "fighter", EffectKind.FRIGHTENED);
+        var fighter = engine.state().find("fighter").orElseThrow();
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        var moves = engine.combat().view().legalMoves();
+        assertFalse(moves.isEmpty());
+        for (var square : moves) {
+            int d = Math.max(Math.abs(square.x() - skeleton.x()),
+                    Math.abs(square.y() - skeleton.y()));
+            assertTrue(d >= fighter.distanceTo(skeleton), square + " is closer");
+        }
+        assertThrows(IllegalArgumentException.class,
+                () -> engine.combat().moveTo("fighter", 6, 4, new CombatSink.Buffer()));
+    }
+
+    @Test
+    @DisplayName("an immune creature never takes the condition")
+    void immunity() {
+        var content = new ContentLoader();
+        var engine = new GameEngine(content, new EventLog(), new ScriptedDiceRoller(20, 1));
+        engine.start();
+        var base = content.entity("skeleton").spawn("skeleton", "crypt", 6, 6);
+        var immune = new dm.model.CombatStats(base.stats().abilities(), base.stats().proficiency(),
+                base.stats().saveProficiencies(), base.stats().damageType(),
+                base.stats().defenses(), List.of(), java.util.Set.of(EffectKind.POISONED));
+        engine.spawnRecorded(base.withStats(immune));
+        engine.combat().start(new CombatSink.Buffer());
+        put(engine, "fighter", "skeleton", EffectKind.POISONED);
+        assertFalse(engine.combat().has("skeleton", EffectKind.POISONED));
+    }
+
+    @Test
+    @DisplayName("unconscious brings prone, and the creature is still prone when it wakes")
+    void unconsciousLeavesProne() {
+        var engine = fight(20, 1);
+        put(engine, "fighter", "skeleton", EffectKind.UNCONSCIOUS);
+        assertTrue(engine.combat().has("skeleton", EffectKind.PRONE));
+        var unconscious = engine.state().combat().orElseThrow().effectsOn("skeleton").stream()
+                .filter(e -> e.kind() == EffectKind.UNCONSCIOUS).findFirst().orElseThrow();
+        engine.log().append(new Event.EffectEnded(Instant.now(), unconscious.instanceId(),
+                "skeleton", EffectKind.UNCONSCIOUS));
+        assertTrue(engine.combat().has("skeleton", EffectKind.PRONE));
+    }
+
+    @Test
+    @DisplayName("a condition landing is a beat in plain words, and marks the moment dramatic")
+    void conditionBeat() {
+        var engine = fight(20, 1);
+        var sink = new CombatSink.Buffer();
+        put(engine, "skeleton", "fighter", EffectKind.PARALYZED, sink);
+        assertEquals(1, sink.conditionsLanded());
+        assertEquals(List.of("You are paralyzed."), sink.collectedBeats());
+        assertTrue(dm.ai.DmService.conditionTags(engine.state(), "fighter").contains("paralyzed"));
+    }
+
+    @Test
+    @DisplayName("'until the end of its next turn' from a foe's turn ends as the holder's turn ends")
+    void untilNextTurnEnd() {
+        var engine = fight(20, 1);
+        engine.combat().endTurn("fighter", new CombatSink.Buffer());   // the skeleton's turn now
+        engine.combat().applyEffects("skeleton", "fighter", List.of(new Effect.ApplyCondition(
+                EffectKind.PARALYZED, EffectDuration.UNTIL_HOLDER_NEXT_TURN_END, 0,
+                Optional.empty())), new CombatSink.Buffer());
+        engine.combat().endTurn("skeleton", new CombatSink.Buffer());
+        assertTrue(engine.combat().has("fighter", EffectKind.PARALYZED), "for the fighter's turn");
+        engine.combat().endTurn("fighter", new CombatSink.Buffer());
+        assertFalse(engine.combat().has("fighter", EffectKind.PARALYZED), "and no longer");
+    }
+
+    @Test
+    @DisplayName("'until the end of its next turn' landed on the holder's own turn outlasts it")
+    void untilNextTurnEndOnOwnTurn() {
+        var engine = fight(20, 1);
+        engine.combat().applyEffects("skeleton", "fighter", List.of(new Effect.ApplyCondition(
+                EffectKind.POISONED, EffectDuration.UNTIL_HOLDER_NEXT_TURN_END, 0,
+                Optional.empty())), new CombatSink.Buffer());
+        engine.combat().endTurn("fighter", new CombatSink.Buffer());
+        assertTrue(engine.combat().has("fighter", EffectKind.POISONED), "this turn is not the next");
+        engine.combat().endTurn("skeleton", new CombatSink.Buffer());
+        engine.combat().endTurn("fighter", new CombatSink.Buffer());
+        assertFalse(engine.combat().has("fighter", EffectKind.POISONED));
     }
 }

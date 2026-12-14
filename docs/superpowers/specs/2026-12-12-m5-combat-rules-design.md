@@ -976,3 +976,21 @@ the milestone gate (§11).
   on-drop-to-zero, 3a). **Effects still end with the fight**: at a party of one a fight ends only
   when one side is down, so nothing in phase 2 can outlast one; the question returns with `FLEE`
   (phase 4) and with spells that last past a fight (3b).
+- **The nine conditions (`m5c.11`)**, read from SRD 5.2.1's rules glossary rather than memory.
+  Each is an `EffectKind`; paralyzed and unconscious *bring* incapacitated, and unconscious brings
+  prone, derived when asked rather than stored, so ending the one ends the other — except that
+  unconscious also lays a prone effect of its own, since a creature wakes still prone.
+  Incapacitated empties `actions` and `legalTargets`, refuses every verb but End Turn, closes the
+  reaction, and passes a monster's turn. Speed 0 (grappled, paralyzed, restrained, unconscious)
+  empties `legalMoves` and refuses standing. A paralyzed or unconscious creature fails STR and DEX
+  saves **without a die thrown**, so `SaveMade.save` and `Shoved.save` are optional. A hit from
+  beside a paralyzed or unconscious creature doubles the dice. Frightened closes every square
+  nearer its source. Dodge gives nothing to a creature that is incapacitated or at speed 0.
+  Conditions reach the narrator as a beat ("You are paralyzed.") and as tags on the creature in
+  the world state (`[paralyzed]`), never with a duration; a condition landing makes the moment
+  dramatic, so the player's own action narrates (§10d). A stat block may list
+  `conditionImmunities`. `UNTIL_HOLDER_NEXT_TURN_END` is content's way of saying the ghoul's
+  "until the end of its next turn"; the engine turns it into a round when the effect lands.
+  *My calls:* a frightened attacker always has its fear in sight (no line of sight until 3a);
+  Blinded's failed sight checks and Poisoned's disadvantage on checks wait for checks in combat,
+  since effects end with the fight.

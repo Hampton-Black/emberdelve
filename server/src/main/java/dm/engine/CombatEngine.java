@@ -263,6 +263,16 @@ public final class CombatEngine {
         if (has(actor.id(), EffectKind.PRONE)) {
             throw new IllegalArgumentException(actor.name() + " has to stand up first");
         }
+        if (speedZero(actor.id())) {
+            throw new IllegalArgumentException(actor.name() + " cannot move");
+        }
+        if (!legalMoves(actor).contains(destination)) {
+            var feared = fearSources(actor.id());
+            if (!feared.isEmpty()) {
+                throw new IllegalArgumentException(
+                        actor.name() + " will not go any closer to " + feared.getFirst().name());
+            }
+        }
         var search = search(actor);
         Integer spent = search.cost().get(destination);
         if (destination.equals(search.start()) || spent == null || spent > movementRemaining()) {
@@ -425,7 +435,8 @@ public final class CombatEngine {
             return;
         }
 
-        String damageDice = attack.isCrit() ? doubled(actor.damageDice()) : actor.damageDice();
+        boolean crit = attack.isCrit() || autoCrit(actor, target);
+        String damageDice = crit ? doubled(actor.damageDice()) : actor.damageDice();
         RollResult damage = dice.roll(
                 RollRequest.damage(actor.id(), damageDice, actor.damageModifier()));
         sink.roll(damage);
@@ -445,16 +456,85 @@ public final class CombatEngine {
 
     /**
      * Advantage and disadvantage from effects, cancelling as 5e has them: any of each is normal.
-     * Every phase 1 attack is melee at five feet, so a prone target always gives advantage.
+     * Every attack so far is melee at five feet, so a prone target always gives advantage. A
+     * frightened attacker is treated as having its fear in sight: there is no line of sight
+     * until phase 3a.
      */
     Advantage advantageFor(Entity attacker, Entity target) {
-        boolean advantage = has(target.id(), EffectKind.PRONE);
-        boolean disadvantage = has(target.id(), EffectKind.DODGING)
-                || has(attacker.id(), EffectKind.PRONE);
-        if (advantage == disadvantage) {
-            return Advantage.NORMAL;
+        var against = conditionsOn(target.id());
+        var by = conditionsOn(attacker.id());
+        boolean advantage = against.contains(EffectKind.PRONE)
+                || against.contains(EffectKind.BLINDED)
+                || against.contains(EffectKind.PARALYZED)
+                || against.contains(EffectKind.RESTRAINED)
+                || against.contains(EffectKind.UNCONSCIOUS);
+        boolean disadvantage = dodging(target.id())
+                || by.contains(EffectKind.PRONE)
+                || by.contains(EffectKind.BLINDED)
+                || by.contains(EffectKind.FRIGHTENED)
+                || by.contains(EffectKind.POISONED)
+                || by.contains(EffectKind.RESTRAINED)
+                || (by.contains(EffectKind.GRAPPLED) && !grappledBy(attacker.id(), target.id()));
+        return net(advantage, disadvantage);
+    }
+
+    /** A hit from within 5 feet on a paralyzed or unconscious creature is a critical hit. */
+    private boolean autoCrit(Entity attacker, Entity target) {
+        var against = conditionsOn(target.id());
+        return attacker.isAdjacentTo(target) && (against.contains(EffectKind.PARALYZED)
+                || against.contains(EffectKind.UNCONSCIOUS));
+    }
+
+    /**
+     * What is on a creature, with what each condition brings: paralyzed and unconscious are
+     * incapacitated too, and unconscious is prone. Derived, not stored, so ending the one ends
+     * the other.
+     */
+    java.util.Set<EffectKind> conditionsOn(String holderId) {
+        var on = java.util.EnumSet.noneOf(EffectKind.class);
+        for (var effect : effectsOn(holderId)) {
+            on.add(effect.kind());
         }
-        return advantage ? Advantage.ADVANTAGE : Advantage.DISADVANTAGE;
+        if (on.contains(EffectKind.PARALYZED) || on.contains(EffectKind.UNCONSCIOUS)) {
+            on.add(EffectKind.INCAPACITATED);
+        }
+        if (on.contains(EffectKind.UNCONSCIOUS)) {
+            on.add(EffectKind.PRONE);
+        }
+        return on;
+    }
+
+    boolean incapacitated(String holderId) {
+        return conditionsOn(holderId).contains(EffectKind.INCAPACITATED);
+    }
+
+    /** Grappled, paralyzed, restrained or unconscious: speed 0, and it cannot increase. */
+    boolean speedZero(String holderId) {
+        var on = conditionsOn(holderId);
+        return on.contains(EffectKind.GRAPPLED) || on.contains(EffectKind.PARALYZED)
+                || on.contains(EffectKind.RESTRAINED) || on.contains(EffectKind.UNCONSCIOUS);
+    }
+
+    /** SRD 5.2.1 Dodge: no benefit while incapacitated or at speed 0. */
+    private boolean dodging(String holderId) {
+        return has(holderId, EffectKind.DODGING) && !incapacitated(holderId)
+                && !speedZero(holderId);
+    }
+
+    /** Whether {@code holderId} is grappled by {@code grapplerId}. */
+    private boolean grappledBy(String holderId, String grapplerId) {
+        return effectsOn(holderId).stream().anyMatch(e -> e.kind() == EffectKind.GRAPPLED
+                && e.sourceId().equals(grapplerId));
+    }
+
+    /** Who frightened {@code holderId}, if anyone: the squares closer to them are closed. */
+    private List<Entity> fearSources(String holderId) {
+        return effectsOn(holderId).stream()
+                .filter(e -> e.kind() == EffectKind.FRIGHTENED)
+                .map(e -> state().find(e.sourceId()))
+                .flatMap(Optional::stream)
+                .filter(Entity::isAlive)
+                .toList();
     }
 
     /** The attack just appended. Rendered from the log so the beat and the board cannot disagree. */
@@ -542,9 +622,9 @@ public final class CombatEngine {
         Ability ability = saves.saveModifier(Ability.STR) >= saves.saveModifier(Ability.DEX)
                 ? Ability.STR : Ability.DEX;
         int dc = 8 + actor.stats().modifier(Ability.STR) + actor.stats().proficiency();
-        RollResult save = savingThrow(target, ability, dc, actor.id(), sink);
+        var save = savingThrow(target, ability, dc, actor.id(), sink);
 
-        boolean succeeded = save.outcome() == Outcome.FAILURE;
+        boolean succeeded = !saved(save);
         var from = new Square(target.x(), target.y());
         var to = succeeded && mode == ShoveMode.PUSH ? pushTo.get() : from;
         log.append(new Event.Shoved(Instant.now(), actor.id(), target.id(), mode, ability, dc,
@@ -562,17 +642,39 @@ public final class CombatEngine {
 
     /**
      * A saving throw: d20 + the saver's modifier for {@code ability} (proficiency where it has
-     * it) against {@code dc}. Advantage comes from what is on the saver; today only Dodge, on a
-     * DEX save. Rolled and handed to the sink; the caller records the outcome in its own event.
+     * it) against {@code dc}, rolled and handed to the sink; the caller records the outcome in its
+     * own event. Empty when a condition fails it outright — paralyzed and unconscious creatures
+     * fail STR and DEX saves — so no die is thrown for a result nobody could change.
+     *
+     * <p>Advantage: a dodging creature on a DEX save. Disadvantage: a restrained one on a DEX
+     * save. One of each is a straight roll.
      */
-    RollResult savingThrow(Entity saver, Ability ability, int dc, String sourceId,
+    Optional<RollResult> savingThrow(Entity saver, Ability ability, int dc, String sourceId,
             CombatSink sink) {
-        var advantage = ability == Ability.DEX && has(saver.id(), EffectKind.DODGING)
-                ? Advantage.ADVANTAGE : Advantage.NORMAL;
+        var on = conditionsOn(saver.id());
+        boolean physical = ability == Ability.STR || ability == Ability.DEX;
+        if (physical && (on.contains(EffectKind.PARALYZED)
+                || on.contains(EffectKind.UNCONSCIOUS))) {
+            return Optional.empty();
+        }
+        boolean advantage = ability == Ability.DEX && dodging(saver.id());
+        boolean disadvantage = ability == Ability.DEX && on.contains(EffectKind.RESTRAINED);
         RollResult save = dice.roll(RollRequest.save(saver.id(), sourceId, ability,
-                saver.stats().saveModifier(ability), dc, advantage));
+                saver.stats().saveModifier(ability), dc, net(advantage, disadvantage)));
         sink.roll(save);
-        return save;
+        return Optional.of(save);
+    }
+
+    /** Whether a save succeeded; an automatic failure has no roll. */
+    static boolean saved(Optional<RollResult> save) {
+        return save.map(r -> r.outcome() == Outcome.SUCCESS).orElse(false);
+    }
+
+    private static Advantage net(boolean advantage, boolean disadvantage) {
+        if (advantage == disadvantage) {
+            return Advantage.NORMAL;
+        }
+        return advantage ? Advantage.ADVANTAGE : Advantage.DISADVANTAGE;
     }
 
     /** Off the ground, for half the creature's speed. Moving while prone is not offered. */
@@ -581,6 +683,10 @@ public final class CombatEngine {
         var actor = requireActive(actorId);
         if (!has(actor.id(), EffectKind.PRONE)) {
             throw new IllegalArgumentException(actor.name() + " is already standing");
+        }
+        requireCapable(actor);
+        if (speedZero(actor.id())) {
+            throw new IllegalArgumentException(actor.name() + " cannot move to get up");
         }
         int cost = standCost(actor);
         if (movementRemaining() < cost) {
@@ -600,6 +706,7 @@ public final class CombatEngine {
     void requireBonusAction(String actorId) {
         requireOpen();
         var actor = requireActive(actorId);
+        requireCapable(actor);
         if (!bonusActionAvailable()) {
             throw new IllegalArgumentException(
                     actor.name() + " has already used a bonus action this turn");
@@ -639,22 +746,57 @@ public final class CombatEngine {
                 return;
             }
             switch (effect) {
-                case Effect.ApplyCondition c -> {
-                    int round = state().combat().map(CombatRecord::round).orElse(1);
-                    int lastRound = c.rounds() == 0 ? 0 : round + c.rounds() - 1;
-                    applyEffect(sourceId, targetId, c.kind(), c.duration(), lastRound,
-                            c.saveEnds());
-                }
+                case Effect.ApplyCondition c -> applyCondition(sourceId, target, c, sink);
                 case Effect.Save save -> {
                     var roll = savingThrow(target, save.ability(), save.dc(), sourceId, sink);
-                    boolean saved = roll.outcome() == Outcome.SUCCESS;
-                    log.append(new Event.SaveMade(Instant.now(), targetId, sourceId, roll, saved,
-                            Optional.empty()));
+                    boolean saved = saved(roll);
+                    log.append(new Event.SaveMade(Instant.now(), targetId, sourceId,
+                            save.ability(), save.dc(), roll, saved, Optional.empty()));
                     applyEffects(sourceId, targetId, saved ? save.onSuccess() : save.onFail(),
                             sink);
                 }
             }
         }
+    }
+
+    /**
+     * One condition onto {@code target}, unless it is immune. Unconscious brings prone with it as
+     * an effect of its own, because a creature is still prone when it wakes (SRD 5.2.1).
+     */
+    private void applyCondition(String sourceId, Entity target, Effect.ApplyCondition c,
+            CombatSink sink) {
+        if (target.stats().conditionImmunities().contains(c.kind())) {
+            return;
+        }
+        int round = state().combat().map(CombatRecord::round).orElse(1);
+        int lastRound = c.rounds() == 0 ? 0 : round + c.rounds() - 1;
+        if (c.duration() == EffectDuration.UNTIL_HOLDER_NEXT_TURN_END) {
+            lastRound = nextTurnEndRound(target.id(), round);
+        }
+        var duration = c.duration() == EffectDuration.UNTIL_HOLDER_NEXT_TURN_END
+                ? EffectDuration.UNTIL_REMOVED : c.duration();
+        applyEffect(sourceId, target.id(), c.kind(), duration, lastRound, c.saveEnds());
+        if (c.kind() == EffectKind.UNCONSCIOUS && !has(target.id(), EffectKind.PRONE)) {
+            applyEffect(sourceId, target.id(), EffectKind.PRONE, EffectDuration.UNTIL_REMOVED);
+        }
+        if (c.kind().isCondition()) {
+            sink.conditionLanded();
+            sink.beat(BeatRenderer.renderCondition(state(), target.id(), c.kind(), true));
+        }
+    }
+
+    /**
+     * The round whose end of {@code holderId}'s turn is "the end of its next turn": the next round
+     * if the holder has already had its turn this round (or is having it), this one otherwise.
+     */
+    private int nextTurnEndRound(String holderId, int round) {
+        var combat = state().combat().orElse(null);
+        if (combat == null) {
+            return round;
+        }
+        int holder = indexOf(combat.order(), holderId);
+        int active = indexOf(combat.order(), combat.activeId());
+        return holder > active ? round : round + 1;
     }
 
     /**
@@ -672,9 +814,10 @@ public final class CombatEngine {
             if (effect.saveEnds().isPresent()) {
                 var ends = effect.saveEnds().get();
                 var roll = savingThrow(holder, ends.ability(), ends.dc(), effect.sourceId(), sink);
-                boolean saved = roll.outcome() == Outcome.SUCCESS;
-                log.append(new Event.SaveMade(Instant.now(), holderId, effect.sourceId(), roll,
-                        saved, Optional.of(effect.instanceId())));
+                boolean saved = saved(roll);
+                log.append(new Event.SaveMade(Instant.now(), holderId, effect.sourceId(),
+                        ends.ability(), ends.dc(), roll, saved,
+                        Optional.of(effect.instanceId())));
                 ended = saved;
             }
             if (!ended && effect.lastRound() > 0 && round >= effect.lastRound()) {
@@ -683,6 +826,10 @@ public final class CombatEngine {
             if (ended) {
                 log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(), holderId,
                         effect.kind()));
+                if (effect.kind().isCondition() && !has(holderId, effect.kind())) {
+                    sink.beat(BeatRenderer.renderCondition(state(), holderId, effect.kind(),
+                            false));
+                }
             }
         }
     }
@@ -715,7 +862,8 @@ public final class CombatEngine {
     }
 
     private boolean hasReaction(String entityId) {
-        return state().combat().map(c -> c.hasReaction(entityId)).orElse(false);
+        return !incapacitated(entityId)
+                && state().combat().map(c -> c.hasReaction(entityId)).orElse(false);
     }
 
     private <E extends Event> E lastEvent(Class<E> type) {
@@ -780,7 +928,15 @@ public final class CombatEngine {
         return state().combat().map(CombatRecord::bonusActionAvailable).orElse(false);
     }
 
+    /** Incapacitated: no action, bonus action or reaction. Ending the turn is still open. */
+    private void requireCapable(Entity actor) {
+        if (incapacitated(actor.id())) {
+            throw new IllegalArgumentException(actor.name() + " cannot act");
+        }
+    }
+
     private void requireAction(Entity actor) {
+        requireCapable(actor);
         if (!actionAvailable()) {
             throw new IllegalArgumentException(actor.name() + " has already acted this turn");
         }
@@ -849,7 +1005,7 @@ public final class CombatEngine {
 
     /** Everything adjacent, alive, and on the other side. */
     private List<String> legalTargets(Entity actor) {
-        if (!actionAvailable()) {
+        if (!actionAvailable() || incapacitated(actor.id())) {
             return List.of();
         }
         return livingEntities().stream()
@@ -859,13 +1015,17 @@ public final class CombatEngine {
                 .toList();
     }
 
-    private List<Square> legalMoves(Entity actor) {
-        if (has(actor.id(), EffectKind.PRONE)) {
+    List<Square> legalMoves(Entity actor) {
+        if (has(actor.id(), EffectKind.PRONE) || speedZero(actor.id())) {
             return List.of();
         }
+        var fears = fearSources(actor.id());
         return reachable(actor).entrySet().stream()
                 .filter(e -> e.getValue() > 0 && e.getValue() <= movementRemaining())
                 .map(Map.Entry::getKey)
+                // Frightened: never willingly closer to what it fears.
+                .filter(square -> fears.stream().allMatch(
+                        fear -> chebyshev(square, fear) >= actor.distanceTo(fear)))
                 .sorted(Comparator.comparingInt(Square::y).thenComparingInt(Square::x))
                 .toList();
     }
@@ -873,6 +1033,9 @@ public final class CombatEngine {
     /** The verbs open to {@code actor} now. The client lights these and dims the rest. */
     private List<CombatVerb> actions(Entity actor) {
         var open = new ArrayList<CombatVerb>();
+        if (incapacitated(actor.id())) {
+            return List.of();
+        }
         boolean targets = !legalTargets(actor).isEmpty();
         if (targets) {
             open.add(CombatVerb.ATTACK);
@@ -886,7 +1049,8 @@ public final class CombatEngine {
         if (bonusActionAvailable() && state().consumableCount(Consumable.POTION) > 0) {
             open.add(CombatVerb.POTION);
         }
-        if (has(actor.id(), EffectKind.PRONE) && movementRemaining() >= standCost(actor)) {
+        if (has(actor.id(), EffectKind.PRONE) && !speedZero(actor.id())
+                && movementRemaining() >= standCost(actor)) {
             open.add(CombatVerb.STAND);
         }
         return List.copyOf(open);

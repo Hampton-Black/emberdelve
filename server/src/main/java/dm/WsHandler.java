@@ -512,6 +512,11 @@ public final class WsHandler {
         public void beat(String fact) {
             facts.add(fact);
         }
+
+        @Override
+        public void conditionLanded() {
+            dramatic = true;
+        }
     }
 
     private void inspectMarker(WsContext ctx, String markerId) {

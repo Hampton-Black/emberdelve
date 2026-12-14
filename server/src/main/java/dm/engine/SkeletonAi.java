@@ -25,6 +25,10 @@ final class SkeletonAi {
             return;
         }
         Entity foe = nearest.get();
+        // Paralyzed, unconscious or otherwise incapacitated: its turn passes with nothing done.
+        if (combat.incapacitated(actor.id())) {
+            return;
+        }
 
         // A held breath before the creature does anything, so its turn reads as a turn rather
         // than as the player's click having two effects.
@@ -32,11 +36,12 @@ final class SkeletonAi {
 
         Entity self = actor;
         // Knocked down on the player's turn: get up first, for half its speed (M5 spec §15).
-        if (combat.has(self.id(), dm.model.EffectKind.PRONE)
+        if (combat.has(self.id(), dm.model.EffectKind.PRONE) && !combat.speedZero(self.id())
                 && combat.movementRemaining() >= CombatEngine.standCost(self)) {
             combat.stand(self.id(), sink);
         }
-        if (!self.isAdjacentTo(foe) && !combat.has(self.id(), dm.model.EffectKind.PRONE)) {
+        if (!self.isAdjacentTo(foe) && !combat.has(self.id(), dm.model.EffectKind.PRONE)
+                && !combat.speedZero(self.id())) {
             var step = closestStep(combat, self, foe);
             if (step.isPresent()) {
                 self = combat.step(self, step.get(), sink);
@@ -69,8 +74,10 @@ final class SkeletonAi {
      * skeleton that could stop three squares away or six does not burn movement to stand still.
      */
     private static Optional<Square> closestStep(CombatEngine combat, Entity actor, Entity foe) {
+        var legal = new java.util.HashSet<>(combat.legalMoves(actor));
         return combat.reachable(actor).entrySet().stream()
                 .filter(e -> e.getValue() <= combat.movementRemaining())
+                .filter(e -> legal.contains(e.getKey()))
                 .min(Comparator
                         .comparingInt((Map.Entry<Square, Integer> e) -> chebyshev(e.getKey(), foe))
                         .thenComparingInt(Map.Entry::getValue))

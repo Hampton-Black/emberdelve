@@ -29,6 +29,13 @@ public interface CombatSink {
     default void beat(String fact) {
     }
 
+    /**
+     * A condition landed on a creature. The player's own action narrates when one does (M5 spec
+     * §10d), and that is decided structurally, never by reading the beat text.
+     */
+    default void conditionLanded() {
+    }
+
     /** Collects instead of sending, for callers that need the consequences as values. */
     final class Buffer implements CombatSink {
         private final List<Diff> diffs = new java.util.ArrayList<>();
@@ -60,6 +67,17 @@ public interface CombatSink {
 
         public List<String> collectedBeats() {
             return List.copyOf(beats);
+        }
+
+        private int conditionsLanded;
+
+        @Override
+        public void conditionLanded() {
+            conditionsLanded++;
+        }
+
+        public int conditionsLanded() {
+            return conditionsLanded;
         }
     }
 }

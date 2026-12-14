@@ -255,8 +255,8 @@ public final class ReplayRunner {
             case Event.AttackResolved e -> java.util.stream.Stream.concat(
                     java.util.stream.Stream.of(e.attack()), e.damage().stream());
             case Event.CheckResolved e -> java.util.stream.Stream.of(e.roll());
-            case Event.Shoved e -> java.util.stream.Stream.of(e.save());
-            case Event.SaveMade e -> java.util.stream.Stream.of(e.save());
+            case Event.Shoved e -> e.save().stream();
+            case Event.SaveMade e -> e.save().stream();
             case Event.CombatStarted e -> initiativeInAskOrder(e);
             default -> java.util.stream.Stream.empty();
         };
