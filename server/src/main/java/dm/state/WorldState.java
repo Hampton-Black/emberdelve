@@ -172,6 +172,7 @@ public record WorldState(
             case Event.EffectApplied e -> withCombat(combat.map(c -> c.withEffect(e.effect())));
             case Event.EffectEnded e -> withCombat(combat.map(c -> c.withoutEffect(e.instanceId())));
             case Event.Shoved e -> shoved(e);
+            case Event.SaveMade ignored -> this;
             case Event.StoodUp e -> withCombat(combat.map(c -> c.spendMovement(e.movementSpent())));
         };
     }

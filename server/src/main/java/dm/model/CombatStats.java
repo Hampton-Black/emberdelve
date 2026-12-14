@@ -3,6 +3,7 @@ package dm.model;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -14,17 +15,28 @@ import java.util.Set;
  * {@code ContentLoader} (M5 spec §5a): a shove's DC and a save's modifier are read from the
  * entity the log spawned, so a content edit after a session was recorded changes nothing about
  * how that session replays.
+ *
+ * @param onHit what the creature's attack does to a creature it hits, after the damage: the
+ *              first trigger (M5 spec §4), and the ghoul's paralysis. Empty for most.
  */
 public record CombatStats(
         Map<Ability, Integer> abilities,
         int proficiency,
         Set<Ability> saveProficiencies,
         DamageType damageType,
-        Map<DamageType, Defense> defenses
+        Map<DamageType, Defense> defenses,
+        List<Effect> onHit
 ) {
     /** A creature with no stat block: every modifier 0, no proficiency, takes everything. */
     public static final CombatStats NONE = new CombatStats(
             Map.of(), 0, Set.of(), DamageType.BLUDGEONING, Map.of());
+
+    /** Phase 1's shape: an attack with nothing riding on it. */
+    public CombatStats(Map<Ability, Integer> abilities, int proficiency,
+                       Set<Ability> saveProficiencies, DamageType damageType,
+                       Map<DamageType, Defense> defenses) {
+        this(abilities, proficiency, saveProficiencies, damageType, defenses, List.of());
+    }
 
     public CombatStats {
         var orderedAbilities = new EnumMap<Ability, Integer>(Ability.class);
@@ -43,6 +55,13 @@ public record CombatStats(
             orderedDefenses.putAll(defenses);
         }
         defenses = Collections.unmodifiableMap(orderedDefenses);
+        onHit = onHit == null ? List.of() : List.copyOf(onHit);
+    }
+
+    /** The same stat block, with {@code effects} riding on its attack. */
+    public CombatStats withOnHit(List<Effect> effects) {
+        return new CombatStats(abilities, proficiency, saveProficiencies, damageType, defenses,
+                effects);
     }
 
     public int modifier(Ability ability) {

@@ -965,3 +965,14 @@ the milestone gate (§11).
   FAILURE) and colour by the player's seat: a skeleton's hit is red, a foe failing a save against
   the hero's shove is green, a foe's natural 20 is the fumble red. A roller the scene does not
   hold reads as the player's.
+- **The interpreter (`m5c.10`).** `Effect` is a sealed, closed vocabulary of two: `ApplyCondition`
+  (kind, duration, a round limit, an optional `SaveEnds`) and `Save` (ability, DC, `onFail`,
+  `onSuccess`). The rest of §4's list arrives with the first content that needs it. Every save an
+  effect asks for is one `SaveMade` event (inert in the fold, its roll replayed in order), and
+  what it decided follows as `EffectApplied` or `EffectEnded`. At the end of a holder's turn each
+  save-ends effect gets its repeat save, then anything at its last round runs out. *My calls:*
+  the first trigger is **on hit**, as `CombatStats.onHit` on the creature's one attack (the
+  ghoul's paralysis rides there); a `Trigger` type waits for a second kind (Undead Fortitude's
+  on-drop-to-zero, 3a). **Effects still end with the fight**: at a party of one a fight ends only
+  when one side is down, so nothing in phase 2 can outlast one; the question returns with `FLEE`
+  (phase 4) and with spells that last past a fight (3b).

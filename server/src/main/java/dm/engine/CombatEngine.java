@@ -9,7 +9,9 @@ import dm.model.Combatant;
 import dm.model.CombatVerb;
 import dm.model.CombatView;
 import dm.model.Consumable;
+import dm.model.Effect;
 import dm.model.EffectDuration;
+import dm.model.SaveEnds;
 import dm.model.EffectKind;
 import dm.model.EffectView;
 import dm.model.Economy;
@@ -437,6 +439,8 @@ public final class CombatEngine {
 
         sink.diffs(List.of(new Diff.StatChanged(target.id(), "hp", target.hp(), hurt.hp())));
         sink.beat(BeatRenderer.render(log.state(), lastAttack()));
+        // On hit (M5 spec §4): what rides on the attack, after the damage, on a target still up.
+        applyEffects(actor.id(), target.id(), actor.stats().onHit(), sink);
     }
 
     /**
@@ -473,7 +477,7 @@ public final class CombatEngine {
     public void endTurn(String actorId, CombatSink sink) {
         requireOpen();
         requireActive(actorId);
-        advanceTurn();
+        advanceTurn(sink);
         sink.diffs(List.of(new Diff.CombatChanged(view())));
     }
 
@@ -611,10 +615,76 @@ public final class CombatEngine {
 
     private void applyEffect(String sourceId, String holderId, EffectKind kind,
                              EffectDuration duration) {
+        applyEffect(sourceId, holderId, kind, duration, 0, Optional.empty());
+    }
+
+    private void applyEffect(String sourceId, String holderId, EffectKind kind,
+                             EffectDuration duration, int lastRound,
+                             Optional<SaveEnds> saveEnds) {
         long applied = log.events().stream().filter(Event.EffectApplied.class::isInstance).count();
         var effect = new ActiveEffect("effect-" + (applied + 1), sourceId, holderId, kind,
-                duration, Optional.empty());
+                duration, Optional.empty(), lastRound, saveEnds);
         log.append(new Event.EffectApplied(Instant.now(), effect));
+    }
+
+    /**
+     * The interpreter (M5 spec §4): runs {@code effects} from {@code sourceId} onto
+     * {@code targetId}, in order. Each save is rolled, recorded as {@link Event.SaveMade}, and
+     * its branch run in turn, so the log holds the rolls in the order they were asked for.
+     */
+    void applyEffects(String sourceId, String targetId, List<Effect> effects, CombatSink sink) {
+        for (var effect : effects) {
+            var target = state().find(targetId).orElse(null);
+            if (target == null || !target.isAlive()) {
+                return;
+            }
+            switch (effect) {
+                case Effect.ApplyCondition c -> {
+                    int round = state().combat().map(CombatRecord::round).orElse(1);
+                    int lastRound = c.rounds() == 0 ? 0 : round + c.rounds() - 1;
+                    applyEffect(sourceId, targetId, c.kind(), c.duration(), lastRound,
+                            c.saveEnds());
+                }
+                case Effect.Save save -> {
+                    var roll = savingThrow(target, save.ability(), save.dc(), sourceId, sink);
+                    boolean saved = roll.outcome() == Outcome.SUCCESS;
+                    log.append(new Event.SaveMade(Instant.now(), targetId, sourceId, roll, saved,
+                            Optional.empty()));
+                    applyEffects(sourceId, targetId, saved ? save.onSuccess() : save.onFail(),
+                            sink);
+                }
+            }
+        }
+    }
+
+    /**
+     * The end of {@code holderId}'s turn in {@code round}: each "save ends" effect it holds gets
+     * its repeat save, and anything whose last round this is runs out. A save that ends it ends
+     * it before the round limit is looked at, so one effect never ends twice.
+     */
+    private void endOfTurnEffects(String holderId, int round, CombatSink sink) {
+        for (var effect : effectsOn(holderId)) {
+            var holder = state().find(holderId).orElse(null);
+            if (holder == null || !holder.isAlive()) {
+                return;
+            }
+            boolean ended = false;
+            if (effect.saveEnds().isPresent()) {
+                var ends = effect.saveEnds().get();
+                var roll = savingThrow(holder, ends.ability(), ends.dc(), effect.sourceId(), sink);
+                boolean saved = roll.outcome() == Outcome.SUCCESS;
+                log.append(new Event.SaveMade(Instant.now(), holderId, effect.sourceId(), roll,
+                        saved, Optional.of(effect.instanceId())));
+                ended = saved;
+            }
+            if (!ended && effect.lastRound() > 0 && round >= effect.lastRound()) {
+                ended = true;
+            }
+            if (ended) {
+                log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(), holderId,
+                        effect.kind()));
+            }
+        }
     }
 
     /** Ends every effect of {@code kind} on {@code holderId}, one event each, oldest first. */
@@ -677,7 +747,7 @@ public final class CombatEngine {
             }
             SkeletonAi.takeTurn(this, actor, sink, beat);
             if (isActive()) {
-                advanceTurn();
+                advanceTurn(sink);
                 sink.diffs(List.of(new Diff.CombatChanged(view())));
             }
         }
@@ -718,13 +788,14 @@ public final class CombatEngine {
 
     // ---- Turn bookkeeping ----
 
-    private void advanceTurn() {
+    private void advanceTurn(CombatSink sink) {
         var combat = state().combat().orElse(null);
         if (combat == null) {
             return;
         }
         // Disengage lasts until the end of its holder's turn, which is now.
         endEffectsLasting(combat.activeId(), EffectDuration.UNTIL_HOLDER_TURN_END);
+        endOfTurnEffects(combat.activeId(), combat.round(), sink);
         var order = combat.order();
         int turnIndex = indexOf(order, combat.activeId());
         int round = combat.round();

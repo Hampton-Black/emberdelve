@@ -41,13 +41,15 @@ public record EntityDefinition(
         Ability attackAbility,
         Set<Ability> saveProficiencies,
         DamageType damageType,
-        Map<DamageType, Defense> defenses
+        Map<DamageType, Defense> defenses,
+        List<dm.model.Effect> onHit
 ) {
     public EntityDefinition {
         names = names == null ? List.of() : List.copyOf(names);
         abilityModifiers = abilityModifiers == null ? Map.of() : Map.copyOf(abilityModifiers);
         saveProficiencies = saveProficiencies == null ? Set.of() : Set.copyOf(saveProficiencies);
         defenses = defenses == null ? Map.of() : Map.copyOf(defenses);
+        onHit = onHit == null ? List.of() : List.copyOf(onHit);
         boolean derived = attackAbility != null;
         boolean flat = toHit != null || damageModifier != null;
         if (derived == flat) {
@@ -91,7 +93,7 @@ public record EntityDefinition(
 
     public CombatStats stats() {
         return new CombatStats(abilityModifiers, proficiency, saveProficiencies, damageType,
-                defenses);
+                defenses, onHit);
     }
 
     private int ability(Ability ability) {

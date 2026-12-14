@@ -49,6 +49,7 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.EffectEnded.class, name = "effect_ended"),
         @JsonSubTypes.Type(value = Event.Shoved.class, name = "shoved"),
         @JsonSubTypes.Type(value = Event.StoodUp.class, name = "stood_up"),
+        @JsonSubTypes.Type(value = Event.SaveMade.class, name = "save_made"),
 })
 public sealed interface Event {
 
@@ -198,6 +199,15 @@ public sealed interface Event {
     record Shoved(Instant at, String actorId, String targetId, ShoveMode mode, Ability saveAbility,
                   int dc, RollResult save, boolean succeeded, int fromX, int fromY, int toX,
                   int toY) implements Event {}
+
+    /**
+     * A saving throw an effect asked for (M5 phase 2): a rider on a hit, or the end-of-turn save
+     * of a "save ends" effect, which names it in {@code against}. Inert in the fold; what the
+     * save decided follows as its own {@link EffectApplied} or {@link EffectEnded}. Carries the
+     * roll so replay hands it back in the order the engine asked for it.
+     */
+    record SaveMade(Instant at, String saverId, String sourceId, RollResult save, boolean saved,
+                    java.util.Optional<String> against) implements Event {}
 
     /** Off the ground, for half the creature's speed. Its {@link EffectEnded} follows. */
     record StoodUp(Instant at, String entityId, int movementSpent) implements Event {}
