@@ -5,6 +5,7 @@ import dm.content.EntityDefinition;
 import dm.engine.CombatEngine;
 import dm.engine.CombatSink;
 import dm.engine.DiceRoller;
+import dm.model.Consumable;
 import dm.model.Diff;
 import dm.model.Entity;
 import dm.model.Event;
@@ -55,6 +56,15 @@ final class Harness {
 
     /** Hit points the hero has left when one side is down: zero or less means dropped. */
     int fight(Stage stage, int heroHp, HeroPolicy policy, DiceRoller dice) {
+        return fight(stage, heroHp, 0, policy, dice).hp();
+    }
+
+    /** What one fight left: the hero's hit points, and the potions not drunk in it. */
+    record Result(int hp, int potions) {
+    }
+
+    /** A fight with {@code potions} in the pack, for a policy that drinks them mid-fight. */
+    Result fight(Stage stage, int heroHp, int potions, HeroPolicy policy, DiceRoller dice) {
         var log = new EventLog();
         var room = stage.room();
         var combat = new CombatEngine(log, dice, () -> room);
@@ -63,6 +73,10 @@ final class Harness {
                 .spawn(HERO_ID, WorldState.EMPTY.roomId(), stage.hero().x(), stage.hero().y())
                 .withHp(heroHp);
         log.append(new Event.PartySpawned(Instant.now(), List.of(hero)));
+        if (potions > 0) {
+            log.append(new Event.ConsumablesGranted(Instant.now(),
+                    Map.of(Consumable.POTION, potions)));
+        }
         if (!room.roomId().equals(WorldState.EMPTY.roomId())) {
             log.append(new Event.PartyMoved(Instant.now(), List.of(HERO_ID),
                     WorldState.EMPTY.roomId(), room.roomId(), "", stage.hero().x(),
@@ -95,12 +109,13 @@ final class Harness {
                 combat.runAutomaticTurns(QUIET, () -> { });
             }
         }
-        return log.state().find(HERO_ID).map(Entity::hp).orElse(0);
+        return new Result(log.state().find(HERO_ID).map(Entity::hp).orElse(0),
+                log.state().consumableCount(Consumable.POTION));
     }
 
     private static Entity withDex(Entity e, int dex) {
         return new Entity(e.id(), e.kind(), e.name(), e.ac(), e.hp(), e.maxHp(), e.toHit(),
                 e.damageDice(), e.damageModifier(), e.speedFeet(), dex, e.roomId(), e.x(), e.y(),
-                e.isPlayerControlled(), e.skillModifiers());
+                e.isPlayerControlled(), e.skillModifiers()).withStats(e.stats());
     }
 }

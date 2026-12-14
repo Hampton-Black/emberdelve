@@ -209,7 +209,7 @@ a multi-tenant provider measure a moment, not a steady state.
 |---|---|
 | Rooms | A generated five-room site per delve by default (M1 gate, spec §9). The authored five — `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json` — behind `--site authored`. |
 | Party | `List<PartyMember>` containing one member |
-| Fighter | AC 16, HP 20, +5 to hit, 1d8+3 damage, speed 30ft, STR +3 |
+| Fighter | AC 16, HP 20, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
 | Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
 | Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
 | Attack resolution | `d20 + bonus >= AC`; nat 20 doubles dice. No crit tables, no resistances. |
@@ -237,7 +237,8 @@ fleeing (exits are illegal in combat).
 On the **mechanics** pass: `roll_check` (skill + difficulty enums), `reveal_prop` (per-room closed
 enum of hidden prop ids), `spawn_entity` (kind: `skeleton` only), `start_combat`, `use_exit`
 (current room's exits; withheld in combat), `move_entity` (living `entitiesHere()`, bounds of
-this room), `use_item` (consumable enum: `potion`, `torch` — not `rope`; withheld in combat and
+this room), `use_item` (consumable enum: `potion`, `torch` — not `rope`; withheld in combat, where a
+potion is the player's bonus action through the combat bar, and
 when count is zero; torch withheld when LIGHT is empty), `rest` (withheld in combat and when any
 living hostile is in the room), `take_prop` (closed enum of takeable ids in this room; withheld
 when none remain).
@@ -265,8 +266,10 @@ validated like everything else.
 
 These are the things most likely to eat week two.
 
-- **Do not build a rules engine** *yet*. ~40 lines of attack resolution. If you are modeling
-  conditions, stop. This is scoped to the current milestone, not a design position: the end state
+- **Do not build a rules engine** *ahead of its phase*. M5 is building it in phases (spec
+  `2026-12-12-m5-combat-rules-design.md`); phase 1 brought the action economy, opportunity
+  attacks and three effects. A condition, a reaction or a rule that no phase has reached does not
+  arrive early. This is scoped to the milestone, not a design position: the end state
   is a full SRD-shaped engine with reaction hooks and concentration, and it arrives with the
   content it adjudicates. See `docs/ai-dm-system-design.md` §6.
 - **Do not tune lighting and post-processing for more than one evening.** Timebox it. This is the
@@ -571,6 +574,8 @@ not children of the epic.
 - **Every recorded gate session is archived.** Schema 4 renamed the mob kind from `goblin` to
   `skeleton`, so the M2, M3 and both M4 sessions sit in `docs/evidence/archive/` and are refused,
   not replayed. Only `crypt-fight.jsonl` replays until new sessions are recorded (`emberdelve-dv3`).
+  Schema 6 (M5 phase 1) did the same to the four M1 gate sessions: they are in
+  `docs/evidence/archive/m1/`, and `crypt-fight.jsonl` was re-recorded.
 - **ALERT's band and ALERT's fill cannot both be true as written.** `on you` is dead while a fill
   zeros the clock.
 - ~~**Every skeleton is Vessk.**~~ Fixed: the first is Vessk and every later one draws an unused
@@ -725,9 +730,21 @@ hand.
 
 ## Combat
 
-Initiative, movement, one melee attack. Attack resolution is about forty lines in
-`CombatEngine.resolveAttack` and is meant to stay that way — the §12 anti-goal is
-*do not build a rules engine*. No reach, no cover, no opportunity attacks, no conditions.
+Initiative, movement, one melee attack, and since M5 phase 1 (spec §15, beads `m5c.2`–`m5c.8`)
+an action economy: one action, one bonus action and one reaction a round. The action can be
+Attack, Shove (SRD 5.2: the target's STR or DEX save against DC 8 + STR + proficiency; knock
+prone, or push 5 ft only where there is room), Dash, Disengage or Dodge; the bonus action is a
+potion, which heals 8. Leaving a foe's reach provokes an opportunity attack, taken automatically,
+one per foe per move. Three effects only — prone, dodging, disengaged — kept on `CombatRecord`
+and ended at turn boundaries or with the fight. A prone creature stands for half its speed
+before it can move. Stat blocks derive the hero's attack (`CombatStats`); damage carries a type
+and defenses apply. No reach weapons, no cover, no other conditions, no spells: those are later
+phases, each arriving with the content it adjudicates.
+
+**The client lights what the server offers.** `CombatView.actions` lists the verbs open this
+turn; `provokingMoves` marks the squares that draw an opportunity attack; `pushTargets` the foes
+a push can move; `effects` what is on whom. The combat bar greys every verb not in the list and
+the board tints a provoking square differently, and nothing on the client decides either.
 
 **The server ships the legal sets, not the inputs to compute them.** `CombatView` carries
 `legalMoves` and `legalTargets` already decided. Nothing on the client knows about speed,

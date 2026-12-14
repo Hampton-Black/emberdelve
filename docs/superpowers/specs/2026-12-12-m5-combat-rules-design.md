@@ -432,7 +432,7 @@ refusal message is unchanged and `CombatView` gains no field. Moves are covered 
 phase 1's opportunity attack does not reopen `moveTo` with a rules change riding on it.
 
 **The harness.** `server/src/test/java/dm/sim/`, run by `cd server && ./gradlew sim` (add
-`--args='--quick'` for a tenth of the samples); it writes `docs/evidence/m5-phase0-harness.md`.
+`--args='--quick'` for a tenth of the samples); it writes `docs/evidence/m5-phase1-harness.md` (phase 0 wrote `m5-phase0-harness.md`).
 It drives `CombatEngine` directly, one fresh `EventLog` and one seeded `RandomDiceRoller` per fight,
 on a parallel stream, so a run is repeatable and nothing touches `server/sessions/`. Settled:
 
@@ -874,3 +874,18 @@ What the build settled that the questions above did not. Each is my call; flag a
   delve if no one in the party stands.
 - **Schema 6 is in.** The four M1 gate sessions moved to `docs/evidence/archive/m1/` and are refused;
   `crypt-fight.jsonl` is re-recorded.
+
+### 15e. As built (client and harness, 2026-12-14)
+
+- **The combat bar groups the verbs** (P1-Q5): an action row (Attack, Shove, Dash, Disengage,
+  Dodge), a bonus row (Potion), a move row (Move, and Stand only while prone), then End Turn.
+  Every verb is always drawn and is lit only when `CombatView.actions` lists it. Shove opens two
+  ways, knock down and push; with one foe in reach the way sends at once, with more the board is
+  armed and the next click on a foe sends it. Push is lit only for `pushTargets`.
+- **A provoking square has its own tint** (P1-Q4), magenta over the usual move tint, from
+  `provokingMoves`. A prone token tips back; nothing else on the client knows about effects.
+- **The harness has two new heroes** (`m5c.8`). Shove first is worse than swinging in every fight
+  measured: a lone hero with one attack a turn spends the swing to buy advantage on the next one,
+  and the target stands on its own turn. The tactical hero, carrying the potions into the fights
+  and drinking them as the bonus action, cut the careful delve's losses from about 47% to about
+  28% in a quick run. Report: `docs/evidence/m5-phase1-harness.md` (phase 0's stays as it was).
