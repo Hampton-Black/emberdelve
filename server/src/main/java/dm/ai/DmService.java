@@ -152,6 +152,15 @@ public final class DmService {
     private final List<DmClient.ChatMessage> history = new ArrayList<>();
 
     /** The room is described once per session, not once per reconnect. */
+    /**
+     * Which session this service is narrating, bumped by {@link #reset}. Prose that started under
+     * an older value belongs to a delve that is gone: DESCEND AGAIN pressed while the close was
+     * still streaming kept speaking the old ending into the new session, logged it there, and
+     * left it in the new history.
+     */
+    private final java.util.concurrent.atomic.AtomicInteger session =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     private final java.util.concurrent.atomic.AtomicBoolean opened =
             new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -611,9 +620,13 @@ public final class DmService {
     private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
                                 boolean[] failed, boolean inferUnmarkedQuotes,
                                 String arrivalDirective, boolean checkRepeat, int maxChars) {
+        int at = session.get();
         var narrated = new StringBuilder();
         var seed = inferUnmarkedQuotes ? soleCreature() : null;
         var parser = new NarrationParser(liveSpeakers(), seed, segment -> {
+            if (session.get() != at) {
+                return;
+            }
             narrated.append(segment.text());
             engine.log().append(Event.narration(segment.speakerId(), segment.text()));
             // The transcript, in the server log, one segment per line. The log recorded every
@@ -641,7 +654,9 @@ public final class DmService {
             @Override
             public void onError(Throwable error) {
                 failed[0] = true;
-                sink.error(error);
+                if (session.get() == at) {
+                    sink.error(error);
+                }
             }
         };
 
@@ -702,6 +717,12 @@ public final class DmService {
         // No tools in this phase: narration only.
         proseClient.streamTurn(conversation, null, listener);
         parser.finish();
+        if (session.get() != at) {
+            // Counted as a failure so no caller keeps it in the new history or reconciles the new
+            // board against it.
+            failed[0] = true;
+            log.info("dropped narration from a session that has since restarted");
+        }
 
         long firstTokenMs = firstTokenAt[0] == 0 ? -1 : (firstTokenAt[0] - started) / 1_000_000;
         return new Prose(narrated.toString(), firstTokenMs);
@@ -1274,6 +1295,7 @@ public final class DmService {
      * remembers a skeleton it killed in a room that no longer contains it.
      */
     public void reset() {
+        session.incrementAndGet();
         history.clear();
         opened.set(false);
         engine.directives().clear();
