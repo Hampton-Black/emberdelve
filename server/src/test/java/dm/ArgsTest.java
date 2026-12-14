@@ -48,9 +48,11 @@ class ArgsTest {
     }
 
     @Test
-    @DisplayName("the authored site is the default until the M1 gate passes")
-    void authoredByDefault() {
-        assertEquals(Args.SiteKind.AUTHORED, Args.parse(new String[] {}).site());
+    @DisplayName("a generated site is the default since the M1 gate passed")
+    void generatedByDefault() {
+        var plain = Args.parse(new String[] {});
+        assertEquals(Args.SiteKind.GENERATED, plain.site());
+        assertNull(plain.generateSeed());
     }
 
     @Test

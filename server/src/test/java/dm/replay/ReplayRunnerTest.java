@@ -292,6 +292,17 @@ class ReplayRunnerTest {
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"20261213-214515-9529e6b9", "20261213-223119-7249ca12",
+            "20261213-225833-5a19c35f"})
+    @DisplayName("the M1 gate's played generated sites replay identical, from the log alone")
+    void m1GateSessionsReplay(String name) throws Exception {
+        // Two extracted with the reliquary, one lost. The site is read back from SiteLaidOut and
+        // the dress from SiteDressed, so a change to the generator cannot move them (spec §6).
+        var result = ReplayRunner.replay(Path.of("../docs/evidence/m1/" + name + ".jsonl"));
+        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
+    }
+
     @Test
     @DisplayName("a log with no site_laid_out is refused")
     void noSiteIsRefused(@TempDir Path dir) throws Exception {

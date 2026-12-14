@@ -2,16 +2,13 @@
 
 AI Dungeon Master. Java backend, Godot desktop client.
 
-**Current milestone: M4 — gate PASSED 2026-09-13.** You can lose a delve, and losing it stung.
-The gate was a 41-turn Godot session that took the reliquary, chose the north door, fell in the
-vault holding it, and replayed identical: `docs/milestones/m4-evaluation.md`.
+**Current milestone: M1 — gate PASSED 2026-12-13.** The world can be made rather than authored.
+Four sites nobody had read were laid out, furnished and dressed before play, each played to an
+ending in Godot, and judged places rather than mush: `docs/milestones/m1-evaluation.md`. Two gate
+rows were not met and the player passed it over them: nothing hidden was found, and no door was
+faced hurt (its §4 and §7). **A plain `./gradlew run` now draws a generated site per delve;**
+`--site authored` boots the authored five, the fixed point the fixtures replay in.
 
-**In progress: the generator** — M1's remaining half, *can the world be made rather than authored*,
-built against `docs/superpowers/specs/2026-09-16-m1-generated-site-design.md` with the M4 site as
-its specification. Steps 1–9 of that spec's order of work are built (`emberdelve-m1s.1`–`.8`):
-`--site generated` lays out, furnishes and dresses a five-room site per delve. What is left is the
-dress model's measurement (`m1s.7`, `--measure-dress`) and the gate itself (`m1s.9`): the mush
-check, then two played sessions on undumped seeds. The authored site stays the default until then.
 The older plan at `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` is **stale in its
 traversal half** (superseded by this milestone) **and in its client/Java foundation** — those
 tasks are React/Three.js, and a `GameRepository` that no longer exists. Its `LayoutGenerator`,
@@ -22,7 +19,7 @@ tasks are React/Three.js, and a `GameRepository` that no longer exists. Its `Lay
 | | Gate | Verdict | Where |
 |---|---|---|---|
 | **M0** | Does this feel like a DM running a game? | PASS 2026-08-20 | `docs/milestones/m0-evaluation.md` |
-| **M1** | Can the world be made rather than authored? | **Built, gate not played.** A generated five-room site, dressed before play, behind `--site generated` | `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` |
+| **M1** | Can the world be made rather than authored? | PASS 2026-12-13 | `docs/milestones/m1-evaluation.md` |
 | **M2** | Can a fault found in play be turned into a test? | PASS 2026-09-05 | `docs/milestones/m2-evaluation.md` |
 | **M3** | Is a room a place you can leave and come back to? | PASS 2026-09-06 | `docs/milestones/m3-evaluation.md` |
 | **M4** | Can you lose a delve, and does losing it sting? | PASS 2026-09-13 | `docs/milestones/m4-evaluation.md` |
@@ -31,7 +28,9 @@ Godot replaced the Vite/Three.js table on 2026-08-23 (parity gate, Task 22).
 
 ### Reading order
 
-`docs/milestones/m4-evaluation.md` first — it is the most recent gate and its §8 lists what M4 handed
+`docs/milestones/m1-evaluation.md` first — it is the most recent gate and its §7 lists what M1 handed
+forward; the generator was built against `docs/superpowers/specs/2026-09-16-m1-generated-site-design.md`.
+`docs/milestones/m4-evaluation.md` next — its §8 lists what M4 handed
 forward. `docs/superpowers/specs/2026-09-10-m4-delve-design.md` is the spec that gate was built
 against. `docs/superpowers/specs/2026-09-05-m3-traversal-design.md` is the traversal
 architecture.
@@ -44,7 +43,7 @@ and this file disagree, this file wins — it is the operational one.
 `docs/milestones/m0-build-plan.md` and `docs/milestones/m0-evaluation.md` are history. They are still worth reading for
 *why* things are the way they are, and their shortcuts table no longer describes this codebase.
 Where M0 and M2 disagree, **M2 wins**. Where M2 and M3 disagree, **M3 wins**. Where M3 and M4
-disagree, **M4 wins**.
+disagree, **M4 wins**. M1's gate came last, so where M4 and M1 disagree, **M1 wins**.
 
 ---
 
@@ -208,7 +207,7 @@ a multi-tenant provider measure a moment, not a steady state.
 
 | Shortcut | Value |
 |---|---|
-| Rooms | Five authored by default: `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json`. A generated site behind `--site generated` until the M1 gate flips the default (spec §9). |
+| Rooms | A generated five-room site per delve by default (M1 gate, spec §9). The authored five — `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json` — behind `--site authored`. |
 | Party | `List<PartyMember>` containing one member |
 | Fighter | AC 16, HP 20, +5 to hit, 1d8+3 damage, speed 30ft, STR +3 |
 | Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
@@ -860,7 +859,7 @@ feel gets tuned without burning a turn or an API key.
 cd server && ./gradlew run          # server on :7070
 cd server && ./gradlew test         # the whole suite, including the replayed fixture session
 cd server && ./gradlew run --args='--demo'    # scripted dice, reproducible
-cd server && ./gradlew run --args='--site generated'   # a generated site per delve, dressed before play
+cd server && ./gradlew run --args='--site authored'    # the authored five instead of a generated site
 cd server && ./gradlew run --args='--generate 7'   # pin the generated site to seed 7
 cd server && ./gradlew run --args='--dump 7'       # print site 7 as text: no key, no server
 cd server && ./gradlew run --args='--measure-dress 20'  # dress seeds 1-20 with DM_MODEL_DRESS, count failures

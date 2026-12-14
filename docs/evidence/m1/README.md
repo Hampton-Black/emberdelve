@@ -18,3 +18,6 @@ It stays here as evidence of the run, and is not replayed by the suite.
 
 Two other generated sessions from the same evening are left out: `20261213-221836-d6760a30` and
 `20261213-224215-1e05c280` are DESCEND AGAIN openings that were never played (no crossings).
+
+The first three replay on every build (`ReplayRunnerTest.m1GateSessionsReplay`). The verdict is
+`docs/milestones/m1-evaluation.md`.

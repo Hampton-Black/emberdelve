@@ -14,8 +14,8 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
                    Long dumpSeed, SiteKind site, Integer measureDress) {
 
     /**
-     * What a delve is played on (M1 spec §9). Authored is the default until the M1 gate passes;
-     * {@code --generate <seed>} implies generated, pinned to that seed.
+     * What a delve is played on (M1 spec §9). Generated is the default since the M1 gate passed;
+     * {@code --site authored} boots the authored five, the fixed point the fixtures replay in.
      */
     public enum SiteKind { AUTHORED, GENERATED }
 
@@ -81,7 +81,7 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
                     + "it cannot be combined with --site authored");
         }
         if (site == null) {
-            site = seed == null ? SiteKind.AUTHORED : SiteKind.GENERATED;
+            site = SiteKind.GENERATED;
         }
         return new Args(demo, port, seed, replay, dump, site, measure);
     }

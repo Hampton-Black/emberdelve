@@ -69,8 +69,8 @@ public final class App {
         var eventLog = new EventLog(writer);
         Runtime.getRuntime().addShutdownHook(new Thread(writer::close));
 
-        // What each delve is played on (M1 spec §9). The authored five stay the default until the
-        // M1 gate passes: they are the fixed point every M4 measurement was taken in.
+        // What each delve is played on (M1 spec §9). A generated site since the M1 gate passed;
+        // --site authored keeps the fixed point every M4 measurement was taken in.
         var sites = siteSource(cli, config, content);
         var first = firstSite(sites, cli);
         var engine = new GameEngine(content, eventLog, dice, first.rooms(),
