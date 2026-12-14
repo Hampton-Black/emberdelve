@@ -104,10 +104,13 @@ the hex map, then two or three days. The Room Preview dock gets a backdrop toggl
 - **Adventurers:** KayKit body and rig. New archetypes come from swapping heads, gear and palette.
 - **Gear:** separate meshes attached to hand, back and head bones, made by headless Blender
   scripts in the same style.
-- **Monsters:** base mesh generated in **Meshy or Tripo**, using a KayKit character render as the
-  style reference. Every monster then goes through a **cleanup step** — reduce polygons, remap to
-  KayKit's flat colour atlas, fix scale — so styles never mix. Commercial use needs a paid plan;
-  check the provider's terms before anything generated ships.
+- **Monsters:** base mesh generated in **Tripo** (chosen 2026-12-14 over Meshy, whose free-plan
+  owlbear had holes under the body and by the tail), using a KayKit character render as the style
+  reference. Every monster then goes through a **cleanup step** — reduce polygons, remap to
+  KayKit's flat colour atlas, fix scale — so styles never mix. Hampton is on a paid Tripo plan:
+  paid outputs are his, stay his after cancelling, and are not used for training (Tripo terms
+  §5.2.2, §5.3, updated 2026-11-13). Keep models private. The full steps are *Monster pipeline*
+  below.
 - **Rigs:** a handful of shared body types — humanoid, four-legged, winged, crawler, blob — each
   with one rig and one animation set. Plus a few fully custom signature monsters (e.g. a dragon,
   a beholder).
@@ -115,13 +118,66 @@ the hex map, then two or three days. The Room Preview dock gets a backdrop toggl
   loops in Blender: idle, walk, attack, hit, death, plus cast, ranged attack, dodge and interact.
   Emotes later.
 - **First build: an owlbear, end to end** — AI base mesh, cleanup, four-legged rig, animations, and
-  into the Godot editor. Done live in Claude Code on the Mac through the Blender MCP. Hampton needs
-  his own Meshy or Tripo account for the base mesh.
+  into the Godot editor. Done live in Claude Code on the Mac through the Blender MCP. The Tripo base
+  mesh exists (2026-12-14) and passes on shape beside the Knight in Godot; under torchlight its own
+  texture goes red-orange and its flat facets read as crumpled, both of which cleanup fixes.
 
 Remember `AGENTS.md` § Characters: each kit in its own folder, figures sit under the wall
 (~0.8 units on a 1.0 square), `Token` measures the bounding box, and swapping a model is one entry
 in `MODELS` in `godot/world/tokens/token.gd`. A new monster is new art, not a new entity type —
 `AGENTS.md` invariant 10 still governs what the engine knows about.
+
+## Monster pipeline
+
+Agreed 2026-12-14. Hampton generates; Claude runs Blender and Godot. Each step done by hand on the
+owlbear is frozen into a headless script under `tools/blender/`, so the rest of the roster runs as
+a batch.
+
+1. **Monster sheet.** One row per monster in a small data file in the repo: body type, size class,
+   palette colours, pose, and how to remake it (prompt, reference image, Tripo task id).
+2. **Reference image.** ChatGPT or Nano Banana, with a KayKit Knight screenshot attached and the
+   same prompt template every time. Neutral stance, legs apart and clear of the body; A-pose for
+   humanoids. Add a side view when backs come out wrong — Tripo builds from several views.
+3. **Tripo, image to 3D.** Two or three versions, keep the best. Leave texturing on: its colours
+   are the guide for step 5, not the final look.
+4. **Fewer triangles.** Tripo smart low-poly or a Blender decimate, to about 6,000–8,000 triangles
+   (KayKit's Knight is 5,800 in nine parts; the Skeleton Warrior 5,934 in ten). The owlbear decides
+   which of the two is cleaner.
+5. **Blender cleanup.** Scale to size class, feet on the ground, facing forward, transforms applied;
+   fix holes and flipped faces; smooth shading with an angle limit. Then snap each face's Tripo
+   colour to the nearest swatch of the KayKit palette atlas. That snap is what keeps every monster
+   in one style.
+6. **Rig in Blender.** Fit the body type's shared rig: bones move to fit, names and hierarchy stay,
+   so every animation of that body type plays on it. Humanoids go on KayKit's own rig
+   (`kaykit_animations/Rig_Medium_*`) and get KayKit's clips for free.
+7. **Animate in Blender.** The nine clips (idle, walk, attack, hit, death, cast, ranged attack,
+   dodge, interact) once per body type; every monster of that type reuses them.
+8. **Godot.** Export glTF into the monster's own kit folder, add it to `MODELS` in
+   `godot/world/tokens/token.gd`, and check it under the game camera and torchlight from all four
+   corners, beside the Knight.
+
+**Why not Tripo's rig and animations.** Each Tripo rig is a new skeleton, so its motions are per
+monster, paid per monster per clip, and in Tripo's style rather than ours. Shared rigs mean five
+clip sets cover the whole roster. Tripo's rig stays a fair shortcut for a one-off signature
+monster.
+
+**The M5 roster by body type** (spec §8, `2026-12-12-m5-combat-rules-design.md`):
+
+| Body type | Monsters | Rig |
+|---|---|---|
+| Humanoid | skeleton (KayKit, done), zombie, goblin, hobgoblin, ghoul, ogre | KayKit's |
+| Four-legged | giant rat, wolf, owlbear | new, owlbear first |
+| Winged | giant bat | new |
+| Blob | gray ooze | new |
+| Crawler | giant spider | new |
+
+The ogre is larger than KayKit's medium rig; check whether it scales or needs its own.
+
+**Credits.** Estimated 100–150 Tripo credits a monster (versions, texture, low-poly), so all twelve
+fit in one month of Professional's 3,000. Generate them as one batch in one paid month.
+
+**Order.** Owlbear end to end (proves the four-legged rig and the scripts), then the ghoul (M5's
+first new monster; proves the KayKit-rig fit), then the batch.
 
 ## Live setup (Mac)
 
