@@ -5,7 +5,7 @@ until one side stops: close the distance, swing, end turn. This milestone asks w
 5e ruleset, adjudicated by the engine, gives the player a reason to do something else.
 
 **Status:** Draft, 2026-12-12. All twelve open questions in §14 settled the same day; not yet
-marked approved. Phase 0 is built (§9a); nothing else is. Phase 1 is planned in §15,
+marked approved. Phases 0 and 1 are built (§9a, §15d, §15e); phases 2 to 5 are re-cut in §16 (2026-12-14). Phase 1 was planned in §15,
 with six open questions, 2026-12-14. The milestone number is a
 working name: its rules land after M1's generated site, and only phase 0 runs alongside M1
 (§14 Q1, settled).
@@ -889,3 +889,64 @@ What the build settled that the questions above did not. Each is my call; flag a
   and the target stands on its own turn. The tactical hero, carrying the potions into the fights
   and drinking them as the bonus action, cut the careful delve's losses from about 47% to about
   28% in a quick run. Report: `docs/evidence/m5-phase1-harness.md` (phase 0's stays as it was).
+
+---
+
+## 16. Phases 2 to 5: the order re-cut
+
+Planned 2026-12-14, after phase 1 merged (PR 8). Five questions were asked, each with a
+recommendation, and Hampton settled all five the same day. They re-cut §11's phases 2 and 3; §11
+is kept as the original plan and this section wins where they differ.
+
+**P2-Q1. Phase 2's roster against P1-Q1.** §11 grows the roster to twelve in phase 2, but P1-Q1
+holds the SRD stat blocks for phase 3, so they land with the level-3 pregens in one retune.
+**Settled:** split. Phase 2 is the effect engine on today's cast plus **one** SRD monster, the
+ghoul, reachable by debug spawn only (the generator does not place it). Concentration moves to
+phase 3b, where the first caster arrives.
+
+**P2-Q2. Playtest beads.** **Settled:** `emberdelve-ik6` (a late spawn misses initiative) is fixed
+first, on its own, because phase 2's hand check starts fights through those paths.
+`emberdelve-e3i` (the tray colours by the roller's success) folds into phase 2's dice work, since
+saves forced on foes are exactly where that reads backwards: every roll is coloured by whether it
+went the player's way. `emberdelve-qsh` stays open for later.
+
+**P2-Q3. Phase 3 split.** **Settled:** 3a martial, then 3b casters, each playable when it lands.
+
+**P2-Q4. Art.** **Settled:** the rules never wait on art (as Q12 did for the ghoul). A creature
+with no model stands on a placeholder: a recoloured Skeleton_Warrior for monsters, a recoloured
+Knight for heroes. **The generator places only monsters with their own model**, so a delve never
+shows a "wolf" that is a skeleton; the rest are reachable by debug spawn. Art runs in its own
+thread, in parallel; downloading or buying a kit waits on Hampton.
+
+**P2-Q5. Phase 5.** Its prerequisites are three: the effect interpreter and area templates (phases
+2 and 3b), a line-of-sight model, and rooms whose props carry terrain placed with intent by the
+generator. **Settled:** the first two are built inside M5 — line of sight in 3a, with the first
+ranged attacks. The third is a generator spec of its own and **out of M5's scope**; phase 5 is one
+deferred bead until that spec exists.
+
+### 16a. The phases as re-cut
+
+**Phase 2 — The effect engine.** Saving throws on all six abilities; the `Effect` and `Trigger`
+interpreter of §4 grown from phase 1's `ActiveEffect`; the nine conditions; durations (start or
+end of a turn, N rounds, save ends); Grapple; the ghoul (SRD numbers, paralysis) on a placeholder,
+debug spawn only; saves in the tray (§10c), coloured by the player's side (`e3i`); conditions on
+`EntityView` and a held pose; the §10d structural test grows by *a condition landing*. *Check:* a
+ghoul paralyzes the fighter, the narrator says so and nothing the engine did not do.
+
+**Phase 3a — Martial classes.** The SRD 5.2 transcription check (Q4: the four subclasses are in
+it); pregens as content at level 3 and the picker on the title screen; Fighter (Champion) and Rogue
+(Thief) with their features; weapon mastery (§3 item 17); short-rest recharge on M4's rest; ranged
+attacks (normal and long range, disadvantage with a hostile adjacent) and line of sight; the SRD
+skeleton and the humanoid monsters (zombie, goblin, hobgoblin, ogre) with their traits; the retune
+for two classes. *Check:* a delve as each martial class; Topple makes prone worth taking alone.
+
+**Phase 3b — Casters.** Spell slots, spell attacks and save spells; concentration; area templates
+with footprints sent on selection (Q9); the Shield prompt in the tray (Q5); Cleric (Life, Turn
+Undead) and Wizard (Evocation); the rest of the roster, as its art lands; the retune for all four.
+*Check:* a delve as each caster.
+
+**Phase 4 — Roles and stance.** Unchanged from §11: the role table, the stance call with a
+deadline and role defaults, `StanceSet`, `FLEE` through a door, one narration per enemy round. Then
+the milestone gate (§11).
+
+**Phase 5 — Terrain.** Deferred until the generator spec exists (P2-Q5).
