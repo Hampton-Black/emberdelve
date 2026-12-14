@@ -20,8 +20,24 @@ public record RollRequest(
 ) {
     /** The target's AC rides in the {@code dc} slot so the roller can resolve the outcome itself. */
     public static RollRequest attack(String actorId, String targetId, int toHit, int targetAc) {
-        return new RollRequest("1d20", toHit, Advantage.NORMAL, RollPurpose.ATTACK,
+        return attack(actorId, targetId, toHit, targetAc, Advantage.NORMAL);
+    }
+
+    /** Two d20s, one kept, when {@code advantage} is not {@code NORMAL}. Kept die first. */
+    public static RollRequest attack(String actorId, String targetId, int toHit, int targetAc,
+                                     Advantage advantage) {
+        return new RollRequest("1d20", toHit, advantage, RollPurpose.ATTACK,
                 actorId, Optional.of(targetId), Optional.of(targetAc), Optional.empty());
+    }
+
+    /**
+     * A saving throw. {@code actorId} is who rolls it — the creature saving — and
+     * {@code sourceId} who forced it, so the tray can name both.
+     */
+    public static RollRequest save(String actorId, String sourceId, int modifier, int dc,
+                                   Advantage advantage) {
+        return new RollRequest("1d20", modifier, advantage, RollPurpose.SAVE,
+                actorId, Optional.of(sourceId), Optional.of(dc), Optional.empty());
     }
 
     public static RollRequest damage(String actorId, String dice, int modifier) {

@@ -65,9 +65,9 @@ class PlaceMarkerTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 5")
+    @DisplayName("SCHEMA_VERSION stays 6")
     void schemaVersionStays4() {
-        assertEquals(5, Event.SCHEMA_VERSION);
+        assertEquals(6, Event.SCHEMA_VERSION);
     }
 
     @Test

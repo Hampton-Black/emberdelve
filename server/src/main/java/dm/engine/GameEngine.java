@@ -1113,13 +1113,18 @@ public final class GameEngine {
     }
 
     /**
-     * Spend a potion or a torch. Exploration-only; the client may also send {@code useItem}
-     * with no model in the path. Spec §5b.
+     * Spend a potion or a torch; the client may also send {@code useItem} with no model in the
+     * path. Spec §5b. In a fight only the potion, and only as the turn's bonus action (M5 spec
+     * §15c P1-Q3); the fold spends the bonus action off the same {@code ItemUsed}.
      */
     public List<Diff> useItem(String actorId, Consumable item) {
         requireOpen();
-        if (combat.isActive()) {
+        boolean fighting = combat.isActive();
+        if (fighting && item != Consumable.POTION) {
             throw new IllegalArgumentException("You cannot use that in the middle of a fight.");
+        }
+        if (fighting) {
+            combat.requireBonusAction(actorId);
         }
         if (item == Consumable.ROPE) {
             throw new IllegalArgumentException("Rope has no use yet.");
@@ -1153,6 +1158,9 @@ public final class GameEngine {
             directives.latch(Directive.aboutParty(ClockTables.TORCH_RELIT));
         }
         diffs.add(consumablesDiff());
+        if (fighting) {
+            diffs.add(new Diff.CombatChanged(combat.view()));
+        }
         return diffs;
     }
 

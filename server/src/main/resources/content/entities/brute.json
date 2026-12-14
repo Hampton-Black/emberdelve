@@ -8,6 +8,8 @@
   "damageDice": "1d8",
   "damageModifier": 2,
   "speedFeet": 30,
+  "proficiency": 2,
+  "damageType": "SLASHING",
   "abilityModifiers": {
     "STR": 3,
     "DEX": 1,

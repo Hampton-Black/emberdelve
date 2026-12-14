@@ -13,8 +13,14 @@ extends Control
 ## [member Sfx.CHIP_DELAY_MS] / [member Sfx.CHIP_STAGGER_MS] — the same numbers the sting
 ## uses, so the two rhythms interleave instead of colliding.
 ##
-## Chips live on this node (over the playfield). Attack / Move / End Turn live on
-## %CombatVerbs in the chin when that host exists; isolation tests host them here.
+## Chips live on this node (over the playfield). The verbs live on %CombatVerbs in the chin when
+## that host exists; isolation tests host them here.
+##
+## The verbs are grouped by the economy the server ships (M5 spec §15c P1-Q5): an action row
+## (Attack, Shove, Dash, Disengage, Dodge), a smaller BONUS row (Potion), then Move, Stand and
+## End Turn. Each is lit or dim from `CombatView.actions` and nothing else. Attack and Move stay
+## indicators — the board is where you aim them. Shove opens KNOCK DOWN and PUSH; with one foe
+## it can reach, picking a way sends it, otherwise the next click on a foe does.
 
 const BAR_IN_DELAY_MS := 120
 const BAR_IN_MS := 200
@@ -31,9 +37,21 @@ var _row: HBoxContainer
 var _round: Label
 var _track: HBoxContainer
 var _attack: Button
+var _shove: Button
+var _dash: Button
+var _disengage: Button
+var _dodge: Button
+var _knock_down: Button
+var _push: Button
+var _potion: Button
 var _move: Button
+var _stand: Button
 var _end: Button
 var _controls: VBoxContainer
+var _shove_ways: HBoxContainer
+## Whether KNOCK DOWN and PUSH are showing. A view state, like a hover: the choice itself goes
+## to Table.shove_mode once it is made.
+var _shove_open := false
 
 
 func chip_delay(which: int) -> int:
@@ -74,6 +92,7 @@ func _ready() -> void:
 	Table.transcript_changed.connect(_redraw)
 	Table.started_changed.connect(_redraw)
 	Table.errored.connect(func(_m: String) -> void: _redraw())
+	Table.shove_changed.connect(_redraw)
 	_redraw()
 
 
@@ -105,11 +124,65 @@ func _build() -> void:
 	_controls.size_flags_vertical = SIZE_EXPAND_FILL
 	_verbs_host().add_child(_controls)
 
-	_attack = _verb("Attack", "ATTACK")
-	_controls.add_child(_attack)
+	var actions := HFlowContainer.new()
+	actions.name = "ActionRow"
+	actions.mouse_filter = MOUSE_FILTER_IGNORE
+	actions.add_theme_constant_override("h_separation", 6)
+	actions.add_theme_constant_override("v_separation", 6)
+	_controls.add_child(actions)
 
+	_attack = _verb("Attack", "ATTACK")
+	actions.add_child(_attack)
+	_shove = _verb("Shove", "SHOVE")
+	_shove.pressed.connect(_toggle_shove)
+	actions.add_child(_shove)
+	_dash = _verb("Dash", "DASH")
+	_dash.pressed.connect(func() -> void: _send_verb("DASH"))
+	actions.add_child(_dash)
+	_disengage = _verb("Disengage", "DISENGAGE")
+	_disengage.pressed.connect(func() -> void: _send_verb("DISENGAGE"))
+	actions.add_child(_disengage)
+	_dodge = _verb("Dodge", "DODGE")
+	_dodge.pressed.connect(func() -> void: _send_verb("DODGE"))
+	actions.add_child(_dodge)
+
+	_shove_ways = HBoxContainer.new()
+	_shove_ways.name = "ShoveWays"
+	_shove_ways.mouse_filter = MOUSE_FILTER_IGNORE
+	_shove_ways.add_theme_constant_override("separation", 6)
+	_shove_ways.visible = false
+	_controls.add_child(_shove_ways)
+	_knock_down = _verb("KnockDown", "KNOCK DOWN")
+	_knock_down.pressed.connect(func() -> void: _choose_shove("KNOCK_DOWN"))
+	_shove_ways.add_child(_knock_down)
+	_push = _verb("Push", "PUSH")
+	_push.pressed.connect(func() -> void: _choose_shove("PUSH"))
+	_shove_ways.add_child(_push)
+
+	var bonus := HBoxContainer.new()
+	bonus.name = "BonusRow"
+	bonus.mouse_filter = MOUSE_FILTER_IGNORE
+	bonus.add_theme_constant_override("separation", 6)
+	_controls.add_child(bonus)
+	var bonus_label := _label("BonusLabel", 9)
+	bonus_label.text = "BONUS"
+	bonus_label.modulate = Color(INK, 0.45)
+	bonus.add_child(bonus_label)
+	_potion = _verb("Potion", "POTION")
+	_potion.add_theme_font_size_override("font_size", 10)
+	_potion.pressed.connect(func() -> void: _send_verb("POTION"))
+	bonus.add_child(_potion)
+
+	var feet := HBoxContainer.new()
+	feet.name = "MoveRow"
+	feet.mouse_filter = MOUSE_FILTER_IGNORE
+	feet.add_theme_constant_override("separation", 6)
+	_controls.add_child(feet)
 	_move = _verb("Move", "MOVE")
-	_controls.add_child(_move)
+	feet.add_child(_move)
+	_stand = _verb("Stand", "STAND")
+	_stand.pressed.connect(func() -> void: _send_verb("STAND"))
+	feet.add_child(_stand)
 
 	_end = _verb("EndTurn", "END TURN")
 	_end.add_theme_color_override("font_color", Color("e8c7b8"))
@@ -243,6 +316,10 @@ func _sync(beat: Dictionary) -> void:
 	_attack.visible = yours
 	_move.visible = yours
 	_end.visible = yours
+	if not yours:
+		_shove_open = false
+		_shove_ways.visible = false
+		_stand.visible = false
 	var verbs := _verbs_host()
 	if verbs != self:
 		verbs.visible = yours
@@ -251,6 +328,21 @@ func _sync(beat: Dictionary) -> void:
 		_move.modulate.a = 1.0 if squares > 0 else 0.32
 		var attack_ready := bool(combat.get("actionAvailable", false))
 		_attack.modulate.a = 1.0 if attack_ready else 0.32
+		var offered := offered_verbs(combat)
+		_light(_shove, offered.has("SHOVE"))
+		_light(_dash, offered.has("DASH"))
+		_light(_disengage, offered.has("DISENGAGE"))
+		_light(_dodge, offered.has("DODGE"))
+		_light(_potion, offered.has("POTION"))
+		_light(_stand, offered.has("STAND"))
+		_stand.visible = offered.has("STAND")
+		if not offered.has("SHOVE"):
+			_shove_open = false
+		_shove_ways.visible = _shove_open
+		_light(_knock_down, _shove_open)
+		_light(_push, _shove_open and not combat.get("pushTargets", []).is_empty())
+		_mark_armed(_knock_down, Table.shove_mode == "KNOCK_DOWN")
+		_mark_armed(_push, Table.shove_mode == "PUSH")
 		_end.disabled = Table.awaiting_dm
 		_end.text = "…" if Table.awaiting_dm else "END TURN"
 		_end.modulate.a = 0.35 if Table.awaiting_dm else 1.0
@@ -357,6 +449,86 @@ func _paint() -> void:
 				else arrival(now, opened, chip_delay(i), CHIP_IN_MS)
 			chip.modulate.a = land * float(chip.get_meta("resting", 1.0))
 		i += 1
+
+
+## The verbs the server offers this turn, as strings. Empty when the view carries none.
+func offered_verbs(combat: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for verb in combat.get("actions", []):
+		out.append(String(verb))
+	return out
+
+
+func _light(btn: Button, on: bool) -> void:
+	btn.modulate.a = 1.0 if on else 0.32
+	btn.disabled = not on or Table.awaiting_dm
+
+
+func _mark_armed(btn: Button, armed: bool) -> void:
+	btn.add_theme_color_override("font_color", Color("f0d67a") if armed else INK)
+
+
+## The active creature, when it is the player's and the bar is free to act for it.
+func _actor_id() -> String:
+	if Table.awaiting_dm:
+		return ""
+	var beat = Table.combat_beat
+	if beat == null or beat["closing_at"] != null:
+		return ""
+	var active := Table.entity(String(beat["view"].get("activeId", "")))
+	if active.is_empty() or not bool(active.get("isPlayerControlled", false)):
+		return ""
+	return String(active["id"])
+
+
+func _offered(verb: String) -> bool:
+	var beat = Table.combat_beat
+	return beat != null and offered_verbs(beat["view"]).has(verb)
+
+
+func _send_verb(verb: String) -> void:
+	var actor := _actor_id()
+	if actor.is_empty() or not _offered(verb):
+		return
+	match verb:
+		"DASH":
+			Net.dash(actor)
+		"DISENGAGE":
+			Net.disengage(actor)
+		"DODGE":
+			Net.dodge(actor)
+		"STAND":
+			Net.stand(actor)
+		"POTION":
+			Net.use_item(actor, "potion")
+
+
+func _toggle_shove() -> void:
+	if _actor_id().is_empty() or not _offered("SHOVE"):
+		return
+	_shove_open = not _shove_open
+	if not _shove_open:
+		Table.disarm_shove()
+	_redraw()
+
+
+## With one foe the way fits, the choice is the shove. Otherwise it arms the board.
+func _choose_shove(way: String) -> void:
+	var actor := _actor_id()
+	if actor.is_empty() or not _offered("SHOVE"):
+		return
+	var view: Dictionary = Table.combat_beat["view"]
+	var candidates: Array = view.get("pushTargets", []) if way == "PUSH" \
+		else view.get("legalTargets", [])
+	if candidates.is_empty():
+		return
+	if candidates.size() == 1:
+		_shove_open = false
+		Table.disarm_shove()
+		Net.shove(actor, String(candidates[0]), way)
+		_redraw()
+		return
+	Table.arm_shove(way)
 
 
 func _end_turn() -> void:

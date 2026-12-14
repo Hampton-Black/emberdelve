@@ -7,6 +7,7 @@ import dm.engine.GameEngine;
 import dm.model.Difficulty;
 import dm.model.Entity;
 import dm.model.Consumable;
+import dm.model.ShoveMode;
 import dm.model.Diff;
 import dm.model.Ending;
 import dm.model.Marker;
@@ -188,6 +189,26 @@ public final class WsHandler {
 
             case "endTurn" -> act(ctx, sink ->
                     engine.combat().endTurn(message.path("actorId").asText(), sink));
+
+            // M5 phase 1: the rest of the action economy. Each is one click and the server
+            // decides whether it is legal, exactly as for attack (spec §15).
+            case "dash" -> act(ctx, sink ->
+                    engine.combat().dash(message.path("actorId").asText(), sink));
+
+            case "disengage" -> act(ctx, sink ->
+                    engine.combat().disengage(message.path("actorId").asText(), sink));
+
+            case "dodge" -> act(ctx, sink ->
+                    engine.combat().dodge(message.path("actorId").asText(), sink));
+
+            case "shove" -> act(ctx, sink -> engine.combat().shove(
+                    message.path("actorId").asText(),
+                    message.path("targetId").asText(),
+                    ShoveMode.valueOf(message.path("mode").asText("KNOCK_DOWN").toUpperCase()),
+                    sink));
+
+            case "stand" -> act(ctx, sink ->
+                    engine.combat().stand(message.path("actorId").asText(), sink));
 
             case "useItem" -> {
                 var item = Consumable.valueOf(message.path("item").asText("").toUpperCase());

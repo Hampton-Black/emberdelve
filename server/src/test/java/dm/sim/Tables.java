@@ -89,6 +89,16 @@ final class Tables {
      * engine.
      */
     Delve delve(List<String> plan, Map<String, Stage> ladder, int n) {
+        return delve(plan, ladder, n, false);
+    }
+
+    /**
+     * {@link #delve}, with {@code potionsInCombat} carrying the potions into the fights instead
+     * (M5 phase 1, P1-Q3): rests stay arithmetic between fights, and the hero drinks mid-fight as
+     * {@link HeroPolicy#TACTICAL} decides. The same seeds as the arithmetic delve, so the two
+     * rows differ by the potion and the policy, not by the dice.
+     */
+    Delve delve(List<String> plan, Map<String, Stage> ladder, int n, boolean potionsInCombat) {
         long key = key(String.join(",", plan), 0);
         record Outcome(int hp, int spare) {
         }
@@ -102,14 +112,21 @@ final class Tables {
                     if (rests > 0 && hp + REST <= heroMax) {
                         hp += REST;
                         rests--;
-                    } else if (potions > 0 && hp + POTION <= heroMax + 2) {
+                    } else if (!potionsInCombat && potions > 0 && hp + POTION <= heroMax + 2) {
                         hp = Math.min(heroMax, hp + POTION);
                         potions--;
                     } else {
                         break;
                     }
                 }
-                hp = harness.fight(ladder.get(fight), hp, HeroPolicy.ROSTER_ORDER, dice);
+                if (potionsInCombat) {
+                    var result = harness.fight(ladder.get(fight), hp, potions,
+                            HeroPolicy.TACTICAL, dice);
+                    hp = result.hp();
+                    potions = result.potions();
+                } else {
+                    hp = harness.fight(ladder.get(fight), hp, HeroPolicy.ROSTER_ORDER, dice);
+                }
                 if (hp <= 0) {
                     return new Outcome(0, rests + potions);
                 }

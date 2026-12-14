@@ -5,7 +5,8 @@ until one side stops: close the distance, swing, end turn. This milestone asks w
 5e ruleset, adjudicated by the engine, gives the player a reason to do something else.
 
 **Status:** Draft, 2026-12-12. All twelve open questions in §14 settled the same day; not yet
-marked approved. Phase 0 is built (§9a); nothing else is. The milestone number is a
+marked approved. Phase 0 is built (§9a); nothing else is. Phase 1 is planned in §15,
+with six open questions, 2026-12-14. The milestone number is a
 working name: its rules land after M1's generated site, and only phase 0 runs alongside M1
 (§14 Q1, settled).
 
@@ -431,7 +432,7 @@ refusal message is unchanged and `CombatView` gains no field. Moves are covered 
 phase 1's opportunity attack does not reopen `moveTo` with a rules change riding on it.
 
 **The harness.** `server/src/test/java/dm/sim/`, run by `cd server && ./gradlew sim` (add
-`--args='--quick'` for a tenth of the samples); it writes `docs/evidence/m5-phase0-harness.md`.
+`--args='--quick'` for a tenth of the samples); it writes `docs/evidence/m5-phase1-harness.md` (phase 0 wrote `m5-phase0-harness.md`).
 It drives `CombatEngine` directly, one fresh `EventLog` and one seeded `RandomDiceRoller` per fight,
 on a parallel stream, so a run is repeatable and nothing touches `server/sessions/`. Settled:
 
@@ -510,7 +511,10 @@ not three in a row; the enemy turn is still the animation's cover.
 
 ## 11. Order of work
 
-Each phase ends on a played or replayed session, and each leaves the game shippable.
+Each phase ends on the suite passing, every replay identical and a harness report, plus a manual
+play check of its mechanics, and each leaves the game shippable. A phase's *Check* line is that
+manual check, not a gate: the one played gate is the milestone gate after phase 4 (§15c P1-Q6,
+settled 2026-12-14).
 
 **Phase 0 — The seam, no behaviour change. Runs alongside M1 (Q1).** Open declare → windows → resolve in `CombatEngine` with
 an empty window list. Build the Java sim harness (§9) and check it against the Python sim's
@@ -522,19 +526,19 @@ corrected M4 tables (PR 3 already closed `q8o`, so there is no free-approach swi
 Disengage, Dodge, Shove, advantage and disadvantage (with the kept die added to `RollResult`,
 moved here from phase 0 because nothing rolls with advantage before this phase), opportunity
 attacks through the window, damage types and resistances. Skeleton replaces the goblin stat block on the goblin's mesh. Schema bump.
-*Gate:* a played fight where Disengage or an opportunity attack decided something; replays identical.
+*Check:* each new verb and an opportunity attack seen working in play; replays identical.
 
 **Phase 2 — Saves, conditions, effects, concentration.** The `Effect` and `Trigger` interpreter, the
 nine conditions, durations, concentration. Roster grows to the twelve in §8 with their traits.
-*Gate:* a ghoul paralyzes the fighter, the narrator says so and nothing it did not do.
+*Check:* a ghoul paralyzes the fighter, the narrator says so and nothing it did not do.
 
 **Phase 3 — The four classes.** Pregens as content, at the fixed level (§14 Q3); spells, area
-templates, class features, short-rest recharge; pregen choice on the title screen. *Gate:* one
+templates, class features, short-rest recharge; pregen choice on the title screen. *Check:* one
 delve each as two different classes.
 
 **Phase 4 — Roles and the stance layer.** `GoblinAi` becomes the role table; the stance call and
 `StanceSet`, a deadline on the call with role defaults on a miss, and `FLEE` through a door (§14 Q8,
-Q11, settled). *Gate:* a fight that reads as coordinated, and the same fight with stance switched
+Q11, settled). *Check:* a fight that reads as coordinated, and the same fight with stance switched
 off still playable.
 
 **Phase 5 — Terrain, as a seam for the generator.** Cover, difficult terrain and hazards read off
@@ -708,3 +712,180 @@ saves, durations and save-ends in one stat block, and it lives in a crypt.
 monster from the art milestone's, so both land together?
 **Settled 2026-12-12:** the ghoul. Until the art pipeline builds one it stands on the humanoid body
 with a placeholder mesh; the rules do not wait on the model. The owlbear follows when its art lands.
+
+---
+
+## 15. Phase 1: the plan, and its open questions
+
+Planned 2026-12-14, after M1's gate (PR 6, merged). The work units are the beads
+`emberdelve-m5c.2` to `m5c.8`; this section holds the decisions they rest on. Six questions were
+asked below, each with a recommendation, and all six are settled. The server half is built
+(§15d); the client half is `m5c.7` and the harness report is `m5c.8`.
+
+### 15a. What phase 1 is, read against the code on `main`
+
+§11 phase 1 lists: abilities and proficiency, the full economy, Dash, Disengage, Dodge, Shove,
+advantage and disadvantage with the kept die, opportunity attacks through the window, damage types
+and resistances, the skeleton stat block, and the schema bump. Three facts on `main` change how
+that list lands:
+
+- **The schema is already 5.** M1 took it there (`SiteLaidOut`, `SiteDressed`). Phase 1 takes it to
+  **6**. That refuses the four M1 gate sessions in `docs/evidence/m1/`, which move to
+  `docs/evidence/archive/` like every gate session before them, and `crypt-fight.jsonl` is
+  re-recorded with `./gradlew recordFixture`.
+- **The skeleton kind exists, on the goblin's numbers.** `emberdelve-87x` renamed the kind and left
+  the stat block (AC 12, HP 6, +3, 1d4+1). §11's "skeleton replaces the goblin stat block" is the
+  stat block, and it is Q1 below.
+- **The kept die is already first.** `AbstractDiceRoller` puts the kept face at `faces[0]` and the
+  discard at `faces[1]`, so `natural()` already reads the kept die. *My call:* `RollResult` gains no
+  field; the convention is the record of which face was kept, and the client dims `faces[1]` when
+  the request's `advantage` is not `NORMAL`. Phase 1's work on the die is the tray, not the model.
+
+### 15b. Settled by the spec, so not asked again
+
+- **Abilities and proficiency** go on `Entity` from the content files that already carry all six
+  modifiers. The fighter's attack bonus is derived (STR + proficiency); monsters keep their flat
+  stat-block numbers (§3 item 1). Initiative reads the content DEX, so **the brute's +1 stands** and
+  the Python sim's 0 stays history (§9a). *My call, flag it if wrong.*
+- **Damage types** go on every attack in content: longsword slashing, shortsword piercing. The
+  skeleton gains vulnerability to bludgeoning and immunity to poison. Nobody deals either yet, so
+  neither changes a number in phase 1; they are there so phase 2 cannot forget them.
+- **Opportunity attacks are automatic** for both sides (§14 Q5). `Window.LeavesReach` gets its
+  first answer: the reactor spends its reaction and swings, and the move's run is `EntityMoved` to
+  the square that left reach, the opportunity `AttackResolved` (economy `REACTION`), then
+  `EntityMoved` for the rest of the path if the mover still stands (§5b). Disengage closes the
+  window for the rest of the turn.
+- **`SkeletonAi` stays the brute role.** It closes and swings and never leaves reach, so in phase 1
+  only the player can provoke. Roles are phase 4.
+- **Grapple waits for phase 2.** It applies the grappled condition, and conditions are phase 2.
+- **The economy** — action, bonus action, reaction, movement — is folded into `CombatRecord`, and
+  Dash, Disengage and Dodge append one `ActionTaken` event each. `AttackResolved` gains `economy`,
+  `damageType` and `source` (§5b).
+- **No new LLM tool.** Free text in combat still maps onto nothing in phase 1; the closed combat
+  enum of §14 Q7 arrives when there are enough verbs for it to choose between (phase 3).
+
+### 15c. Open questions
+
+**P1-Q1. When do the SRD stat blocks arrive?**
+*Recommendation:* not in phase 1. Phase 1 re-expresses today's three stat blocks through abilities
+and proficiency **with the same totals** (Roderick +5, 1d8+3; the skeleton +3, 1d4+1; Brakk +4,
+1d8+2), so the harness can say exactly how much each new rule moves the fight. The SRD 5.2 skeleton
+(*assumption*, to check on transcription: AC 14, HP 13, +5, 1d6+3) and the level-3 pregens land
+together in phase 3, which retunes everything once (§14 Q3). The other order tunes twice: an SRD
+skeleton against a level-1 fighter is a fight nobody will ever play.
+*Pushback:* the harness already says a careful delve is lost 47% of the time against a 25% target.
+Is a phase that keeps the numbers on purpose also keeping a game that is too hard for two more
+phases?
+**Settled 2026-12-14:** wait for phase 3. Phase 1 keeps today's totals, re-expressed through
+abilities and proficiency; the SRD skeleton and the level-3 pregens land together in phase 3, with
+one retune.
+
+**P1-Q2. Prone and Dodge before the effect system.**
+Shove's prone, Dodge and Disengage all last past the moment they are taken, and §3 item 9 says a
+condition is an effect, never a boolean on a creature. The interpreter is phase 2.
+*Recommendation:* bring the smallest piece of §4 forward: the `ActiveEffect` record and
+`EffectApplied` / `EffectEnded` events, with a closed list of three kinds in phase 1 — `PRONE`
+(until the holder stands, which costs half its speed), `DODGING` (until the start of its next turn)
+and `DISENGAGED` (until the end of this turn). Phase 2 grows the list and adds the interpreter on
+top, rather than replacing three booleans.
+*Pushback:* a turn-scoped flag on `CombatRecord` is ten lines and phase 2 rewrites it anyway. Is the
+effect record worth building before there is an interpreter to read it?
+**Settled 2026-12-14:** the small effect record now: `ActiveEffect`, `EffectApplied` and
+`EffectEnded`, with `PRONE`, `DODGING` and `DISENGAGED`. Phase 2 grows the list and adds the
+interpreter on top.
+
+**P1-Q3. Does the potion move to a bonus action in phase 1?**
+§14 Q6 settled that it does; it did not settle when.
+*Recommendation:* now. Phase 1 builds the bonus action, and without the potion nothing the player
+has can spend one: Second Wind is a class feature and lands in phase 3. A bonus action with nothing
+on it is a slot the player can see and never use. The harness measures the change to the careful
+and greedy delves in the same report.
+*Pushback:* the potion in combat moves every number at once (M4 §5c), and P1-Q1 keeps the numbers
+still on purpose so each rule can be measured alone. Should the potion wait for phase 3's retune too?
+**Settled 2026-12-14:** in phase 1, as a bonus action (`emberdelve-m5c.6`). The harness reports
+its change to the careful and greedy delves as its own row, so it is still measured alone.
+
+**P1-Q4. Does the board show where a move provokes?**
+The success criterion is a better move the player *can see*. An opportunity attack the player only
+learns about after the step is a trap, not a decision.
+*Recommendation:* yes. `CombatView` gains `provokingMoves`: the legal squares whose path leaves a
+foe's reach, computed by the server (invariant #1). The overlay draws them in a warning tint, and
+after Disengage the list is empty. The path the tint describes is the one `moveTo` walks, so the
+warning and the swing cannot disagree.
+*Pushback:* a 5e table does not warn you; you are meant to know. Does a tinted square take the
+decision away by making it obvious?
+**Settled 2026-12-14:** mark them. `CombatView.provokingMoves`, computed by the server from the
+path `moveTo` walks, tinted by the overlay; empty after Disengage.
+
+**P1-Q5. How does the combat bar carry five new verbs?**
+Today it has Attack, Move and End Turn. Phase 1 adds Dash, Disengage, Dodge, Shove (with a choice of
+prone or push) and Potion.
+*Recommendation:* group by the economy the server ships. The action row holds Attack, Shove, Dash,
+Disengage and Dodge; a second, smaller row holds Potion under BONUS; Move and End Turn stay where
+they are. Shove picks a target, then offers KNOCK DOWN or PUSH beside it. Each button is lit or dim
+from `CombatView.actions`, never from a rule in the client.
+*Pushback:* eight buttons is starting to be a character sheet (§13 keeps that anti-goal). Should
+the rarer verbs (Dash, Disengage) live behind a "more" button?
+**Settled 2026-12-14:** all visible, grouped. An action row (Attack, Shove, Dash, Disengage, Dodge),
+a smaller BONUS row (Potion), Move and End Turn where they are; Shove then KNOCK DOWN or PUSH. Lit
+or dim from `CombatView.actions` only.
+
+**P1-Q6. What does phase 1's gate count?**
+§11 says: a played fight where Disengage or an opportunity attack decided something. With the brute
+role only, a skeleton never leaves reach, so the player's opportunity attack never fires, and there
+is no ranged foe to Dash at.
+*Recommendation:* the gate has two halves. Played: one session where the player took at least one
+action other than Attack, Move and End Turn, and it changed the fight. Measured: the harness gains a
+`TACTICAL` hero policy (Dodge when the next hit could drop it, Shove prone then attack, potion as a
+bonus action) and its loss rate beats `WEAKEST_FIRST` on at least one ladder row. Both replays
+identical.
+*Pushback:* if neither half can pass because the skeleton has no reason to do anything but close,
+is the honest answer to pull the `SKIRMISHER` role forward from phase 4?
+**Settled 2026-12-14:** no played gate per phase. Hampton builds the whole milestone through phase 4
+before the thorough played gate (§11's milestone gate), checking each phase's mechanics by hand as
+it lands. Phase 1 closes on the suite, identical replays, the harness report (with the `TACTICAL`
+policy, as a measurement rather than a pass mark) and his manual check. The skirmisher stays in
+phase 4.
+
+### 15d. As built (server, 2026-12-14)
+
+What the build settled that the questions above did not. Each is my call; flag any that is wrong.
+
+- **Shove is the SRD 5.2 save, not a contest.** 5.2 made Shove an Unarmed Strike option: the target
+  makes a STR or DEX saving throw (its better modifier, ties to STR) against DC 8 + the shover's
+  STR + proficiency. The fighter's DC is 13. A Dodging target has advantage on a DEX save. The
+  `m5c.5` bead said Athletics contest, from 2014 rules; it now says save. `Shoved` carries the
+  ability, the DC and the save roll, so the fold and the replay need no content.
+- **A push needs somewhere to go.** `CombatView.pushTargets` lists the foes in reach with a free
+  square straight behind them, and a PUSH at anyone else is refused before the action is spent.
+  The table rule (the shove happens and the target does not move) would spend the action on a
+  result the board already knew.
+- **A prone creature stands before it moves.** No crawling: `legalMoves` is empty while prone and
+  the bar offers STAND (`StoodUp`, half speed rounded up). `SkeletonAi` stands first when it can.
+- **Effects end with the fight.** They live on `CombatRecord`, so `CombatEnded` drops them; nothing
+  outlasts a fight in phase 1. Phase 2's conditions will need a home outside combat.
+- **`AttackResolved.source` is deferred.** Every attack in phase 1 is the creature's one weapon, so
+  the field would carry nothing. It arrives with the first creature that has two attacks.
+- **The potion is the bonus action, in the engine only.** The `use_item` tool stays withheld in
+  combat (the dispatcher refuses it), so the model never drinks for the player; the bar's Potion
+  button is the way.
+- **One opportunity attack per foe per move**, from each foe whose reach the path leaves and whose
+  reaction is unspent. A swing that drops the mover stops the move where it landed and ends the
+  delve if no one in the party stands.
+- **Schema 6 is in.** The four M1 gate sessions moved to `docs/evidence/archive/m1/` and are refused;
+  `crypt-fight.jsonl` is re-recorded.
+
+### 15e. As built (client and harness, 2026-12-14)
+
+- **The combat bar groups the verbs** (P1-Q5): an action row (Attack, Shove, Dash, Disengage,
+  Dodge), a bonus row (Potion), a move row (Move, and Stand only while prone), then End Turn.
+  Every verb is always drawn and is lit only when `CombatView.actions` lists it. Shove opens two
+  ways, knock down and push; with one foe in reach the way sends at once, with more the board is
+  armed and the next click on a foe sends it. Push is lit only for `pushTargets`.
+- **A provoking square has its own tint** (P1-Q4), magenta over the usual move tint, from
+  `provokingMoves`. A prone token tips back; nothing else on the client knows about effects.
+- **The harness has two new heroes** (`m5c.8`). Shove first is worse than swinging in every fight
+  measured: a lone hero with one attack a turn spends the swing to buy advantage on the next one,
+  and the target stands on its own turn. The tactical hero, carrying the potions into the fights
+  and drinking them as the bonus action, cut the careful delve's losses from about 47% to about
+  28% in a quick run. Report: `docs/evidence/m5-phase1-harness.md` (phase 0's stays as it was).
