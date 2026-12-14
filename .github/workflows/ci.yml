@@ -1,0 +1,103 @@
+# Continuous integration. Both suites in AGENTS.md are the quality gate; this runs them on every
+# pull request and every push to main, so a red suite shows up before it is merged rather than
+# on the next laptop that runs it. Decisions and what is still open:
+# docs/specs/2026-12-14-ci-cd-design.md.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to a pull request makes the run on its previous commit worthless. Runs on main are
+# never cancelled, so every merge keeps its own verdict.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # One place to bump the client's engine. Keep it on the version the suite was last green on;
+  # project.godot only pins the minor (config/features "4.7").
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  server:
+    name: Server (./gradlew test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      # The Gradle toolchain asks for 25. Nothing fetches one for it (no foojay resolver in
+      # settings.gradle.kts), so the runner has to have it.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # Caches the Gradle home and checks gradle-wrapper.jar against Gradle's published checksums.
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Test
+        working-directory: server
+        # No .env in CI: the suite must never need a Venice or ElevenLabs key. The replayed
+        # fixture session runs offline, which is the point of it.
+        run: ./gradlew test --no-daemon
+
+      - name: Summarise
+        if: always()
+        run: python3 .github/scripts/junit_summary.py "Server" server/build/test-results/test >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the reports of a red run
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: server-test-reports
+          path: |
+            server/build/reports/tests/test/
+            server/build/test-results/test/
+          retention-days: 14
+
+  client:
+    name: Client (godot/test.sh)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Fetch Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -sSfL --retry 3 -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+
+      # test.sh imports twice on a cold checkout (one pass left the audio unimported), then runs
+      # GUT headless. GUT exits 1 when any test fails.
+      - name: Test
+        run: GODOT=~/godot/godot ./godot/test.sh
+
+  beads:
+    name: Beads export is readable
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      # Cloud sessions without bd hand-edit .beads/issues.jsonl. A bad line there is found by the
+      # next `bd` import on a laptop, long after the branch that wrote it has merged.
+      - name: Check .beads/issues.jsonl
+        run: python3 .github/scripts/check_beads.py .beads/issues.jsonl
