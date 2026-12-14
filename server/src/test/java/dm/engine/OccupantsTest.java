@@ -59,9 +59,9 @@ class OccupantsTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 6")
+    @DisplayName("SCHEMA_VERSION stays 7")
     void schemaStays4() {
-        assertEquals(6, Event.SCHEMA_VERSION);
+        assertEquals(7, Event.SCHEMA_VERSION);
     }
 
     @Test

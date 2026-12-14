@@ -538,11 +538,7 @@ public final class CombatEngine {
         Ability ability = saves.saveModifier(Ability.STR) >= saves.saveModifier(Ability.DEX)
                 ? Ability.STR : Ability.DEX;
         int dc = 8 + actor.stats().modifier(Ability.STR) + actor.stats().proficiency();
-        var advantage = ability == Ability.DEX && has(target.id(), EffectKind.DODGING)
-                ? Advantage.ADVANTAGE : Advantage.NORMAL;
-        RollResult save = dice.roll(RollRequest.save(target.id(), actor.id(),
-                saves.saveModifier(ability), dc, advantage));
-        sink.roll(save);
+        RollResult save = savingThrow(target, ability, dc, actor.id(), sink);
 
         boolean succeeded = save.outcome() == Outcome.FAILURE;
         var from = new Square(target.x(), target.y());
@@ -558,6 +554,21 @@ public final class CombatEngine {
         }
         sink.beat(BeatRenderer.renderShove(state(), lastEvent(Event.Shoved.class)));
         sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /**
+     * A saving throw: d20 + the saver's modifier for {@code ability} (proficiency where it has
+     * it) against {@code dc}. Advantage comes from what is on the saver; today only Dodge, on a
+     * DEX save. Rolled and handed to the sink; the caller records the outcome in its own event.
+     */
+    RollResult savingThrow(Entity saver, Ability ability, int dc, String sourceId,
+            CombatSink sink) {
+        var advantage = ability == Ability.DEX && has(saver.id(), EffectKind.DODGING)
+                ? Advantage.ADVANTAGE : Advantage.NORMAL;
+        RollResult save = dice.roll(RollRequest.save(saver.id(), sourceId, ability,
+                saver.stats().saveModifier(ability), dc, advantage));
+        sink.roll(save);
+        return save;
     }
 
     /** Off the ground, for half the creature's speed. Moving while prone is not offered. */

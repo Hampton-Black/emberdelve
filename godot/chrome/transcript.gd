@@ -38,8 +38,8 @@ func _redraw() -> void:
 ## on what a creature is called — and the tone colour comes from Tumble so a success is never
 ## two different greens.
 func _roll_line(result: Dictionary) -> String:
-	var cap := Tumble.caption(result)
 	var actor := Table.entity(String(result["request"]["actorId"]))
+	var cap := Tumble.caption(result, Tumble.players_side(actor))
 	var who := String(actor.get("name", result["request"]["actorId"]))
 	var tone: Color = Tumble.TONE_COLOR[cap["tone"]]
 	var target := "  %s" % cap["target"] if cap["target"] != "" else ""

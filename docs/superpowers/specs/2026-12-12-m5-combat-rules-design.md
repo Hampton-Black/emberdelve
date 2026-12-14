@@ -950,3 +950,18 @@ deadline and role defaults, `StanceSet`, `FLEE` through a door, one narration pe
 the milestone gate (§11).
 
 **Phase 5 — Terrain.** Deferred until the generator spec exists (P2-Q5).
+
+### 16b. Phase 2 as built
+
+- **`emberdelve-ik6`** (before phase 2): a room's occupants spawn before the entry's clocks tick, so
+  a fight an ALERT fill starts on entry has them in initiative. Replay spawns the recorded
+  occupants at the same point (`GameEngine.crossExitReplaying`).
+- **Saves (`m5c.9`).** `RollRequest` gains `ability`, set on a save, so the tray reads `DEX SAVE`
+  and the log records what was tested: **schema 7**, `crypt-fight.jsonl` re-recorded.
+  `CombatEngine.savingThrow` is the one path every save takes (Shove's moved onto it); Dodge gives
+  advantage on DEX saves. *My call:* the tray of several d20s for one save forced on several
+  creatures (§10c) waits for 3b, the first time anything forces a save on more than one.
+- **Tone is the player's side (`e3i`).** The tray and the roll log keep the roller's words (HIT,
+  FAILURE) and colour by the player's seat: a skeleton's hit is red, a foe failing a save against
+  the hero's shove is green, a foe's natural 20 is the fumble red. A roller the scene does not
+  hold reads as the player's.

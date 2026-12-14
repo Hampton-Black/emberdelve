@@ -144,7 +144,11 @@ static func sample(result: Dictionary, elapsed: int, dismiss_at: int) -> Diction
 
 
 ## Wording, shared by the tray and the transcript log so the two cannot drift.
-static func caption(result: Dictionary) -> Dictionary:
+##
+## [param players_side] is whether the roller is on the player's side. The words stay the
+## roller's ("HIT", "FAILURE"); the colour is the player's, so a skeleton's hit on the hero is
+## red and a foe failing a save against the hero's shove is green (emberdelve-e3i).
+static func caption(result: Dictionary, players_side: bool = true) -> Dictionary:
 	var request: Dictionary = result["request"]
 	var faces: Array = result["faces"]
 	var counted: Array = faces if request["advantage"] == "NORMAL" else faces.slice(0, 1)
@@ -153,6 +157,8 @@ static func caption(result: Dictionary) -> Dictionary:
 	# Nulls are nulls. `if request.skill:` would also be false for an empty string.
 	if request["skill"] != null:
 		label = "%s CHECK" % request["skill"]
+	elif request.get("ability") != null:
+		label = "%s SAVE" % request["ability"]
 
 	var target := ""
 	if request["dc"] != null:
@@ -181,7 +187,7 @@ static func caption(result: Dictionary) -> Dictionary:
 		"target": target,
 		"arithmetic": arithmetic,
 		"outcome": _pretty(result["outcome"]) if decided else "",
-		"tone": _tone_of(result["outcome"]) if decided else "neutral",
+		"tone": _tone_of(result["outcome"], players_side) if decided else "neutral",
 	}
 
 
@@ -200,13 +206,21 @@ static func _pretty(outcome: String) -> String:
 	return outcome
 
 
-static func _tone_of(outcome: String) -> String:
-	match outcome:
-		"CRIT": return "crit"
-		"CRIT_FAIL": return "fumble"
-		"HIT", "SUCCESS": return "good"
-		"MISS", "FAILURE": return "bad"
-		_: return "neutral"
+static func _tone_of(outcome: String, players_side: bool = true) -> String:
+	var went_well := outcome in ["CRIT", "HIT", "SUCCESS"]
+	var went_badly := outcome in ["CRIT_FAIL", "MISS", "FAILURE"]
+	if not went_well and not went_badly:
+		return "neutral"
+	var good_for_player := went_well == players_side
+	if outcome == "CRIT" or outcome == "CRIT_FAIL":
+		return "crit" if good_for_player else "fumble"
+	return "good" if good_for_player else "bad"
+
+
+## Whether a roller is on the player's side, from its entity as the server sent it in the scene.
+## A roller the scene does not hold (a debug roll before the first scene) reads as the player's.
+static func players_side(entity: Dictionary) -> bool:
+	return entity.is_empty() or bool(entity.get("isPlayerControlled", false))
 
 
 ## A stable pseudo-random face for a given die at a given instant. Stable matters: derived from

@@ -16,7 +16,13 @@ public record RollRequest(
          * Which skill, on a skill check. Without it the event log records that <em>something</em>
          * was tested but not what, and the dice tray can only say "SKILL CHECK 22 vs DC 15".
          */
-        Optional<Skill> skill
+        Optional<Skill> skill,
+
+        /**
+         * Which ability, on a saving throw — the tray reads "DEX SAVE", not "SAVING THROW", and
+         * the log records what was tested (M5 phase 2, schema 7).
+         */
+        Optional<Ability> ability
 ) {
     /** The target's AC rides in the {@code dc} slot so the roller can resolve the outcome itself. */
     public static RollRequest attack(String actorId, String targetId, int toHit, int targetAc) {
@@ -27,32 +33,34 @@ public record RollRequest(
     public static RollRequest attack(String actorId, String targetId, int toHit, int targetAc,
                                      Advantage advantage) {
         return new RollRequest("1d20", toHit, advantage, RollPurpose.ATTACK,
-                actorId, Optional.of(targetId), Optional.of(targetAc), Optional.empty());
+                actorId, Optional.of(targetId), Optional.of(targetAc), Optional.empty(), Optional.empty());
     }
 
     /**
      * A saving throw. {@code actorId} is who rolls it — the creature saving — and
      * {@code sourceId} who forced it, so the tray can name both.
      */
-    public static RollRequest save(String actorId, String sourceId, int modifier, int dc,
-                                   Advantage advantage) {
+    public static RollRequest save(String actorId, String sourceId, Ability ability, int modifier,
+                                   int dc, Advantage advantage) {
         return new RollRequest("1d20", modifier, advantage, RollPurpose.SAVE,
-                actorId, Optional.of(sourceId), Optional.of(dc), Optional.empty());
+                actorId, Optional.of(sourceId), Optional.of(dc), Optional.empty(),
+                Optional.of(ability));
     }
 
     public static RollRequest damage(String actorId, String dice, int modifier) {
         return new RollRequest(dice, modifier, Advantage.NORMAL, RollPurpose.DAMAGE,
-                actorId, Optional.empty(), Optional.empty(), Optional.empty());
+                actorId, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     public static RollRequest skillCheck(String actorId, Skill skill, int modifier,
                                          Difficulty difficulty) {
         return new RollRequest("1d20", modifier, Advantage.NORMAL, RollPurpose.SKILL_CHECK,
-                actorId, Optional.empty(), Optional.of(difficulty.dc()), Optional.of(skill));
+                actorId, Optional.empty(), Optional.of(difficulty.dc()), Optional.of(skill),
+                Optional.empty());
     }
 
     public static RollRequest initiative(String actorId, int modifier) {
         return new RollRequest("1d20", modifier, Advantage.NORMAL, RollPurpose.INITIATIVE,
-                actorId, Optional.empty(), Optional.empty(), Optional.empty());
+                actorId, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 }

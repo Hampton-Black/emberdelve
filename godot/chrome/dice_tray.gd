@@ -127,7 +127,7 @@ func _process(_delta: float) -> void:
 		_idle()
 		return
 
-	var text := Tumble.caption(result)
+	var text := Tumble.caption(result, _players_side(result))
 	_fire_cues(elapsed, visual, text["tone"] == "crit" or text["tone"] == "fumble")
 	queue_redraw()
 
@@ -168,7 +168,7 @@ func _draw() -> void:
 	if visual["finished"]:
 		return
 
-	var text := Tumble.caption(result)
+	var text := Tumble.caption(result, _players_side(result))
 	var dice: Array = visual["dice"]
 	var layout := stage_layout(size, dice.size())
 	_paint(visual, text, layout)
@@ -312,3 +312,7 @@ func _once(key: String, at: int, elapsed: int, sound: Callable) -> void:
 	# A cue whose moment passed while the tab was hidden is skipped, not replayed late.
 	if elapsed < at + 400:
 		sound.call()
+
+
+func _players_side(result: Dictionary) -> bool:
+	return Tumble.players_side(Table.entity(String(result["request"]["actorId"])))

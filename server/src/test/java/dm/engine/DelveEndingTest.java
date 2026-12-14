@@ -148,7 +148,7 @@ class DelveEndingTest {
         assertEquals("reliquary", report.objectiveName());
         assertNull(report.hurt());
         assertEquals(ObjectiveFate.LEFT_WHERE_IT_LAY, report.objective());
-        assertEquals(6, Event.SCHEMA_VERSION);
+        assertEquals(7, Event.SCHEMA_VERSION);
         assertEquals(1, report.roomsEntered());
         assertEquals(2, report.roomsInSite());
     }

@@ -73,7 +73,7 @@ public sealed interface Event {
      * economy and damage type; the turn's economy, effects, shoves and standing up are events.
      * M5 spec §15.
      */
-    int SCHEMA_VERSION = 6;
+    int SCHEMA_VERSION = 7;
 
     Instant at();
 
