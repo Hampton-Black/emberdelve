@@ -718,8 +718,9 @@ with a placeholder mesh; the rules do not wait on the model. The owlbear follows
 ## 15. Phase 1: the plan, and its open questions
 
 Planned 2026-12-14, after M1's gate (PR 6, merged). The work units are the beads
-`emberdelve-m5c.2` to `m5c.8`; this section holds the decisions they rest on. Six questions are
-open below, each with a recommendation. Nothing in this section is built.
+`emberdelve-m5c.2` to `m5c.8`; this section holds the decisions they rest on. Six questions were
+asked below, each with a recommendation, and all six are settled. The server half is built
+(§15d); the client half is `m5c.7` and the harness report is `m5c.8`.
 
 ### 15a. What phase 1 is, read against the code on `main`
 
@@ -845,3 +846,31 @@ before the thorough played gate (§11's milestone gate), checking each phase's m
 it lands. Phase 1 closes on the suite, identical replays, the harness report (with the `TACTICAL`
 policy, as a measurement rather than a pass mark) and his manual check. The skirmisher stays in
 phase 4.
+
+### 15d. As built (server, 2026-12-14)
+
+What the build settled that the questions above did not. Each is my call; flag any that is wrong.
+
+- **Shove is the SRD 5.2 save, not a contest.** 5.2 made Shove an Unarmed Strike option: the target
+  makes a STR or DEX saving throw (its better modifier, ties to STR) against DC 8 + the shover's
+  STR + proficiency. The fighter's DC is 13. A Dodging target has advantage on a DEX save. The
+  `m5c.5` bead said Athletics contest, from 2014 rules; it now says save. `Shoved` carries the
+  ability, the DC and the save roll, so the fold and the replay need no content.
+- **A push needs somewhere to go.** `CombatView.pushTargets` lists the foes in reach with a free
+  square straight behind them, and a PUSH at anyone else is refused before the action is spent.
+  The table rule (the shove happens and the target does not move) would spend the action on a
+  result the board already knew.
+- **A prone creature stands before it moves.** No crawling: `legalMoves` is empty while prone and
+  the bar offers STAND (`StoodUp`, half speed rounded up). `SkeletonAi` stands first when it can.
+- **Effects end with the fight.** They live on `CombatRecord`, so `CombatEnded` drops them; nothing
+  outlasts a fight in phase 1. Phase 2's conditions will need a home outside combat.
+- **`AttackResolved.source` is deferred.** Every attack in phase 1 is the creature's one weapon, so
+  the field would carry nothing. It arrives with the first creature that has two attacks.
+- **The potion is the bonus action, in the engine only.** The `use_item` tool stays withheld in
+  combat (the dispatcher refuses it), so the model never drinks for the player; the bar's Potion
+  button is the way.
+- **One opportunity attack per foe per move**, from each foe whose reach the path leaves and whose
+  reaction is unspent. A swing that drops the mover stops the move where it landed and ends the
+  delve if no one in the party stands.
+- **Schema 6 is in.** The four M1 gate sessions moved to `docs/evidence/archive/m1/` and are refused;
+  `crypt-fight.jsonl` is re-recorded.

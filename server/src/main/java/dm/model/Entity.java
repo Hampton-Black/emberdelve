@@ -31,7 +31,9 @@ public record Entity(
          * A handheld torch: what ALERT brings in carries its own light (emberdelve-ujz). A small
          * light on the token, rendered by the client; nothing in the rules reads it.
          */
-        boolean carriesLight
+        boolean carriesLight,
+        /** Abilities, proficiency and defenses: what the phase 1 rules read (M5 spec §15b). */
+        CombatStats stats
 ) {
     /** Everything but a carried torch, which only ALERT's arrivals have. */
     public Entity(String id, String kind, String name, int ac, int hp, int maxHp, int toHit,
@@ -39,13 +41,25 @@ public record Entity(
                   String roomId, int x, int y, boolean isPlayerControlled,
                   Map<Skill, Integer> skillModifiers) {
         this(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier, speedFeet,
-                initiativeModifier, roomId, x, y, isPlayerControlled, skillModifiers, false);
+                initiativeModifier, roomId, x, y, isPlayerControlled, skillModifiers, false,
+                CombatStats.NONE);
+    }
+
+    /** Everything but a stat block, which tests that never shove or save can leave out. */
+    public Entity(String id, String kind, String name, int ac, int hp, int maxHp, int toHit,
+                  String damageDice, int damageModifier, int speedFeet, int initiativeModifier,
+                  String roomId, int x, int y, boolean isPlayerControlled,
+                  Map<Skill, Integer> skillModifiers, boolean carriesLight) {
+        this(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier, speedFeet,
+                initiativeModifier, roomId, x, y, isPlayerControlled, skillModifiers, carriesLight,
+                CombatStats.NONE);
     }
 
     public Entity {
         var ordered = new java.util.EnumMap<Skill, Integer>(Skill.class);
         ordered.putAll(skillModifiers);
         skillModifiers = java.util.Collections.unmodifiableMap(ordered);
+        stats = stats == null ? CombatStats.NONE : stats;
     }
 
     @JsonIgnore
@@ -65,26 +79,33 @@ public record Entity(
     public Entity movedTo(int newX, int newY) {
         return new Entity(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier,
                 speedFeet, initiativeModifier, roomId, newX, newY, isPlayerControlled,
-                skillModifiers, carriesLight);
+                skillModifiers, carriesLight, stats);
     }
 
     /** Through a door, or a hostile drawn into the party's room. */
     public Entity movedToRoom(String newRoomId, int newX, int newY) {
         return new Entity(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier,
                 speedFeet, initiativeModifier, newRoomId, newX, newY, isPlayerControlled,
-                skillModifiers, carriesLight);
+                skillModifiers, carriesLight, stats);
     }
 
     public Entity withHp(int newHp) {
         return new Entity(id, kind, name, ac, Math.clamp(newHp, 0, maxHp), maxHp, toHit,
                 damageDice, damageModifier, speedFeet, initiativeModifier, roomId, x, y,
-                isPlayerControlled, skillModifiers, carriesLight);
+                isPlayerControlled, skillModifiers, carriesLight, stats);
     }
 
     public Entity carryingLight() {
         return new Entity(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier,
                 speedFeet, initiativeModifier, roomId, x, y, isPlayerControlled, skillModifiers,
-                true);
+                true, stats);
+    }
+
+    /** Same creature, with a stat block. Spawning is the only caller outside tests. */
+    public Entity withStats(CombatStats newStats) {
+        return new Entity(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier,
+                speedFeet, initiativeModifier, roomId, x, y, isPlayerControlled, skillModifiers,
+                carriesLight, newStats);
     }
 
     public Entity damaged(int amount) {

@@ -243,6 +243,12 @@ public final class ToolDispatcher {
     }
 
     private Result useItem(JsonNode args) {
+        // Withheld in combat, as AGENTS.md lists it. A potion in a fight is the player's bonus
+        // action, taken from the combat bar; free text in combat maps onto no verb until the
+        // closed combat enum of M5 phase 3.
+        if (engine.combat().isActive()) {
+            return Result.rejected("use_item is not available in combat");
+        }
         String actorId = args.path("actor_id").asText("");
         boolean here = engine.state().entitiesHere().stream()
                 .anyMatch(e -> e.id().equals(actorId) && e.isAlive());

@@ -168,6 +168,11 @@ public record WorldState(
             case Event.DelveEnded e -> delveEnded(e);
             case Event.MarkerPlaced e -> markerPlaced(e);
             case Event.MarkerInspected ignored -> this;
+            case Event.ActionTaken e -> actionTaken(e);
+            case Event.EffectApplied e -> withCombat(combat.map(c -> c.withEffect(e.effect())));
+            case Event.EffectEnded e -> withCombat(combat.map(c -> c.withoutEffect(e.instanceId())));
+            case Event.Shoved e -> shoved(e);
+            case Event.StoodUp e -> withCombat(combat.map(c -> c.spendMovement(e.movementSpent())));
         };
     }
 
@@ -267,8 +272,11 @@ public record WorldState(
                 nextEntities.put(e.actorId(), actor.withHp(actor.hp() + 8));
             }
         }
+        // In a fight a potion is the bonus action (M5 spec §15c P1-Q3); it cannot be drunk there
+        // any other way, so the event needs no economy of its own.
+        var nextCombat = combat.map(CombatRecord::spendBonusAction);
         return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting,
+                dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
                 Map.copyOf(nextConsumables), holdingObjective, takenProps, ending, markers);
     }
 
@@ -298,8 +306,38 @@ public record WorldState(
         if (target != null && e.damageDealt() > 0) {
             next.put(e.targetId(), target.damaged(e.damageDealt()));
         }
+        var nextCombat = e.economy() == dm.model.Economy.REACTION
+                ? combat.map(c -> c.spendReaction(e.actorId()))
+                : combat.map(CombatRecord::spendAction);
+        return copy(next, party, mode, revealedProps, visitedRoomIds, nextCombat, facts,
+                consecutiveFailedChecks);
+    }
+
+    private WorldState actionTaken(Event.ActionTaken e) {
+        return withCombat(combat.map(c -> {
+            var spent = switch (e.economy()) {
+                case ACTION -> c.spendAction();
+                case BONUS_ACTION -> c.spendBonusAction();
+                case REACTION -> c.spendReaction(e.actorId());
+            };
+            return spent.gainMovement(e.movementGained());
+        }));
+    }
+
+    /** The action is spent; a push that landed moves the target. Prone arrives as its own effect. */
+    private WorldState shoved(Event.Shoved e) {
+        var next = new LinkedHashMap<>(entities);
+        var target = entities.get(e.targetId());
+        if (target != null && (e.toX() != e.fromX() || e.toY() != e.fromY())) {
+            next.put(e.targetId(), target.movedTo(e.toX(), e.toY()));
+        }
         return copy(next, party, mode, revealedProps, visitedRoomIds,
                 combat.map(CombatRecord::spendAction), facts, consecutiveFailedChecks);
+    }
+
+    private WorldState withCombat(Optional<CombatRecord> newCombat) {
+        return copy(entities, party, mode, revealedProps, visitedRoomIds, newCombat, facts,
+                consecutiveFailedChecks);
     }
 
     private WorldState checked(Event.CheckResolved e) {
@@ -373,7 +411,7 @@ public record WorldState(
 
     private WorldState combatStarted(List<Combatant> order) {
         String activeId = order.getFirst().entityId();
-        var record = new CombatRecord(order, activeId, 1, speedOf(activeId), true);
+        var record = CombatRecord.start(order, activeId, speedOf(activeId));
         return copy(entities, party, Mode.COMBAT, revealedProps, visitedRoomIds,
                 Optional.of(record), facts, consecutiveFailedChecks);
     }

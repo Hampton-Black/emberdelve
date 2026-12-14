@@ -8,7 +8,7 @@ import java.util.List;
  *
  * <p>Shipping the legal sets rather than the inputs to compute them is invariant #1 taken
  * seriously. The client knows nothing about speed, difficult terrain, reach or blocking props;
- * it highlights what it is handed. When those rules grow in M1, no client code changes.
+ * it highlights what it is handed. When those rules grow, no client code changes.
  */
 public record CombatView(
         List<Combatant> order,
@@ -18,6 +18,20 @@ public record CombatView(
         int movementRemaining,
         boolean actionAvailable,
         List<Square> legalMoves,
-        List<String> legalTargets
+        List<String> legalTargets,
+        boolean bonusActionAvailable,
+        /** The active combatant's reaction. Opportunity attacks spend it automatically. */
+        boolean reactionAvailable,
+        /** The verbs open to the active combatant now. The combat bar lights these, dims the rest. */
+        List<CombatVerb> actions,
+        /**
+         * The subset of {@code legalMoves} whose path leaves a foe's reach while that foe still has
+         * its reaction: the squares an opportunity attack waits on (M5 spec §15c P1-Q4). Empty
+         * after Disengage. Computed from the same path the move walks.
+         */
+        List<Square> provokingMoves,
+        /** Targets a shove can push: the square directly away from the shover is open. */
+        List<String> pushTargets,
+        List<EffectView> effects
 ) {
 }

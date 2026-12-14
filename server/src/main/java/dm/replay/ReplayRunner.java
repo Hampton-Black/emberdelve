@@ -74,7 +74,12 @@ public final class ReplayRunner {
                 dm.generate.Dressing.empty()), siteDressing));
 
         var skipBundle = new HashSet<Class<? extends Event>>();
-        for (var event : recorded) {
+        var consumed = new HashSet<Integer>();
+        for (int index = 0; index < recorded.size(); index++) {
+            var event = recorded.get(index);
+            if (consumed.contains(index)) {
+                continue;
+            }
             if (event instanceof Event.ConsequenceFired fired) {
                 skipBundle = new HashSet<>(bundleInputs(fired.id()));
             }
@@ -86,9 +91,22 @@ public final class ReplayRunner {
                 case Event.EntitySpawned e -> engine.spawnRecorded(e.entity());
                 case Event.PropRevealed e -> engine.revealProp(e.propId(), false);
                 case Event.CombatStarted ignored -> engine.combat().start(SILENT);
-                case Event.EntityMoved e -> move(engine, e);
+                case Event.EntityMoved e -> move(engine, e, recorded, index, consumed);
+                // An opportunity attack is part of the move that provoked it; that move's run
+                // has already consumed it. One that reaches here was not, and diverges loudly.
+                case Event.AttackResolved e when e.economy() == dm.model.Economy.REACTION -> { }
                 case Event.AttackResolved e ->
                         engine.combat().attack(e.actorId(), e.targetId(), SILENT);
+                case Event.ActionTaken e -> {
+                    switch (e.action()) {
+                        case DASH -> engine.combat().dash(e.actorId(), SILENT);
+                        case DISENGAGE -> engine.combat().disengage(e.actorId(), SILENT);
+                        case DODGE -> engine.combat().dodge(e.actorId(), SILENT);
+                    }
+                }
+                case Event.Shoved e ->
+                        engine.combat().shove(e.actorId(), e.targetId(), e.mode(), SILENT);
+                case Event.StoodUp e -> engine.combat().stand(e.entityId(), SILENT);
                 case Event.CheckResolved e ->
                         engine.rollCheck(e.actorId(), e.skill().orElseThrow(),
                                 dm.model.Difficulty.ofDc(e.dc()));
@@ -176,12 +194,39 @@ public final class ReplayRunner {
         return fills.isEmpty() ? ClockDraw.random() : new ScriptedClockDraw(fills);
     }
 
-    private static void move(GameEngine engine, Event.EntityMoved e) {
-        if (engine.state().combat().isPresent()) {
-            engine.combat().moveTo(e.entityId(), e.x(), e.y(), SILENT);
-        } else {
+    /**
+     * A move in a fight is one run (M5 spec §5b): {@code EntityMoved}, any opportunity attacks it
+     * provoked, and the rest of the path. The engine is asked for the whole move once, to the
+     * run's last square, and the events after the first are marked consumed — asking for each
+     * leg would walk the second leg from a different square and could provoke differently.
+     */
+    private static void move(GameEngine engine, Event.EntityMoved e, List<Event> recorded,
+                             int index, Set<Integer> consumed) {
+        if (engine.state().combat().isEmpty()) {
             engine.moveTo(e.entityId(), e.x(), e.y(), SILENT);
+            return;
         }
+        int x = e.x();
+        int y = e.y();
+        boolean afterReaction = false;
+        for (int j = index + 1; j < recorded.size(); j++) {
+            var next = recorded.get(j);
+            if (next instanceof Event.AttackResolved oa
+                    && oa.economy() == dm.model.Economy.REACTION
+                    && oa.targetId().equals(e.entityId())) {
+                consumed.add(j);
+                afterReaction = true;
+            } else if (afterReaction && next instanceof Event.EntityMoved rest
+                    && rest.entityId().equals(e.entityId())) {
+                consumed.add(j);
+                x = rest.x();
+                y = rest.y();
+                afterReaction = false;
+            } else {
+                break;
+            }
+        }
+        engine.combat().moveTo(e.entityId(), x, y, SILENT);
     }
 
     private static java.util.stream.Stream<RollResult> rollsIn(Event event) {
@@ -189,6 +234,7 @@ public final class ReplayRunner {
             case Event.AttackResolved e -> java.util.stream.Stream.concat(
                     java.util.stream.Stream.of(e.attack()), e.damage().stream());
             case Event.CheckResolved e -> java.util.stream.Stream.of(e.roll());
+            case Event.Shoved e -> java.util.stream.Stream.of(e.save());
             case Event.CombatStarted e -> initiativeInAskOrder(e);
             default -> java.util.stream.Stream.empty();
         };
