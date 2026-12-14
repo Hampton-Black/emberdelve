@@ -413,6 +413,7 @@ public final class WsHandler {
     }
 
     private void restartOn(WsContext ctx, dm.engine.Site next) {
+        generation.incrementAndGet();
         engine.restart(next);
         if (dm != null) {
             dm.reset();
@@ -542,31 +543,59 @@ public final class WsHandler {
         turns.submit(() -> dm.handleFreeText(actorId, text, turnSink(ctx)));
     }
 
+    /**
+     * Bumped by every restart. A DM turn still running when DESCEND AGAIN lands belongs to the
+     * delve that ended, and nothing it says may reach the new one — not its narration, not its
+     * end marker, not its hand-off.
+     */
+    private final java.util.concurrent.atomic.AtomicInteger generation =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     /** Where a DM turn's narration, diffs and dice go. */
     private dm.ai.TurnSink turnSink(WsContext ctx) {
+        int at = generation.get();
         return new dm.ai.TurnSink() {
+            private boolean stale() {
+                return generation.get() != at;
+            }
+
             @Override
             public void narration(dm.model.NarrationSegment segment) {
+                if (stale()) {
+                    return;
+                }
                 send(ctx, new ServerMessage.Narration(segment));
             }
 
             @Override
             public void diffs(List<Diff> diffs) {
+                if (stale()) {
+                    return;
+                }
                 sendDiffs(ctx, diffs);
             }
 
             @Override
             public void roll(dm.model.RollResult result) {
+                if (stale()) {
+                    return;
+                }
                 send(ctx, new ServerMessage.Roll(result));
             }
 
             @Override
             public void scene(dm.model.SceneState scene) {
+                if (stale()) {
+                    return;
+                }
                 send(ctx, new ServerMessage.Scene(scene));
             }
 
             @Override
             public void complete() {
+                if (stale()) {
+                    return;
+                }
                 send(ctx, new ServerMessage.NarrationEnd());
                 // A DM turn can start a fight, and whatever it started the fight against may go
                 // first. This is the only place that would ever notice.
@@ -575,6 +604,9 @@ public final class WsHandler {
 
             @Override
             public void error(Throwable error) {
+                if (stale()) {
+                    return;
+                }
                 send(ctx, new ServerMessage.Error("The DM stumbled: " + error.getMessage()));
             }
         };

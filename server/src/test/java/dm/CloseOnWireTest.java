@@ -87,6 +87,66 @@ class CloseOnWireTest {
         assertFalse(blob.contains("Narrate this moment of the fight"), blob);
     }
 
+    @Test
+    @DisplayName("DESCEND AGAIN mid-close: the old ending never reaches the new session")
+    void restartDropsAnInFlightClose() throws Exception {
+        var engine = engine(10);
+        var asked = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        // A writer still streaming the close when the player presses DESCEND AGAIN: it is asked,
+        // then holds its reply until the restart has landed.
+        var slow = new dm.ai.DmClient() {
+            @Override
+            public TurnResult streamTurn(List<ChatMessage> conversation,
+                                         com.fasterxml.jackson.databind.JsonNode tools,
+                                         DmListener listener) {
+                asked.countDown();
+                try {
+                    release.await(3, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                String reply = "Grey daylight spills down the stair.";
+                listener.onTextDelta(reply);
+                return new TurnResult(reply, List.of());
+            }
+
+            @Override
+            public String modelId() {
+                return "slow";
+            }
+
+            @Override
+            public long ping() {
+                return 0;
+            }
+        };
+        var dm = new DmService(new ScriptedDmClient(), slow, engine,
+                CONTENT.prompt("dm-tools"), CONTENT.prompt("dm"), CONTENT.prompt("dm-reconcile"));
+        var outbound = new CopyOnWriteArrayList<ServerMessage>();
+        var handler = WsHandler.forTest(engine, dm, outbound::add);
+
+        handler.handleMessage(Json.MAPPER.readTree(
+                "{\"type\":\"enterExit\",\"exitId\":\"stair-south\"}"));
+        assertTrue(asked.await(3, TimeUnit.SECONDS), "the close was never asked for");
+
+        handler.handleMessage(Json.MAPPER.readTree("{\"type\":\"restart\"}"));
+        int restartedAt = outbound.size();
+        assertTrue(engine.state().ending().isEmpty(), "the restart did not land");
+
+        release.countDown();
+        Thread.sleep(300);
+
+        var after = outbound.subList(restartedAt, outbound.size());
+        assertTrue(after.stream().noneMatch(m -> m instanceof ServerMessage.Narration
+                        || m instanceof ServerMessage.NarrationEnd
+                        || m instanceof ServerMessage.Error),
+                "the old close reached the new session: " + after);
+        assertTrue(engine.log().events().stream()
+                        .noneMatch(Event.NarrationLogged.class::isInstance),
+                "the old close was written into the new session's log");
+    }
+
     private static String blob(ScriptedDmClient prose) {
         return prose.conversations().stream()
                 .flatMap(List::stream)
