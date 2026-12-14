@@ -772,6 +772,9 @@ skeleton against a level-1 fighter is a fight nobody will ever play.
 *Pushback:* the harness already says a careful delve is lost 47% of the time against a 25% target.
 Is a phase that keeps the numbers on purpose also keeping a game that is too hard for two more
 phases?
+**Settled 2026-12-14:** wait for phase 3. Phase 1 keeps today's totals, re-expressed through
+abilities and proficiency; the SRD skeleton and the level-3 pregens land together in phase 3, with
+one retune.
 
 **P1-Q2. Prone and Dodge before the effect system.**
 Shove's prone, Dodge and Disengage all last past the moment they are taken, and §3 item 9 says a
