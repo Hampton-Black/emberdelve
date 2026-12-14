@@ -123,7 +123,9 @@ public final class ReplayRunner {
                 // The exit id is recorded, so replay walks the same door rather than inferring
                 // one from the destination — a room with two ways into it would otherwise be a
                 // coin flip that diverges on the landing square.
-                case Event.PartyMoved e -> engine.crossExit(e.throughExitId(), false);
+                case Event.PartyMoved e ->
+                        engine.crossExitReplaying(e.throughExitId(),
+                                waitingAfter(recorded, index, e.toRoomId(), consumed));
                 case Event.ObjectiveTaken e -> engine.takeProp(e.propId());
                 case Event.PropTaken e -> engine.takeProp(e.propId());
                 case Event.DelveEnded e -> {
@@ -138,6 +140,25 @@ public final class ReplayRunner {
         }
 
         return compare(recorded, log.events());
+    }
+
+    /**
+     * The room's occupants, as the live crossing spawned them: the run of {@code EntitySpawned}
+     * in the destination straight after {@code PartyMoved}, before the entry's clocks tick
+     * (emberdelve-ik6). Marked consumed so the main loop does not spawn them twice.
+     */
+    private static List<dm.model.Entity> waitingAfter(List<Event> recorded, int index,
+            String roomId, Set<Integer> consumed) {
+        var waiting = new java.util.ArrayList<dm.model.Entity>();
+        for (int next = index + 1; next < recorded.size(); next++) {
+            if (!(recorded.get(next) instanceof Event.EntitySpawned spawned)
+                    || !spawned.entity().roomId().equals(roomId)) {
+                break;
+            }
+            waiting.add(spawned.entity());
+            consumed.add(next);
+        }
+        return waiting;
     }
 
     /**

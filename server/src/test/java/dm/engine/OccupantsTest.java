@@ -122,6 +122,35 @@ class OccupantsTest {
     }
 
     @Test
+    @DisplayName("an ALERT fill on entry starts a fight the room's own occupants are in (emberdelve-ik6)")
+    void alertFillOnEntryPutsTheOccupantsInInitiative() {
+        var armed = new boolean[] {false};
+        ClockDraw draw = options -> armed[0] && options.contains(ConsequenceId.PATROL_ARRIVES)
+                ? ConsequenceId.PATROL_ARRIVES
+                : ConsequenceId.IT_PASSES_BY;
+        var engine = site(draw);
+        toUndercroft(engine);
+        var alert = engine.state().clock(dm.model.ClockId.ALERT);
+        for (int i = alert.filled(); i < alert.segments() - 1; i++) {
+            engine.tickClock(dm.model.ClockId.ALERT);
+        }
+        armed[0] = true;
+
+        engine.crossExit("door-north");
+
+        assertEquals("vault", engine.state().roomId());
+        assertTrue(engine.combat().isActive());
+        var inOrder = engine.state().combat().orElseThrow().order().stream()
+                .map(c -> c.entityId())
+                .sorted()
+                .toList();
+        assertEquals(2, livingHostileIds(engine).size(), "setup: the brute and the patrol");
+        for (var id : livingHostileIds(engine)) {
+            assertTrue(inOrder.contains(id), id + " is in the room and not in initiative: " + inOrder);
+        }
+    }
+
+    @Test
     @DisplayName("ALERT still offers PATROL when only the brute is here, and drops it at three hostiles")
     void patrolFattensADesignedFightUpToThree() {
         var seen = new ArrayList<List<ConsequenceId>>();

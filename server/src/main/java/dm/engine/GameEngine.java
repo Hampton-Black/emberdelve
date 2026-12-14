@@ -731,6 +731,32 @@ public final class GameEngine {
      * waiting.
      */
     public List<Diff> crossExit(String exitId, boolean releaseOccupants) {
+        return crossExit(exitId, firstArrival -> diffs ->
+                releaseOccupants && firstArrival && spawnAuthoredOccupants(diffs));
+    }
+
+    /**
+     * Replay's crossing: the creatures the session recorded as waiting in the room arrive where
+     * the live crossing spawned them, before the entry's clock ticks, so the events come back in
+     * the order they were written. The fight they start, if any, is replayed from its own
+     * {@link Event.CombatStarted}.
+     */
+    public List<Diff> crossExitReplaying(String exitId, List<Entity> waiting) {
+        return crossExit(exitId, firstArrival -> diffs -> {
+            for (var entity : waiting) {
+                diffs.addAll(spawnRecorded(entity));
+            }
+            return false;
+        });
+    }
+
+    /**
+     * {@code arrivals} is asked, with whether this is the party's first time in the room, for
+     * what is waiting there. It adds its diffs and answers whether a fight should start once the
+     * entry's clocks have ticked.
+     */
+    private List<Diff> crossExit(String exitId,
+            java.util.function.Function<Boolean, java.util.function.Predicate<List<Diff>>> arrivals) {
         requireOpen();
         if (combat.isActive()) {
             // Fleeing is a rules milestone. Without this the fight's initiative order survives
@@ -788,11 +814,17 @@ public final class GameEngine {
         log.append(new Event.PartyMoved(Instant.now(), movers, here.roomId(),
                 exit.toRoomId(), exitId, arrival.x(), arrival.y()));
 
+        // The room's own occupants are in it before either clock moves. An ALERT fill on entry
+        // can start a fight, and initiative is rolled once, for whoever is standing here then: an
+        // occupant spawned after that roll was in the room and never got a turn (emberdelve-ik6).
         var diffs = new ArrayList<Diff>();
+        boolean hostileOccupant = arrivals.apply(firstArrival).test(diffs);
         diffs.addAll(tickClock(ClockId.LIGHT));
         diffs.addAll(tickClock(ClockId.ALERT));
-        if (releaseOccupants && firstArrival) {
-            diffs.addAll(spawnAuthoredOccupants());
+        if (hostileOccupant && !combat.isActive()) {
+            var buffer = new CombatSink.Buffer();
+            combat.start(buffer);
+            diffs.addAll(buffer.collectedDiffs());
         }
         // A room change replaces everything, which is what a fresh Scene is for. The caller
         // sends one; clock diffs still land in the log and on a Scene that roomView() reads.
@@ -976,10 +1008,11 @@ public final class GameEngine {
     }
 
     /**
-     * First visit only. Replay names the same creatures via {@link Event.EntitySpawned}.
+     * First visit only. Replay names the same creatures via {@link Event.EntitySpawned}. Starts
+     * no fight: the caller does, after the entry's clock ticks, so a fight ALERT starts on entry
+     * already has these creatures in it. Answers whether any of them is hostile.
      */
-    private List<Diff> spawnAuthoredOccupants() {
-        var diffs = new ArrayList<Diff>();
+    private boolean spawnAuthoredOccupants(List<Diff> diffs) {
         boolean hostile = false;
         for (var occupant : room().occupants()) {
             int x = occupant.x();
@@ -994,12 +1027,7 @@ public final class GameEngine {
                 hostile = true;
             }
         }
-        if (hostile && !combat.isActive()) {
-            var buffer = new CombatSink.Buffer();
-            combat.start(buffer);
-            diffs.addAll(buffer.collectedDiffs());
-        }
-        return diffs;
+        return hostile;
     }
 
     /**
