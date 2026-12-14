@@ -786,6 +786,9 @@ and `DISENGAGED` (until the end of this turn). Phase 2 grows the list and adds t
 top, rather than replacing three booleans.
 *Pushback:* a turn-scoped flag on `CombatRecord` is ten lines and phase 2 rewrites it anyway. Is the
 effect record worth building before there is an interpreter to read it?
+**Settled 2026-12-14:** the small effect record now: `ActiveEffect`, `EffectApplied` and
+`EffectEnded`, with `PRONE`, `DODGING` and `DISENGAGED`. Phase 2 grows the list and adds the
+interpreter on top.
 
 **P1-Q3. Does the potion move to a bonus action in phase 1?**
 §14 Q6 settled that it does; it did not settle when.
