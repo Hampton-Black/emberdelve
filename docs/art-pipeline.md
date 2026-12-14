@@ -63,6 +63,42 @@ to extend it with:
 - a game-lighting toggle;
 - live reimport of changed glTF.
 
+## Backdrops: past the playable tiles
+
+Settled with Hampton on 2026-12-14. A backdrop that reaches past the playable area lifts the whole
+look. It comes from the same split as the tiles: **Blender scripts make the pieces, Godot places
+them from the seed.** Nothing is hand-built per room.
+
+- **Interiors are carved out of solid rock.** Dark rock at wall-top height surrounds every room
+  that is drawn and fades into the background colour about ten squares out, with a sparse seeded
+  scatter (rubble, roots, broken masonry) along the outside of the walls. Not rooms floating over
+  a drop.
+- **One rock look per biome**, not per room template. Templates gain no field; a whole crypt
+  shares one rock so rooms join without seams.
+- **The overworld fades into fog.** Four to six rings of hexes past the map edge continue the
+  nearby biome by seeded noise, cheaper the further out, and fade to the fog colour. No terraced
+  edge, so Blender needs no skirt pieces.
+- **Blender (scripted, beside `tiles.py`):** rock caps and rim scatter pieces, 3–5 variants each,
+  per biome.
+- **Godot:** placement only, from the room outlines the client already has and the room-id hash
+  the floors use. A view layer like camera facing: no server change, nothing in `Table`.
+
+Constraints that come from the code as it is:
+
+- **Never a pick target.** `World.pick_at` is a plane and AABBs, so a backdrop mesh cannot steal a
+  click as long as it stays out of `_target_under` (ADR-0011; the brazier lesson in `AGENTS.md`).
+- **Darker than an unvisited room.** `Room.UNLIT_TINT` is what a BLACK room reads as; rock at or
+  above it stops the fog of war reading.
+- **Only around drawn rooms**, so the rock never gives away the shape of rooms not yet seen.
+- **Width:** the exploration camera shows a few squares past the walls, combat up to about ten
+  (`CameraRig` clamp and half heights). Size the falloff to that.
+- Shading the rock and the fade counts against the one-evening lighting timebox in `AGENTS.md`.
+- Use a distance falloff in the material rather than leaning on Godot's fog: the camera is
+  orthographic, and that path is unmeasured here.
+
+Rough effort: interiors about two evenings, one of them the Blender kit. The overworld waits for
+the hex map, then two or three days. The Room Preview dock gets a backdrop toggle.
+
 ## Characters
 
 - **Adventurers:** KayKit body and rig. New archetypes come from swapping heads, gear and palette.
@@ -106,5 +142,9 @@ in `MODELS` in `godot/world/tokens/token.gd`. A new monster is new art, not a ne
   rocky tiles sit lower than plain ones on TILED and CRACKED_STONE floors (the chapel and gallery
   show it). Worth a bead.
 - **Biome seams:** a shared neutral hex rim with border props, or transition tiles. Not decided.
+  The fog fade softens the outer edge of the map, not the seams inside it.
+- **Backdrop hint at rooms ahead.** Whether the rock hints at unexplored rooms (a crack or a line
+  of roots toward an unopened door) or stays blank. Hampton wants to see both first: build it as
+  a switch in the Room Preview dock and decide on screen.
 - The village kit's Godot scene (`godot/dev/sketches/village/village_sketch.tscn`) has not been
   opened in Godot yet.
