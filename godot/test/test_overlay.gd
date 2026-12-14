@@ -272,6 +272,69 @@ func test_legal_target_quads_use_the_target_tint() -> void:
 	assert_eq(world.world_to_grid(mesh.position), Vector2i(8, 6), "under the skeleton")
 
 
+const PROVOKE_TINT := Color8(0xd4, 0x4c, 0xa8)
+
+
+func test_a_square_that_provokes_is_tinted_apart_from_a_safe_one() -> void:
+	var scene := _fighting("keeper", [{"x": 3, "y": 2}, {"x": 2, "y": 3}], [])
+	scene["combat"]["provokingMoves"] = [{"x": 3, "y": 2}]
+	Table.set_scene(scene)
+	var world := _world_tree()
+	var overlay := _overlay(world)
+	assert_not_null(overlay, "Overlay")
+	if overlay == null:
+		return
+	var moves := overlay.get_node_or_null("Moves") as Node3D
+	if moves == null:
+		return
+	assert_eq(moves.get_child_count(), 2, "a provoking square is still a legal move")
+	var provoking := 0
+	for child in moves.get_children():
+		var mesh := child as MeshInstance3D
+		if mesh == null:
+			continue
+		var at: Vector2i = world.world_to_grid(mesh.position)
+		if at == Vector2i(3, 2):
+			_almost_tint(_albedo(mesh), PROVOKE_TINT, "PROVOKE_TINT d44ca8")
+			provoking += 1
+		else:
+			_almost_tint(_albedo(mesh), MOVE_TINT, "MOVE_TINT 5c86c4")
+	assert_eq(provoking, 1)
+
+
+func test_an_armed_shove_turns_the_target_click_into_a_shove() -> void:
+	Table.set_scene(_fighting("keeper", [], ["skeleton"]))
+	Table.arm_shove("KNOCK_DOWN")
+	var world := _world_tree()
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 1)
+	if Net.outbound.is_empty():
+		return
+	assert_eq(Net.outbound[0]["type"], "shove")
+	assert_eq(Net.outbound[0]["actorId"], "keeper")
+	assert_eq(Net.outbound[0]["targetId"], "skeleton")
+	assert_eq(Net.outbound[0]["mode"], "KNOCK_DOWN")
+	assert_eq(Table.shove_mode, "", "the shove is spent once sent")
+
+
+func test_an_armed_push_at_a_foe_with_nothing_behind_it_sends_nothing() -> void:
+	var scene := _fighting("keeper", [], ["skeleton"])
+	scene["combat"]["pushTargets"] = []
+	Table.set_scene(scene)
+	Table.arm_shove("PUSH")
+	var world := _world_tree()
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 0, "not in pushTargets, and no swing either")
+
+
+func test_a_combat_update_disarms_the_shove() -> void:
+	Table.set_scene(_fighting("keeper", [], ["skeleton"]))
+	Table.arm_shove("KNOCK_DOWN")
+	Table.apply_diffs([{"kind": "CombatChanged", "combat": _combat("keeper", [], ["skeleton"])}])
+	await wait_frames(1)
+	assert_eq(Table.shove_mode, "")
+
+
 func test_the_skeletons_turn_draws_no_legal_squares() -> void:
 	Table.set_scene(_fighting("skeleton", [{"x": 7, "y": 6}], ["keeper"]))
 	var world := _world_tree()
