@@ -99,7 +99,7 @@ Resolved in a design review before implementation. Do not silently revisit these
 |---|---|
 | Assets | M0 shipped Kenney CC0 (Modular Dungeon + Graveyard). **Godot table is KayKit:** Adventurers Knight, Skeletons Warrior, Dungeon kit. Not 2D sprites. |
 | LLM provider | **Venice.ai**, OpenAI-compatible, `https://api.venice.ai/api/v1`. One key, one endpoint, 100+ models. |
-| LLM model | Two config strings, never literals: `DM_MODEL_TOOLS` (fast, reliably tool-calling) and `DM_MODEL_PROSE` (best writer). Measured picks and their disqualifications are below. A third, `DM_MODEL_DRESS`, dresses a generated site before play; unset, it is the tools model. Not yet measured or signed (`emberdelve-m1s.7`). |
+| LLM model | Two config strings, never literals: `DM_MODEL_TOOLS` (fast, reliably tool-calling) and `DM_MODEL_PROSE` (best writer). Measured picks and their disqualifications are below. A third, `DM_MODEL_DRESS`, dresses a generated site before play; unset, it is the tools model, which is the pick: Haiku 5.5 with reasoning off dressed 20 of 20 sites (`emberdelve-m1s.7`) and four played gate sites. |
 | Narration | **Text channel**, not a tool. Inline `[[speaker]]` markers, validated against live entities. |
 | TTS | ElevenLabs Flash v2.5 behind `TtsClient`. OS TTS is the working placeholder. |
 | Build | Gradle + Kotlin DSL. |
@@ -578,8 +578,9 @@ not children of the epic.
   Fixed everywhere, kind included: the content id, `spawn_entity`'s enum, entity ids, the voice
   key and `ELEVENLABS_VOICE_SKELETON` (`emberdelve-87x`, schema 4). An `.env` that still sets
   `ELEVENLABS_VOICE_GOBLIN` is read as a fallback.
-- **Generated rooms still have nothing to find, and now they also have no occupants.** The
-  authored site is the specification.
+- ~~**Generated rooms still have nothing to find, and now they also have no occupants.**~~ Built
+  in M1: every generated room has a hidden alcove and a budgeted occupant. The alcoves are empty
+  until `emberdelve-0sg` gives a player a reason to search one (`m1-evaluation.md` §4).
 
 ### Fixed after the M3 gate — playtest 2026-09-06
 
