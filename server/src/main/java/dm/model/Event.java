@@ -49,6 +49,10 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.EffectEnded.class, name = "effect_ended"),
         @JsonSubTypes.Type(value = Event.Shoved.class, name = "shoved"),
         @JsonSubTypes.Type(value = Event.StoodUp.class, name = "stood_up"),
+        @JsonSubTypes.Type(value = Event.Grappled.class, name = "grappled"),
+        @JsonSubTypes.Type(value = Event.GrappleEscaped.class, name = "grapple_escaped"),
+        @JsonSubTypes.Type(value = Event.GrappleReleased.class, name = "grapple_released"),
+        @JsonSubTypes.Type(value = Event.Dragged.class, name = "dragged"),
         @JsonSubTypes.Type(value = Event.SaveMade.class, name = "save_made"),
 })
 public sealed interface Event {
@@ -212,6 +216,32 @@ public sealed interface Event {
 
     /** Off the ground, for half the creature's speed. Its {@link EffectEnded} follows. */
     record StoodUp(Instant at, String entityId, int movementSpent) implements Event {}
+
+    /**
+     * A grapple (SRD 5.2.1, an Unarmed Strike option): the target's STR or DEX save, whichever it
+     * is better at, against DC 8 + the grappler's STR + proficiency. The action is spent; on a
+     * failed save a {@code GRAPPLED} effect sourced by the grappler follows.
+     */
+    record Grappled(Instant at, String actorId, String targetId, Ability saveAbility, int dc,
+                    Optional<RollResult> save, boolean succeeded) implements Event {}
+
+    /**
+     * A grappled creature's action to break free: an Athletics check, or a DEX check standing for
+     * Acrobatics, against the grapple's DC. On success the {@code GRAPPLED} effect's
+     * {@link EffectEnded} follows.
+     */
+    record GrappleEscaped(Instant at, String actorId, String grapplerId, int dc, RollResult check,
+                          boolean escaped) implements Event {}
+
+    /** The grappler lets go. Free; its {@link EffectEnded} follows. */
+    record GrappleReleased(Instant at, String actorId, String targetId) implements Event {}
+
+    /**
+     * A grappled creature pulled along behind its grappler, into the square the grappler left.
+     * Part of the grappler's move, which paid for it; replay re-derives it from that move.
+     */
+    record Dragged(Instant at, String entityId, String byId, int fromX, int fromY, int toX,
+                   int toY) implements Event {}
 
     record CheckResolved(Instant at, String actorId, Optional<Skill> skill, int dc,
                          RollResult roll, Outcome outcome) implements Event {}

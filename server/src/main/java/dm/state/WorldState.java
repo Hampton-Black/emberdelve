@@ -173,6 +173,10 @@ public record WorldState(
             case Event.EffectEnded e -> withCombat(combat.map(c -> c.withoutEffect(e.instanceId())));
             case Event.Shoved e -> shoved(e);
             case Event.SaveMade ignored -> this;
+            case Event.Grappled ignored -> withCombat(combat.map(CombatRecord::spendAction));
+            case Event.GrappleEscaped ignored -> withCombat(combat.map(CombatRecord::spendAction));
+            case Event.GrappleReleased ignored -> this;
+            case Event.Dragged e -> dragged(e);
             case Event.StoodUp e -> withCombat(combat.map(c -> c.spendMovement(e.movementSpent())));
         };
     }
@@ -334,6 +338,18 @@ public record WorldState(
         }
         return copy(next, party, mode, revealedProps, visitedRoomIds,
                 combat.map(CombatRecord::spendAction), facts, consecutiveFailedChecks);
+    }
+
+    /** Pulled along by a grappler: moves, and spends nothing; the grappler paid for it. */
+    private WorldState dragged(Event.Dragged e) {
+        var target = entities.get(e.entityId());
+        if (target == null) {
+            return this;
+        }
+        var next = new LinkedHashMap<>(entities);
+        next.put(e.entityId(), target.movedTo(e.toX(), e.toY()));
+        return copy(next, party, mode, revealedProps, visitedRoomIds, combat, facts,
+                consecutiveFailedChecks);
     }
 
     private WorldState withCombat(Optional<CombatRecord> newCombat) {

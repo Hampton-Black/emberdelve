@@ -299,8 +299,11 @@ public final class CombatEngine {
      * move's windows once.
      */
     private List<Provocation> provocations(Entity mover, List<Square> path, boolean openWindows) {
+        // A creature the mover is dragging comes along and never leaves its reach.
+        var held = grappling(mover.id()).map(ActiveEffect::holderId).orElse("");
         var foes = livingEntities().stream()
                 .filter(e -> e.isPlayerControlled() != mover.isPlayerControlled())
+                .filter(e -> !e.id().equals(held))
                 .toList();
         boolean disengaged = has(mover.id(), EffectKind.DISENGAGED);
         var answered = new java.util.LinkedHashSet<String>();
@@ -334,7 +337,7 @@ public final class CombatEngine {
         for (var provocation : provocations) {
             int leaveFrom = provocation.step() - 1;
             if (leaveFrom > at) {
-                stepAlong(moverId, path.get(at), path.get(leaveFrom), leaveFrom - at, sink);
+                stepAlong(moverId, path, at, leaveFrom, sink);
                 at = leaveFrom;
             }
             var reactor = state().find(provocation.reactorId()).filter(Entity::isAlive);
@@ -352,15 +355,34 @@ public final class CombatEngine {
         }
         int last = path.size() - 1;
         if (last > at) {
-            stepAlong(moverId, path.get(at), path.get(last), last - at, sink);
+            stepAlong(moverId, path, at, last, sink);
         }
         sink.diffs(List.of(new Diff.CombatChanged(view())));
     }
 
-    private void stepAlong(String moverId, Square from, Square to, int spent, CombatSink sink) {
+    /**
+     * The mover from {@code path[from]} to {@code path[to]}. A creature it has grappled comes
+     * along behind, into the square before {@code path[to]}, and each square costs double
+     * (SRD 5.2.1); dragging is not a move of the dragged creature's own and provokes nothing.
+     */
+    private void stepAlong(String moverId, List<Square> path, int from, int to, CombatSink sink) {
+        var start = path.get(from);
+        var end = path.get(to);
+        var held = grappling(moverId);
+        int spent = (to - from) * (held.isPresent() ? 2 : 1);
         log.append(new Event.EntityMoved(Instant.now(), moverId,
-                from.x(), from.y(), to.x(), to.y(), spent));
-        sink.diffs(List.of(new Diff.EntityMoved(moverId, from.x(), from.y(), to.x(), to.y())));
+                start.x(), start.y(), end.x(), end.y(), spent));
+        sink.diffs(List.of(new Diff.EntityMoved(moverId, start.x(), start.y(), end.x(),
+                end.y())));
+        if (held.isPresent()) {
+            var dragged = state().find(held.get().holderId()).orElseThrow();
+            var behind = path.get(to - 1);
+            log.append(new Event.Dragged(Instant.now(), dragged.id(), moverId,
+                    dragged.x(), dragged.y(), behind.x(), behind.y()));
+            sink.diffs(List.of(new Diff.EntityMoved(dragged.id(), dragged.x(), dragged.y(),
+                    behind.x(), behind.y())));
+        }
+        loosenGrapples(sink);
     }
 
     public void attack(String actorId, String targetId, CombatSink sink) {
@@ -368,6 +390,7 @@ public final class CombatEngine {
         var declared = declareAttack(actorId, targetId);
 
         resolveAttack(declared.actor(), declared.target(), Economy.ACTION, sink);
+        loosenGrapples(sink);
 
         if (!settle(sink)) {
             sink.diffs(List.of(new Diff.CombatChanged(view())));
@@ -636,6 +659,7 @@ public final class CombatEngine {
         if (succeeded && mode == ShoveMode.KNOCK_DOWN && !has(target.id(), EffectKind.PRONE)) {
             applyEffect(actor.id(), target.id(), EffectKind.PRONE, EffectDuration.UNTIL_REMOVED);
         }
+        loosenGrapples(sink);
         sink.beat(BeatRenderer.renderShove(state(), lastEvent(Event.Shoved.class)));
         sink.diffs(List.of(new Diff.CombatChanged(view())));
     }
@@ -697,6 +721,128 @@ public final class CombatEngine {
         endEffects(actor.id(), EffectKind.PRONE);
         sink.beat(BeatRenderer.renderStand(state(), actor.id()));
         sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    // ---- Grapple (M5 phase 2) ----
+
+    /**
+     * Grab an adjacent foe (SRD 5.2.1 Unarmed Strike, Grapple): the target's STR or DEX save,
+     * whichever it is better at, against DC 8 + STR + proficiency. A creature holds one grapple
+     * at a time; the free hand is assumed, and every creature so far is Medium.
+     */
+    public void grapple(String actorId, String targetId, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        requireAction(actor);
+        var target = state().find(targetId).orElseThrow(
+                () -> new IllegalArgumentException("No such entity: " + targetId));
+        if (!legalTargets(actor).contains(targetId)) {
+            throw new IllegalArgumentException(
+                    target.name() + " is not in reach of " + actor.name());
+        }
+        if (grappling(actor.id()).isPresent()) {
+            throw new IllegalArgumentException(actor.name() + " already has hold of someone");
+        }
+        var saves = target.stats();
+        Ability ability = saves.saveModifier(Ability.STR) >= saves.saveModifier(Ability.DEX)
+                ? Ability.STR : Ability.DEX;
+        int dc = grappleDc(actor);
+        var save = savingThrow(target, ability, dc, actor.id(), sink);
+        boolean succeeded = !saved(save)
+                && !target.stats().conditionImmunities().contains(EffectKind.GRAPPLED);
+        log.append(new Event.Grappled(Instant.now(), actor.id(), target.id(), ability, dc, save,
+                succeeded));
+        if (succeeded) {
+            applyEffect(actor.id(), target.id(), EffectKind.GRAPPLED, EffectDuration.UNTIL_REMOVED);
+            sink.conditionLanded();
+        }
+        sink.beat(BeatRenderer.renderGrapple(state(), lastEvent(Event.Grappled.class)));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /**
+     * A grappled creature's action to break free: Athletics, or DEX standing for Acrobatics,
+     * whichever it is better at, against the grapple's DC.
+     */
+    public void escape(String actorId, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        requireAction(actor);
+        var hold = effectsOn(actor.id()).stream()
+                .filter(e -> e.kind() == EffectKind.GRAPPLED).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(actor.name() + " is not held"));
+        var grappler = state().find(hold.sourceId()).orElseThrow();
+        int dc = grappleDc(grappler);
+        int athletics = actor.skillModifier(dm.model.Skill.ATHLETICS);
+        int dex = actor.stats().modifier(Ability.DEX);
+        var request = athletics >= dex
+                ? RollRequest.contest(actor.id(), grappler.id(), dm.model.Skill.ATHLETICS,
+                        athletics, dc)
+                : RollRequest.abilityCheck(actor.id(), grappler.id(), Ability.DEX, dex, dc);
+        RollResult check = dice.roll(request);
+        sink.roll(check);
+        boolean escaped = check.outcome() == Outcome.SUCCESS || check.outcome() == Outcome.CRIT;
+        log.append(new Event.GrappleEscaped(Instant.now(), actor.id(), grappler.id(), dc, check,
+                escaped));
+        if (escaped) {
+            log.append(new Event.EffectEnded(Instant.now(), hold.instanceId(), actor.id(),
+                    EffectKind.GRAPPLED));
+        }
+        sink.beat(BeatRenderer.renderEscape(state(), lastEvent(Event.GrappleEscaped.class)));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /** Let go. Free: no action, and a grappler that is incapacitated lets go on its own. */
+    public void release(String actorId, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        var held = grappling(actor.id()).orElseThrow(
+                () -> new IllegalArgumentException(actor.name() + " is not holding anyone"));
+        log.append(new Event.GrappleReleased(Instant.now(), actor.id(), held.holderId()));
+        log.append(new Event.EffectEnded(Instant.now(), held.instanceId(), held.holderId(),
+                EffectKind.GRAPPLED));
+        sink.beat(BeatRenderer.renderCondition(state(), held.holderId(), EffectKind.GRAPPLED,
+                false));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    private static int grappleDc(Entity grappler) {
+        return 8 + grappler.stats().modifier(Ability.STR) + grappler.stats().proficiency();
+    }
+
+    /** The grapple {@code grapplerId} holds, if any: the {@code GRAPPLED} effect it is source of. */
+    private Optional<ActiveEffect> grappling(String grapplerId) {
+        return state().combat().stream()
+                .flatMap(c -> c.effects().stream())
+                .filter(e -> e.kind() == EffectKind.GRAPPLED && e.sourceId().equals(grapplerId))
+                .findFirst();
+    }
+
+    /**
+     * A grapple ends when the grappler is incapacitated, dead or gone, or when the two are no
+     * longer within reach of each other (SRD 5.2.1). Run after anything that moves, drops or
+     * disables a creature.
+     */
+    private void loosenGrapples(CombatSink sink) {
+        var held = state().combat().stream()
+                .flatMap(c -> c.effects().stream())
+                .filter(e -> e.kind() == EffectKind.GRAPPLED)
+                .toList();
+        for (var hold : held) {
+            var grappler = state().find(hold.sourceId()).filter(Entity::isAlive);
+            var holder = state().find(hold.holderId()).filter(Entity::isAlive);
+            boolean holds = grappler.isPresent() && holder.isPresent()
+                    && !incapacitated(grappler.get().id())
+                    && grappler.get().isAdjacentTo(holder.get());
+            if (!holds) {
+                log.append(new Event.EffectEnded(Instant.now(), hold.instanceId(),
+                        hold.holderId(), EffectKind.GRAPPLED));
+                if (holder.isPresent()) {
+                    sink.beat(BeatRenderer.renderCondition(state(), hold.holderId(),
+                            EffectKind.GRAPPLED, false));
+                }
+            }
+        }
     }
 
     /**
@@ -783,6 +929,7 @@ public final class CombatEngine {
             sink.conditionLanded();
             sink.beat(BeatRenderer.renderCondition(state(), target.id(), c.kind(), true));
         }
+        loosenGrapples(sink);
     }
 
     /**
@@ -1037,9 +1184,13 @@ public final class CombatEngine {
             return List.of();
         }
         boolean targets = !legalTargets(actor).isEmpty();
+        boolean holding = grappling(actor.id()).isPresent();
         if (targets) {
             open.add(CombatVerb.ATTACK);
             open.add(CombatVerb.SHOVE);
+            if (!holding) {
+                open.add(CombatVerb.GRAPPLE);
+            }
         }
         if (actionAvailable()) {
             open.add(CombatVerb.DASH);
@@ -1052,6 +1203,12 @@ public final class CombatEngine {
         if (has(actor.id(), EffectKind.PRONE) && !speedZero(actor.id())
                 && movementRemaining() >= standCost(actor)) {
             open.add(CombatVerb.STAND);
+        }
+        if (actionAvailable() && has(actor.id(), EffectKind.GRAPPLED)) {
+            open.add(CombatVerb.ESCAPE);
+        }
+        if (holding) {
+            open.add(CombatVerb.RELEASE);
         }
         return List.copyOf(open);
     }
@@ -1134,6 +1291,8 @@ public final class CombatEngine {
             }
         }
 
+        // Dragging a grappled creature doubles every square (SRD 5.2.1).
+        int step = grappling(actor.id()).isPresent() ? 2 : 1;
         // Dash can leave the active combatant more movement than its speed.
         int limit = actor.id().equals(activeId())
                 ? Math.max(actor.speedSquares(), movementRemaining())
@@ -1154,7 +1313,7 @@ public final class CombatEngine {
                     if (cost.containsKey(next) || !isPassable(next, occupied)) {
                         continue;
                     }
-                    cost.put(next, here + 1);
+                    cost.put(next, here + step);
                     parent.put(next, square);
                     queue.add(next);
                 }

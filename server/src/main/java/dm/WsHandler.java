@@ -210,6 +210,15 @@ public final class WsHandler {
             case "stand" -> act(ctx, sink ->
                     engine.combat().stand(message.path("actorId").asText(), sink));
 
+            case "grapple" -> act(ctx, sink -> engine.combat().grapple(
+                    message.path("actorId").asText(), message.path("targetId").asText(), sink));
+
+            case "escape" -> act(ctx, sink ->
+                    engine.combat().escape(message.path("actorId").asText(), sink));
+
+            case "release" -> act(ctx, sink ->
+                    engine.combat().release(message.path("actorId").asText(), sink));
+
             case "useItem" -> {
                 var item = Consumable.valueOf(message.path("item").asText("").toUpperCase());
                 sendDiffs(ctx, engine.useItem(message.path("actorId").asText("fighter"), item));

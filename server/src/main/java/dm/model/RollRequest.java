@@ -59,6 +59,25 @@ public record RollRequest(
                 Optional.empty());
     }
 
+    /**
+     * An ability check with no skill to name it: a grappled creature's DEX check to escape, which
+     * stands for Acrobatics until the skill list grows (M5 spec §16b).
+     */
+    public static RollRequest abilityCheck(String actorId, String targetId, Ability ability,
+                                           int modifier, int dc) {
+        return new RollRequest("1d20", modifier, Advantage.NORMAL, RollPurpose.SKILL_CHECK,
+                actorId, Optional.of(targetId), Optional.of(dc), Optional.empty(),
+                Optional.of(ability));
+    }
+
+    /** A skill check made against a creature: Athletics to break a grapple. */
+    public static RollRequest contest(String actorId, String targetId, Skill skill, int modifier,
+                                      int dc) {
+        return new RollRequest("1d20", modifier, Advantage.NORMAL, RollPurpose.SKILL_CHECK,
+                actorId, Optional.of(targetId), Optional.of(dc), Optional.of(skill),
+                Optional.empty());
+    }
+
     public static RollRequest initiative(String actorId, int modifier) {
         return new RollRequest("1d20", modifier, Advantage.NORMAL, RollPurpose.INITIATIVE,
                 actorId, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());

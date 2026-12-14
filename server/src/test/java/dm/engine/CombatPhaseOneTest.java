@@ -135,7 +135,8 @@ class CombatPhaseOneTest {
         assertTrue(view.actionAvailable());
         assertTrue(view.bonusActionAvailable());
         assertTrue(view.reactionAvailable());
-        assertEquals(List.of(CombatVerb.ATTACK, CombatVerb.SHOVE, CombatVerb.DASH,
+        assertEquals(List.of(CombatVerb.ATTACK, CombatVerb.SHOVE, CombatVerb.GRAPPLE,
+                CombatVerb.DASH,
                 CombatVerb.DISENGAGE, CombatVerb.DODGE, CombatVerb.POTION), view.actions());
     }
 

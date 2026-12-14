@@ -387,4 +387,100 @@ class CombatPhaseTwoTest {
         engine.combat().endTurn("fighter", new CombatSink.Buffer());
         assertFalse(engine.combat().has("fighter", EffectKind.POISONED));
     }
+
+    // ---- m5c.12: Grapple ----
+
+    @Test
+    @DisplayName("a grapple is the target's better of STR or DEX against 8 + STR + proficiency")
+    void grappleLands() {
+        var engine = fight(20, 1, 5);
+        var sink = new CombatSink.Buffer();
+        engine.combat().grapple("fighter", "skeleton", sink);
+        var grab = engine.log().events().stream().filter(Event.Grappled.class::isInstance)
+                .map(Event.Grappled.class::cast).findFirst().orElseThrow();
+        assertEquals(Ability.DEX, grab.saveAbility(), "the skeleton is quicker than strong");
+        assertEquals(13, grab.dc());
+        assertTrue(grab.succeeded());
+        assertTrue(engine.combat().has("skeleton", EffectKind.GRAPPLED));
+        assertEquals(1, sink.conditionsLanded());
+        assertEquals("You grab for Vessk. Vessk is held fast.",
+                sink.collectedBeats().getFirst());
+        var actions = engine.combat().view().actions();
+        assertTrue(actions.contains(dm.model.CombatVerb.RELEASE));
+        assertFalse(actions.contains(dm.model.CombatVerb.GRAPPLE), "one hold at a time");
+        assertFalse(actions.contains(dm.model.CombatVerb.ATTACK), "the action is spent");
+    }
+
+    @Test
+    @DisplayName("a grappler drags its catch at double cost, and the catch provokes nothing")
+    void grapplerDrags() {
+        var engine = fight(20, 1, 5);
+        engine.combat().grapple("fighter", "skeleton", new CombatSink.Buffer());
+        engine.combat().moveTo("fighter", 6, 3, new CombatSink.Buffer());
+        var fighter = engine.state().find("fighter").orElseThrow();
+        var skeleton = engine.state().find("skeleton").orElseThrow();
+        assertEquals(3, fighter.y());
+        assertEquals(4, skeleton.y(), "pulled into the square behind");
+        assertEquals(2, engine.combat().movementRemaining(), "two squares at double cost");
+        assertTrue(engine.combat().has("skeleton", EffectKind.GRAPPLED), "still held");
+        assertTrue(engine.log().events().stream()
+                .noneMatch(Event.AttackResolved.class::isInstance), "no opportunity attack");
+        assertTrue(engine.combat().view().legalMoves().stream()
+                .allMatch(sq -> Math.max(Math.abs(sq.x() - 6), Math.abs(sq.y() - 3)) <= 1),
+                "the two squares left buy one more step");
+    }
+
+    @Test
+    @DisplayName("Athletics breaks a grapple against the grappler's DC, and spends the action")
+    void escapeAGrapple() {
+        var engine = fight(20, 1, 10);
+        put(engine, "skeleton", "fighter", EffectKind.GRAPPLED);
+        assertTrue(engine.combat().view().actions().contains(dm.model.CombatVerb.ESCAPE));
+        assertTrue(engine.combat().view().legalMoves().isEmpty(), "held, speed 0");
+        var sink = new CombatSink.Buffer();
+        engine.combat().escape("fighter", sink);
+        var check = sink.collectedRolls().getFirst();
+        assertEquals(dm.model.Skill.ATHLETICS, check.request().skill().orElseThrow());
+        assertEquals(15, check.total());
+        assertFalse(engine.combat().has("fighter", EffectKind.GRAPPLED));
+        assertFalse(engine.combat().actionAvailable());
+        assertEquals("You break free of Vessk's grip.", sink.collectedBeats().getFirst());
+    }
+
+    @Test
+    @DisplayName("a grapple ends on release, and when the grappler is incapacitated")
+    void grappleEnds() {
+        var engine = fight(20, 1, 5);
+        engine.combat().grapple("fighter", "skeleton", new CombatSink.Buffer());
+        engine.combat().release("fighter", new CombatSink.Buffer());
+        assertFalse(engine.combat().has("skeleton", EffectKind.GRAPPLED));
+
+        var again = fight(20, 1, 5);
+        again.combat().grapple("fighter", "skeleton", new CombatSink.Buffer());
+        put(again, "skeleton", "fighter", EffectKind.PARALYZED);
+        assertFalse(again.combat().has("skeleton", EffectKind.GRAPPLED));
+    }
+
+    @Test
+    @DisplayName("a grapple, a drag and a release replay from the log")
+    void grappleReplays(@TempDir Path dir) {
+        var writer = SessionWriter.open(dir);
+        var log = new EventLog(writer);
+        log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L,
+                "none", "none"));
+        var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(20, 1, 5));
+        engine.start();
+        engine.spawnSkeleton(6, 6);
+        var fighter = engine.state().find("fighter").orElseThrow();
+        log.append(new Event.EntityMoved(Instant.now(), "fighter",
+                fighter.x(), fighter.y(), 6, 5, 0));
+        engine.combat().start(new CombatSink.Buffer());
+        engine.combat().grapple("fighter", "skeleton", new CombatSink.Buffer());
+        engine.combat().moveTo("fighter", 6, 3, new CombatSink.Buffer());
+        engine.combat().release("fighter", new CombatSink.Buffer());
+        writer.close();
+
+        var result = ReplayRunner.replay(writer.path());
+        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
+    }
 }

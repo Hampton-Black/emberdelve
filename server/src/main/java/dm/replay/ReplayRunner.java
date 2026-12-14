@@ -107,6 +107,12 @@ public final class ReplayRunner {
                 case Event.Shoved e ->
                         engine.combat().shove(e.actorId(), e.targetId(), e.mode(), SILENT);
                 case Event.StoodUp e -> engine.combat().stand(e.entityId(), SILENT);
+                case Event.Grappled e ->
+                        engine.combat().grapple(e.actorId(), e.targetId(), SILENT);
+                case Event.GrappleEscaped e -> engine.combat().escape(e.actorId(), SILENT);
+                case Event.GrappleReleased e -> engine.combat().release(e.actorId(), SILENT);
+                // Part of the grappler's move, which replay has already re-driven.
+                case Event.Dragged ignored -> { }
                 case Event.CheckResolved e ->
                         engine.rollCheck(e.actorId(), e.skill().orElseThrow(),
                                 dm.model.Difficulty.ofDc(e.dc()));
@@ -257,6 +263,8 @@ public final class ReplayRunner {
             case Event.CheckResolved e -> java.util.stream.Stream.of(e.roll());
             case Event.Shoved e -> e.save().stream();
             case Event.SaveMade e -> e.save().stream();
+            case Event.Grappled e -> e.save().stream();
+            case Event.GrappleEscaped e -> java.util.stream.Stream.of(e.check());
             case Event.CombatStarted e -> initiativeInAskOrder(e);
             default -> java.util.stream.Stream.empty();
         };

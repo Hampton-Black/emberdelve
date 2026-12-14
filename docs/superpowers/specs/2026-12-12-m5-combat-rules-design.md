@@ -994,3 +994,15 @@ the milestone gate (§11).
   *My calls:* a frightened attacker always has its fear in sight (no line of sight until 3a);
   Blinded's failed sight checks and Poisoned's disadvantage on checks wait for checks in combat,
   since effects end with the fight.
+- **Grapple (`m5c.12`)**, from SRD 5.2.1's Unarmed Strike. The target saves with STR or DEX,
+  whichever is better, against 8 + STR + proficiency; a failed save puts a `GRAPPLED` effect on
+  it whose source is the grappler. A creature holds one grapple at a time, and the free hand and
+  the size limit are assumed, since every creature so far is Medium and nothing tracks hands. The
+  grappler drags its catch at double cost into the square it just left (`Event.Dragged`, which
+  replay re-derives from the move). A dragged creature provokes nothing and is never counted as
+  left behind. Escape is the held creature's action: Athletics, or a DEX check standing for
+  Acrobatics, whichever is better, against the grapple's DC. *My call:* Acrobatics is not added to
+  `Skill`, because that enum is also `roll_check`'s closed list. Release is free. A grapple ends
+  when the grappler is incapacitated, dead or out of reach, checked after every move, push,
+  attack and condition. Monsters do not grapple yet and do not try to escape; nothing in the cast
+  needs either.

@@ -105,6 +105,33 @@ public final class BeatRenderer {
         return who + " " + tried.formatted(target) + ". " + result;
     }
 
+    /** A grapple, whole: "You grab Vessk. It is held." / "Vessk twists out of your grip." */
+    public static String renderGrapple(WorldState state, dm.model.Event.Grappled grab) {
+        boolean player = isParty(state, grab.actorId());
+        String who = player ? "You" : nameOf(state, grab.actorId());
+        String target = address(state, grab.targetId());
+        String tried = (player ? "grab for %s" : "grabs for %s").formatted(target);
+        boolean targetIsPlayer = isParty(state, grab.targetId());
+        String result = grab.succeeded()
+                ? (targetIsPlayer ? "You are held fast." : capitalise(target) + " is held fast.")
+                : (targetIsPlayer ? "You twist out of reach."
+                        : capitalise(target) + " twists out of reach.");
+        return who + " " + tried + ". " + result;
+    }
+
+    /** An attempt to break a grapple, and whether it worked. */
+    public static String renderEscape(WorldState state, dm.model.Event.GrappleEscaped escape) {
+        boolean player = isParty(state, escape.actorId());
+        String who = player ? "You" : nameOf(state, escape.actorId());
+        String grip = isParty(state, escape.grapplerId()) ? "your grip"
+                : nameOf(state, escape.grapplerId()) + "'s grip";
+        if (escape.escaped()) {
+            return who + (player ? " break free of " : " breaks free of ") + grip + ".";
+        }
+        return who + (player ? " strain against " : " strains against ") + grip
+                + (player ? " and stay held." : " and stays held.");
+    }
+
     /**
      * A condition landing or ending, in plain words and never with a duration (M5 spec §6):
      * "You are paralyzed." / "Vessk is no longer frightened."
