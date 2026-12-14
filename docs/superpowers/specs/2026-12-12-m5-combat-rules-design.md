@@ -822,6 +822,9 @@ they are. Shove picks a target, then offers KNOCK DOWN or PUSH beside it. Each b
 from `CombatView.actions`, never from a rule in the client.
 *Pushback:* eight buttons is starting to be a character sheet (§13 keeps that anti-goal). Should
 the rarer verbs (Dash, Disengage) live behind a "more" button?
+**Settled 2026-12-14:** all visible, grouped. An action row (Attack, Shove, Dash, Disengage, Dodge),
+a smaller BONUS row (Potion), Move and End Turn where they are; Shove then KNOCK DOWN or PUSH. Lit
+or dim from `CombatView.actions` only.
 
 **P1-Q6. What does phase 1's gate count?**
 §11 says: a played fight where Disengage or an opportunity attack decided something. With the brute
