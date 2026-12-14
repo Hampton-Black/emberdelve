@@ -511,7 +511,10 @@ not three in a row; the enemy turn is still the animation's cover.
 
 ## 11. Order of work
 
-Each phase ends on a played or replayed session, and each leaves the game shippable.
+Each phase ends on the suite passing, every replay identical and a harness report, plus a manual
+play check of its mechanics, and each leaves the game shippable. A phase's *Check* line is that
+manual check, not a gate: the one played gate is the milestone gate after phase 4 (§15c P1-Q6,
+settled 2026-12-14).
 
 **Phase 0 — The seam, no behaviour change. Runs alongside M1 (Q1).** Open declare → windows → resolve in `CombatEngine` with
 an empty window list. Build the Java sim harness (§9) and check it against the Python sim's
@@ -523,19 +526,19 @@ corrected M4 tables (PR 3 already closed `q8o`, so there is no free-approach swi
 Disengage, Dodge, Shove, advantage and disadvantage (with the kept die added to `RollResult`,
 moved here from phase 0 because nothing rolls with advantage before this phase), opportunity
 attacks through the window, damage types and resistances. Skeleton replaces the goblin stat block on the goblin's mesh. Schema bump.
-*Gate:* a played fight where Disengage or an opportunity attack decided something; replays identical.
+*Check:* each new verb and an opportunity attack seen working in play; replays identical.
 
 **Phase 2 — Saves, conditions, effects, concentration.** The `Effect` and `Trigger` interpreter, the
 nine conditions, durations, concentration. Roster grows to the twelve in §8 with their traits.
-*Gate:* a ghoul paralyzes the fighter, the narrator says so and nothing it did not do.
+*Check:* a ghoul paralyzes the fighter, the narrator says so and nothing it did not do.
 
 **Phase 3 — The four classes.** Pregens as content, at the fixed level (§14 Q3); spells, area
-templates, class features, short-rest recharge; pregen choice on the title screen. *Gate:* one
+templates, class features, short-rest recharge; pregen choice on the title screen. *Check:* one
 delve each as two different classes.
 
 **Phase 4 — Roles and the stance layer.** `GoblinAi` becomes the role table; the stance call and
 `StanceSet`, a deadline on the call with role defaults on a miss, and `FLEE` through a door (§14 Q8,
-Q11, settled). *Gate:* a fight that reads as coordinated, and the same fight with stance switched
+Q11, settled). *Check:* a fight that reads as coordinated, and the same fight with stance switched
 off still playable.
 
 **Phase 5 — Terrain, as a seam for the generator.** Cover, difficult terrain and hazards read off
@@ -837,3 +840,8 @@ bonus action) and its loss rate beats `WEAKEST_FIRST` on at least one ladder row
 identical.
 *Pushback:* if neither half can pass because the skeleton has no reason to do anything but close,
 is the honest answer to pull the `SKIRMISHER` role forward from phase 4?
+**Settled 2026-12-14:** no played gate per phase. Hampton builds the whole milestone through phase 4
+before the thorough played gate (§11's milestone gate), checking each phase's mechanics by hand as
+it lands. Phase 1 closes on the suite, identical replays, the harness report (with the `TACTICAL`
+policy, as a measurement rather than a pass mark) and his manual check. The skirmisher stays in
+phase 4.
