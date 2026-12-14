@@ -11,7 +11,9 @@ public record EntityView(
         int y,
         int hp,
         int maxHp,
-        boolean isPlayerControlled
+        boolean isPlayerControlled,
+        /** A handheld torch on the token: a light the client draws. emberdelve-ujz. */
+        boolean carriesLight
 ) {
     @JsonIgnore
     public boolean isAlive() {

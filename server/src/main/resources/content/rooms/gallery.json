@@ -1,5 +1,6 @@
 {
   "roomId": "gallery",
+  "role": "PASSAGE",
   "name": "The Long Gallery",
   "width": 10,
   "height": 16,
@@ -88,12 +89,13 @@
     {
       "id": "niche",
       "type": "ALCOVE",
-      "x": 0,
-      "y": 9,
-      "rotation": 0,
+      "x": 3,
+      "y": 15,
+      "rotation": 180,
       "hidden": true,
       "revealHint": "The cold brazier at the head of the gallery is choked with ash, and the nearer pillars are scarred where something was chiselled away at shoulder height. Searching the brazier or those pillars would find it.",
-      "description": "A niche behind a facing stone, at knee height. It holds a stack of six clay tokens, each stamped with the same procession as the far pillars."
+      "description": "A niche behind a facing stone, at knee height. It holds a stack of six clay tokens, each stamped with the same procession as the far pillars.",
+      "host": "brazier-head"
     }
   ],
   "exits": [

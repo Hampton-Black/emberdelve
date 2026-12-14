@@ -42,6 +42,11 @@ var _hover_mat: StandardMaterial3D
 var _exit_mat: StandardMaterial3D
 var _prop_mat: StandardMaterial3D
 var _blocked_mat: StandardMaterial3D
+var _live_door_mat: StandardMaterial3D
+## Which room's doors are lit as live, or "" when none are. Doors stay clickable while the DM
+## speaks on arrival (spec §8d) and a click drops the rest of the speech, but nothing on the board
+## said so: playtest 2026-12-13 read the arrival narration as a lock. The doors say so now.
+var _live_doors_for := ""
 
 
 ## Refreshed by the World, not by Table.scene_changed directly — emberdelve-clw. As the World's
@@ -120,6 +125,12 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 	if at.x == int(player["x"]) and at.y == int(player["y"]):
 		return {}
 
+	# A creature is not a floor tile. Out of a fight there is nothing to do to one with a click
+	# (talking is typed), and sending the move only bought a refusal toast: playtest 2026-12-13
+	# clicked a wandering skeleton three times and got "Someone is standing at 1,12" three times.
+	if _creature_at(scene, target_id, at):
+		return {}
+
 	# A square the server has already said is solid. Still a move, and still sent: the refusal
 	# and its message belong to the server (invariant #1), and hearing it is the point. What
 	# this adds is saying so a moment earlier, on the square itself.
@@ -127,6 +138,20 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 		return {"kind": "blocked", "actor_id": String(player["id"]), "square": at}
 
 	return {"kind": "move", "actor_id": String(player["id"]), "square": at}
+
+
+## Whether the pick is a living creature other than the party: by its id, or by its square.
+func _creature_at(scene: Dictionary, target_id: String, at: Vector2i) -> bool:
+	for entity in scene.get("entities", []):
+		if bool(entity.get("isPlayerControlled", false)) or int(entity.get("hp", 0)) <= 0:
+			continue
+		if String(entity.get("id", "")) == target_id:
+			return true
+		if int(entity.get("x", -1)) == at.x and int(entity.get("y", -1)) == at.y \
+				and String(entity.get("roomId", Table.scene.get("roomId", ""))) \
+				== String(Table.scene.get("roomId", "")):
+			return true
+	return false
 
 
 ## The door you clicked, or {} if the pick was not a door.
@@ -232,6 +257,38 @@ func set_hover(square: Variant = null, kind: String = "") -> void:
 	hover.visible = true
 
 
+func _process(_delta: float) -> void:
+	_sync_live_doors()
+
+
+## Lights every door of the current room, faintly, while the DM is speaking out of a fight —
+## the moments a door is the one thing a click can still do.
+func _sync_live_doors() -> void:
+	var want := ""
+	var combat = Table.scene.get("combat", null)
+	var in_fight := combat != null and typeof(combat) == TYPE_DICTIONARY
+	var world := _host()
+	if Table.awaiting_dm and not in_fight and world != null:
+		want = world.current_room_id()
+	if want == _live_doors_for:
+		return
+	_ensure()
+	_live_doors_for = want
+	var holder := $LiveDoors as Node3D
+	_clear(holder)
+	if want.is_empty():
+		return
+	for exit in Table.room().get("exits", []):
+		_add_quad(holder, world.grid_to_world(want, int(exit.get("x", 0)), int(exit.get("y", 0))),
+			_live_door_mat, MOVE_SIZE)
+
+
+## Whether the doors are lit as live right now. For tests.
+func live_door_count() -> int:
+	var holder := get_node_or_null("LiveDoors")
+	return 0 if holder == null else holder.get_child_count()
+
+
 func refresh() -> void:
 	_ensure()
 	_clear($Moves)
@@ -299,6 +356,7 @@ func _ensure() -> void:
 		_exit_mat = _tint_material(EXIT_TINT, 0.7)
 		_prop_mat = _tint_material(PROP_TINT, 0.7)
 		_blocked_mat = _tint_material(BLOCKED_TINT, 0.7)
+		_live_door_mat = _tint_material(EXIT_TINT, 0.4)
 	if get_node_or_null("Moves") == null:
 		var moves := Node3D.new()
 		moves.name = "Moves"
@@ -307,6 +365,10 @@ func _ensure() -> void:
 		var targets := Node3D.new()
 		targets.name = "Targets"
 		add_child(targets)
+	if get_node_or_null("LiveDoors") == null:
+		var live := Node3D.new()
+		live.name = "LiveDoors"
+		add_child(live)
 	if get_node_or_null("Hover") == null:
 		var hover := _make_quad(_hover_mat, HOVER_SIZE)
 		hover.name = "Hover"

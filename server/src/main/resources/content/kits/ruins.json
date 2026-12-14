@@ -1,13 +1,87 @@
 {
   "kitId": "ruins",
-  "floors": ["STONE", "CRACKED_STONE"],
-  "walls": ["STONE", "CARVED"],
-  "lightings": ["TORCHLIT", "DIM", "DARK"],
-  "size": { "min": 10, "max": 16 },
+  "floors": [
+    "STONE",
+    "CRACKED_STONE"
+  ],
+  "walls": [
+    "STONE",
+    "CARVED"
+  ],
+  "lightings": [
+    "TORCHLIT",
+    "DIM",
+    "DARK"
+  ],
+  "size": {
+    "min": 10,
+    "max": 16
+  },
   "props": [
-    { "type": "STATUE",    "minCount": 0, "maxCount": 2, "unique": false },
-    { "type": "CONTAINER", "minCount": 0, "maxCount": 3, "unique": false },
-    { "type": "FURNITURE", "minCount": 0, "maxCount": 2, "unique": false },
-    { "type": "SCENERY",   "minCount": 0, "maxCount": 3, "unique": false }
+    {
+      "type": "STATUE",
+      "minCount": 1,
+      "maxCount": 2,
+      "unique": false,
+      "appearances": [
+        "fox",
+        "stag"
+      ]
+    },
+    {
+      "type": "CONTAINER",
+      "minCount": 2,
+      "maxCount": 3,
+      "unique": false,
+      "appearances": [
+        "pot1",
+        "pot2",
+        "pot3",
+        "crate",
+        "barrel"
+      ]
+    },
+    {
+      "type": "FURNITURE",
+      "minCount": 1,
+      "maxCount": 2,
+      "unique": false,
+      "appearances": [
+        "bookcase",
+        "chair",
+        "table_small"
+      ]
+    },
+    {
+      "type": "PILLAR",
+      "minCount": 0,
+      "maxCount": 2,
+      "unique": false,
+      "appearances": [
+        "column",
+        "pillar"
+      ]
+    },
+    {
+      "type": "RUBBLE",
+      "minCount": 1,
+      "maxCount": 2,
+      "unique": false,
+      "appearances": [
+        "rubble_half",
+        "rubble_large"
+      ]
+    },
+    {
+      "type": "SCENERY",
+      "minCount": 1,
+      "maxCount": 3,
+      "unique": false,
+      "appearances": [
+        "candles",
+        "candles2",
+        "cobweb2"
+      ]
+    }
   ]
 }

@@ -99,14 +99,23 @@ initiative.
 **Exit** — a way out of a room (`Exit`, with a `Direction`). Taken via the `use_exit` tool,
 which is mechanics-only and withheld in combat.
 
+**Room role** — a room's job in a site (`RoomRole`: `ENTRANCE`, `PASSAGE`, `OBJECTIVE`, `DEPTH`,
+`HOARD`). M4 §14's rooms-with-jobs as a closed set, so `SiteRules` can check a site and the dress
+pass can be told what it is dressing. Authored rooms carry one in their file; the single
+`--generate` room has none.
+
+**Host** — the visible, solid prop a hidden alcove stands behind, recorded on the alcove as
+`PropDefinition.host`. The reveal hint names it; `SiteRules` checks the board agrees.
+
 **Lighting preset** — what a room's own fires are doing (`LightingPreset`: `TORCHLIT`,
 `BRAZIERLIT`, `DIM`, `DARK`). A fact about the place, not about where the party is standing.
 `BRAZIERLIT` is `TORCHLIT`'s air with no wall torches: the room is lit only by fires that stand on
 its floor as props. The crypt is the one room that has it. **Folded state, not
 authored content**: `RoomDefinition.lighting` is only the initial value, and an ALERT clock
-filling moves the party's room one step in the direction that room's `fires.to` names. One-way — a
-room has exactly two light states, ever, and a torch relights nothing, because a torch is the
-party's and the fires are the room's.
+filling puts the party's room's fires out (`fires.to` is always `DARK`). One-way — a room has
+exactly two light states, ever, and only goes darker. Each light has one clock: ALERT owns the
+room's fires, the torch clock owns the party's light, and a dead torch leaves the room's fires
+burning (`emberdelve-ujz`).
 _Not: the **render level**, which is a different axis and is about visibility rather than fire._
 
 **Carried torch** — the party's own light, burning in a fighter's hand. The `torch` consumable is
@@ -116,6 +125,9 @@ target — it is spent from the exploration bar, because a thing at hand height 
 camera would shadow the things that do have something behind them.
 _Not: a **wall torch**, which is the room's own fixture and belongs to its lighting preset. A torch
 is the party's and the fires are the room's, which is why a torch relights nothing._
+_Not: a **patrol's torch** either. What ALERT brings in (`PATROL_ARRIVES`, `SOMETHING_WANDERS_IN`)
+carries a handheld torch, `Entity.carriesLight`: a small light on that token, and a sign that the
+site is awake._
 
 **Party light** — how much light the party is casting (`PartyLight`: `FULL`, `LOW`, `GUTTERING`,
 `FAILING`, `OUT`). Folded from the LIGHT clock and never stored beside it, so there is one thing to
@@ -134,8 +146,20 @@ _Not: "navigation", which was the M1 plan's word for a different, generator-shap
 **Prop** — a thing in a room (`Prop`, with an `id`, a closed `PropType`, and `hidden`).
 Revealed with `reveal_prop`.
 
-**Dressing** — generated, non-interactive detail placed in a room (`Dressing`, `RoomDresser`).
-Distinct from a prop: a prop can be addressed by a tool call, a dressing cannot.
+**Dressing** — a room's words (`Dressing`): its name, overview, sensory line, prop
+descriptions, secrets' hints, fire sentences and door signs. Recorded as `RoomDressed` the first
+time the party stands in the room. Distinct from a prop: a prop can be addressed by a tool call,
+a dressing cannot. The authored site's dressings are its content files; a generated site's are
+the **dress pass**'s (`SiteDresser`): one site call, then one call per room in parallel, all
+before the site is played. A dressing that fails twice fails the site with a visible error.
+
+**Site dressing** — the site call's words (`SiteDressing`, recorded as `SiteDressed`): the
+place's name, a two-sentence premise, and why the reliquary is here. The narrator sees it as
+`## The site`. The authored site has none.
+
+**Sign** — a dress-pass sentence on a door with danger behind it (`DmNotes.exitSigns`). Says
+something is there, never what or how many. Shown in `## Ways out` while the room behind still
+holds occupants it has not released or anything hostile standing.
 
 **Entity** — anything alive or once-alive on the board (`Entity`). Death leaves a body: the
 entity stays at 0 hp and the token clamps on its `die` clip. Dead is what the server says now,

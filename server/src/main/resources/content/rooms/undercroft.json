@@ -1,5 +1,6 @@
 {
   "roomId": "undercroft",
+  "role": "DEPTH",
   "name": "The Undercroft",
   "width": 10,
   "height": 10,
@@ -43,7 +44,8 @@
       "rotation": 90,
       "hidden": true,
       "revealHint": "The bookcase has been pulled a finger's width from the wall; the dust behind it is broken. Searching the bookcase would find it.",
-      "description": "A niche behind the bookcase, packed with grave-lists gone to pulp."
+      "description": "A niche behind the bookcase, packed with grave-lists gone to pulp.",
+      "host": "bookcase"
     },
     {
       "id": "coffin",

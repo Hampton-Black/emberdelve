@@ -26,8 +26,22 @@ public record Entity(
         int x,
         int y,
         boolean isPlayerControlled,
-        Map<Skill, Integer> skillModifiers
+        Map<Skill, Integer> skillModifiers,
+        /**
+         * A handheld torch: what ALERT brings in carries its own light (emberdelve-ujz). A small
+         * light on the token, rendered by the client; nothing in the rules reads it.
+         */
+        boolean carriesLight
 ) {
+    /** Everything but a carried torch, which only ALERT's arrivals have. */
+    public Entity(String id, String kind, String name, int ac, int hp, int maxHp, int toHit,
+                  String damageDice, int damageModifier, int speedFeet, int initiativeModifier,
+                  String roomId, int x, int y, boolean isPlayerControlled,
+                  Map<Skill, Integer> skillModifiers) {
+        this(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier, speedFeet,
+                initiativeModifier, roomId, x, y, isPlayerControlled, skillModifiers, false);
+    }
+
     public Entity {
         var ordered = new java.util.EnumMap<Skill, Integer>(Skill.class);
         ordered.putAll(skillModifiers);
@@ -51,20 +65,26 @@ public record Entity(
     public Entity movedTo(int newX, int newY) {
         return new Entity(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier,
                 speedFeet, initiativeModifier, roomId, newX, newY, isPlayerControlled,
-                skillModifiers);
+                skillModifiers, carriesLight);
     }
 
     /** Through a door, or a hostile drawn into the party's room. */
     public Entity movedToRoom(String newRoomId, int newX, int newY) {
         return new Entity(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier,
                 speedFeet, initiativeModifier, newRoomId, newX, newY, isPlayerControlled,
-                skillModifiers);
+                skillModifiers, carriesLight);
     }
 
     public Entity withHp(int newHp) {
         return new Entity(id, kind, name, ac, Math.clamp(newHp, 0, maxHp), maxHp, toHit,
                 damageDice, damageModifier, speedFeet, initiativeModifier, roomId, x, y,
-                isPlayerControlled, skillModifiers);
+                isPlayerControlled, skillModifiers, carriesLight);
+    }
+
+    public Entity carryingLight() {
+        return new Entity(id, kind, name, ac, hp, maxHp, toHit, damageDice, damageModifier,
+                speedFeet, initiativeModifier, roomId, x, y, isPlayerControlled, skillModifiers,
+                true);
     }
 
     public Entity damaged(int amount) {
@@ -72,7 +92,7 @@ public record Entity(
     }
 
     public EntityView toView() {
-        return new EntityView(id, kind, name, x, y, hp, maxHp, isPlayerControlled);
+        return new EntityView(id, kind, name, x, y, hp, maxHp, isPlayerControlled, carriesLight);
     }
 
     /** Chebyshev distance — diagonals cost one square, as in 5e's simplified grid rules. */

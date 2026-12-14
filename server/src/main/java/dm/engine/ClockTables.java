@@ -56,9 +56,6 @@ public final class ClockTables {
     public static final String TORCH_RELIT =
             "The torch catches; the ring of light spreads again.";
 
-    /** Room-scoped clause when the torch dies and takes the room's own fires with it. */
-    public static final String FIRES_OUT =
-            "The room's own fires have gone out with it. Pitch dark.";
 
     /** Party-scoped clause when a potion is drunk. No number: the bar already shows it. */
     public static final String POTION_DRUNK =
@@ -81,10 +78,34 @@ public final class ClockTables {
      * sixth {@code PartyLight} value — spec §7a.
      */
     public static String lightOutClause(int remainingTorches) {
+        return lightOutClause(remainingTorches, null);
+    }
+
+    /**
+     * The same, saying what still burns. The torch clock owns the party's light only, so a dead
+     * torch under lit sconces is not pitch dark, and the narrator must not say it is
+     * (emberdelve-ujz, against emberdelve-4f9's original complaint). {@code stillBurning} is the
+     * room's own light, or null when the room is dark.
+     */
+    public static String lightOutClause(int remainingTorches, String stillBurning) {
+        var clause = clause(ConsequenceId.LIGHT_OUT);
         if (remainingTorches <= 0) {
-            return clause(ConsequenceId.LIGHT_OUT) + " — your last torch, when none are left.";
+            clause += " — your last torch, when none are left.";
         }
-        return clause(ConsequenceId.LIGHT_OUT);
+        if (stillBurning == null || stillBurning.isBlank()) {
+            return clause + " Nothing else is burning here. Pitch dark.";
+        }
+        return clause + " The room's own light still burns: " + stillBurning;
+    }
+
+    /** The room's own light, for a room with no fires sentence of its own. */
+    public static String roomLight(dm.model.LightingPreset preset) {
+        return switch (preset) {
+            case TORCHLIT -> "the wall torches.";
+            case BRAZIERLIT -> "the braziers.";
+            case DIM -> "a little light, enough to see the room by and no more.";
+            case DARK -> "";
+        };
     }
 
     /** Narrator clause for a sign or {@code LIGHT_OUT}. Spec §6c "About". */

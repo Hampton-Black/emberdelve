@@ -6,6 +6,7 @@ import dm.model.Disposition;
 import dm.model.Exit;
 import dm.model.FloorType;
 import dm.model.LightingPreset;
+import dm.model.RoomRole;
 import dm.model.Prop;
 import dm.model.PropType;
 import dm.model.WallType;
@@ -31,7 +32,13 @@ public record RoomDefinition(
         StartPositions startPositions,
         DmNotes dmNotes,
         Fires fires,
-        List<Occupant> occupants
+        List<Occupant> occupants,
+        /**
+         * The room's job in the site (M1 spec §4a). Nullable: the single {@code --generate} room
+         * has none. Authored room files must carry one, and {@code SiteRules} reports a missing
+         * role (§16 Q5).
+         */
+        RoomRole role
 ) {
 
     /**
@@ -59,6 +66,22 @@ public record RoomDefinition(
             StartPositions startPositions, DmNotes dmNotes, Fires fires) {
         this(roomId, name, width, height, floorType, wallType, lighting, props, exits,
                 startPositions, dmNotes, fires, List.of());
+    }
+
+    public RoomDefinition(
+            String roomId, String name, int width, int height,
+            FloorType floorType, WallType wallType, LightingPreset lighting,
+            List<PropDefinition> props, List<Exit> exits,
+            StartPositions startPositions, DmNotes dmNotes, Fires fires,
+            List<Occupant> occupants) {
+        this(roomId, name, width, height, floorType, wallType, lighting, props, exits,
+                startPositions, dmNotes, fires, occupants, null);
+    }
+
+    /** The same room with a different job. */
+    public RoomDefinition withRole(RoomRole newRole) {
+        return new RoomDefinition(roomId, name, width, height, floorType, wallType, lighting,
+                props, exits, startPositions, dmNotes, fires, occupants, newRole);
     }
 
     /**
@@ -97,8 +120,22 @@ public record RoomDefinition(
             String revealHint,
             String contains,
             java.util.List<String> actions,
-            String appearance
+            String appearance,
+            /**
+             * For a hidden prop: the id of the visible, solid prop a player would search to find
+             * it (M1 spec §7b, §16 Q1). Recorded rather than read out of the hint, so a test can
+             * count whether the board says what the hint says. Null on everything else.
+             */
+            String host
     ) {
+        public PropDefinition(String id, PropType type, int x, int y, int rotation,
+                              boolean hidden, String description, String revealHint,
+                              String contains, java.util.List<String> actions,
+                              String appearance) {
+            this(id, type, x, y, rotation, hidden, description, revealHint, contains, actions,
+                    appearance, null);
+        }
+
         public PropDefinition {
             actions = actions == null ? java.util.List.of() : java.util.List.copyOf(actions);
             appearance = appearance == null ? "" : appearance;
@@ -130,7 +167,18 @@ public record RoomDefinition(
      * @param theSarcophagusOpened once he is out — see the swap in {@code DmService.worldState}
      */
     public record DmNotes(String overview, String sensory, String theSarcophagus,
-                          String theSarcophagusOpened, String theDoor) {
+                          String theSarcophagusOpened, String theDoor,
+                          /** Keyed by exit id: a sign of the danger behind that door (M1 §8c). */
+                          java.util.Map<String, String> exitSigns) {
+
+        public DmNotes {
+            exitSigns = exitSigns == null ? java.util.Map.of() : java.util.Map.copyOf(exitSigns);
+        }
+
+        public DmNotes(String overview, String sensory, String theSarcophagus,
+                       String theSarcophagusOpened, String theDoor) {
+            this(overview, sensory, theSarcophagus, theSarcophagusOpened, theDoor, null);
+        }
     }
 
     public List<Prop> toProps() {

@@ -2,13 +2,14 @@
 
 AI Dungeon Master. Java backend, Godot desktop client.
 
-**Current milestone: M4 — gate PASSED 2026-09-13.** You can lose a delve, and losing it stung.
-The gate was a 41-turn Godot session that took the reliquary, chose the north door, fell in the
-vault holding it, and replayed identical: `docs/milestones/m4-evaluation.md`.
+**Current milestone: M1 — gate PASSED 2026-12-13.** The world can be made rather than authored.
+Four sites nobody had read were laid out, furnished and dressed before play, each played to an
+ending in Godot, and judged places rather than mush: `docs/milestones/m1-evaluation.md`. Two gate
+rows were not met and the player passed it over them: nothing hidden was found, and no door was
+faced hurt (its §4 and §7). **A plain `./gradlew run` now draws a generated site per delve;**
+`--site authored` boots the authored five, the fixed point the fixtures replay in.
 
-**Next: the generator plan** — M1's remaining half, *can the world be made rather than authored*,
-now with the M4 site as its specification.
-The plan at `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` is **stale in its
+The older plan at `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` is **stale in its
 traversal half** (superseded by this milestone) **and in its client/Java foundation** — those
 tasks are React/Three.js, and a `GameRepository` that no longer exists. Its `LayoutGenerator`,
 `ExitPlacer`, and `SpatialValidator` tasks still lift.
@@ -18,7 +19,7 @@ tasks are React/Three.js, and a `GameRepository` that no longer exists. Its `Lay
 | | Gate | Verdict | Where |
 |---|---|---|---|
 | **M0** | Does this feel like a DM running a game? | PASS 2026-08-20 | `docs/milestones/m0-evaluation.md` |
-| **M1** | Can the world be made rather than authored? | **Half done.** Single-room generation merged; a generated dungeon is the remaining half | `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` |
+| **M1** | Can the world be made rather than authored? | PASS 2026-12-13 | `docs/milestones/m1-evaluation.md` |
 | **M2** | Can a fault found in play be turned into a test? | PASS 2026-09-05 | `docs/milestones/m2-evaluation.md` |
 | **M3** | Is a room a place you can leave and come back to? | PASS 2026-09-06 | `docs/milestones/m3-evaluation.md` |
 | **M4** | Can you lose a delve, and does losing it sting? | PASS 2026-09-13 | `docs/milestones/m4-evaluation.md` |
@@ -27,7 +28,9 @@ Godot replaced the Vite/Three.js table on 2026-08-23 (parity gate, Task 22).
 
 ### Reading order
 
-`docs/milestones/m4-evaluation.md` first — it is the most recent gate and its §8 lists what M4 handed
+`docs/milestones/m1-evaluation.md` first — it is the most recent gate and its §7 lists what M1 handed
+forward; the generator was built against `docs/superpowers/specs/2026-09-16-m1-generated-site-design.md`.
+`docs/milestones/m4-evaluation.md` next — its §8 lists what M4 handed
 forward. `docs/superpowers/specs/2026-09-10-m4-delve-design.md` is the spec that gate was built
 against. `docs/superpowers/specs/2026-09-05-m3-traversal-design.md` is the traversal
 architecture.
@@ -40,7 +43,7 @@ and this file disagree, this file wins — it is the operational one.
 `docs/milestones/m0-build-plan.md` and `docs/milestones/m0-evaluation.md` are history. They are still worth reading for
 *why* things are the way they are, and their shortcuts table no longer describes this codebase.
 Where M0 and M2 disagree, **M2 wins**. Where M2 and M3 disagree, **M3 wins**. Where M3 and M4
-disagree, **M4 wins**.
+disagree, **M4 wins**. M1's gate came last, so where M4 and M1 disagree, **M1 wins**.
 
 ---
 
@@ -96,7 +99,7 @@ Resolved in a design review before implementation. Do not silently revisit these
 |---|---|
 | Assets | M0 shipped Kenney CC0 (Modular Dungeon + Graveyard). **Godot table is KayKit:** Adventurers Knight, Skeletons Warrior, Dungeon kit. Not 2D sprites. |
 | LLM provider | **Venice.ai**, OpenAI-compatible, `https://api.venice.ai/api/v1`. One key, one endpoint, 100+ models. |
-| LLM model | Two config strings, never literals: `DM_MODEL_TOOLS` (fast, reliably tool-calling) and `DM_MODEL_PROSE` (best writer). Measured picks and their disqualifications are below. |
+| LLM model | Two config strings, never literals: `DM_MODEL_TOOLS` (fast, reliably tool-calling) and `DM_MODEL_PROSE` (best writer). Measured picks and their disqualifications are below. A third, `DM_MODEL_DRESS`, dresses a generated site before play; unset, it is the tools model, which is the pick: Haiku 5.5 with reasoning off dressed 20 of 20 sites (`emberdelve-m1s.7`) and four played gate sites. |
 | Narration | **Text channel**, not a tool. Inline `[[speaker]]` markers, validated against live entities. |
 | TTS | ElevenLabs Flash v2.5 behind `TtsClient`. OS TTS is the working placeholder. |
 | Build | Gradle + Kotlin DSL. |
@@ -204,7 +207,7 @@ a multi-tenant provider measure a moment, not a steady state.
 
 | Shortcut | Value |
 |---|---|
-| Rooms | Five authored: `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json`. No generated dungeon. |
+| Rooms | A generated five-room site per delve by default (M1 gate, spec §9). The authored five — `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json` — behind `--site authored`. |
 | Party | `List<PartyMember>` containing one member |
 | Fighter | AC 16, HP 20, +5 to hit, 1d8+3 damage, speed 30ft, STR +3 |
 | Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
@@ -268,10 +271,10 @@ These are the things most likely to eat week two.
   content it adjudicates. See `docs/ai-dm-system-design.md` §6.
 - **Do not tune lighting and post-processing for more than one evening.** Timebox it. This is the
   single largest time sink in the project and it will consume as much as you give it.
-- **Do not generate a dungeon.** The M4 site is five *authored* rooms (`emberdelve-4h9.8`), and it
-  is the generator's specification, not a licence to start the generator early. "Do not add a third
-  room" was the M3 shortcut and M4 spent it: two rooms cannot hold a decision about whether to push
-  deeper. The generator plan follows M4.
+- **Do not generate past the authored site's shape.** The generator makes what the M4 site is —
+  five rooms, a tree, one objective, `SiteRules` — and nothing larger. A sixth room, a second
+  objective, or a new prop type is a design change, not a tuning pass. `SiteRules` runs against
+  the authored five as well as every generated site, so the specification stays executable.
 - **Do not build save/load.** Sessions are *written* — that is the replay harness — but nothing
   resumes from one, and resume is the expensive half. Restarting the process is still fine.
 - **Do not optimize anything.** Five authored rooms, two entities.
@@ -559,10 +562,12 @@ not children of the epic.
   it. Re-measure on a generated site; do not tune the authored rooms for it.
 - **Failed talk starting a fight is the game.** Look-around no longer does. Do not patch a wary
   skeleton that draws steel after a failed persuasion.
-- **LIGHT fill and room fires were different objects, and play wanted them coupled when the
-  torch dies.** Fixed (`emberdelve-4f9`, M1 spec §7e): `LIGHT_OUT` takes the current room dark,
-  fires object or not, a relit torch never brings it back, and a later ALERT fill still moves a
-  fires object to its `to`.
+- **Each light has one clock** (`emberdelve-ujz`, M1 spec §16, reversing the widening of
+  `emberdelve-4f9`). Coupling the torch to the room's fires read as confusing in play, because
+  two clocks moved one set of wall torches. ALERT owns the room's fires: a fill puts them out and
+  nothing ever relights them. The torch clock owns the party's light only: `LIGHT_OUT` leaves the
+  room's fires burning, and its clause says what still burns. What ALERT brings in carries a
+  handheld torch (`Entity.carriesLight`). The chapel now starts lit and goes dark.
 - **Every recorded gate session is archived.** Schema 4 renamed the mob kind from `goblin` to
   `skeleton`, so the M2, M3 and both M4 sessions sit in `docs/evidence/archive/` and are refused,
   not replayed. Only `crypt-fight.jsonl` replays until new sessions are recorded (`emberdelve-dv3`).
@@ -573,8 +578,9 @@ not children of the epic.
   Fixed everywhere, kind included: the content id, `spawn_entity`'s enum, entity ids, the voice
   key and `ELEVENLABS_VOICE_SKELETON` (`emberdelve-87x`, schema 4). An `.env` that still sets
   `ELEVENLABS_VOICE_GOBLIN` is read as a fallback.
-- **Generated rooms still have nothing to find, and now they also have no occupants.** The
-  authored site is the specification.
+- ~~**Generated rooms still have nothing to find, and now they also have no occupants.**~~ Built
+  in M1: every generated room has a hidden alcove and a budgeted occupant. The alcoves are empty
+  until `emberdelve-0sg` gives a player a reason to search one (`m1-evaluation.md` §4).
 
 ### Fixed after the M3 gate — playtest 2026-09-06
 
@@ -854,7 +860,10 @@ feel gets tuned without burning a turn or an API key.
 cd server && ./gradlew run          # server on :7070
 cd server && ./gradlew test         # the whole suite, including the replayed fixture session
 cd server && ./gradlew run --args='--demo'    # scripted dice, reproducible
-cd server && ./gradlew run --args='--generate 7'   # boot a seeded generated room
+cd server && ./gradlew run --args='--site authored'    # the authored five instead of a generated site
+cd server && ./gradlew run --args='--generate 7'   # pin the generated site to seed 7
+cd server && ./gradlew run --args='--dump 7'       # print site 7 as text: no key, no server
+cd server && ./gradlew run --args='--measure-dress 20'  # dress seeds 1-20 with DM_MODEL_DRESS, count failures
 cd server && ./gradlew recordFixture            # re-record crypt-fight.jsonl after a schema bump
 cd godot && godot .                 # the Godot editor
 cd godot && ./test.sh              # godot tests; finds Godot.app when godot is not on PATH

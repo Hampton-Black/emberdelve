@@ -35,6 +35,9 @@ func _ready() -> void:
 	_build()
 	Table.scene_changed.connect(_apply)
 	Table.started_changed.connect(_apply)
+	# A generated site is laid out and dressed before the server answers, which can take a few
+	# seconds; a failed dress pass answers with an error instead, and the button is offered again.
+	Table.errored.connect(func(_message: String) -> void: _ready_to_descend())
 	_apply()
 
 
@@ -114,6 +117,7 @@ func _apply() -> void:
 	if report.is_empty() or not Table.started:
 		visible = false
 		modulate.a = 1.0
+		_ready_to_descend()
 		return
 	_fill(report)
 	var wait := delay_for(report)
@@ -215,4 +219,11 @@ func _ledger_text(report: Dictionary) -> String:
 func _descend() -> void:
 	Clock.silence_now()
 	Table.expect_restart()
+	_restart.disabled = true
+	_restart.text = "LAYING OUT THE SITE…"
 	Net.restart()
+
+
+func _ready_to_descend() -> void:
+	_restart.disabled = false
+	_restart.text = "DESCEND AGAIN"

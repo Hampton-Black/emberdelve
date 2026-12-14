@@ -21,6 +21,8 @@ client/tsconfig.tsbuildinfo
 
 # Play sessions. The ones worth keeping get copied into src/test/resources/sessions/.
 server/sessions/
+# --measure-dress pages, one folder per model. Read them, then keep or delete.
+server/dress-samples/
 
 # Beads / Dolt files (added by bd init)
 .dolt/

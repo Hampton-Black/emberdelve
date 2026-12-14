@@ -242,4 +242,74 @@ class ReplayRunnerTest {
                 () -> roller.roll(dm.model.RollRequest.initiative("fighter", 2)));
         assertTrue(thrown.getMessage().contains("recorded"));
     }
+
+    @Test
+    @DisplayName("the authored site writes its structure at session start, with no prose in it")
+    void authoredSiteIsLaidOut() {
+        var log = new EventLog();
+        var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(10),
+                Rooms.authored(new ContentLoader(), "crypt", "gallery", "chapel", "undercroft",
+                        "vault"));
+        engine.start();
+
+        var laidOut = log.events().stream()
+                .filter(Event.SiteLaidOut.class::isInstance)
+                .map(Event.SiteLaidOut.class::cast)
+                .toList();
+        assertEquals(1, laidOut.size());
+        assertEquals(Event.SiteLaidOut.class, log.events().getFirst().getClass(),
+                "before the party is spawned or any room dressed");
+        var rooms = laidOut.getFirst().rooms();
+        assertEquals(java.util.List.of("crypt", "gallery", "chapel", "undercroft", "vault"),
+                rooms.stream().map(dm.content.RoomDefinition::roomId).toList());
+        assertEquals(dm.model.RoomRole.OBJECTIVE, rooms.get(2).role());
+        assertNull(rooms.getFirst().name(), "the name is RoomDressed's");
+        assertNull(rooms.getFirst().dmNotes().overview());
+        assertTrue(rooms.getFirst().props().stream().allMatch(p -> p.description().isEmpty()));
+    }
+
+    @Test
+    @DisplayName("replay builds its rooms from the log, not from today's content files")
+    void replayReadsRoomsFromTheLog(@TempDir Path dir) throws Exception {
+        // A site whose crypt is wider than the file on disk says: a fixture recorded against a
+        // room that has since changed must still replay.
+        var content = new ContentLoader();
+        var crypt = content.room("crypt");
+        var wider = new dm.content.RoomDefinition(crypt.roomId(), crypt.name(), crypt.width() + 2,
+                crypt.height(), crypt.floorType(), crypt.wallType(), crypt.lighting(),
+                crypt.props(), crypt.exits(), crypt.startPositions(), crypt.dmNotes(),
+                crypt.fires(), crypt.occupants(), crypt.role());
+        var writer = SessionWriter.open(dir);
+        var log = new EventLog(writer);
+        log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
+        var engine = new GameEngine(content, log, new ScriptedDiceRoller(10),
+                Rooms.site(0L, java.util.List.of(wider, content.room("gallery"))));
+        engine.start();
+        engine.moveTo("fighter", 13, 2, new CombatSink.Buffer());
+        writer.close();
+
+        var result = ReplayRunner.replay(writer.path());
+        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"20261213-214515-9529e6b9", "20261213-223119-7249ca12",
+            "20261213-225833-5a19c35f"})
+    @DisplayName("the M1 gate's played generated sites replay identical, from the log alone")
+    void m1GateSessionsReplay(String name) throws Exception {
+        // Two extracted with the reliquary, one lost. The site is read back from SiteLaidOut and
+        // the dress from SiteDressed, so a change to the generator cannot move them (spec §6).
+        var result = ReplayRunner.replay(Path.of("../docs/evidence/m1/" + name + ".jsonl"));
+        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
+    }
+
+    @Test
+    @DisplayName("a log with no site_laid_out is refused")
+    void noSiteIsRefused(@TempDir Path dir) throws Exception {
+        var file = dir.resolve("no-site.jsonl");
+        Files.writeString(file, "{\"type\":\"session_started\",\"at\":\"2026-12-13T00:00:00Z\","
+                + "\"schemaVersion\":" + Event.SCHEMA_VERSION + ",\"seed\":0,"
+                + "\"toolModel\":\"none\",\"proseModel\":\"none\"}\n");
+        assertThrows(IllegalArgumentException.class, () -> ReplayRunner.replay(file));
+    }
 }

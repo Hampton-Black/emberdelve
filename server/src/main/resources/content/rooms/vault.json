@@ -1,5 +1,6 @@
 {
   "roomId": "vault",
+  "role": "HOARD",
   "name": "The Vault",
   "width": 10,
   "height": 8,
@@ -35,7 +36,8 @@
       "rotation": 90,
       "hidden": true,
       "revealHint": "The gold chest sits a hand's width off the west wall; the stone behind it does not match. Searching the chest would find it.",
-      "description": "A niche behind the chest, empty except for a ring of dust where something sat."
+      "description": "A niche behind the chest, empty except for a ring of dust where something sat.",
+      "host": "gold-chest"
     },
     {
       "id": "stag",

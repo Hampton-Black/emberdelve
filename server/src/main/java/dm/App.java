@@ -5,17 +5,15 @@ import dm.ai.TtsClient;
 import dm.ai.DmService;
 import dm.ai.VeniceDmClient;
 import dm.content.ContentLoader;
-import dm.content.RoomDefinition;
 import dm.engine.DiceRoller;
 import dm.engine.GameEngine;
 import dm.engine.RandomDiceRoller;
-import dm.engine.Rooms;
 import dm.engine.ScriptedDiceRoller;
 import dm.replay.ReplayRunner;
-import dm.generate.RoomDresser;
-import dm.generate.RoomDumper;
-import dm.generate.RoomGenerator;
-import dm.generate.RoomSource;
+import dm.engine.Site;
+import dm.generate.SiteDresser;
+import dm.generate.SiteGenerator;
+import dm.generate.SiteSource;
 import dm.model.Entity;
 import dm.model.Event;
 import dm.state.EventLog;
@@ -27,6 +25,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.function.LongSupplier;
 import java.time.Instant;
 import java.util.List;
 
@@ -43,6 +44,11 @@ public final class App {
 
     public static void main(String[] args) {
         var cli = Args.parse(args);
+        if (cli.dumpSeed() != null) {
+            // No key and no server: the site as text, for the mush check (M1 spec §9, §10).
+            System.out.print(dm.generate.SiteDumper.dump(new ContentLoader(), cli.dumpSeed()));
+            return;
+        }
         if (cli.replay().isPresent()) {
             var result = ReplayRunner.replay(cli.replay().get());
             log.info("replayed {} events: {}", result.compared(),
@@ -51,6 +57,10 @@ public final class App {
         }
         boolean demoMode = cli.demoMode();
         var config = Config.load();
+        if (cli.measureDress() != null) {
+            measureDress(config, new ContentLoader(), cli.measureDress());
+            return;
+        }
 
         DiceRoller dice = demoMode ? new ScriptedDiceRoller(DEMO_SCRIPT) : new RandomDiceRoller();
 
@@ -59,39 +69,18 @@ public final class App {
         var eventLog = new EventLog(writer);
         Runtime.getRuntime().addShutdownHook(new Thread(writer::close));
 
-        // --generate <seed> boots into a procedurally generated room instead of the crypt.
-        // The crypt stays the default: it is the room every M0 measurement was taken in.
-        RoomDefinition room = null;
-        if (cli.generateSeed() != null) {
-            if (config.has("VENICE_API_KEY")) {
-                // The dress pass reads as writing, but what it must actually emit is a JSON object
-                // with a fixed shape — which is the tools model's skill, not the prose model's.
-                // Measured on seed 7, four samples each: venice-uncensored-role-play produced
-                // unparseable JSON 4/4 (a string opened with " and closed with ', a stray 'あ', a
-                // bad escape) and fell back to "An Unnamed Chamber" every time; qwen3-next-80b
-                // parsed 3/3. A prose model tuned for roleplay cannot hold a quote character.
-                room = RoomSource.generated(content, new RoomDresser(
-                        new VeniceDmClient(config, config.get("DM_MODEL_TOOLS", "qwen3-next-80b"),
-                                java.time.Duration.ofSeconds(30),
-                                config.get("DM_REASONING_EFFORT_TOOLS").orElse(null)),
-                        content.prompt("dress-room")), "crypt", cli.generateSeed());
-            } else {
-                // Undressed but playable — the generator half needs no key, and a room with no prose
-                // is more useful than a refusal to boot while tuning layout. The dump is logged here
-                // too: this is the path that exists for tuning layout, and it is the one place the
-                // grid would otherwise never be seen.
-                log.warn("VENICE_API_KEY not set — generating an undressed room.");
-                var generated = new RoomGenerator(content).generate("crypt", cli.generateSeed());
-                log.info("generated room, seed {}:\n{}", cli.generateSeed(), RoomDumper.dump(generated));
-                room = generated.toRoomDefinition();
-            }
-        }
-
-        var engine = cli.generateSeed() == null
-                ? new GameEngine(content, eventLog, dice, Rooms.authored(content, "crypt", "gallery", "chapel", "undercroft", "vault"))
-                : new GameEngine(content, eventLog, dice, room);
+        // What each delve is played on (M1 spec §9). A generated site since the M1 gate passed;
+        // --site authored keeps the fixed point every M4 measurement was taken in.
+        var sites = siteSource(cli, config, content);
+        var first = firstSite(sites, cli);
+        var engine = new GameEngine(content, eventLog, dice, first.rooms(),
+                dm.engine.ClockDraw.random(),
+                cli.generateSeed() != null
+                        ? dm.engine.NameDraw.seeded(cli.generateSeed())
+                        : dm.engine.NameDraw.random());
+        engine.useSite(first);
         eventLog.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION,
-                0L, // the dungeon seed lands here when navigation does
+                engine.rooms().seed(),
                 config.orElse("DM_MODEL_TOOLS", "none"),
                 config.orElse("DM_MODEL_PROSE", "none")));
         engine.start();
@@ -169,7 +158,8 @@ public final class App {
                     + "speech synthesis.");
         }
 
-        var handler = new WsHandler(engine, dm, demoMode, tts != null);
+        var handler = new WsHandler(engine, dm, demoMode, tts != null,
+                sites.generated() ? sites : null);
         app.ws("/ws", handler::register);
 
         // Warm-check both endpoints off the startup path. A degraded Venice model looks exactly
@@ -187,6 +177,125 @@ public final class App {
                 engine.state().entities().size(),
                 dm == null ? "disabled" : dm.modelId(),
                 demoMode ? ", demo dice" : "");
+    }
+
+    private static final String[] AUTHORED_SITE =
+            {"crypt", "gallery", "chapel", "undercroft", "vault"};
+    /**
+     * A room's dressing is a JSON object holding a sentence per prop, and a reasoning model spends
+     * part of the ceiling thinking first. At the turn's 800 every room call was cut off mid-object
+     * (Haiku 5.5, 2026-12-13: 20 of 20 sites failed).
+     */
+    private static final int DRESS_MAX_TOKENS = 4000;
+    /** Seeds a generated boot tries before giving up, when no seed is pinned. */
+    private static final int BOOT_TRIES = 3;
+
+    /**
+     * The dress pass's model. Its own slot, {@code DM_MODEL_DRESS}, because what it writes is what
+     * the narrator treats as ground truth (M1 spec §8e) and a model that invents props can hold
+     * the tools slot only because its prose is discarded. Unset, it falls back to the tools model
+     * and that slot's reasoning effort — what the single-room dress pass has always used. A
+     * candidate takes the slot on a played session (ADR-0008); {@code --measure-dress} is the
+     * measurement before that.
+     */
+    static SiteDresser dresser(Config config, ContentLoader content) {
+        if (!config.has("VENICE_API_KEY")) {
+            return null;
+        }
+        String model = config.get("DM_MODEL_DRESS")
+                .orElseGet(() -> config.get("DM_MODEL_TOOLS", "qwen3-next-80b"));
+        String effort = config.get("DM_MODEL_DRESS").isPresent()
+                ? config.get("DM_REASONING_EFFORT_DRESS").orElse(null)
+                : config.get("DM_REASONING_EFFORT_TOOLS").orElse(null);
+        // Off the play path, so it can wait: a room call that runs long is a slower DESCEND
+        // AGAIN, not a stalled turn.
+        return new SiteDresser(new VeniceDmClient(config, model, Duration.ofSeconds(60), effort,
+                        DRESS_MAX_TOKENS),
+                content.prompt("dress-site"), content.prompt("dress-room"));
+    }
+
+    private static SiteSource siteSource(Args cli, Config config, ContentLoader content) {
+        if (cli.site() == Args.SiteKind.AUTHORED) {
+            return SiteSource.authored(content, AUTHORED_SITE);
+        }
+        var dresser = dresser(config, content);
+        if (dresser == null) {
+            log.warn("VENICE_API_KEY not set — generated sites are played undressed.");
+        }
+        var random = new SecureRandom();
+        LongSupplier seeds = cli.generateSeed() != null
+                ? cli::generateSeed
+                // Positive and short enough to type back into --generate or --dump.
+                : () -> random.nextLong(1, 1_000_000_000L);
+        return SiteSource.generated(content, dresser, seeds);
+    }
+
+    /** The site the process boots on. A dress pass that keeps failing stops the boot. */
+    private static Site firstSite(SiteSource sites, Args cli) {
+        int tries = cli.generateSeed() == null ? BOOT_TRIES : 1;
+        for (int i = 1; ; i++) {
+            try {
+                return sites.take();
+            } catch (SiteDresser.DressFailed e) {
+                log.error("could not dress the site (try {} of {}): {}", i, tries, e.getMessage());
+                if (i >= tries) {
+                    System.exit(1);
+                }
+            }
+        }
+    }
+
+    /**
+     * {@code --measure-dress <n>}: dress seeds 1 to n with {@code DM_MODEL_DRESS} and print what
+     * failed — the measurement m1s.7 asks for, run by whoever holds a key. Numbers, not a verdict:
+     * a model takes the slot on a played session.
+     */
+    private static void measureDress(Config config, ContentLoader content, int count) {
+        var dresser = dresser(config, content);
+        if (dresser == null) {
+            log.error("--measure-dress needs VENICE_API_KEY");
+            System.exit(1);
+        }
+        var generator = new SiteGenerator(content);
+        int failedSites = 0;
+        long totalMs = 0;
+        String model = config.get("DM_MODEL_DRESS")
+                .orElseGet(() -> config.get("DM_MODEL_TOOLS", "qwen3-next-80b"));
+        // Every dressed site as a page to read beside its layout: the numbers say whether a
+        // model can do the job, the pages say whether it does it well.
+        var out = Path.of("dress-samples", model.replaceAll("[^A-Za-z0-9._-]", "_"));
+        try {
+            java.nio.file.Files.createDirectories(out);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        System.out.println("model: " + model + "  (pages in server/" + out + ")");
+        for (long seed = 1; seed <= count; seed++) {
+            int triesBefore = dresser.failedTries();
+            int droppedBefore = dresser.droppedIds();
+            long began = System.nanoTime();
+            String outcome;
+            try {
+                var site = generator.generate(seed);
+                var dressed = dresser.dress(site);
+                java.nio.file.Files.writeString(out.resolve("seed-" + seed + ".md"),
+                        dm.generate.DressReport.render(site, dressed));
+                outcome = "\"" + dressed.site().name() + "\"";
+            } catch (SiteDresser.DressFailed e) {
+                failedSites++;
+                outcome = "FAILED: " + e.getMessage();
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            long ms = (System.nanoTime() - began) / 1_000_000;
+            totalMs += ms;
+            System.out.printf("seed %d  %6dms  failed tries %d  invented ids %d  %s%n", seed, ms,
+                    dresser.failedTries() - triesBefore, dresser.droppedIds() - droppedBefore,
+                    outcome);
+        }
+        System.out.printf("%d sites: %d failed, %d failed tries, %d invented ids, mean %dms%n",
+                count, failedSites, dresser.failedTries(), dresser.droppedIds(),
+                totalMs / Math.max(1, count));
     }
 
     /**

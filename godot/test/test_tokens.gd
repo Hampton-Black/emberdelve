@@ -361,3 +361,35 @@ func test_brute_uses_the_skeleton_warrior_mesh() -> void:
 		if inst != null and inst.mesh is CapsuleMesh:
 			capsules += 1
 	assert_eq(capsules, 0, "placeholder capsule means MODELS missed the brute")
+
+
+func test_what_alert_brings_carries_a_torch_light() -> void:
+	var world := _world_tree()
+	var patrol := SKELETON.duplicate()
+	patrol["carriesLight"] = true
+	Table.entity_added.emit(patrol)
+	var skeleton := _token(world, "skeleton")
+	assert_not_null(skeleton, "skeleton")
+	if skeleton == null:
+		return
+	var light := skeleton.get_node_or_null("CarriedLight") as OmniLight3D
+	assert_not_null(light, "a patrol carries its own light (emberdelve-ujz)")
+	if light == null:
+		return
+	assert_true(light.visible)
+	assert_lt(light.omni_range, 4.0, "a handheld pool, not a floodlight")
+	assert_not_null(skeleton.find_child("CarriedTorch", true, false), "the torch is in its hand")
+	Table.entity_died.emit("skeleton")
+	await wait_seconds(0.4)
+	assert_false(light.visible, "the torch goes out with the one carrying it")
+
+
+func test_a_skeleton_without_a_torch_throws_no_light() -> void:
+	var world := _world_tree()
+	Table.entity_added.emit(SKELETON.duplicate())
+	var skeleton := _token(world, "skeleton")
+	assert_not_null(skeleton, "skeleton")
+	if skeleton == null:
+		return
+	assert_null(skeleton.get_node_or_null("CarriedLight"))
+	assert_null(skeleton.find_child("CarriedTorch", true, false))

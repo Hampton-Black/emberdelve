@@ -58,8 +58,8 @@ class ArrivalNarrationTest {
     }
 
     @Test
-    @DisplayName("a return crossing uses ARRIVAL_RETURN")
-    void returnCrossingUsesReturnRegister() {
+    @DisplayName("a return where nothing changed is one quiet sentence")
+    void quietReturnIsOneSentence() {
         var engine = engine();
         var prose = new ScriptedDmClient("Back again.");
         var dm = dm(engine, prose);
@@ -67,13 +67,38 @@ class ArrivalNarrationTest {
         dm.noteCrossing("The Long Gallery", "The Ashen Crypt", true);
         dm.narrateArrival(silentSink());
 
-        var directive = prose.conversations().getFirst().stream()
+        var directive = lastUser(prose);
+        assertTrue(directive.contains(DmService.ARRIVAL_QUIET), directive);
+        assertTrue(directive.contains("One sentence."), directive);
+    }
+
+    @Test
+    @DisplayName("a return with news on the rail uses ARRIVAL_RETURN, two sentences at most")
+    void returnWithNewsUsesReturnRegister() {
+        var engine = engine();
+        var prose = new ScriptedDmClient("Back again.");
+        var dm = dm(engine, prose);
+
+        engine.directives().latch(PARTY_NEWS);
+        dm.noteCrossing("The Long Gallery", "The Ashen Crypt", true);
+        dm.narrateArrival(silentSink());
+
+        var directive = lastUser(prose);
+        assertTrue(directive.contains(DmService.ARRIVAL_RETURN), directive);
+        assertTrue(directive.contains("The torch gutters."), directive);
+        assertTrue(directive.contains("Two sentences at most."), directive);
+    }
+
+    private static final dm.model.Directive PARTY_NEWS =
+            dm.model.Directive.aboutParty("The torch gutters.");
+
+    private static String lastUser(ScriptedDmClient prose) {
+        return prose.conversations().getFirst().stream()
                 .filter(m -> "user".equals(m.role()))
                 .map(DmClient.ChatMessage::content)
-                .filter(c -> c != null && c.contains("Three sentences at most."))
-                .findFirst()
+                .filter(c -> c != null && c.contains("sentence"))
+                .reduce((a, b) -> b)
                 .orElseThrow();
-        assertTrue(directive.contains(DmService.ARRIVAL_RETURN), directive);
     }
 
     @Test

@@ -90,6 +90,28 @@ public final class DmService {
             + "what has changed, or what they came back for, in a sentence or two.";
 
     /**
+     * And on passing back through a room where nothing has changed: no fight, no arrival, no
+     * clock moving. Playtest 2026-12-13: the retreat with the reliquary heard 411-457 characters
+     * on every such crossing, over twenty seconds each, against ARRIVAL_RETURN's "a sentence or
+     * two". The prompt asks for one sentence; {@link #QUIET_RETURN_MAX_CHARS} holds it there.
+     */
+    static final String ARRIVAL_QUIET = "The party passes back through a room they know, and "
+            + "nothing in it has changed. One short sentence: what they pass on the way through. "
+            + "Nothing else.";
+
+    /** Where a quiet return's narration is cut: the first sentence end past this, or here. */
+    static final int QUIET_RETURN_MAX_CHARS = 160;
+
+    /**
+     * Where any return's narration is cut: news on the way back still gets its say, in two
+     * sentences rather than the four it was taking. A first visit is not capped.
+     */
+    static final int RETURN_MAX_CHARS = 280;
+
+    /** The next click crossing's length cap, or 0 for none. Set by {@link #noteCrossing}. */
+    private volatile int arrivalCap;
+
+    /**
      * The last narration of a delve. Two or three sentences, no numbers, no verdict.
      * Spec §8e.
      */
@@ -130,6 +152,15 @@ public final class DmService {
     private final List<DmClient.ChatMessage> history = new ArrayList<>();
 
     /** The room is described once per session, not once per reconnect. */
+    /**
+     * Which session this service is narrating, bumped by {@link #reset}. Prose that started under
+     * an older value belongs to a delve that is gone: DESCEND AGAIN pressed while the close was
+     * still streaming kept speaking the old ending into the new session, logged it there, and
+     * left it in the new history.
+     */
+    private final java.util.concurrent.atomic.AtomicInteger session =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     private final java.util.concurrent.atomic.AtomicBoolean opened =
             new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -278,10 +309,14 @@ public final class DmService {
      * <p>{@link #noteCrossing} already appended the threshold marker; only the reply is kept.
      */
     public void narrateArrival(TurnSink sink) {
-        narrateRail("The party crosses the threshold.", sink);
+        narrateRail("The party crosses the threshold.", sink, arrivalCap);
     }
 
     private void narrateRail(String stageDirection, TurnSink sink) {
+        narrateRail(stageDirection, sink, 0);
+    }
+
+    private void narrateRail(String stageDirection, TurnSink sink, int maxChars) {
         narrating.lock();
         try {
             String directive = takePendingArrival();
@@ -291,7 +326,7 @@ public final class DmService {
             }
             var failed = new boolean[]{false};
             var prose = runProsePhase(stageDirection, List.of(), sink, failed, false,
-                    directive);
+                    directive, true, maxChars);
             if (!failed[0]) {
                 history.add(DmClient.ChatMessage.assistant(prose.text()));
             }
@@ -578,9 +613,20 @@ public final class DmService {
     private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
                                 boolean[] failed, boolean inferUnmarkedQuotes,
                                 String arrivalDirective, boolean checkRepeat) {
+        return runProsePhase(text, mechanics, sink, failed, inferUnmarkedQuotes,
+                arrivalDirective, checkRepeat, 0);
+    }
+
+    private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
+                                boolean[] failed, boolean inferUnmarkedQuotes,
+                                String arrivalDirective, boolean checkRepeat, int maxChars) {
+        int at = session.get();
         var narrated = new StringBuilder();
         var seed = inferUnmarkedQuotes ? soleCreature() : null;
         var parser = new NarrationParser(liveSpeakers(), seed, segment -> {
+            if (session.get() != at) {
+                return;
+            }
             narrated.append(segment.text());
             engine.log().append(Event.narration(segment.speakerId(), segment.text()));
             // The transcript, in the server log, one segment per line. The log recorded every
@@ -593,6 +639,8 @@ public final class DmService {
 
         long started = System.nanoTime();
         var firstTokenAt = new long[]{0};
+        var cap = new SentenceCap(maxChars <= QUIET_RETURN_MAX_CHARS ? 1 : 2, maxChars,
+                parser::accept);
 
         var listener = new DmClient.DmListener() {
             @Override
@@ -600,13 +648,15 @@ public final class DmService {
                 if (firstTokenAt[0] == 0) {
                     firstTokenAt[0] = System.nanoTime();
                 }
-                parser.accept(delta);
+                cap.accept(delta);
             }
 
             @Override
             public void onError(Throwable error) {
                 failed[0] = true;
-                sink.error(error);
+                if (session.get() == at) {
+                    sink.error(error);
+                }
             }
         };
 
@@ -659,12 +709,20 @@ public final class DmService {
                     + "action against a room that has changed, or the same obstacle refusing "
                     + "them a second time and what that costs.\n\n");
         }
-        directive.append("Three sentences at most.");
+        directive.append(maxChars > 0 && maxChars <= QUIET_RETURN_MAX_CHARS
+                ? "One sentence."
+                : maxChars > 0 ? "Two sentences at most." : "Three sentences at most.");
         conversation.add(DmClient.ChatMessage.user(directive.toString()));
 
         // No tools in this phase: narration only.
         proseClient.streamTurn(conversation, null, listener);
         parser.finish();
+        if (session.get() != at) {
+            // Counted as a failure so no caller keeps it in the new history or reconciles the new
+            // board against it.
+            failed[0] = true;
+            log.info("dropped narration from a session that has since restarted");
+        }
 
         long firstTokenMs = firstTokenAt[0] == 0 ? -1 : (firstTokenAt[0] - started) / 1_000_000;
         return new Prose(narrated.toString(), firstTokenMs);
@@ -855,8 +913,12 @@ public final class DmService {
         var sb = new StringBuilder();
 
         sb.append("# Current state\n\n");
+        engine.siteDressing().ifPresent(site -> sb.append(theSite(site)));
         sb.append("## Room: ").append(room.name()).append("\n\n");
-        if (engine.state().hasVisited(room.roomId())) {
+        // Not hasVisited: the fold marks a room visited the moment the party walks in, so that
+        // line told the narrator "been here before" on every first arrival, against the arrival
+        // directive — both 2026-12-13 playtests heard a first visit narrated as a return.
+        if (enteredBefore(room.roomId())) {
             sb.append("The party has been in this room before.\n\n");
         }
         sb.append(room.dmNotes().overview()).append("\n\n");
@@ -994,7 +1056,7 @@ public final class DmService {
 
         sb.append(established(engine.state()));
 
-        sb.append(waysOut(room));
+        sb.append(waysOut(room, liveSigns(room)));
 
         sb.append("\n## Grid\n\n")
                 .append("- size: ").append(room.width()).append("x").append(room.height())
@@ -1002,6 +1064,24 @@ public final class DmService {
                 .append("\n- mode: ").append(engine.mode()).append("\n");
 
         return sb.toString();
+    }
+
+    /**
+     * Whether the party was in this room on an earlier visit than the one it is on now: more
+     * than one arrival in the log, counting the spawn as the entrance's first.
+     */
+    private boolean enteredBefore(String roomId) {
+        int arrivals = 0;
+        for (var event : engine.log().events()) {
+            if (event instanceof dm.model.Event.PartySpawned spawned
+                    && spawned.members().stream().anyMatch(m -> roomId.equals(m.roomId()))) {
+                arrivals++;
+            } else if (event instanceof dm.model.Event.PartyMoved moved
+                    && roomId.equals(moved.toRoomId())) {
+                arrivals++;
+            }
+        }
+        return arrivals > 1;
     }
 
     /**
@@ -1030,6 +1110,14 @@ public final class DmService {
      * ever do lock, this block is where that becomes visible to the model.
      */
     static String waysOut(RoomDefinition room) {
+        return waysOut(room, java.util.Map.of());
+    }
+
+    /**
+     * The same, with a sign of danger beside each door that has one (M1 spec §8c). The sign is the
+     * dress pass's sentence; it says something is behind the door, never what or how many.
+     */
+    static String waysOut(RoomDefinition room, java.util.Map<String, String> signs) {
         if (room.exits().isEmpty()) {
             return "";
         }
@@ -1040,9 +1128,54 @@ public final class DmService {
                 + "fight.\n\n");
         for (var exit : room.exits()) {
             sb.append("- a way out in the ").append(exit.direction().lowerName())
-                    .append(" wall\n");
+                    .append(" wall");
+            var sign = signs.get(exit.id());
+            if (sign != null && !sign.isBlank()) {
+                sb.append(". A sign of what is beyond: ").append(sign);
+            }
+            sb.append("\n");
         }
         return sb.toString();
+    }
+
+    /**
+     * The signs on this room's doors that are still true: the room behind holds occupants it has
+     * not yet released, or something hostile still standing in it. A sign outlives nothing it
+     * warned about — once the room behind is empty, the door is just a door.
+     */
+    private java.util.Map<String, String> liveSigns(RoomDefinition room) {
+        var signs = room.dmNotes().exitSigns();
+        if (signs.isEmpty()) {
+            return signs;
+        }
+        var state = engine.state();
+        var partyIds = state.party().stream().map(PartyMember::entityId)
+                .collect(Collectors.toSet());
+        var live = new java.util.LinkedHashMap<String, String>();
+        for (var exit : room.exits()) {
+            var sign = signs.get(exit.id());
+            if (sign == null || exit.wayOut() || !engine.rooms().has(exit.toRoomId())) {
+                continue;
+            }
+            var behind = engine.rooms().structure(exit.toRoomId());
+            boolean unreleased = !state.hasVisited(behind.roomId()) && !behind.occupants().isEmpty();
+            boolean standing = state.entities().values().stream()
+                    .anyMatch(e -> e.isAlive() && !partyIds.contains(e.id())
+                            && behind.roomId().equals(e.roomId()));
+            if (unreleased || standing) {
+                live.put(exit.id(), sign);
+            }
+        }
+        return live;
+    }
+
+    /**
+     * What this site is (M1 spec §8a), above the room: the dress pass's name, premise, and why the
+     * reliquary is here. Background the narrator keeps consistent with, never a script.
+     */
+    static String theSite(dm.generate.SiteDressing site) {
+        return "## The site: " + site.name() + "\n\n" + site.premise() + " "
+                + site.whyTheReliquary() + "\n\n";
     }
 
     static String thresholdMarker(String fromRoomName, String toRoomName) {
@@ -1128,25 +1261,16 @@ public final class DmService {
     }
 
     /**
-     * The room's current fire sentence, after sensory: {@code lit} until the fires move,
-     * {@code moved} once ALERT has moved them, and the torch line while the dead torch holds them
-     * dark. None when the room has no fires. Spec §7c, amended by emberdelve-4f9.
+     * The room's current fire sentence, after sensory: {@code lit} until ALERT puts the fires
+     * out, {@code moved} after. None when the room has no fires. Only ALERT changes a room's
+     * lighting (emberdelve-ujz), so nothing else can be standing behind a change.
      */
-    /** The room's fires went dark with the party's torch, and ALERT has not moved them since. */
-    static final String FIRES_OUT_WITH_TORCH =
-            "The room's own fires went out with the torch. It is pitch dark in here.";
-
     private static void appendFire(StringBuilder sb, RoomDefinition room, WorldState state) {
-        var now = state.lightingIn(room.roomId());
         if (room.fires() == null) {
-            if (now.isPresent()) {
-                sb.append(FIRES_OUT_WITH_TORCH).append("\n\n");
-            }
             return;
         }
-        String line = now.isEmpty() ? room.fires().lit()
-                : now.get() == room.fires().to() ? room.fires().moved()
-                : FIRES_OUT_WITH_TORCH;
+        var now = state.lightingIn(room.roomId());
+        String line = now.isEmpty() ? room.fires().lit() : room.fires().moved();
         if (line != null && !line.isBlank()) {
             sb.append(line).append("\n\n");
         }
@@ -1171,6 +1295,7 @@ public final class DmService {
      * remembers a skeleton it killed in a room that no longer contains it.
      */
     public void reset() {
+        session.incrementAndGet();
         history.clear();
         opened.set(false);
         engine.directives().clear();
@@ -1182,8 +1307,18 @@ public final class DmService {
      */
     public void noteCrossing(String fromRoomName, String toRoomName, boolean returning) {
         history.add(DmClient.ChatMessage.user(thresholdMarker(fromRoomName, toRoomName)));
-        engine.directives().crossedInto(engine.room().roomId(),
-                returning ? ARRIVAL_RETURN : ARRIVAL_FIRST);
+        String roomId = engine.room().roomId();
+        // Anything on the rail that survives the crossing is news — a clock sign, an ALERT
+        // arrival, the party's light — and news gets its full say. So does a fight, and so does
+        // anything hostile standing in the room.
+        boolean news = engine.directives().snapshot().stream()
+                .anyMatch(d -> !d.isAboutRoom() || roomId.equals(d.roomId()));
+        boolean quiet = returning && !news && !engine.combat().isActive()
+                && engine.state().entitiesHere().stream()
+                        .noneMatch(e -> e.isAlive() && !e.isPlayerControlled());
+        arrivalCap = quiet ? QUIET_RETURN_MAX_CHARS : returning ? RETURN_MAX_CHARS : 0;
+        engine.directives().crossedInto(roomId,
+                quiet ? ARRIVAL_QUIET : returning ? ARRIVAL_RETURN : ARRIVAL_FIRST);
     }
 
     private String takePendingArrival() {

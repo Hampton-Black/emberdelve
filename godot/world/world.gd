@@ -47,6 +47,7 @@ func _ready() -> void:
 	Table.entity_died.connect(_on_entity_died)
 	Table.strike.connect(_on_strike)
 	Table.room_lighting_changed.connect(_on_room_lighting_changed)
+	Table.site_reset.connect(_on_site_reset)
 	_on_scene_changed()
 	_fit_world_viewport()
 	_update_party_light()
@@ -121,6 +122,15 @@ func _covers(room_id: String, point: Vector3) -> bool:
 ## inverse have to make that guess identically or they stop being inverses.
 func _size_of(room_id: String) -> Vector2i:
 	return _sizes.get(room_id, Vector2i(_room_width(), _room_height()))
+
+
+## Forget the old site, so the scene that follows rebuilds everything. Room ids are not enough
+## to tell sites apart: every generated site has an `entrance`, and a delve that ended on its stair
+## used to come back to `entrance` and keep the last site's rooms on screen.
+func _on_site_reset() -> void:
+	_room_id = ""
+	_origins.clear()
+	_sizes.clear()
 
 
 func _on_scene_changed() -> void:

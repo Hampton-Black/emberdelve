@@ -39,6 +39,26 @@ public record KitDefinition(
      *               chamber with three sarcophagi reads as a warehouse, not a crypt
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record PropEntry(PropType type, int minCount, int maxCount, boolean unique) {
+    public record PropEntry(PropType type, int minCount, int maxCount, boolean unique,
+                            List<String> appearances) {
+
+        /**
+         * The kit's appearance layer (M1 spec §7a): which looks of this type the kit draws from,
+         * out of the closed {@code Appearances} set, so a model never chooses a mesh. Empty means
+         * the type's default look.
+         */
+        public PropEntry {
+            appearances = appearances == null ? List.of() : List.copyOf(appearances);
+            for (var look : appearances) {
+                if (!dm.model.Appearances.isKnown(type, look)) {
+                    throw new IllegalArgumentException(
+                            "kit appearance '" + look + "' is not a look of " + type);
+                }
+            }
+        }
+
+        public PropEntry(PropType type, int minCount, int maxCount, boolean unique) {
+            this(type, minCount, maxCount, unique, List.of());
+        }
     }
 }

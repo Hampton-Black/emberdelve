@@ -157,6 +157,8 @@ public record WorldState(
             // Inputs, session framing, and the causal record of a table — bundled events
             // sit beside ConsequenceFired, so the fold must not expand it (spec §6g).
             case Event.SessionStarted ignored -> this;
+            case Event.SiteLaidOut ignored -> this;
+            case Event.SiteDressed ignored -> this;
             case Event.PlayerSaid ignored -> this;
             case Event.ToolCallIssued ignored -> this;
             case Event.NarrationLogged ignored -> this;
@@ -183,11 +185,21 @@ public record WorldState(
 
     // ---- The cases ----
 
+    /**
+     * The party arrives in the entrance, whatever it is called. {@link #EMPTY} names
+     * {@code "crypt"} only because something has to stand there before anyone is spawned; a
+     * generated site's entrance has its own id (M1 spec §9).
+     */
     private WorldState withParty(List<Entity> members) {
         var next = new LinkedHashMap<>(entities);
         members.forEach(m -> next.put(m.id(), m));
-        return copy(next, members.stream().map(m -> new PartyMember(m.id())).toList(),
-                mode, revealedProps, visitedRoomIds, combat, facts, consecutiveFailedChecks);
+        var arrival = members.isEmpty() || members.getFirst().roomId() == null
+                ? roomId : members.getFirst().roomId();
+        var visited = arrival.equals(roomId) ? visitedRoomIds : Set.of(arrival);
+        return new WorldState(arrival, next,
+                members.stream().map(m -> new PartyMember(m.id())).toList(), mode,
+                revealedProps, visited, dressings, combat, facts, consecutiveFailedChecks,
+                clocks, lighting, consumables, holdingObjective, takenProps, ending, markers);
     }
 
     private WorldState withEntity(Entity entity) {
