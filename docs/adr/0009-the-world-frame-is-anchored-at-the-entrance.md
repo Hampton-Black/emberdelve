@@ -56,7 +56,7 @@ from the map rather than guessed at.
 
 `AGENTS.md` invariants #1 and #4. [ADR-0001](0001-server-is-authoritative.md) — this is that
 invariant applied to world space rather than to rules. [ADR-0010](0010-the-room-nearer-the-entrance-owns-the-shared-wall.md)
-consumes the frame. `../superpowers/specs/2026-09-05-m3-traversal-design.md` §3 and §8a.
+consumes the frame. `../specs/2026-09-05-m3-traversal-design.md` §3 and §8a.
 Proven by `RoomsOriginsTest`: the single room, one hop matching `RoomOutlineTest`, a three-room
 chain composing, a cycle placing every room once, and a one-way exit leaving its destination
 unplaced.

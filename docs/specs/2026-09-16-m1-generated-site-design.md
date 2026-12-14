@@ -6,14 +6,14 @@ asks has changed, because there is now an authored world to measure a made one a
 **Status:** Approved, 2026-11-01. Drafted 2026-09-16; the six review questions are settled in §15,
 and the sections they touched say so. Five more, raised while scoping step 2 (`emberdelve-m1s.1`),
 and the fires revision after the 2026-12-12 play sessions, are settled in §16. Supersedes
-`docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` for M1's outstanding half and
-retires `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` (§12 says what lifts from it).
+`docs/specs/2026-08-20-m1-procedural-generation-design.md` for M1's outstanding half and
+retires `docs/archive/plans/2026-08-21-m1-dungeon-navigation.md` (§12 says what lifts from it).
 Builds on M3's traversal spine and M4's delve. The single-room generator that merged under the
 2026-08-20 spec (`dm.generate`) is its starting point, not a thing to rewrite.
 
-Where this document and `docs/superpowers/specs/2026-09-10-m4-delve-design.md` disagree about what
+Where this document and `docs/specs/2026-09-10-m4-delve-design.md` disagree about what
 a site must contain, **M4 §14 wins**. That section and
-`docs/superpowers/specs/2026-09-13-m4-site-as-generator-input.md` are the specification. This
+`docs/specs/2026-09-13-m4-site-as-generator-input.md` are the specification. This
 document describes how to meet it.
 
 Section numbers are this document's unless named otherwise (*M4 §5a*, *M3 §5b*).

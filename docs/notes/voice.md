@@ -1,0 +1,113 @@
+# Voice: the narration queue, the parser, and what play measured
+
+Moved out of `AGENTS.md` on 2026-12-14. Read before changing `godot/autoload/clock.gd`, `NarrationParser`, `prompts/dm.md`, or anything that decides who speaks. The decision on markers is ADR-0015; narration as a text channel is ADR-0004.
+
+> Parts of this were written for the retired Vite/React client (ADR-0006). Where a line names a browser or a web API, the rule carried over to Godot and the mechanism did not.
+
+Narration is spoken through an **ordered queue** (`godot/autoload/clock.gd`): one line at a
+time, strictly in arrival order, because two sentences talking over each other is the worst thing
+a spoken DM can do. A new turn silences whatever is left from the last one.
+
+Ordering against the dice is not handled there — it is inherited, because the queue is fed from
+`Table`, which calls `Clock.hold` for a dramatic roll.
+
+**The voice also paces the transcript.** The model streams a whole turn in about three seconds
+and the voice takes twenty to say it, so text appended on arrival has the player speed-reading
+ahead of the narrator. Each line is committed to the transcript by the queue, as it starts being
+spoken — measured within 1ms of the utterance. No words-per-minute constant to tune, and it stays
+correct if the voice changes. With voice off, lines reveal on arrival, which is right for reading.
+
+Dropped lines are still revealed. Interrupting stops the *speech*, not the *record* — text that
+vanished from the transcript because nobody got round to saying it would be a bug.
+
+`VoiceBackend` is the seam. OS TTS today (free, local, and the dev default); ElevenLabs Flash
+v2.5 next, synthesised **server-side** because the key must never reach the client. `speak()`
+resolves on end, error, or cancel and never rejects — a rejection would stall every line behind it.
+
+Casting is a small closed table matched by name prefix, so it degrades to pitch and rate on a
+machine without those voices. On macOS: **Daniel** narrates, **Ralph** is the skeleton.
+
+## Measured, and worth keeping
+
+- **The parser decides who speaks, not the model.** The rule is one line: **quoted runs belong to
+  the marked creature, everything else belongs to the narrator.** A marker names who is speaking
+  and stays in force; an unmarked quotation goes to the last creature that spoke. Four separate
+  model behaviours forced this, all observed in dry runs — opening with `[[skeleton]]` and never
+  closing it, speaking twice off one marker, putting the marker *after* the dialogue, and
+  omitting the marker entirely on a second line. Do not try to fix any of them with prompt text;
+  that was tried first and it is not reliable.
+- **Prompt and parser must agree.** `dm.md` used to say "return to `[[narrator]]` when the speech
+  ends". The model obeyed — and then never re-marked the skeleton, so every later line of dialogue
+  came out in the narrator's voice. The instruction was undoing the parser's own default. It now
+  says the marker stays in force.
+- **A blank line closes a quotation.** Models write unbalanced quote marks, and without this one
+  stray `"` flips the parity and mis-voices the rest of the turn.
+- **A new turn lets the sentence in the air finish** and drops the rest. Cutting a voice mid-word
+  is jarring in a way that cutting between sentences is not. Only errors cut dead.
+- **Writing more about brevity made the model more verbose.** Replacing the length rule with a
+  seven-line explanation (speech rate, dead air, the arithmetic) took narration from 514 to 654
+  characters a turn. Replacing it with two blunt lines took it to **393**. Terse instructions win
+  on length; measure before believing an edit helped.
+- **The prompt's own example was a markdown code fence, and the model copied the fence.** It
+  arrived as a segment and got read aloud. `NarrationParser` now drops any segment with no letter
+  or digit in it; the example is plain prose.
+- **Narration costs about 20 characters per second of speech.** 400 characters is ~20 seconds the
+  player sits through before acting. This is the real ceiling on turn length, not the token budget.
+
+## Combat narration
+
+The DM does not go quiet when a fight starts, which was the loudest thing wrong with T10 — a
+narrator who describes your exploration beautifully and then falls silent the instant a sword comes
+out is the most obvious possible tell that nobody is running this game.
+
+Measured: **708–782ms to first token, 1.3–1.6s total, 150–204 characters.** Far quicker than an
+exploration turn, because there is no tool phase — nothing is left to adjudicate, so it is one
+streaming prose call.
+
+- **The engine states facts; the model writes prose.** `CombatSink.beat` carries plain sentences —
+  "Vessk hits Roderick for 7 damage" — and never a word of description. Neither side does the
+  other's job.
+- **A wound is described, not counted.** The beat says "badly hurt", never "3 of 7". `dm.md`
+  forbids reading hit points aloud, and handing the model a fraction is an invitation to read it.
+- **The enemy's whole turn is one call**, move and swing together. One call per action would put
+  combat on a five-second-per-click clock, which is what design doc §7's "dramatic beats only"
+  exists to prevent. The player's own swings are narrated only on a kill, a crit or a fumble —
+  decided structurally from the roll outcome and the diffs, never by reading the beat text.
+- **The animation is the cover.** The enemy turn is still animating on the client when the prose
+  call starts, exactly as the dice cover an exploration turn, so the narration is free rather than
+  additive.
+- **One narration at a time, and the asymmetry is deliberate.** Narration the *player* asked for
+  (the opening, a typed turn) waits on the lock, because dropping it would silently swallow
+  something they did. Narration the *engine* generated gives up, because a swing narrated ten
+  seconds late is worse than one not narrated at all. Dropped beats are logged.
+- **The debug bar and `end turn` are locked while the DM speaks.** Starting a fight halfway through
+  the opening sentence is a state the game cannot otherwise reach, and it produced exactly the
+  collision the lock now refuses.
+
+Still open: attacking during an enemy-turn narration drops the kill's own narration. The fight
+stays correct and goes silent, which reads as the DM losing interest. Rare — the window is about a
+second and a half. Carried out of M0 undecided: either the board locks during narration or the
+beat queues. See *Known, unfixed* below.
+
+## The opening
+
+The room narrates itself before the player has typed anything (§2 step 2), triggered by the click
+on the title screen.
+`DmService.openScene` runs the prose phase alone — there is nothing to adjudicate yet, so the
+mechanics model is not consulted and the whole thing is one streaming call. Measured at
+**515–712ms to first token, 1.8–3.1s total**.
+
+- **It is phrased as a beat, not a request for a description.** "Open the session: what they walk
+  into" gets prose; "describe the room" gets an estate-agent listing of its contents.
+- **Asked for by the client, not pushed on connect.** A socket opening is not a player arriving.
+  Browsers refuse to play audio until someone has clicked something, so narrating at connect meant
+  the DM described the room to a page that could not make a sound — and the transcript, which is
+  paced by the voice, drifted away from it. `godot/chrome/title.gd` sends `begin` from inside the click that
+  unlocks audio; the ordering inside that handler is the whole mechanism. It also buys the sample
+  bank time to decode, which is why the first roll of a session no longer loses its rattle.
+- **Once per process, not once per connection.** The client reconnects on every dropped socket and
+  every dev-server reload, and a DM that re-describes the room each time is a bug that reads as a
+  haunting. `debug → debugOpen` re-runs it past the guard for tuning, because during development
+  the guard will otherwise eat exactly the thing being tuned.
+- **The instruction stays out of `history`;** only the reply goes in. Replaying stage direction
+  every turn has the model treating it as something the player said.

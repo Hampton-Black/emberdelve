@@ -18,7 +18,8 @@ The defaults are unchanged. When a skill names a role, apply the string in the s
 
 **`needs-info` almost always means "which session?"** Every session writes itself to
 `server/sessions/`, so a bug reported without a session file is a bug that can't be replayed.
-Ask for the file before anything else — see `AGENTS.md` § Commands on `--replay`.
+Ask for the file before anything else — see `AGENTS.md` § Commands on `--replay`, and § How work
+is done on turning a session into a test.
 
 **`ready-for-human` is not a fallback for "hard".** It is for the judgement calls this project
 turns on: does the DM's voice sound right, does a beat land, is the room readable. Anything with
@@ -31,7 +32,8 @@ decides when it's done.
 
 - `bd close <id> --reason="..."` — done, or decided against.
 - `bd defer <id> --until="<date>"` — right idea, wrong milestone. Better than `wontfix` for
-  anything the anti-goals in `AGENTS.md` push past the current gate.
+  anything the anti-goals in `AGENTS.md` push past the current gate; `docs/roadmap.md` says which
+  gate that is.
 - `bd supersede <id> --with=<new-id>` — replaced by a better-stated issue.
 - `bd duplicate <id> <canonical-id>` — already filed.
 

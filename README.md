@@ -8,9 +8,10 @@ the rules, and every fact about the world, and the model reaches that world only
 tool calls with closed enums. When the DM says a goblin climbs out of the sarcophagus, a goblin
 climbs out of the sarcophagus — or the call is rejected and nothing happens. Nothing in between.
 
-**Status: a working vertical slice.** One hand-authored crypt, one fighter, one goblin, about forty
-lines of combat rules. It is played from a terminal and a Godot window, it is not packaged, and it
-is a solo evenings project. What it is *not* short of is foundations: state is an append-only event
+**Status: a playable delve.** Each delve is a generated site of connected rooms, with one fighter,
+skeletons, clocks and a way to lose, on about forty lines of combat rules that the M5 rules engine is
+replacing. It is played from a terminal and a Godot window, it is not packaged, and it is a solo
+evenings project. Where it stands right now is in [docs/roadmap.md](docs/roadmap.md). What it is *not* short of is foundations: state is an append-only event
 log, sessions record themselves, and a session that went wrong can be replayed offline as a test.
 
 ---
@@ -64,7 +65,7 @@ You type a sentence. Three things happen, in order, and only the first two are v
 Two models rather than one because the requirements conflict: the model that writes the best prose
 is often the one that will not call a tool, and the model that always calls tools invents props.
 Split, both of those become usable. Details and the measurements behind the picks are in
-[AGENTS.md](AGENTS.md).
+[docs/notes/models.md](docs/notes/models.md).
 
 ---
 
@@ -121,7 +122,7 @@ cd godot && godot --headless -d -s addons/gut/gut_cmdln.gd -gdir=res://test -gex
 |---|---|
 | `server/src/main/java/dm/model/` | The vocabulary: `Event`, `Entity`, `RollResult`, the closed enums |
 | `server/src/main/java/dm/state/` | `EventLog`, `WorldState`, `SessionWriter` — the spine |
-| `server/src/main/java/dm/engine/` | Dice, attack resolution, combat, the goblin's heuristics |
+| `server/src/main/java/dm/engine/` | Dice, attack resolution, combat, the enemies' heuristics |
 | `server/src/main/java/dm/ai/` | The two model clients, the three-phase turn, tool schemas, TTS |
 | `server/src/main/java/dm/generate/` | Procedural room generation — shapes, props, spatial validation |
 | `server/src/main/java/dm/replay/` | Replaying a recorded session against the engine |
@@ -144,21 +145,19 @@ Read in this order.
 
 | Document | What it is |
 |---|---|
-| [AGENTS.md](AGENTS.md) | The rules. Invariants, locked decisions, measured model picks, anti-goals. Start here before changing anything |
-| [docs/m2-evaluation.md](docs/milestones/m2-evaluation.md) | The most recent gate — a 30-turn session, what held and what did not |
-| [docs/superpowers/specs/2026-08-23-m2-spine-design.md](docs/superpowers/specs/2026-08-23-m2-spine-design.md) | The architecture above, argued out |
-| [docs/m0-evaluation.md](docs/milestones/m0-evaluation.md) | The first gate. Where "multi-turn consistency is the metric" comes from |
-| [docs/ai-dm-system-design.md](docs/ai-dm-system-design.md) | The long-range design. Superseded twice on ordering — history, not a plan |
+| [AGENTS.md](AGENTS.md) | The rules. Invariants, locked decisions, guardrails, anti-goals. Start here before changing anything |
+| [CONTEXT.md](CONTEXT.md) | The glossary. What the project's words mean |
+| [docs/roadmap.md](docs/roadmap.md) | Where the project stands: the current milestone, every gate passed, what comes next |
+| [docs/specs/](docs/specs/README.md) | One design spec per milestone, with its settled questions |
+| [docs/adr/](docs/adr/README.md) | The decisions, each with the reasons it was made |
+| [docs/notes/](docs/notes/README.md) | How each subsystem works: models, latency, voice, figures, combat, dice and sound |
+| [docs/playtest-findings.md](docs/playtest-findings.md) | What play turned up, fixed and not |
+| [docs/milestones/](docs/milestones/) | The gate evaluations, each ending in a signed answer |
+| [docs/ai-dm-system-design.md](docs/ai-dm-system-design.md) | The long-range design. Superseded more than once on ordering; history, not a plan |
 
-Each milestone is a question, not a feature list, and each one ends with a signed answer:
-
-| | Question | |
-|---|---|---|
-| **M0** | Does this feel like a Dungeon Master running a game? | PASS 2026-08-20 |
-| **M1** | Can the world be made rather than authored? | Half done — generation merged, navigation outstanding |
-| **M2** | Can a fault found in play be turned into a test? | PASS 2026-09-05 |
-
-Next is dungeon navigation: more than one room, and doors that work.
+Each milestone is a question, not a feature list, and each one ends with a signed answer. M0, M2,
+M3, M4 and M1 have passed, in that order. The current one is M5, the rules engine: *is a fight a
+decision, or a dice race?* The table of gates is in [docs/roadmap.md](docs/roadmap.md).
 
 ---
 
@@ -170,8 +169,8 @@ behind its default.
 | Variable | |
 |---|---|
 | `VENICE_API_KEY` | Required for a DM. One key, 100+ models, OpenAI-compatible |
-| `DM_MODEL_TOOLS` | The mechanics model. Wants fast and non-reasoning. Default `qwen3-next-80b` |
-| `DM_MODEL_PROSE` | The narrator. Wants the best writer you can afford |
+| `DM_MODEL_TOOLS` | The mechanics model. Wants fast and non-reasoning. `.env.example` holds the signed pick |
+| `DM_MODEL_PROSE` | The narrator. Wants the best writer you can afford. `.env.example` holds the signed pick |
 | `DM_REASONING_EFFORT_PROSE` | Set to `low` on models that think by default, or the first word takes 9–15s |
 | `ELEVENLABS_API_KEY` | Optional. Without it, narration uses your OS voice |
 | `EMBERDELVE_SERVER` | Client-side. Where the server is. Default `http://127.0.0.1:7070` |
@@ -185,4 +184,5 @@ Never commit a key. Never log one.
 Environment and character art is [KayKit](https://kaylousberg.itch.io) — Adventurers Knight,
 Skeletons Warrior, and the Dungeon kit. M0 shipped on [Kenney](https://kenney.nl) CC0 kits
 (Modular Dungeon, Graveyard) before the Godot table replaced it. Which kit is used where, and why
-the figures are deliberately oversized on their squares, is in AGENTS.md.
+the figures are no longer scaled up on their squares, is in
+[docs/notes/characters.md](docs/notes/characters.md).

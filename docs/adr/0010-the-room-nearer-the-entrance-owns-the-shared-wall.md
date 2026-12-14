@@ -70,7 +70,7 @@ dropped only when the owner's run contains it *whole*.
 
 ## Related
 
-`AGENTS.md` — the two shared-wall bullets under *Fixed after the M3 gate* state this operationally
+`../playtest-findings.md` — the two shared-wall bullets under *Fixed after the M3 gate* state this operationally
 and were amended in the same commit that made the old rule false.
 [ADR-0009](0009-the-world-frame-is-anchored-at-the-entrance.md) supplies both the origins and the
 hop distance. `SceneRoomsTest` holds the wire — a room is shipped the rule's own answer, not a

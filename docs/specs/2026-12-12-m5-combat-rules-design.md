@@ -494,7 +494,7 @@ Prone, paralyzed and restrained want a pose rather than a clip. *Assumption:* a 
 
 ### 10c. Dice
 
-`isDramatic()` keys off purpose (AGENTS.md *Dice*). Saves become dramatic like attacks. A save
+`isDramatic()` keys off purpose (`docs/notes/dice-and-sound.md`). Saves become dramatic like attacks. A save
 forced on three creatures throws **one tray of three d20s**, each labelled, rather than three
 throws — the faces list already allows it. Damage still goes straight to the log.
 
@@ -548,7 +548,7 @@ generator's room templates are ready to place it.
    it changed the fight.
 2. Both sessions replay identically.
 3. No narrated condition, reaction or area without the engine having produced it.
-4. An enemy round still resolves and narrates in under ~4 s (AGENTS.md latency table).
+4. An enemy round still resolves and narrates in under ~4 s (the table in `docs/notes/latency.md`).
 5. The doubt window still exists for each class, re-measured by the harness against a generated site.
 
 ---
@@ -575,8 +575,10 @@ These are operational rules this spec contradicts. Nothing here changes until th
   *skill check DCs* stay.
 - **LLM tools:** `use_item` is offered in combat for a potion (§14 Q6); `spawn_entity`'s kind enum grows to the site's roster; the stance call is added as a
   separate call, not a twelfth tool on the mechanics pass.
-- **Combat section:** *no reach, no cover, no opportunity attacks, no conditions* is replaced.
-- **Current milestone and Next** lines, and the milestones table.
+- **Combat section** (since 2026-12-14 in `docs/notes/combat.md`): *no reach, no cover, no
+  opportunity attacks, no conditions* is replaced.
+- **Current milestone and Next** lines, and the milestones table (since 2026-12-14 in
+  `docs/roadmap.md`).
 
 ---
 

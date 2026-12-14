@@ -23,7 +23,7 @@ import java.util.Locale;
  * re-validates anyway.
  *
  * <p>Five tools. Narration still moves through the text channel so it streams from the first
- * token; {@code assert_fact} is the fifth, offered only on reconcile. See AGENTS.md → Deviations.
+ * token; {@code assert_fact} is the fifth, offered only on reconcile. See the M0 amendments in docs/milestones/m0-build-plan.md.
  */
 public final class ToolSchema {
 

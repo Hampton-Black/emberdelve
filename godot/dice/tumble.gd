@@ -11,7 +11,7 @@ extends RefCounted
 ## noise; the moment a die settles it shows [code]result.faces[i][/code] and nothing else.
 ## Physics never produces a value here (invariant #1).
 ##
-## Ported from client/src/dice/tumble.ts. Every constant is already tuned — AGENTS.md §Dice
+## Ported from client/src/dice/tumble.ts. Every constant is already tuned — docs/notes/dice-and-sound.md
 ## records what each one bought. Do not renegotiate them here.
 
 # ---- Layout, in tray units.

@@ -1,7 +1,7 @@
 # M1 — Generated site evaluation
 
 **The deliverable of the milestone.** Spec §11
-(`../superpowers/specs/2026-09-16-m1-generated-site-design.md`) is one question:
+(`../specs/2026-09-16-m1-generated-site-design.md`) is one question:
 
 > Can the world be made rather than authored?
 

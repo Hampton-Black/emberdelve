@@ -1,6 +1,6 @@
 # M3 Traversal Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Archived 2026-12-14.** A plan from the older superpowers workflow, kept as history. Do not execute it: work now comes from beads and the specs in `docs/specs/` (ADR-0014).
 
 **Goal:** Walk out of the crypt through its north door, do things in the room beyond for long enough that the transcript window forgets the crypt, walk back, and find it exactly as you left it — with nothing the DM says contradicting the room it is standing in.
 
@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- **Spec:** `docs/superpowers/specs/2026-09-05-m3-traversal-design.md`. Where this plan and the spec disagree, the spec wins.
+- **Spec:** `docs/specs/2026-09-05-m3-traversal-design.md`. Where this plan and the spec disagree, the spec wins.
 - **Invariant #1 — the server is authoritative.** The client never computes a roll, a hit, a legal move, or a death.
 - **Invariant #2 — no singleton player.** `List<PartyMember>`, always. Every action carries an `actorId`.
 - **Invariant #3 — game state never lives in a Control or Node3D.** It lives in `Table`.
