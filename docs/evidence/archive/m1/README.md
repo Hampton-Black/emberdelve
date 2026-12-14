@@ -19,5 +19,8 @@ It stays here as evidence of the run, and is not replayed by the suite.
 Two other generated sessions from the same evening are left out: `20261213-221836-d6760a30` and
 `20261213-224215-1e05c280` are DESCEND AGAIN openings that were never played (no crossings).
 
-The first three replay on every build (`ReplayRunnerTest.m1GateSessionsReplay`). The verdict is
+The first three replayed on every build (`ReplayRunnerTest.m1GateSessionsReplay`) until
+2026-12-14, when M5 phase 1 took the schema to 6 (entities carry a stat block, attacks an economy
+and a damage type). They are refused at schema 6 and moved here from `docs/evidence/m1/`, like
+every gate session before them (`ReplayRunnerTest.archivedSessionsAreRefused`). The verdict is
 `docs/milestones/m1-evaluation.md`.

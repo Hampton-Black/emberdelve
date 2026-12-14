@@ -28,6 +28,19 @@ public final class BeatRenderer {
 
         String actor = actorIsPlayer ? "You" : nameOf(state, attack.actorId());
         String target = address(state, attack.targetId());
+        // An opportunity attack is the mover's choice as much as the swing: the beat says who
+        // pulled away before it says who struck, or the narrator has a blow from nowhere.
+        String lead = attack.economy() == dm.model.Economy.REACTION
+                ? (targetIsPlayer ? "You pull away from " + nameOf(state, attack.actorId()) + ". "
+                                  : capitalise(target) + " pulls away from "
+                                          + address(state, attack.actorId()) + ". ")
+                : "";
+        return lead + swing(state, attack, actorIsPlayer, targetIsPlayer, actor, target);
+    }
+
+    private static String swing(WorldState state, Event.AttackResolved attack,
+                                boolean actorIsPlayer, boolean targetIsPlayer, String actor,
+                                String target) {
 
         if (!attack.hit()) {
             String verb = attack.attack().outcome() == Outcome.CRIT_FAIL
@@ -52,6 +65,47 @@ public final class BeatRenderer {
                 : condition(state, attack.targetId(), targetIsPlayer);
 
         return actor + " " + hit.formatted(target, attack.damageDealt()) + " " + outcome;
+    }
+
+    /** Dash, Disengage or Dodge, in the same person rule as {@link #render}. */
+    public static String renderAction(WorldState state, String actorId,
+                                      dm.model.TurnAction action) {
+        boolean player = isParty(state, actorId);
+        String who = player ? "You" : nameOf(state, actorId);
+        return who + " " + switch (action) {
+            case DASH -> player ? "dash, covering twice the ground." : "dashes, covering twice the ground.";
+            case DISENGAGE -> player ? "disengage, giving nothing an opening as you move."
+                                     : "disengages, giving nothing an opening as it moves.";
+            case DODGE -> player ? "fall into a defensive stance, watching every blow."
+                                 : "falls into a defensive stance, watching every blow.";
+        };
+    }
+
+    /** A shove, whole: who, what they tried, and whether it worked. */
+    public static String renderShove(WorldState state, dm.model.Event.Shoved shove) {
+        boolean player = isParty(state, shove.actorId());
+        String who = player ? "You" : nameOf(state, shove.actorId());
+        String target = address(state, shove.targetId());
+        String tried = shove.mode() == dm.model.ShoveMode.PUSH
+                ? (player ? "shove %s back" : "shoves %s back")
+                : (player ? "try to knock %s down" : "tries to knock %s down");
+        String result;
+        if (!shove.succeeded()) {
+            result = isParty(state, shove.targetId()) ? "You keep your footing."
+                    : capitalise(target) + " keeps its footing.";
+        } else if (shove.mode() == dm.model.ShoveMode.PUSH) {
+            result = isParty(state, shove.targetId()) ? "You stagger a step back."
+                    : capitalise(target) + " staggers a step back.";
+        } else {
+            result = isParty(state, shove.targetId()) ? "You go down."
+                    : capitalise(target) + " goes down.";
+        }
+        return who + " " + tried.formatted(target) + ". " + result;
+    }
+
+    public static String renderStand(WorldState state, String actorId) {
+        return isParty(state, actorId) ? "You get back to your feet."
+                : nameOf(state, actorId) + " gets back to its feet.";
     }
 
     /**

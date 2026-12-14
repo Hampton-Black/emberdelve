@@ -104,6 +104,8 @@ not children of the epic.
 - **Every recorded gate session is archived.** Schema 4 renamed the mob kind from `goblin` to
   `skeleton`, so the M2, M3 and both M4 sessions sit in `docs/evidence/archive/` and are refused,
   not replayed. Only `crypt-fight.jsonl` replays until new sessions are recorded (`emberdelve-dv3`).
+  Schema 6 (M5 phase 1) did the same to the four M1 gate sessions: they are in
+  `docs/evidence/archive/m1/`, and `crypt-fight.jsonl` was re-recorded.
 - **ALERT's band and ALERT's fill cannot both be true as written.** `on you` is dead while a fill
   zeros the clock.
 - ~~**Every skeleton is Vessk.**~~ Fixed: the first is Vessk and every later one draws an unused

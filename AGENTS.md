@@ -105,7 +105,7 @@ Reasoning, disqualifications and the numbers: `docs/notes/models.md`.
 |---|---|
 | Rooms | A generated five-room site per delve. The authored five (`content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, `vault.json`) behind `--site authored` |
 | Party | `List<PartyMember>` containing one member |
-| Fighter | AC 16, HP 20, +5 to hit, 1d8+3 damage, speed 30ft, STR +3 |
+| Fighter | AC 16, HP 20, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
 | Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
 | Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
 | Attack resolution | `d20 + bonus >= AC`; nat 20 doubles dice. No crit tables, no resistances |
@@ -125,7 +125,8 @@ splits, and fleeing (exits are illegal in combat).
 On the **mechanics** pass: `roll_check` (skill and difficulty enums), `reveal_prop` (this room's
 hidden prop ids), `spawn_entity` (kind `skeleton` only), `start_combat`, `use_exit` (this room's
 exits; withheld in combat), `move_entity` (living `entitiesHere()`, this room's bounds), `use_item`
-(`potion`, `torch`; withheld in combat, at zero, and for the torch when LIGHT is empty), `rest`
+(`potion`, `torch`; withheld in combat, where a potion is the player's bonus action through the
+combat bar; withheld at zero, and for the torch when LIGHT is empty), `rest`
 (withheld in combat and with a living hostile in the room), `take_prop` (this room's takeable ids;
 withheld when none remain).
 
@@ -142,8 +143,10 @@ other argument.
 
 These are the things most likely to eat a week.
 
-- **Do not build a rules engine** outside M5's spec. M5 builds a condensed, SRD-shaped one in
-  phases; build the phase in front of you, not the long tail (design §17 risk 7).
+- **Do not build a rules engine** ahead of its phase. M5 builds a condensed, SRD-shaped one in
+  phases (phase 1 brought the action economy, opportunity attacks and three effects). A condition,
+  a reaction or a rule that no phase has reached does not arrive early; build the phase in front of
+  you, not the long tail (design §17 risk 7).
 - **Do not tune lighting and post-processing for more than one evening.** Timebox it.
 - **Do not generate past the authored site's shape.** Five rooms, a tree, one objective,
   `SiteRules`. A sixth room, a second objective or a new prop type is a design change.

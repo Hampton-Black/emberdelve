@@ -44,6 +44,11 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.DelveEnded.class, name = "delve_ended"),
         @JsonSubTypes.Type(value = Event.MarkerPlaced.class, name = "marker_placed"),
         @JsonSubTypes.Type(value = Event.MarkerInspected.class, name = "marker_inspected"),
+        @JsonSubTypes.Type(value = Event.ActionTaken.class, name = "action_taken"),
+        @JsonSubTypes.Type(value = Event.EffectApplied.class, name = "effect_applied"),
+        @JsonSubTypes.Type(value = Event.EffectEnded.class, name = "effect_ended"),
+        @JsonSubTypes.Type(value = Event.Shoved.class, name = "shoved"),
+        @JsonSubTypes.Type(value = Event.StoodUp.class, name = "stood_up"),
 })
 public sealed interface Event {
 
@@ -63,8 +68,12 @@ public sealed interface Event {
      * <p>5 (M1): a site's structure is recorded ({@code site_laid_out}) and replay builds its
      * rooms from that rather than from the content files; the site's words are recorded
      * ({@code site_dressed}); an entity may carry a torch. M1 spec §6.
+     *
+     * <p>6 (M5 phase 1): an entity carries a stat block ({@code stats}); an attack records its
+     * economy and damage type; the turn's economy, effects, shoves and standing up are events.
+     * M5 spec §15.
      */
-    int SCHEMA_VERSION = 5;
+    int SCHEMA_VERSION = 6;
 
     Instant at();
 
@@ -144,7 +153,54 @@ public sealed interface Event {
      */
     record AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
                           Optional<RollResult> damage, int damageDealt,
-                          boolean hit, boolean killed) implements Event {}
+                          boolean hit, boolean killed,
+                          /** {@code REACTION} for an opportunity attack; it spends no action. */
+                          Economy economy,
+                          /**
+                           * What the blow dealt. {@code damageDealt} is already after the target's
+                           * defense, so the fold never reads this; the beat and the record do.
+                           */
+                          DamageType damageType) implements Event {
+
+        /** An action, in the attacker's own turn. Most callers, and every test written before M5. */
+        public AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
+                              Optional<RollResult> damage, int damageDealt, boolean hit,
+                              boolean killed) {
+            this(at, actorId, targetId, attack, damage, damageDealt, hit, killed, Economy.ACTION,
+                    DamageType.SLASHING);
+        }
+    }
+
+    /**
+     * Dash, Disengage or Dodge: the action spent and, for Dash, the squares gained. Disengage and
+     * Dodge follow with their {@link EffectApplied}, so the effect has an instance id to end by.
+     */
+    record ActionTaken(Instant at, String actorId, TurnAction action, Economy economy,
+                       int movementGained) implements Event {}
+
+    /** An effect lands on a creature. M5 spec §15c P1-Q2. */
+    record EffectApplied(Instant at, ActiveEffect effect) implements Event {}
+
+    /**
+     * An effect is gone: its duration ran out at a turn boundary, or its holder stood up. Carries
+     * the holder and kind so a reader of the log need not look the instance up.
+     */
+    record EffectEnded(Instant at, String instanceId, String holderId, EffectKind kind)
+            implements Event {}
+
+    /**
+     * A shove (SRD 5.2): the target saves, STR or DEX as it chooses, against
+     * {@code 8 + STR + proficiency}. {@code succeeded} is the shover's: the target failed. A push
+     * moves the target from {@code from} to {@code to}, which is the same square when it did not
+     * move; knocking it down follows with an {@link EffectApplied} for {@code PRONE}. Forced
+     * movement provokes nothing.
+     */
+    record Shoved(Instant at, String actorId, String targetId, ShoveMode mode, Ability saveAbility,
+                  int dc, RollResult save, boolean succeeded, int fromX, int fromY, int toX,
+                  int toY) implements Event {}
+
+    /** Off the ground, for half the creature's speed. Its {@link EffectEnded} follows. */
+    record StoodUp(Instant at, String entityId, int movementSpent) implements Event {}
 
     record CheckResolved(Instant at, String actorId, Optional<Skill> skill, int dc,
                          RollResult roll, Outcome outcome) implements Event {}

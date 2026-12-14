@@ -33,10 +33,17 @@ const EXIT_TINT := Color8(0x3c, 0xd2, 0xc8)
 const PROP_TINT := Color8(0x9c, 0x6b, 0xd4)
 const BLOCKED_TINT := Color8(0xe0, 0x3b, 0x30)
 
+## A legal square whose path leaves a foe's reach, so walking there costs an opportunity attack
+## (M5 spec §15c P1-Q4). The server says which squares; the client only paints them. Magenta,
+## not amber: it has to leave the warm end to read against a torchlit floor, and it must not be
+## mistaken for the blue of a safe move or the red of a target.
+const PROVOKE_TINT := Color8(0xd4, 0x4c, 0xa8)
+
 const MOVE_SIZE := 0.86
 const HOVER_SIZE := 0.92
 
 var _move_mat: StandardMaterial3D
+var _provoke_mat: StandardMaterial3D
 var _target_mat: StandardMaterial3D
 var _hover_mat: StandardMaterial3D
 var _exit_mat: StandardMaterial3D
@@ -83,6 +90,17 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 		# The skeleton's turn is not the player's to click through.
 		if actor.is_empty() or not bool(actor.get("isPlayerControlled", false)):
 			return {}
+		# An armed Shove turns the next click on a foe into the shove, not a swing.
+		if not entity_id.is_empty() and not Table.shove_mode.is_empty():
+			if not _in_shove_targets(combat, entity_id, Table.shove_mode):
+				return {}
+			return {
+				"kind": "shove",
+				"actor_id": String(actor["id"]),
+				"target_id": entity_id,
+				"mode": Table.shove_mode,
+				"square": square,
+			}
 		if not entity_id.is_empty() and _in_targets(combat, entity_id):
 			return {
 				"kind": "attack",
@@ -219,6 +237,10 @@ func commit(action: Dictionary) -> void:
 			Net.move_to(String(action["actor_id"]), at.x, at.y)
 		"attack":
 			Net.attack(String(action["actor_id"]), String(action["target_id"]))
+		"shove":
+			Net.shove(String(action["actor_id"]), String(action["target_id"]),
+				String(action["mode"]))
+			Table.disarm_shove()
 		"exit":
 			Table.cross_exit(String(action["exit_id"]))
 		"prop":
@@ -300,7 +322,9 @@ func refresh() -> void:
 	if world == null:
 		return
 	for cell in combat.get("legalMoves", []):
-		_add_quad($Moves, world.grid_to_world(world.current_room_id(), int(cell["x"]), int(cell["y"])), _move_mat, MOVE_SIZE)
+		var at := Vector2i(int(cell["x"]), int(cell["y"]))
+		var mat := _provoke_mat if _in_list(combat.get("provokingMoves", []), at) else _move_mat
+		_add_quad($Moves, world.grid_to_world(world.current_room_id(), at.x, at.y), mat, MOVE_SIZE)
 	for id in combat.get("legalTargets", []):
 		var entity := Table.entity(String(id))
 		if entity.is_empty():
@@ -323,6 +347,26 @@ func _is_player_turn(combat: Variant) -> bool:
 func _in_targets(combat: Dictionary, entity_id: String) -> bool:
 	for id in combat.get("legalTargets", []):
 		if String(id) == entity_id:
+			return true
+	return false
+
+
+## The foes an armed shove can be aimed at: any legal target to knock down, and only those the
+## server lists in `pushTargets` to push, because a push needs a free square behind the foe.
+func _in_shove_targets(combat: Dictionary, entity_id: String, way: String) -> bool:
+	if not _in_targets(combat, entity_id):
+		return false
+	if way != "PUSH":
+		return true
+	for id in combat.get("pushTargets", []):
+		if String(id) == entity_id:
+			return true
+	return false
+
+
+func _in_list(cells: Array, at: Vector2i) -> bool:
+	for cell in cells:
+		if int(cell["x"]) == at.x and int(cell["y"]) == at.y:
 			return true
 	return false
 
@@ -351,6 +395,7 @@ func _host() -> World:
 func _ensure() -> void:
 	if _move_mat == null:
 		_move_mat = _tint_material(MOVE_TINT, 0.3)
+		_provoke_mat = _tint_material(PROVOKE_TINT, 0.42)
 		_target_mat = _tint_material(TARGET_TINT, 0.42)
 		_hover_mat = _tint_material(HOVER_TINT, 0.5)
 		_exit_mat = _tint_material(EXIT_TINT, 0.7)

@@ -2,8 +2,17 @@ package dm.engine;
 
 import dm.ai.BeatRenderer;
 import dm.content.RoomDefinition;
+import dm.model.Ability;
+import dm.model.ActiveEffect;
+import dm.model.Advantage;
 import dm.model.Combatant;
+import dm.model.CombatVerb;
 import dm.model.CombatView;
+import dm.model.Consumable;
+import dm.model.EffectDuration;
+import dm.model.EffectKind;
+import dm.model.EffectView;
+import dm.model.Economy;
 import dm.model.Diff;
 import dm.model.Ending;
 import dm.model.Entity;
@@ -12,7 +21,10 @@ import dm.model.Mode;
 import dm.model.Outcome;
 import dm.model.RollRequest;
 import dm.model.RollResult;
+import dm.model.ShoveMode;
 import dm.model.Square;
+import dm.model.TurnAction;
+import dm.state.CombatRecord;
 import dm.state.EventLog;
 import dm.state.WorldState;
 
@@ -31,9 +43,10 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Initiative, movement and one melee attack. That is the whole of combat in M0 (§4), and the
- * anti-goal in §12 — "do not build a rules engine" — is the reason there is no reach, no cover,
- * no opportunity attack and no condition anywhere below.
+ * Initiative, movement, one melee attack, and M5 phase 1's turn: the full action economy, Dash,
+ * Disengage, Dodge, Shove, standing up, a potion as the bonus action, advantage from effects,
+ * damage defenses and opportunity attacks (M5 spec §15). No reach beyond five feet, no cover,
+ * and no condition but the three effects {@link EffectKind} lists.
  *
  * <p>Every rule that decides what is <em>allowed</em> lives here and is shipped to the client as
  * a finished answer: {@link CombatView#legalMoves()} and {@link CombatView#legalTargets()}. The
@@ -139,7 +152,15 @@ public final class CombatEngine {
                 combat.movementRemaining(),
                 combat.actionAvailable(),
                 actor.map(this::legalMoves).orElse(List.of()),
-                actor.map(this::legalTargets).orElse(List.of()));
+                actor.map(this::legalTargets).orElse(List.of()),
+                combat.bonusActionAvailable(),
+                actor.map(a -> combat.hasReaction(a.id())).orElse(false),
+                actor.map(this::actions).orElse(List.of()),
+                actor.map(this::provokingMoves).orElse(List.of()),
+                actor.map(this::pushTargets).orElse(List.of()),
+                combat.effects().stream()
+                        .map(e -> new EffectView(e.holderId(), e.kind()))
+                        .toList());
     }
 
     public String activeId() {
@@ -222,15 +243,24 @@ public final class CombatEngine {
     /** An attack that passed every legality check. */
     private record DeclaredAttack(Entity actor, Entity target) {}
 
+    /**
+     * A step along a declared path that a reactor will answer: the mover leaves
+     * {@code reactorId}'s reach between {@code path[step - 1]} and {@code path[step]}.
+     */
+    private record Provocation(int step, String reactorId) {}
+
     public void moveTo(String actorId, int x, int y, CombatSink sink) {
         requireOpen();
         var move = declareMove(actorId, new Square(x, y));
-        walk(move);
-        resolveMove(move, sink);
+        var provocations = walk(move);
+        resolveMove(move, provocations, sink);
     }
 
     private DeclaredMove declareMove(String actorId, Square destination) {
         var actor = requireActive(actorId);
+        if (has(actor.id(), EffectKind.PRONE)) {
+            throw new IllegalArgumentException(actor.name() + " has to stand up first");
+        }
         var search = search(actor);
         Integer spent = search.cost().get(destination);
         if (destination.equals(search.start()) || spent == null || spent > movementRemaining()) {
@@ -243,65 +273,120 @@ public final class CombatEngine {
 
     /**
      * Walk the declared path a square at a time and open {@link Window.LeavesReach} wherever a
-     * step leaves a foe's reach. The opportunity attack's seam; nobody answers in phase 0, so
-     * the walk never stops short.
+     * step leaves a foe's reach. Phase 1 gives the window its first answer: a foe with its
+     * reaction takes an opportunity attack, once per move, unless the mover disengaged (M5 spec
+     * §15b). Both sides answer automatically (§14 Q5).
      */
-    private void walk(DeclaredMove move) {
-        var mover = move.actor();
+    private List<Provocation> walk(DeclaredMove move) {
+        return provocations(move.actor(), move.path(), true);
+    }
+
+    /**
+     * Every answered step along {@code path}, in path order. {@code openWindows} is false when
+     * the board is only asking which squares would provoke, so a test observing windows sees each
+     * move's windows once.
+     */
+    private List<Provocation> provocations(Entity mover, List<Square> path, boolean openWindows) {
         var foes = livingEntities().stream()
                 .filter(e -> e.isPlayerControlled() != mover.isPlayerControlled())
                 .toList();
-        var path = move.path();
+        boolean disengaged = has(mover.id(), EffectKind.DISENGAGED);
+        var answered = new java.util.LinkedHashSet<String>();
+        var found = new ArrayList<Provocation>();
         for (int i = 1; i < path.size(); i++) {
             var from = path.get(i - 1);
             var to = path.get(i);
             for (var foe : foes) {
                 if (chebyshev(from, foe) <= 1 && chebyshev(to, foe) > 1) {
-                    open(new Window.LeavesReach(mover.id(), foe.id(), from, to));
+                    if (openWindows) {
+                        open(new Window.LeavesReach(mover.id(), foe.id(), from, to));
+                    }
+                    if (!disengaged && hasReaction(foe.id()) && answered.add(foe.id())) {
+                        found.add(new Provocation(i, foe.id()));
+                    }
                 }
             }
         }
+        return found;
     }
 
-    private void resolveMove(DeclaredMove move, CombatSink sink) {
-        var actor = move.actor();
-        var to = move.destination();
-        log.append(new Event.EntityMoved(Instant.now(), actor.id(),
-                actor.x(), actor.y(), to.x(), to.y(), move.spent()));
+    /**
+     * One run (M5 spec §5b): {@code EntityMoved} to the square each reactor's reach was left
+     * from, the reactor's opportunity {@code AttackResolved}, and the rest of the path if the
+     * mover still stands. A move nobody answers is one {@code EntityMoved}, as it always was.
+     */
+    private void resolveMove(DeclaredMove move, List<Provocation> provocations, CombatSink sink) {
+        var path = move.path();
+        String moverId = move.actor().id();
+        int at = 0;
+        for (var provocation : provocations) {
+            int leaveFrom = provocation.step() - 1;
+            if (leaveFrom > at) {
+                stepAlong(moverId, path.get(at), path.get(leaveFrom), leaveFrom - at, sink);
+                at = leaveFrom;
+            }
+            var reactor = state().find(provocation.reactorId()).filter(Entity::isAlive);
+            var mover = state().find(moverId).orElseThrow();
+            if (reactor.isEmpty() || !hasReaction(reactor.get().id())) {
+                continue;
+            }
+            resolveAttack(reactor.get(), mover, Economy.REACTION, sink);
+            if (settle(sink) || !state().find(moverId).map(Entity::isAlive).orElse(false)) {
+                if (isActive()) {
+                    sink.diffs(List.of(new Diff.CombatChanged(view())));
+                }
+                return;
+            }
+        }
+        int last = path.size() - 1;
+        if (last > at) {
+            stepAlong(moverId, path.get(at), path.get(last), last - at, sink);
+        }
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
 
-        sink.diffs(List.of(
-                new Diff.EntityMoved(actor.id(), actor.x(), actor.y(), to.x(), to.y()),
-                new Diff.CombatChanged(view())));
+    private void stepAlong(String moverId, Square from, Square to, int spent, CombatSink sink) {
+        log.append(new Event.EntityMoved(Instant.now(), moverId,
+                from.x(), from.y(), to.x(), to.y(), spent));
+        sink.diffs(List.of(new Diff.EntityMoved(moverId, from.x(), from.y(), to.x(), to.y())));
     }
 
     public void attack(String actorId, String targetId, CombatSink sink) {
         requireOpen();
         var declared = declareAttack(actorId, targetId);
 
-        resolveAttack(declared.actor(), declared.target(), sink);
+        resolveAttack(declared.actor(), declared.target(), Economy.ACTION, sink);
 
-        if (isOver()) {
-            // Only an empty party is a lost delve. Killing the last skeleton just ends the fight.
-            boolean players = livingEntities().stream().anyMatch(Entity::isPlayerControlled);
-            if (!players) {
-                log.append(new Event.DelveEnded(Instant.now(), Ending.PARTY_LOST, ""));
-                var report = endingReport.get();
-                if (report != null) {
-                    sink.diffs(List.of(new Diff.DelveEnded(report)));
-                }
-            }
-            end(sink);
-        } else {
+        if (!settle(sink)) {
             sink.diffs(List.of(new Diff.CombatChanged(view())));
         }
     }
 
+    /**
+     * After anything that can drop a creature: if one side has nobody standing, the fight ends,
+     * and an empty party ends the delve. Killing the last skeleton just ends the fight.
+     *
+     * @return true when the fight is over
+     */
+    private boolean settle(CombatSink sink) {
+        if (!isOver()) {
+            return false;
+        }
+        boolean players = livingEntities().stream().anyMatch(Entity::isPlayerControlled);
+        if (!players) {
+            log.append(new Event.DelveEnded(Instant.now(), Ending.PARTY_LOST, ""));
+            var report = endingReport.get();
+            if (report != null) {
+                sink.diffs(List.of(new Diff.DelveEnded(report)));
+            }
+        }
+        end(sink);
+        return true;
+    }
+
     private DeclaredAttack declareAttack(String actorId, String targetId) {
         var actor = requireActive(actorId);
-
-        if (!actionAvailable()) {
-            throw new IllegalArgumentException(actor.name() + " has already acted this turn");
-        }
+        requireAction(actor);
         var target = state().find(targetId).orElseThrow(
                 () -> new IllegalArgumentException("No such entity: " + targetId));
         if (!legalTargets(actor).contains(targetId)) {
@@ -312,26 +397,28 @@ public final class CombatEngine {
     }
 
     /**
-     * The forty lines §12 allows. {@code d20 + toHit} against AC, natural 20 doubles the damage
-     * dice, natural 1 misses regardless — no crit tables, no resistances, no fumble effects.
+     * {@code d20 + toHit} against AC, natural 20 doubles the damage dice, natural 1 misses
+     * regardless. Advantage comes from effects ({@link #advantageFor}); what lands goes through the
+     * target's defense against the attacker's damage type. No crit tables, no fumble effects.
      *
      * <p>One event, whole. Split into a damage and a death, the beat handed to the narrator loses
      * its attacker — and m0-evaluation.md §4.4 is a record of what that costs: a killing blow
      * narrated backwards, with the player's hit points draining under a scene describing the
      * opposite.
      */
-    private void resolveAttack(Entity actor, Entity target, CombatSink sink) {
-        RollResult attack = dice.roll(
-                RollRequest.attack(actor.id(), target.id(), actor.toHit(), target.ac()));
+    private void resolveAttack(Entity actor, Entity target, Economy economy, CombatSink sink) {
+        RollResult attack = dice.roll(RollRequest.attack(actor.id(), target.id(), actor.toHit(),
+                target.ac(), advantageFor(actor, target)));
         sink.roll(attack);
         open(new Window.AttackRolled(actor.id(), target.id(), attack));
 
         boolean missed = attack.outcome() == Outcome.MISS
                 || attack.outcome() == Outcome.CRIT_FAIL;
+        var damageType = actor.stats().damageType();
 
         if (missed) {
             log.append(new Event.AttackResolved(Instant.now(), actor.id(), target.id(),
-                    attack, Optional.empty(), 0, false, false));
+                    attack, Optional.empty(), 0, false, false, economy, damageType));
             sink.beat(BeatRenderer.render(log.state(), lastAttack()));
             return;
         }
@@ -342,13 +429,28 @@ public final class CombatEngine {
         sink.roll(damage);
         open(new Window.DamageLanding(actor.id(), target.id(), damage));
 
-        var hurt = target.damaged(damage.total());
+        int dealt = target.stats().damageTaken(damageType, Math.max(0, damage.total()));
+        var hurt = target.damaged(dealt);
 
         log.append(new Event.AttackResolved(Instant.now(), actor.id(), target.id(),
-                attack, Optional.of(damage), damage.total(), true, !hurt.isAlive()));
+                attack, Optional.of(damage), dealt, true, !hurt.isAlive(), economy, damageType));
 
         sink.diffs(List.of(new Diff.StatChanged(target.id(), "hp", target.hp(), hurt.hp())));
         sink.beat(BeatRenderer.render(log.state(), lastAttack()));
+    }
+
+    /**
+     * Advantage and disadvantage from effects, cancelling as 5e has them: any of each is normal.
+     * Every phase 1 attack is melee at five feet, so a prone target always gives advantage.
+     */
+    Advantage advantageFor(Entity attacker, Entity target) {
+        boolean advantage = has(target.id(), EffectKind.PRONE);
+        boolean disadvantage = has(target.id(), EffectKind.DODGING)
+                || has(attacker.id(), EffectKind.PRONE);
+        if (advantage == disadvantage) {
+            return Advantage.NORMAL;
+        }
+        return advantage ? Advantage.ADVANTAGE : Advantage.DISADVANTAGE;
     }
 
     /** The attack just appended. Rendered from the log so the beat and the board cannot disagree. */
@@ -373,6 +475,176 @@ public final class CombatEngine {
         requireActive(actorId);
         advanceTurn();
         sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    // ---- Phase 1's verbs ----
+
+    public void dash(String actorId, CombatSink sink) {
+        takeAction(actorId, TurnAction.DASH, sink);
+    }
+
+    public void disengage(String actorId, CombatSink sink) {
+        takeAction(actorId, TurnAction.DISENGAGE, sink);
+    }
+
+    public void dodge(String actorId, CombatSink sink) {
+        takeAction(actorId, TurnAction.DODGE, sink);
+    }
+
+    /**
+     * Dash, Disengage or Dodge: the action, then the effect it leaves. Dash's extra movement is
+     * the actor's speed, carried on the event so the fold reads no stat block.
+     */
+    private void takeAction(String actorId, TurnAction action, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        requireAction(actor);
+        int gained = action == TurnAction.DASH ? actor.speedSquares() : 0;
+        log.append(new Event.ActionTaken(Instant.now(), actor.id(), action, Economy.ACTION,
+                gained));
+        switch (action) {
+            case DISENGAGE -> applyEffect(actor.id(), actor.id(), EffectKind.DISENGAGED,
+                    EffectDuration.UNTIL_HOLDER_TURN_END);
+            case DODGE -> applyEffect(actor.id(), actor.id(), EffectKind.DODGING,
+                    EffectDuration.UNTIL_HOLDER_TURN_START);
+            case DASH -> { }
+        }
+        sink.beat(BeatRenderer.renderAction(state(), actor.id(), action));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /**
+     * Shove (SRD 5.2, an Unarmed Strike option): the target makes a STR or DEX save, whichever is
+     * better for it, against {@code 8 + STR + proficiency}. On a failure it is pushed a square
+     * directly away or knocked prone. A push is forced movement and provokes nothing.
+     */
+    public void shove(String actorId, String targetId, ShoveMode mode, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        requireAction(actor);
+        var target = state().find(targetId).orElseThrow(
+                () -> new IllegalArgumentException("No such entity: " + targetId));
+        if (!legalTargets(actor).contains(targetId)) {
+            throw new IllegalArgumentException(
+                    target.name() + " is not in reach of " + actor.name());
+        }
+        var pushTo = pushSquare(actor, target);
+        if (mode == ShoveMode.PUSH && pushTo.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "There is no room to push " + target.name() + " back");
+        }
+
+        var saves = target.stats();
+        Ability ability = saves.saveModifier(Ability.STR) >= saves.saveModifier(Ability.DEX)
+                ? Ability.STR : Ability.DEX;
+        int dc = 8 + actor.stats().modifier(Ability.STR) + actor.stats().proficiency();
+        var advantage = ability == Ability.DEX && has(target.id(), EffectKind.DODGING)
+                ? Advantage.ADVANTAGE : Advantage.NORMAL;
+        RollResult save = dice.roll(RollRequest.save(target.id(), actor.id(),
+                saves.saveModifier(ability), dc, advantage));
+        sink.roll(save);
+
+        boolean succeeded = save.outcome() == Outcome.FAILURE;
+        var from = new Square(target.x(), target.y());
+        var to = succeeded && mode == ShoveMode.PUSH ? pushTo.get() : from;
+        log.append(new Event.Shoved(Instant.now(), actor.id(), target.id(), mode, ability, dc,
+                save, succeeded, from.x(), from.y(), to.x(), to.y()));
+        if (!to.equals(from)) {
+            sink.diffs(List.of(new Diff.EntityMoved(target.id(), from.x(), from.y(),
+                    to.x(), to.y())));
+        }
+        if (succeeded && mode == ShoveMode.KNOCK_DOWN && !has(target.id(), EffectKind.PRONE)) {
+            applyEffect(actor.id(), target.id(), EffectKind.PRONE, EffectDuration.UNTIL_REMOVED);
+        }
+        sink.beat(BeatRenderer.renderShove(state(), lastEvent(Event.Shoved.class)));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /** Off the ground, for half the creature's speed. Moving while prone is not offered. */
+    public void stand(String actorId, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        if (!has(actor.id(), EffectKind.PRONE)) {
+            throw new IllegalArgumentException(actor.name() + " is already standing");
+        }
+        int cost = standCost(actor);
+        if (movementRemaining() < cost) {
+            throw new IllegalArgumentException(
+                    actor.name() + " has too little movement left to stand");
+        }
+        log.append(new Event.StoodUp(Instant.now(), actor.id(), cost));
+        endEffects(actor.id(), EffectKind.PRONE);
+        sink.beat(BeatRenderer.renderStand(state(), actor.id()));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /**
+     * A potion, as the bonus action (M5 spec §15c P1-Q3). Only checks the turn; the item, the
+     * count and the event are {@link GameEngine#useItem}'s, which calls this first.
+     */
+    void requireBonusAction(String actorId) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        if (!bonusActionAvailable()) {
+            throw new IllegalArgumentException(
+                    actor.name() + " has already used a bonus action this turn");
+        }
+    }
+
+    /** Half the creature's speed, rounded up, in squares. */
+    static int standCost(Entity actor) {
+        return (actor.speedSquares() + 1) / 2;
+    }
+
+    // ---- Effects ----
+
+    private void applyEffect(String sourceId, String holderId, EffectKind kind,
+                             EffectDuration duration) {
+        long applied = log.events().stream().filter(Event.EffectApplied.class::isInstance).count();
+        var effect = new ActiveEffect("effect-" + (applied + 1), sourceId, holderId, kind,
+                duration, Optional.empty());
+        log.append(new Event.EffectApplied(Instant.now(), effect));
+    }
+
+    /** Ends every effect of {@code kind} on {@code holderId}, one event each, oldest first. */
+    private void endEffects(String holderId, EffectKind kind) {
+        for (var effect : effectsOn(holderId)) {
+            if (effect.kind() == kind) {
+                log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(), holderId,
+                        kind));
+            }
+        }
+    }
+
+    private void endEffectsLasting(String holderId, EffectDuration duration) {
+        for (var effect : effectsOn(holderId)) {
+            if (effect.duration() == duration) {
+                log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(), holderId,
+                        effect.kind()));
+            }
+        }
+    }
+
+    private List<ActiveEffect> effectsOn(String holderId) {
+        return state().combat().map(c -> c.effectsOn(holderId)).orElse(List.of());
+    }
+
+    boolean has(String holderId, EffectKind kind) {
+        return state().combat().map(c -> c.has(holderId, kind)).orElse(false);
+    }
+
+    private boolean hasReaction(String entityId) {
+        return state().combat().map(c -> c.hasReaction(entityId)).orElse(false);
+    }
+
+    private <E extends Event> E lastEvent(Class<E> type) {
+        var events = log.events();
+        for (int i = events.size() - 1; i >= 0; i--) {
+            if (type.isInstance(events.get(i))) {
+                return type.cast(events.get(i));
+            }
+        }
+        throw new IllegalStateException("no " + type.getSimpleName() + " in the log");
     }
 
     // ---- The skeleton's turn ----
@@ -416,11 +688,21 @@ public final class CombatEngine {
     }
 
     int movementRemaining() {
-        return state().combat().map(c -> c.movementRemaining()).orElse(0);
+        return state().combat().map(CombatRecord::movementRemaining).orElse(0);
     }
 
     boolean actionAvailable() {
-        return state().combat().map(c -> c.actionAvailable()).orElse(false);
+        return state().combat().map(CombatRecord::actionAvailable).orElse(false);
+    }
+
+    boolean bonusActionAvailable() {
+        return state().combat().map(CombatRecord::bonusActionAvailable).orElse(false);
+    }
+
+    private void requireAction(Entity actor) {
+        if (!actionAvailable()) {
+            throw new IllegalArgumentException(actor.name() + " has already acted this turn");
+        }
     }
 
     // ---- Turn bookkeeping ----
@@ -430,6 +712,8 @@ public final class CombatEngine {
         if (combat == null) {
             return;
         }
+        // Disengage lasts until the end of its holder's turn, which is now.
+        endEffectsLasting(combat.activeId(), EffectDuration.UNTIL_HOLDER_TURN_END);
         var order = combat.order();
         int turnIndex = indexOf(order, combat.activeId());
         int round = combat.round();
@@ -443,6 +727,8 @@ public final class CombatEngine {
             String nextId = order.get(turnIndex).entityId();
             if (state().find(nextId).filter(Entity::isAlive).isPresent()) {
                 log.append(new Event.TurnAdvanced(Instant.now(), nextId, round));
+                // Dodge lasts until the start of its holder's next turn, which is now.
+                endEffectsLasting(nextId, EffectDuration.UNTIL_HOLDER_TURN_START);
                 return;
             }
         }
@@ -492,11 +778,69 @@ public final class CombatEngine {
     }
 
     private List<Square> legalMoves(Entity actor) {
+        if (has(actor.id(), EffectKind.PRONE)) {
+            return List.of();
+        }
         return reachable(actor).entrySet().stream()
                 .filter(e -> e.getValue() > 0 && e.getValue() <= movementRemaining())
                 .map(Map.Entry::getKey)
                 .sorted(Comparator.comparingInt(Square::y).thenComparingInt(Square::x))
                 .toList();
+    }
+
+    /** The verbs open to {@code actor} now. The client lights these and dims the rest. */
+    private List<CombatVerb> actions(Entity actor) {
+        var open = new ArrayList<CombatVerb>();
+        boolean targets = !legalTargets(actor).isEmpty();
+        if (targets) {
+            open.add(CombatVerb.ATTACK);
+            open.add(CombatVerb.SHOVE);
+        }
+        if (actionAvailable()) {
+            open.add(CombatVerb.DASH);
+            open.add(CombatVerb.DISENGAGE);
+            open.add(CombatVerb.DODGE);
+        }
+        if (bonusActionAvailable() && state().consumableCount(Consumable.POTION) > 0) {
+            open.add(CombatVerb.POTION);
+        }
+        if (has(actor.id(), EffectKind.PRONE) && movementRemaining() >= standCost(actor)) {
+            open.add(CombatVerb.STAND);
+        }
+        return List.copyOf(open);
+    }
+
+    /**
+     * The legal squares an opportunity attack waits on, from the same path {@link #moveTo} walks
+     * — so the warning and the swing cannot disagree (M5 spec §15c P1-Q4).
+     */
+    private List<Square> provokingMoves(Entity actor) {
+        var legal = legalMoves(actor);
+        if (legal.isEmpty() || has(actor.id(), EffectKind.DISENGAGED)) {
+            return List.of();
+        }
+        var search = search(actor);
+        return legal.stream()
+                .filter(square -> !provocations(actor, search.pathTo(square), false).isEmpty())
+                .toList();
+    }
+
+    /** Legal targets with an open square directly behind them, away from {@code actor}. */
+    private List<String> pushTargets(Entity actor) {
+        return legalTargets(actor).stream()
+                .filter(id -> state().find(id).flatMap(t -> pushSquare(actor, t)).isPresent())
+                .toList();
+    }
+
+    /** One square directly away from the shover, if it is open. Diagonals push diagonally. */
+    private Optional<Square> pushSquare(Entity actor, Entity target) {
+        var to = new Square(target.x() + Integer.signum(target.x() - actor.x()),
+                target.y() + Integer.signum(target.y() - actor.y()));
+        var occupied = new HashSet<Square>();
+        for (var other : livingEntities()) {
+            occupied.add(new Square(other.x(), other.y()));
+        }
+        return isPassable(to, occupied) ? Optional.of(to) : Optional.empty();
     }
 
     /**
@@ -544,10 +888,14 @@ public final class CombatEngine {
             }
         }
 
+        // Dash can leave the active combatant more movement than its speed.
+        int limit = actor.id().equals(activeId())
+                ? Math.max(actor.speedSquares(), movementRemaining())
+                : actor.speedSquares();
         while (!queue.isEmpty()) {
             var square = queue.removeFirst();
             int here = cost.get(square);
-            if (here >= actor.speedSquares()) {
+            if (here >= limit) {
                 continue;
             }
 

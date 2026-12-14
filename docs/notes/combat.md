@@ -1,12 +1,24 @@
 # Combat: how a fight is shipped, paced and shown
 
-Moved out of `AGENTS.md` on 2026-12-14. This describes combat as built through M4 and M5 phase 0. M5 (`docs/specs/2026-12-12-m5-combat-rules-design.md`) replaces the rules part as its phases land; the presentation rules here are expected to survive it.
+Moved out of `AGENTS.md` on 2026-12-14. This describes combat as built through M4 and M5 phase 1. M5 (`docs/specs/2026-12-12-m5-combat-rules-design.md`) replaces the rules part as its phases land; the presentation rules here are expected to survive it.
 
 > Parts of this were written for the retired Vite/React client (ADR-0006). Where a line names a browser or a web API, the rule carried over to Godot and the mechanism did not.
 
-Initiative, movement, one melee attack. Attack resolution is about forty lines in
-`CombatEngine.resolveAttack` and is meant to stay that way — the §12 anti-goal is
-*do not build a rules engine*. No reach, no cover, no opportunity attacks, no conditions.
+Initiative, movement, one melee attack, and since M5 phase 1 (spec §15, beads `m5c.2`–`m5c.8`)
+an action economy: one action, one bonus action and one reaction a round. The action can be
+Attack, Shove (SRD 5.2: the target's STR or DEX save against DC 8 + STR + proficiency; knock
+prone, or push 5 ft only where there is room), Dash, Disengage or Dodge; the bonus action is a
+potion, which heals 8. Leaving a foe's reach provokes an opportunity attack, taken automatically,
+one per foe per move. Three effects only — prone, dodging, disengaged — kept on `CombatRecord`
+and ended at turn boundaries or with the fight. A prone creature stands for half its speed
+before it can move. Stat blocks derive the hero's attack (`CombatStats`); damage carries a type
+and defenses apply. No reach weapons, no cover, no other conditions, no spells: those are later
+phases, each arriving with the content it adjudicates.
+
+**The client lights what the server offers.** `CombatView.actions` lists the verbs open this
+turn; `provokingMoves` marks the squares that draw an opportunity attack; `pushTargets` the foes
+a push can move; `effects` what is on whom. The combat bar greys every verb not in the list and
+the board tints a provoking square differently, and nothing on the client decides either.
 
 **The server ships the legal sets, not the inputs to compute them.** `CombatView` carries
 `legalMoves` and `legalTargets` already decided. Nothing on the client knows about speed,

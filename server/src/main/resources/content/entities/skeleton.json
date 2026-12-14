@@ -8,6 +8,12 @@
   "damageDice": "1d4",
   "damageModifier": 1,
   "speedFeet": 30,
+  "proficiency": 2,
+  "damageType": "PIERCING",
+  "defenses": {
+    "BLUDGEONING": "VULNERABLE",
+    "POISON": "IMMUNE"
+  },
   "abilityModifiers": {
     "STR": -1,
     "DEX": 2,

@@ -14,8 +14,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * M5 phase 0: every action is declare → windows → resolve, every window is opened, and nobody
- * answers. M5 spec §9a. That the seam changes no number is proved
+ * M5 phase 0: every action is declare → windows → resolve, and every window is opened. M5 spec
+ * §9a. Phase 1 answers the leaves-reach window; {@link CombatPhaseOneTest} covers that. That the seam changes no number is proved
  * elsewhere — by the whole suite and its four replays passing unchanged.
  *
  * <p>Fighter at (6,5) beside the skeleton at (6,6), the crypt's lid square. Initiative 20 / 1 puts
@@ -99,19 +99,28 @@ class CombatSeamTest {
     @Test
     @DisplayName("a move that steps out of a foe's reach opens leaves-reach once, on that step")
     void movingAwayOpensLeavesReach() {
-        var fixture = fighterBesideSkeleton(20, 1);
+        // Phase 1: the skeleton answers with an opportunity attack. 2 (+3 = 5 vs AC 16) misses.
+        var fixture = fighterBesideSkeleton(20, 1, 2);
 
         fixture.combat().moveTo("fighter", 6, 2, new CombatSink.Buffer());
 
-        assertEquals(1, fixture.opened().size());
-        var window = assertInstanceOf(Window.LeavesReach.class, fixture.opened().getFirst());
+        var leaves = fixture.opened().stream()
+                .filter(Window.LeavesReach.class::isInstance)
+                .map(Window.LeavesReach.class::cast)
+                .toList();
+        assertEquals(1, leaves.size());
+        var window = leaves.getFirst();
         assertEquals("fighter", window.moverId());
         assertEquals("skeleton", window.reactorId());
         assertEquals(new Square(6, 5), window.from());
         assertEquals(2, Math.max(Math.abs(window.to().x() - 6), Math.abs(window.to().y() - 6)),
                 "the first step out of reach lands two squares from the skeleton");
-        // The walk never stops short: the move resolves where it was declared, one event.
-        var moved = (Event.EntityMoved) fixture.log().events().getLast();
+        // The reach was left from the start square, so the run is the opportunity attack and
+        // then the whole move, which still resolves where it was declared.
+        var events = fixture.log().events();
+        var swing = (Event.AttackResolved) events.get(events.size() - 2);
+        assertEquals(dm.model.Economy.REACTION, swing.economy());
+        var moved = (Event.EntityMoved) events.getLast();
         assertEquals(new Square(6, 2), new Square(moved.x(), moved.y()));
         assertEquals(3, moved.movementSpent());
     }

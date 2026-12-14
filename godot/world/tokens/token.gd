@@ -9,6 +9,10 @@ const DRAIN_SECONDS := 0.34
 const BAR_WIDTH := 0.72
 const BAR_HEIGHT := 0.085
 const CROSSFADE_SECONDS := 0.2
+## Knocked down (M5 phase 1): the figure tips onto its back. A tilt, not a clip — the kit has no
+## lying-down loop, and a dead figure already owns Death_A. Short of flat so it does not sink.
+const PRONE_TILT := 1.35
+const PRONE_SECONDS := 0.25
 # Just enough to read the figure in the dark between braziers. 0.22 was a floodlight.
 const SELF_LIT := 0.05
 ## Same layer World.PARTY_RENDER_LAYER uses. Party VisualInstance3Ds sit here so the
@@ -79,6 +83,7 @@ var _dying := 0.0
 var _bar_wanted := false
 var _hostile := true
 var dead := false
+var prone := false
 var _player: AnimationPlayer
 var _current := ""
 var _tween: Tween
@@ -180,6 +185,21 @@ func die() -> void:
 		_dying = IMPACT_SECONDS
 		if _dying <= 0.0:
 			_drop()
+
+
+## The server's PRONE effect, shown. Nothing here decides who is down (invariant #1).
+func set_prone(down: bool) -> void:
+	if down == prone:
+		return
+	prone = down
+	# The figure, not the pivot: the base stays flat on its square.
+	var figure := get_node_or_null("Pivot/Figure") as Node3D
+	if figure == null:
+		return
+	var tilt := create_tween()
+	tilt.set_ease(Tween.EASE_OUT)
+	tilt.set_trans(Tween.TRANS_CUBIC)
+	tilt.tween_property(figure, "rotation:x", -PRONE_TILT if down else 0.0, PRONE_SECONDS)
 
 
 func set_bar_visible(in_combat: bool) -> void:

@@ -31,10 +31,18 @@ final class SkeletonAi {
         beat.run();
 
         Entity self = actor;
-        if (!self.isAdjacentTo(foe)) {
+        // Knocked down on the player's turn: get up first, for half its speed (M5 spec §15).
+        if (combat.has(self.id(), dm.model.EffectKind.PRONE)
+                && combat.movementRemaining() >= CombatEngine.standCost(self)) {
+            combat.stand(self.id(), sink);
+        }
+        if (!self.isAdjacentTo(foe) && !combat.has(self.id(), dm.model.EffectKind.PRONE)) {
             var step = closestStep(combat, self, foe);
             if (step.isPresent()) {
                 self = combat.step(self, step.get(), sink);
+                if (!self.isAlive() || !combat.isActive()) {
+                    return;
+                }
                 // From here rather than from moveTo: a move only knows a destination, and what
                 // the narrator needs is why. Only this class knows the skeleton was closing.
                 sink.beat(self.isAdjacentTo(foe)

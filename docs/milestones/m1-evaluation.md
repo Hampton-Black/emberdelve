@@ -24,7 +24,7 @@ All four sessions were played by the author in the Godot client, voice on, on 20
 was drawn at boot or by DESCEND AGAIN, and neither the player nor the author had dumped or read it
 before play.
 
-| Log (`../evidence/m1/`) | Seed | Site | Clock (UTC) | Typed | Rooms | Ending |
+| Log (`../evidence/archive/m1/`) | Seed | Site | Clock (UTC) | Typed | Rooms | Ending |
 |---|---|---|---|---|---|---|
 | `20261213-214515-9529e6b9` | 15265905 | Yarnash Hollow Cache | 21:45–22:18 | 10 | 5 of 5 | `EXTRACTED_WITH_OBJECTIVE` |
 | `20261213-223119-7249ca12` | 982182159 | Torvulun Strongroom of the Ashen Lamp | 22:31–22:42 | 2 | 4 of 5 | `EXTRACTED_WITH_OBJECTIVE` |
@@ -39,7 +39,7 @@ about 8.8s a site. Low reasoning was 37% slower for prose that was only marginal
 The build moved between sessions, because each run's findings were fixed before the next run (§3).
 The fourth log predates 7993ca9 (a wanderer always attacks). On its last crossing, ALERT drew
 `SOMETHING_WANDERS_IN` without a fight, and the engine now asks for an initiative roll that the log
-never recorded. It stays as evidence and is not replayed (see `../evidence/m1/README.md`).
+never recorded. It stays as evidence and is not replayed (see `../evidence/archive/m1/README.md`).
 
 ---
 
