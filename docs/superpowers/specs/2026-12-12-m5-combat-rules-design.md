@@ -798,6 +798,8 @@ on it is a slot the player can see and never use. The harness measures the chang
 and greedy delves in the same report.
 *Pushback:* the potion in combat moves every number at once (M4 §5c), and P1-Q1 keeps the numbers
 still on purpose so each rule can be measured alone. Should the potion wait for phase 3's retune too?
+**Settled 2026-12-14:** in phase 1, as a bonus action (`emberdelve-m5c.6`). The harness reports
+its change to the careful and greedy delves as its own row, so it is still measured alone.
 
 **P1-Q4. Does the board show where a move provokes?**
 The success criterion is a better move the player *can see*. An opportunity attack the player only
