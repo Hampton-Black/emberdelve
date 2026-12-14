@@ -942,6 +942,7 @@ public final class DmService {
 
         var hidden = room.props().stream()
                 .filter(p -> p.hidden() && !revealed.contains(p.id()))
+                .filter(p -> !room.isHeld(p))
                 .toList();
         if (!hidden.isEmpty()) {
             sb.append("\n## Hidden — the player cannot see these yet\n\n");
@@ -952,7 +953,17 @@ public final class DmService {
                 if (prop.revealHint() != null && !prop.revealHint().isBlank()) {
                     sb.append(" — ").append(prop.revealHint());
                 }
-                sb.append(" Once revealed: ").append(prop.description()).append("\n");
+                sb.append(" Once revealed: ").append(prop.description());
+                // Found with the alcove, so told with it: never a secret of its own (M1 §7f).
+                for (var held : room.heldIn(prop.id())) {
+                    sb.append(" In it, `").append(held.id()).append("`, which can be taken");
+                    if (held.description() != null && !held.description().isBlank()) {
+                        sb.append(": ").append(held.description());
+                    } else {
+                        sb.append(".");
+                    }
+                }
+                sb.append("\n");
             }
         }
 

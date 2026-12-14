@@ -268,6 +268,7 @@ public final class SiteRules {
         for (var secret : secrets) {
             host(room, secret, violations);
         }
+        held(room, violations);
 
         boolean reliquary = room.props().stream()
                 .anyMatch(p -> EndingReport.OBJECTIVE_NAME.equals(p.id()));
@@ -301,6 +302,46 @@ public final class SiteRules {
         if (room.startPositions() == null || room.startPositions().skeletonSpawn() == null) {
             violations.add(room.roomId() + " has no skeleton spawn slot");
         }
+    }
+
+    /**
+     * What lies in an alcove (§7f): hidden, takeable, not solid, on the alcove's own square,
+     * never the objective, and at most one to an alcove. Optional: an authored alcove holds
+     * nothing, and that is allowed.
+     */
+    private static void held(RoomDefinition room, List<String> violations) {
+        var perAlcove = new java.util.HashMap<String, Integer>();
+        for (var prop : room.props()) {
+            if (!room.isHeld(prop)) {
+                continue;
+            }
+            var where = room.roomId() + "'s " + prop.id();
+            var alcove = room.prop(prop.host());
+            perAlcove.merge(alcove.id(), 1, Integer::sum);
+            if (!prop.hidden()) {
+                violations.add(where + " lies in " + alcove.id() + " but is not hidden");
+            }
+            if (!prop.actions().contains("take")) {
+                violations.add(where + " lies in " + alcove.id() + " and cannot be taken");
+            }
+            if (prop.type().blocksMovement()) {
+                violations.add(where + " lies in " + alcove.id() + " and is a solid "
+                        + prop.type());
+            }
+            if (prop.x() != alcove.x() || prop.y() != alcove.y()) {
+                violations.add(where + " is not on " + alcove.id() + "'s square");
+            }
+            if (EndingReport.OBJECTIVE_NAME.equals(prop.id())) {
+                violations.add("The " + EndingReport.OBJECTIVE_NAME + " is hidden in "
+                        + alcove.id() + " in " + room.roomId());
+            }
+        }
+        perAlcove.forEach((alcove, count) -> {
+            if (count > 1) {
+                violations.add(room.roomId() + "'s " + alcove + " holds " + count
+                        + " things; at most one");
+            }
+        });
     }
 
     private static void host(RoomDefinition room, RoomDefinition.PropDefinition secret,

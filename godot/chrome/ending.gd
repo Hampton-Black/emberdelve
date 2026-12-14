@@ -202,6 +202,9 @@ func _ledger_text(report: Dictionary) -> String:
 	lines.append("Torches  %d / %d" % [
 		int(report.get("torchesUsed", 0)), int(report.get("torchesBrought", 0))])
 	lines.append("Fights   %d" % int(report.get("fights", 0)))
+	# A count, never a value: the hoard's prize and each alcove's cache (M1 spec §7f).
+	lines.append("Loot     %d / %d" % [
+		int(report.get("lootTaken", 0)), int(report.get("lootInSite", 0))])
 	var fate := String(report.get("objective", ""))
 	var fate_line := "left where it lay"
 	match fate:

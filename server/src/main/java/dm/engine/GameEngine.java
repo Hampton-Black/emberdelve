@@ -518,6 +518,7 @@ public final class GameEngine {
         int potionsUsed = 0;
         int torchesUsed = 0;
         int fights = 0;
+        int lootTaken = 0;
         for (var event : log.events()) {
             switch (event) {
                 case Event.ConsumablesGranted granted -> {
@@ -527,9 +528,16 @@ public final class GameEngine {
                 case Event.ItemUsed used when used.item() == Consumable.POTION -> potionsUsed++;
                 case Event.ItemUsed used when used.item() == Consumable.TORCH -> torchesUsed++;
                 case Event.CombatStarted ignored -> fights++;
+                case Event.PropTaken ignored -> lootTaken++;
                 default -> { }
             }
         }
+        // Every takeable but the objective: the hoard's prize and each alcove's cache.
+        int lootInSite = (int) rooms.all().stream()
+                .flatMap(r -> r.props().stream())
+                .filter(p -> p.actions().contains("take"))
+                .filter(p -> !EndingReport.OBJECTIVE_NAME.equals(p.id()))
+                .count();
         String hurt = null;
         if (ending != Ending.PARTY_LOST) {
             hurt = state().party().stream()
@@ -549,7 +557,8 @@ public final class GameEngine {
         };
         return new EndingReport(ending, names, room().name(), EndingReport.OBJECTIVE_NAME,
                 state().visitedRoomIds().size(), rooms.size(),
-                potionsUsed, potionsBrought, torchesUsed, torchesBrought, fights, fate, hurt);
+                potionsUsed, potionsBrought, torchesUsed, torchesBrought, fights, fate, hurt,
+                lootTaken, lootInSite);
     }
 
     /**
@@ -846,20 +855,30 @@ public final class GameEngine {
 
     /**
      * {@code releaseContained} is the live path. Replay applies {@link Event.PropRevealed}
-     * without minting a creature — {@link Event.EntitySpawned} already named who came out.
+     * without minting a creature — {@link Event.EntitySpawned} already named who came out —
+     * and without revealing what an alcove holds, whose own {@link Event.PropRevealed} follows
+     * in the log (M1 §7f).
      */
     public List<Diff> revealProp(String propId, boolean releaseContained) {
         requireOpen();
         var definition = room().prop(propId);
         var diffs = new ArrayList<Diff>();
-        if (!state().revealedHere().contains(propId)) {
-            log.append(new Event.PropRevealed(Instant.now(), state().roomId(), propId));
-            diffs.add(new Diff.PropRevealed(definition.toProp().revealed()));
-        }
+        reveal(definition, diffs);
         if (releaseContained) {
+            // What lies in an alcove is found with it: one search, two things on the board.
+            for (var held : room().heldIn(propId)) {
+                reveal(held, diffs);
+            }
             diffs.addAll(spawnContained(definition));
         }
         return diffs;
+    }
+
+    private void reveal(RoomDefinition.PropDefinition definition, List<Diff> diffs) {
+        if (!state().revealedHere().contains(definition.id())) {
+            log.append(new Event.PropRevealed(Instant.now(), state().roomId(), definition.id()));
+            diffs.add(new Diff.PropRevealed(definition.toProp().revealed()));
+        }
     }
 
     /**

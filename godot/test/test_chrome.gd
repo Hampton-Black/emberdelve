@@ -529,10 +529,28 @@ func _ending_report(kind: String, extra: Dictionary = {}) -> Dictionary:
 		"torchesBrought": 2,
 		"fights": 0,
 		"objective": "LEFT_WHERE_IT_LAY",
+		"lootTaken": 0,
+		"lootInSite": 6,
 	}
 	for key in extra:
 		report[key] = extra[key]
 	return report
+
+
+func test_ledger_counts_loot_taken_of_loot_in_the_site() -> void:
+	Table.set_started()
+	var page := _ending_page()
+	Table.scene["ending"] = _ending_report("EXTRACTED_WITHOUT", {
+		"lootTaken": 2,
+		"lootInSite": 6,
+	})
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	var ledger: Label = page.find_child("Ledger", true, false)
+	assert_not_null(ledger, "Ledger")
+	if ledger == null:
+		return
+	assert_true(ledger.text.contains("Loot     2 / 6"), ledger.text)
 
 
 func test_zero_hp_without_an_ending_report_shows_no_page() -> void:

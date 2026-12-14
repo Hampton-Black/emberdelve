@@ -55,10 +55,11 @@ class SiteDresserTest {
         node.put("overview", "A room that was built for something and is now for nothing.");
         node.put("sensory", "Dust, and water somewhere.");
         var props = node.putObject("props");
-        room.props().stream().filter(p -> !p.hidden())
+        room.props().stream().filter(p -> !p.hidden() || room.isHeld(p))
                 .forEach(p -> props.put(p.id(), "The " + p.id() + ", worn."));
         var secrets = node.putObject("secrets");
-        room.props().stream().filter(RoomDefinition.PropDefinition::hidden).forEach(p -> {
+        room.props().stream().filter(RoomDefinition.PropDefinition::hidden)
+                .filter(p -> !room.isHeld(p)).forEach(p -> {
             var secret = secrets.putObject(p.id());
             secret.put("revealHint", "Cold air comes from behind the " + p.host() + ".");
             secret.put("description", "A shallow alcove, cut and forgotten.");
@@ -139,7 +140,8 @@ class SiteDresserTest {
         for (var room : site.rooms()) {
             var dressing = dressed.rooms().get(room.roomId());
             assertEquals("Room " + room.roomId(), dressing.name());
-            for (var secret : room.props().stream().filter(RoomDefinition.PropDefinition::hidden).toList()) {
+            for (var secret : room.props().stream().filter(RoomDefinition.PropDefinition::hidden)
+                    .filter(p -> !room.isHeld(p)).toList()) {
                 assertTrue(dressing.revealHints().get(secret.id()).contains(secret.host()));
                 assertFalse(dressing.propDescriptions().get(secret.id()).isBlank());
             }

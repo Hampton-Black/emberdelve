@@ -579,8 +579,9 @@ not children of the epic.
   key and `ELEVENLABS_VOICE_SKELETON` (`emberdelve-87x`, schema 4). An `.env` that still sets
   `ELEVENLABS_VOICE_GOBLIN` is read as a fallback.
 - ~~**Generated rooms still have nothing to find, and now they also have no occupants.**~~ Built
-  in M1: every generated room has a hidden alcove and a budgeted occupant. The alcoves are empty
-  until `emberdelve-0sg` gives a player a reason to search one (`m1-evaluation.md` §4).
+  in M1: every generated room has a hidden alcove and a budgeted occupant. Each generated alcove
+  now holds a takeable cache, found with the alcove and counted on the ending page as loot
+  (`emberdelve-0sg`, M1 spec §7f). The authored five's alcoves still hold words only.
 
 ### Fixed after the M3 gate — playtest 2026-09-06
 
