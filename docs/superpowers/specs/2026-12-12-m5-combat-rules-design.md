@@ -810,6 +810,8 @@ after Disengage the list is empty. The path the tint describes is the one `moveT
 warning and the swing cannot disagree.
 *Pushback:* a 5e table does not warn you; you are meant to know. Does a tinted square take the
 decision away by making it obvious?
+**Settled 2026-12-14:** mark them. `CombatView.provokingMoves`, computed by the server from the
+path `moveTo` walks, tinted by the overlay; empty after Disengage.
 
 **P1-Q5. How does the combat bar carry five new verbs?**
 Today it has Attack, Move and End Turn. Phase 1 adds Dash, Disengage, Dodge, Shove (with a choice of
