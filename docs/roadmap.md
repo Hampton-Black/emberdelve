@@ -15,7 +15,7 @@ Epic: `emberdelve-m5c`.
 | Phase | What | State |
 |---|---|---|
 | 0 | The declare → windows → resolve seam, and the Java tuning harness (`./gradlew sim`) | Merged (PR 5). Close `emberdelve-m5c.1` |
-| 1 | The 5e core on the existing cast: economy, Dash, Disengage, Dodge, Shove, opportunity attacks, advantage | Built on branch `claude/project-thread-6p7gr0`, not yet in a PR |
+| 1 | The 5e core on the existing cast: economy, Dash, Disengage, Dodge, Shove, opportunity attacks, advantage | In PR 8 (branch `claude/project-thread-6p7gr0`) |
 | 2 | Saves, conditions, effects, concentration; the roster grows to twelve | Not started |
 | 3 | The four classes as pregens; spells and areas; pregen choice on the title screen | Not started |
 | 4 | Roles and the stance layer; `FLEE` through a door | Not started |
@@ -26,8 +26,8 @@ Until the spec is approved and its §13 is applied, `AGENTS.md` still holds the 
 
 **Also open, outside M5:**
 
-- **A reason to search** (`emberdelve-0sg`): a takeable cache in a generated alcove. Built on branch
-  `claude/project-thread-npim1a`, not yet in a PR.
+- **A reason to search** (`emberdelve-0sg`): a takeable cache in a generated alcove. In PR 7 (branch
+  `claude/project-thread-npim1a`).
 - **The look and new settings:** Blender tile sketches and a village and mine pass, on branch
   `claude/project-thread-week88` (`tools/blender/README.md` there). No spec yet.
 - **Playtest leftovers:** standalone beads, `bd list --status=open`. Findings without work are in
