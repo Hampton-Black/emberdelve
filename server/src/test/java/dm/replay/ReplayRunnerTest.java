@@ -167,11 +167,14 @@ class ReplayRunnerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"session-m2-twenty-turns", "session-m3-traversal",
-            "session-m4-delve", "session-m4-extract"})
+            "session-m4-delve", "session-m4-extract", "m1/20261213-214515-9529e6b9",
+            "m1/20261213-223119-7249ca12", "m1/20261213-225833-5a19c35f",
+            "m1/20261213-231059-48068866"})
     @DisplayName("an archived gate session is refused at the current schema, never upgraded")
     void archivedSessionsAreRefused(String name) {
-        // Schema 4 renamed the mob kind from goblin to skeleton, which every one of these logs
-        // carries in its entity ids. They stay on disk as the evidence their gates cite.
+        // Schema 4 renamed the mob kind from goblin to skeleton, which the M2 to M4 logs carry in
+        // their entity ids; schema 6 (M5 phase 1) gave entities a stat block, which the M1 gate's
+        // played sites do not have. They stay on disk as the evidence their gates cite.
         // emberdelve-dv3 records their replacements.
         var session = Path.of("../docs/evidence/archive/" + name + ".jsonl");
 
@@ -289,17 +292,6 @@ class ReplayRunnerTest {
         writer.close();
 
         var result = ReplayRunner.replay(writer.path());
-        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"20261213-214515-9529e6b9", "20261213-223119-7249ca12",
-            "20261213-225833-5a19c35f"})
-    @DisplayName("the M1 gate's played generated sites replay identical, from the log alone")
-    void m1GateSessionsReplay(String name) throws Exception {
-        // Two extracted with the reliquary, one lost. The site is read back from SiteLaidOut and
-        // the dress from SiteDressed, so a change to the generator cannot move them (spec §6).
-        var result = ReplayRunner.replay(Path.of("../docs/evidence/m1/" + name + ".jsonl"));
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 

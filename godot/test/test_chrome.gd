@@ -903,6 +903,147 @@ func test_attack_and_move_dim_from_the_servers_combat_view() -> void:
 	assert_eq(Net.outbound.size(), 0, "Attack and Move are verbs, not new click modes")
 
 
+# ---- M5 phase 1: the verbs the server offers (spec §15c P1-Q5)
+
+func _open_with(actions: Array, targets: Array = [], push_targets: Array = []) -> void:
+	_open_our_turn()
+	Table.combat_beat["view"]["actions"] = actions
+	Table.combat_beat["view"]["legalTargets"] = targets
+	Table.combat_beat["view"]["pushTargets"] = push_targets
+	Table.combat_changed.emit()
+
+
+func _button(bar: Node, node_name: String) -> Button:
+	var btn: Button = bar.find_child(node_name, true, false)
+	assert_not_null(btn, node_name)
+	return btn
+
+
+func test_each_verb_is_lit_only_when_the_server_offers_it() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK", "DASH", "POTION"])
+	await wait_frames(1)
+	var dash := _button(bar, "Dash")
+	var dodge := _button(bar, "Dodge")
+	var potion := _button(bar, "Potion")
+	if dash == null or dodge == null or potion == null:
+		return
+	assert_gt(dash.modulate.a, 0.9)
+	assert_false(dash.disabled)
+	assert_lt(dodge.modulate.a, 0.5, "DODGE is not in actions")
+	assert_true(dodge.disabled)
+	assert_gt(potion.modulate.a, 0.9, "the bonus row reads the same list")
+	dodge.pressed.emit()
+	assert_eq(Net.outbound.size(), 0, "a dim verb sends nothing")
+
+
+func test_dash_disengage_and_dodge_send_their_own_messages() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["DASH", "DISENGAGE", "DODGE"])
+	await wait_frames(1)
+	for pair in [["Dash", "dash"], ["Disengage", "disengage"], ["Dodge", "dodge"]]:
+		Net.outbound.clear()
+		var btn := _button(bar, pair[0])
+		if btn == null:
+			continue
+		btn.pressed.emit()
+		assert_eq(Net.outbound.size(), 1, pair[0])
+		if Net.outbound.is_empty():
+			continue
+		assert_eq(Net.outbound[0]["type"], pair[1])
+		assert_eq(Net.outbound[0]["actorId"], "fighter")
+
+
+func test_potion_in_a_fight_is_the_use_item_message() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["POTION"])
+	await wait_frames(1)
+	var potion := _button(bar, "Potion")
+	if potion == null:
+		return
+	potion.pressed.emit()
+	assert_eq(Net.outbound.size(), 1)
+	if Net.outbound.is_empty():
+		return
+	assert_eq(Net.outbound[0]["type"], "useItem")
+	assert_eq(String(Net.outbound[0]["item"]).to_upper(), "POTION")
+
+
+func test_stand_shows_only_when_offered() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK"])
+	await wait_frames(1)
+	var stand := _button(bar, "Stand")
+	if stand == null:
+		return
+	assert_false(stand.visible)
+	_open_with(["ATTACK", "STAND"])
+	assert_true(stand.visible)
+	stand.pressed.emit()
+	assert_eq(Net.outbound.size(), 1)
+	if not Net.outbound.is_empty():
+		assert_eq(Net.outbound[0]["type"], "stand")
+
+
+func test_shove_opens_its_two_ways_and_push_needs_a_push_target() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK", "SHOVE"], ["skeleton"], [])
+	await wait_frames(1)
+	var ways: Control = bar.find_child("ShoveWays", true, false)
+	var shove := _button(bar, "Shove")
+	var push := _button(bar, "Push")
+	assert_not_null(ways, "ShoveWays")
+	if ways == null or shove == null or push == null:
+		return
+	assert_false(ways.visible)
+	shove.pressed.emit()
+	assert_true(ways.visible)
+	assert_true(push.disabled, "nothing listed in pushTargets")
+	assert_eq(Net.outbound.size(), 0, "opening the choice sends nothing")
+
+
+func test_with_one_foe_in_reach_picking_a_way_sends_the_shove() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["SHOVE"], ["skeleton"], ["skeleton"])
+	await wait_frames(1)
+	var shove := _button(bar, "Shove")
+	var knock := _button(bar, "KnockDown")
+	if shove == null or knock == null:
+		return
+	shove.pressed.emit()
+	knock.pressed.emit()
+	assert_eq(Net.outbound.size(), 1)
+	if Net.outbound.is_empty():
+		return
+	assert_eq(Net.outbound[0]["type"], "shove")
+	assert_eq(Net.outbound[0]["targetId"], "skeleton")
+	assert_eq(Net.outbound[0]["mode"], "KNOCK_DOWN")
+	assert_eq(Table.shove_mode, "", "nothing left armed")
+
+
+func test_with_two_foes_in_reach_picking_a_way_arms_the_board() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["SHOVE"], ["skeleton", "brute"], ["brute"])
+	await wait_frames(1)
+	var shove := _button(bar, "Shove")
+	var knock := _button(bar, "KnockDown")
+	if shove == null or knock == null:
+		return
+	shove.pressed.emit()
+	knock.pressed.emit()
+	assert_eq(Net.outbound.size(), 0, "the board click picks the foe")
+	assert_eq(Table.shove_mode, "KNOCK_DOWN")
+	shove.pressed.emit()
+	assert_eq(Table.shove_mode, "", "closing Shove disarms it")
+
+
 func test_exploration_shows_no_chips_or_verbs() -> void:
 	var packed: PackedScene = load("res://chrome/chrome.tscn")
 	assert_not_null(packed, "chrome.tscn")

@@ -152,6 +152,7 @@ func _on_scene_changed() -> void:
 		_refresh_overlay()
 		return
 	_sync_tokens()
+	_sync_prone()
 	_follow_party()
 	_refresh_overlay()
 
@@ -406,6 +407,22 @@ func _sync_tokens() -> void:
 		if not live.has(String(child.name)):
 			holder.remove_child(child)
 			child.free()
+
+
+## Lays down every token the fight's effects say is prone, and stands up the rest.
+func _sync_prone() -> void:
+	var holder := get_node_or_null("Tokens") as Node3D
+	if holder == null:
+		return
+	var down := {}
+	var combat = Table.scene.get("combat", null)
+	if combat is Dictionary:
+		for effect in combat.get("effects", []):
+			if String(effect.get("kind", "")) == "PRONE":
+				down[String(effect.get("holderId", ""))] = true
+	for child in holder.get_children():
+		if child is Token:
+			(child as Token).set_prone(down.has(String(child.name)))
 
 
 func _instance_token(entity: Dictionary) -> void:

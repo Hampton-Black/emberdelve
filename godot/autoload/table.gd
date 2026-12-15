@@ -45,6 +45,12 @@ var started := false
 ## Pending way-out confirm, or {}. Spec §4d: only the site's way out asks.
 ## { "exit_id": String, "holding": bool }
 var leave_confirm: Dictionary = {}
+## A Shove the player has picked a way for and not yet aimed: "KNOCK_DOWN", "PUSH", or "" when
+## none (M5 spec §15c P1-Q5). The player's half-made choice, not the fight's state: the server
+## still decides whether the shove happens. Any update to the fight clears it, because whatever
+## the player was aiming at may have moved, fallen or gone.
+var shove_mode := ""
+signal shove_changed()
 
 ## Set while a restart is in flight, so the fresh scene the server sends back is recognised as
 ## the end of this session rather than the middle of one.
@@ -76,6 +82,7 @@ func reset() -> void:
 	started = false
 	leave_confirm = {}
 	leave_confirm_changed.emit()
+	shove_mode = ""
 	_reset_talk()   # the transcript half, added in Task 8
 
 
@@ -242,6 +249,7 @@ func _apply_now(list: Array) -> void:
 				# Replaced wholesale, never merged. The server sends the entire legal picture
 				# each time precisely so the client has no chance to hold a half-updated one.
 				scene["combat"] = diff["combat"]
+				announcements.append(disarm_shove)
 
 			"RoomLightingChanged":
 				var lit_id := String(diff["roomId"])
@@ -609,6 +617,18 @@ func _settle_combat(opened: bool, closed: bool) -> void:
 	else:
 		combat_beat = {"view": view, "opened_at": now - CEREMONY_MS, "closing_at": null}
 	combat_changed.emit()
+
+
+## Picks the way to shove; the next click on a foe the server lists sends it. `""` disarms.
+func arm_shove(way: String) -> void:
+	if shove_mode == way:
+		return
+	shove_mode = way
+	shove_changed.emit()
+
+
+func disarm_shove() -> void:
+	arm_shove("")
 
 
 ## Only the beat that started dissolving. A fight opened inside the dissolve, a reconnect, or a

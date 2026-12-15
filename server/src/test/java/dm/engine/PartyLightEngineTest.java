@@ -32,10 +32,10 @@ class PartyLightEngineTest {
     }
 
     @Test
-    @DisplayName("the scene starts FULL and SCHEMA_VERSION stays 5")
+    @DisplayName("the scene starts FULL and SCHEMA_VERSION stays 6")
     void sceneStartsFull() {
         assertEquals(PartyLight.FULL, engine.scene().partyLight());
-        assertEquals(5, Event.SCHEMA_VERSION);
+        assertEquals(6, Event.SCHEMA_VERSION);
     }
 
     @Test

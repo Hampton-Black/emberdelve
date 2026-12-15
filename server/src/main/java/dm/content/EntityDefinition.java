@@ -1,13 +1,25 @@
 package dm.content;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import dm.model.Ability;
+import dm.model.CombatStats;
+import dm.model.DamageType;
+import dm.model.Defense;
 import dm.model.Entity;
 import dm.model.Skill;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-/** A stat block as it appears on disk. */
+/**
+ * A stat block as it appears on disk.
+ *
+ * <p>A hero's attack is derived: {@code attackAbility} plus {@code proficiency} to hit, the
+ * ability alone on damage, so a level-up moves both without anyone editing two numbers. A
+ * monster's stays flat, as the SRD prints it (M5 spec §3 item 1). Exactly one of the two must be
+ * present; {@link ContentLoader} refuses a file that gives both or neither.
+ */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EntityDefinition(
         String id,
@@ -15,19 +27,40 @@ public record EntityDefinition(
         String name,
         int ac,
         int maxHp,
-        int toHit,
+        Integer toHit,
         String damageDice,
-        int damageModifier,
+        Integer damageModifier,
         int speedFeet,
-        Map<String, Integer> abilityModifiers,
+        Map<Ability, Integer> abilityModifiers,
         Map<Skill, Integer> skillModifiers,
         boolean isPlayerControlled,
         String description,
         String voice,
-        List<String> names
+        List<String> names,
+        int proficiency,
+        Ability attackAbility,
+        Set<Ability> saveProficiencies,
+        DamageType damageType,
+        Map<DamageType, Defense> defenses
 ) {
     public EntityDefinition {
         names = names == null ? List.of() : List.copyOf(names);
+        abilityModifiers = abilityModifiers == null ? Map.of() : Map.copyOf(abilityModifiers);
+        saveProficiencies = saveProficiencies == null ? Set.of() : Set.copyOf(saveProficiencies);
+        defenses = defenses == null ? Map.of() : Map.copyOf(defenses);
+        boolean derived = attackAbility != null;
+        boolean flat = toHit != null || damageModifier != null;
+        if (derived == flat) {
+            throw new IllegalArgumentException("Entity " + id + " needs either attackAbility or"
+                    + " a flat toHit and damageModifier, and not both");
+        }
+        if (!derived && (toHit == null || damageModifier == null)) {
+            throw new IllegalArgumentException(
+                    "Entity " + id + " has a flat attack, so it needs both toHit and damageModifier");
+        }
+        if (damageType == null) {
+            throw new IllegalArgumentException("Entity " + id + " names no damageType");
+        }
     }
 
     /** Instantiate at full health at the given square. */
@@ -40,16 +73,28 @@ public record EntityDefinition(
      * kind draws from, so two skeletons in one site are never both Vessk (emberdelve-5yj).
      */
     public Entity spawn(String entityId, String displayName, String roomId, int x, int y) {
-        return new Entity(entityId, kind, displayName, ac, maxHp, maxHp, toHit, damageDice,
-                damageModifier, speedFeet, ability("DEX"), roomId, x, y, isPlayerControlled,
-                skillModifiers == null ? Map.of() : skillModifiers);
+        return new Entity(entityId, kind, displayName, ac, maxHp, maxHp, attackBonus(),
+                damageDice, damageBonus(), speedFeet, ability(Ability.DEX), roomId, x, y,
+                isPlayerControlled, skillModifiers == null ? Map.of() : skillModifiers, false,
+                stats());
     }
 
-    /**
-     * Ability scores stay on the definition rather than the entity: DEX is the only one the
-     * engine consults (initiative), and the rest are content the DM prompt may one day read.
-     */
-    private int ability(String name) {
-        return abilityModifiers == null ? 0 : abilityModifiers.getOrDefault(name, 0);
+    /** To hit: derived for a hero, flat for a monster. */
+    public int attackBonus() {
+        return attackAbility != null ? ability(attackAbility) + proficiency : toHit;
+    }
+
+    /** On damage: the attack ability for a hero, flat for a monster. */
+    public int damageBonus() {
+        return attackAbility != null ? ability(attackAbility) : damageModifier;
+    }
+
+    public CombatStats stats() {
+        return new CombatStats(abilityModifiers, proficiency, saveProficiencies, damageType,
+                defenses);
+    }
+
+    private int ability(Ability ability) {
+        return abilityModifiers.getOrDefault(ability, 0);
     }
 }

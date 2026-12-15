@@ -157,6 +157,23 @@ func attack(actor_id: String, target_id: String) -> void:
 func end_turn(actor_id: String) -> void:
 	send({"type": "endTurn", "actorId": actor_id})
 
+## M5 phase 1. The server decides whether each is legal now, exactly as for attack.
+func dash(actor_id: String) -> void:
+	send({"type": "dash", "actorId": actor_id})
+
+func disengage(actor_id: String) -> void:
+	send({"type": "disengage", "actorId": actor_id})
+
+func dodge(actor_id: String) -> void:
+	send({"type": "dodge", "actorId": actor_id})
+
+## [param mode] is "KNOCK_DOWN" or "PUSH".
+func shove(actor_id: String, target_id: String, mode: String) -> void:
+	send({"type": "shove", "actorId": actor_id, "targetId": target_id, "mode": mode})
+
+func stand(actor_id: String) -> void:
+	send({"type": "stand", "actorId": actor_id})
+
 func use_item(actor_id: String, item: String) -> void:
 	send({"type": "useItem", "actorId": actor_id, "item": item})
 
