@@ -393,3 +393,51 @@ func test_a_skeleton_without_a_torch_throws_no_light() -> void:
 		return
 	assert_null(skeleton.get_node_or_null("CarriedLight"))
 	assert_null(skeleton.find_child("CarriedTorch", true, false))
+
+
+# --- M5 phase 2: conditions are the server's, shown (m5c.14).
+
+func test_conditions_by_holder_reads_effects_and_skips_what_a_creature_did() -> void:
+	var combat := {"effects": [
+		{"holderId": "fighter", "kind": "PARALYZED"},
+		{"holderId": "fighter", "kind": "DODGING"},
+		{"holderId": "skeleton", "kind": "GRAPPLED"},
+		{"holderId": "skeleton", "kind": "PRONE"},
+		{"holderId": "skeleton", "kind": "PRONE"},
+	]}
+	var held := Token.conditions_by_holder(combat)
+	assert_eq(held["fighter"], ["PARALYZED"])
+	assert_eq(held["skeleton"], ["GRAPPLED", "PRONE"])
+	assert_eq(Token.conditions_by_holder(null), {})
+	assert_eq(Token.condition_caption(["PARALYZED", "PRONE"]), "paralyzed · prone")
+
+
+func test_a_condition_captions_the_token_and_a_held_one_freezes_it() -> void:
+	var fighting := CRYPT.duplicate(true)
+	fighting["entities"] = [FIGHTER.duplicate(), SKELETON.duplicate()]
+	Table.set_scene(SceneFixtures.scene(fighting))
+	var world := _world_tree()
+	var token := _token(world, "skeleton") as Token
+	assert_not_null(token)
+	if token == null:
+		return
+	token.set_conditions(["PARALYZED"])
+	var label := token.get_node_or_null("Conditions") as Label3D
+	assert_not_null(label, "a caption over the bar")
+	if label != null:
+		assert_eq(label.text, "paralyzed")
+		assert_true(label.visible)
+	var player := _player(token)
+	if player != null:
+		assert_eq(player.speed_scale, 0.0, "held still")
+	token.set_conditions([])
+	if label != null:
+		assert_false(label.visible)
+	if player != null:
+		assert_eq(player.speed_scale, 1.0)
+
+
+func test_the_ghoul_borrows_the_skeleton_and_is_tinted() -> void:
+	var spec: Dictionary = Token.MODELS.get("ghoul", {})
+	assert_eq(spec.get("path"), Token.MODELS["skeleton"]["path"])
+	assert_true(spec.has("tint"), "told apart from a skeleton")

@@ -158,7 +158,9 @@ static func caption(result: Dictionary, players_side: bool = true) -> Dictionary
 	if request["skill"] != null:
 		label = "%s CHECK" % request["skill"]
 	elif request.get("ability") != null:
-		label = "%s SAVE" % request["ability"]
+		# A save names its ability; so does an ability check with no skill (a DEX escape).
+		var kind := "SAVE" if request["purpose"] == "SAVE" else "CHECK"
+		label = "%s %s" % [request["ability"], kind]
 
 	var target := ""
 	if request["dc"] != null:

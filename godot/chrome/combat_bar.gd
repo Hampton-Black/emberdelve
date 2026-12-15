@@ -41,6 +41,9 @@ var _shove: Button
 var _dash: Button
 var _disengage: Button
 var _dodge: Button
+var _grapple: Button
+var _escape: Button
+var _release: Button
 var _knock_down: Button
 var _push: Button
 var _potion: Button
@@ -145,6 +148,12 @@ func _build() -> void:
 	_dodge = _verb("Dodge", "DODGE")
 	_dodge.pressed.connect(func() -> void: _send_verb("DODGE"))
 	actions.add_child(_dodge)
+	_grapple = _verb("Grapple", "GRAPPLE")
+	_grapple.pressed.connect(_choose_grapple)
+	actions.add_child(_grapple)
+	_escape = _verb("Escape", "ESCAPE")
+	_escape.pressed.connect(func() -> void: _send_verb("ESCAPE"))
+	actions.add_child(_escape)
 
 	_shove_ways = HBoxContainer.new()
 	_shove_ways.name = "ShoveWays"
@@ -183,6 +192,9 @@ func _build() -> void:
 	_stand = _verb("Stand", "STAND")
 	_stand.pressed.connect(func() -> void: _send_verb("STAND"))
 	feet.add_child(_stand)
+	_release = _verb("Release", "LET GO")
+	_release.pressed.connect(func() -> void: _send_verb("RELEASE"))
+	feet.add_child(_release)
 
 	_end = _verb("EndTurn", "END TURN")
 	_end.add_theme_color_override("font_color", Color("e8c7b8"))
@@ -320,6 +332,8 @@ func _sync(beat: Dictionary) -> void:
 		_shove_open = false
 		_shove_ways.visible = false
 		_stand.visible = false
+		_escape.visible = false
+		_release.visible = false
 	var verbs := _verbs_host()
 	if verbs != self:
 		verbs.visible = yours
@@ -336,6 +350,13 @@ func _sync(beat: Dictionary) -> void:
 		_light(_potion, offered.has("POTION"))
 		_light(_stand, offered.has("STAND"))
 		_stand.visible = offered.has("STAND")
+		_light(_grapple, offered.has("GRAPPLE"))
+		_mark_armed(_grapple, Table.shove_mode == "GRAPPLE")
+		# Only there when they mean something: held, or holding.
+		_light(_escape, offered.has("ESCAPE"))
+		_escape.visible = offered.has("ESCAPE")
+		_light(_release, offered.has("RELEASE"))
+		_release.visible = offered.has("RELEASE")
 		if not offered.has("SHOVE"):
 			_shove_open = false
 		_shove_ways.visible = _shove_open
@@ -501,6 +522,10 @@ func _send_verb(verb: String) -> void:
 			Net.stand(actor)
 		"POTION":
 			Net.use_item(actor, "potion")
+		"ESCAPE":
+			Net.escape(actor)
+		"RELEASE":
+			Net.release(actor)
 
 
 func _toggle_shove() -> void:
@@ -529,6 +554,23 @@ func _choose_shove(way: String) -> void:
 		_redraw()
 		return
 	Table.arm_shove(way)
+
+
+## One foe in reach: the grapple goes. More: it arms the board, as a shove does.
+func _choose_grapple() -> void:
+	var actor := _actor_id()
+	if actor.is_empty() or not _offered("GRAPPLE"):
+		return
+	var candidates: Array = Table.combat_beat["view"].get("legalTargets", [])
+	if candidates.is_empty():
+		return
+	_shove_open = false
+	if candidates.size() == 1:
+		Table.disarm_shove()
+		Net.grapple(actor, String(candidates[0]))
+		_redraw()
+		return
+	Table.arm_shove("" if Table.shove_mode == "GRAPPLE" else "GRAPPLE")
 
 
 func _end_turn() -> void:

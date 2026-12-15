@@ -238,8 +238,12 @@ func commit(action: Dictionary) -> void:
 		"attack":
 			Net.attack(String(action["actor_id"]), String(action["target_id"]))
 		"shove":
-			Net.shove(String(action["actor_id"]), String(action["target_id"]),
-				String(action["mode"]))
+			# A grapple is aimed exactly as a shove is, so it rides the same arming.
+			if String(action["mode"]) == "GRAPPLE":
+				Net.grapple(String(action["actor_id"]), String(action["target_id"]))
+			else:
+				Net.shove(String(action["actor_id"]), String(action["target_id"]),
+					String(action["mode"]))
 			Table.disarm_shove()
 		"exit":
 			Table.cross_exit(String(action["exit_id"]))

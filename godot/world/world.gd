@@ -409,20 +409,18 @@ func _sync_tokens() -> void:
 			child.free()
 
 
-## Lays down every token the fight's effects say is prone, and stands up the rest.
+## Lays down every token the fight's effects say is prone, stands up the rest, and hands each
+## token the conditions the server says it holds. Nothing here decides any of it.
 func _sync_prone() -> void:
 	var holder := get_node_or_null("Tokens") as Node3D
 	if holder == null:
 		return
-	var down := {}
-	var combat = Table.scene.get("combat", null)
-	if combat is Dictionary:
-		for effect in combat.get("effects", []):
-			if String(effect.get("kind", "")) == "PRONE":
-				down[String(effect.get("holderId", ""))] = true
+	var held := Token.conditions_by_holder(Table.scene.get("combat", null))
 	for child in holder.get_children():
 		if child is Token:
-			(child as Token).set_prone(down.has(String(child.name)))
+			var mine: Array = held.get(String(child.name), [])
+			(child as Token).set_prone(mine.has("PRONE"))
+			(child as Token).set_conditions(mine)
 
 
 func _instance_token(entity: Dictionary) -> void:

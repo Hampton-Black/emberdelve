@@ -194,6 +194,67 @@ func die() -> void:
 			_drop()
 
 
+## What a fight's effects hold, by holder: the kinds that are conditions, in arrival order and
+## without repeats. Dodging and disengaged are things a creature did, not things done to it.
+static func conditions_by_holder(combat) -> Dictionary:
+	var out := {}
+	if not (combat is Dictionary):
+		return out
+	for effect in combat.get("effects", []):
+		var kind := String(effect.get("kind", ""))
+		if kind.is_empty() or kind == "DODGING" or kind == "DISENGAGED":
+			continue
+		var holder := String(effect.get("holderId", ""))
+		var mine: Array = out.get(holder, [])
+		if not mine.has(kind):
+			mine.append(kind)
+		out[holder] = mine
+	return out
+
+
+## The words over a token's bar: "paralyzed · prone". Empty when it holds nothing.
+static func condition_caption(kinds: Array) -> String:
+	var words: Array[String] = []
+	for kind in kinds:
+		words.append(String(kind).to_lower())
+	return " · ".join(words)
+
+
+## The conditions that hold a creature still: the figure freezes where it stands.
+const HELD := ["PARALYZED", "RESTRAINED", "UNCONSCIOUS"]
+
+var conditions: Array = []
+
+
+## The server's conditions, shown: a caption over the bar, and a held pose for the ones that
+## lock a creature in place. A dead creature shows none of it.
+func set_conditions(kinds: Array) -> void:
+	conditions = kinds.duplicate()
+	var caption := condition_caption(kinds) if not dead else ""
+	var label := get_node_or_null("Conditions") as Label3D
+	if label == null and not caption.is_empty():
+		label = Label3D.new()
+		label.name = "Conditions"
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.render_priority = 11
+		label.pixel_size = 0.004
+		label.font_size = 28
+		label.outline_size = 6
+		label.modulate = Color("f0d67a")
+		add_child(label)
+	if label != null:
+		label.text = caption
+		label.position.y = _height + 0.5
+		label.visible = not caption.is_empty()
+	var held := false
+	for kind in kinds:
+		if HELD.has(kind):
+			held = true
+	if _player != null and not dead:
+		_player.speed_scale = 0.0 if held else 1.0
+
+
 ## The server's PRONE effect, shown. Nothing here decides who is down (invariant #1).
 func set_prone(down: bool) -> void:
 	if down == prone:
@@ -257,6 +318,12 @@ func _play(clip: String) -> void:
 
 func _drop(seek_end := false) -> void:
 	_dying = 0.0
+	# A creature that died held still still falls: the death clip plays at full speed.
+	if _player:
+		_player.speed_scale = 1.0
+	var label := get_node_or_null("Conditions") as Label3D
+	if label:
+		label.visible = false
 	# A dropped torch gutters out with the one carrying it; the room's dark comes back.
 	if _carried_light:
 		_carried_light.visible = false

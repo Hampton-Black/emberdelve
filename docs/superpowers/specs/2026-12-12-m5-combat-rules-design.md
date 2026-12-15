@@ -1017,3 +1017,11 @@ the milestone gate (§11).
   bar's "spawn ghoul" and nothing else; it draws as a tinted Skeleton_Warrior until the art
   thread delivers its own. A hero who is incapacitated on their own turn loses it without a
   click: `runAutomaticTurns` passes it with a beat ("You cannot move a muscle").
+- **The client (`m5c.14`).** Conditions are read from `CombatView.effects`, not added to
+  `EntityView`: every condition today is a combat effect and ends with the fight, so the fight's
+  picture is where they already are. A token captions its bar with what it holds ("paralyzed ·
+  prone") and freezes its clip while paralyzed, restrained or unconscious; prone still tilts it.
+  Grapple sits on the combat bar beside Shove and is aimed the same way (one foe in reach sends
+  it, two arm the board); Escape and LET GO appear only when the server offers them. An ability
+  check with no skill (a DEX escape) reads "DEX CHECK" in the tray. *Not built:* the multi-die
+  save tray waits for 3b, where an area spell first asks several creatures to save at once.

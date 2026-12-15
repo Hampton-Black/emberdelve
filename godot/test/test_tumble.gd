@@ -170,6 +170,10 @@ func test_a_save_names_its_ability() -> void:
 	var result := _roll("SAVE", [12], {"ability": "DEX", "dc": 13, "total": 14})
 	assert_eq(Tumble.caption(result)["label"], "DEX SAVE")
 
+func test_an_ability_check_without_a_skill_names_the_ability() -> void:
+	var result := _roll("SKILL_CHECK", [12], {"ability": "DEX", "dc": 13})
+	assert_eq(Tumble.caption(result)["label"], "DEX CHECK")
+
 func test_a_save_without_an_ability_still_reads() -> void:
 	assert_eq(Tumble.caption(_roll("SAVE", [12], {"dc": 13}))["label"], "SAVING THROW")
 

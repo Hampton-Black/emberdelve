@@ -174,6 +174,16 @@ func shove(actor_id: String, target_id: String, mode: String) -> void:
 func stand(actor_id: String) -> void:
 	send({"type": "stand", "actorId": actor_id})
 
+## M5 phase 2. Grapple is aimed like a shove; escape and release name only the actor.
+func grapple(actor_id: String, target_id: String) -> void:
+	send({"type": "grapple", "actorId": actor_id, "targetId": target_id})
+
+func escape(actor_id: String) -> void:
+	send({"type": "escape", "actorId": actor_id})
+
+func release(actor_id: String) -> void:
+	send({"type": "release", "actorId": actor_id})
+
 func use_item(actor_id: String, item: String) -> void:
 	send({"type": "useItem", "actorId": actor_id, "item": item})
 

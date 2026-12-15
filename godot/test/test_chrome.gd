@@ -1026,6 +1026,48 @@ func test_with_two_foes_in_reach_picking_a_way_arms_the_board() -> void:
 	assert_eq(Table.shove_mode, "", "closing Shove disarms it")
 
 
+func test_grapple_with_one_foe_sends_it_and_with_two_arms_the_board() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["GRAPPLE"], ["skeleton"])
+	await wait_frames(1)
+	var grapple := _button(bar, "Grapple")
+	if grapple == null:
+		return
+	grapple.pressed.emit()
+	assert_eq(Net.outbound.size(), 1)
+	if not Net.outbound.is_empty():
+		assert_eq(Net.outbound[0], {"type": "grapple", "actorId": "fighter",
+			"targetId": "skeleton"})
+	Net.outbound.clear()
+	_open_with(["GRAPPLE"], ["skeleton", "brute"])
+	grapple.pressed.emit()
+	assert_eq(Net.outbound.size(), 0, "the board click picks the foe")
+	assert_eq(Table.shove_mode, "GRAPPLE")
+
+
+func test_escape_and_let_go_show_only_when_offered() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK"])
+	await wait_frames(1)
+	var escape := _button(bar, "Escape")
+	var release := _button(bar, "Release")
+	if escape == null or release == null:
+		return
+	assert_false(escape.visible)
+	assert_false(release.visible)
+	_open_with(["ESCAPE", "RELEASE"])
+	assert_true(escape.visible)
+	assert_true(release.visible)
+	escape.pressed.emit()
+	release.pressed.emit()
+	assert_eq(Net.outbound.size(), 2)
+	if Net.outbound.size() == 2:
+		assert_eq(Net.outbound[0]["type"], "escape")
+		assert_eq(Net.outbound[1]["type"], "release")
+
+
 func test_exploration_shows_no_chips_or_verbs() -> void:
 	var packed: PackedScene = load("res://chrome/chrome.tscn")
 	assert_not_null(packed, "chrome.tscn")
