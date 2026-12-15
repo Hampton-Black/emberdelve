@@ -12,7 +12,7 @@ The [neutral render](neutral.png) shows the original Smart Mesh, the full HD res
 | --- | ---: | ---: |
 | [Original Smart Mesh](../../../../godot/world/kits/characters/tripo_wolf/Wolf.glb) | 4,128 | 581,828 |
 | [Untouched HD 3.1 export](raw.glb) | 15,318 | 253,592 |
-| Fitted HD 3.1 | 4,128 | 505,268 |
+| Fitted HD 3.1 | 4,128 | 570,408 |
 
 ## Generation and fitting
 
@@ -24,11 +24,21 @@ The original wolf supplied the 23-bone rig, facing parent and motion. New weight
 
 ### Revised walk
 
-[Previous and revised HD walks](Walk-comparison.mp4) shows the same wolf from the side, rear and tabletop angles, followed by a half-speed replay. The original Smart Mesh wolf retains its own walk in the interactive preview.
+[The walk comparison](Walk-comparison.mp4) shows the same wolf from the side, rear and tabletop angles, followed by a half-speed replay. The original Smart Mesh wolf retains its own walk in the interactive preview.
 
 The earlier right hind paw swung under the chest and out to the side. The new walk gives each paw a planted phase covering 62% of its stride, with four staggered landings, lower lifts and a small weight shift. The hind knees bend forward and the hocks fold back. Three strides still take 76 frames at 30 fps. The walk is in place. At the preview height of 0.5, a speed of about 0.225 world units per second matches the planted paws at 1× playback. Travel in a live encounter remains untested.
 
-I checked the reimported GLB at 305 evenly spaced points across the walk. The previous walk showed intersections between nonadjacent triangles in 49 samples and the new one in zero. The lowest point stayed within 0.00005 Blender units of the floor. Sideways travel of the right rear paw center dropped from 0.116 to 0.0035 units. Idle, bite and death matched the previous export at every sampled vertex across 129 frames.
+I checked the reimported GLB at 305 evenly spaced points across the walk. The previous walk showed intersections between nonadjacent triangles in 49 samples and the new one in zero. The lowest point stayed within 0.00005 Blender units of the floor. Sideways travel of the right rear paw center dropped from 0.116 to 0.0035 units. The walk was approved in `0eec0f0`.
+
+### Idle, bite and death
+
+[Watch the previous and revised motions](Motion-comparison.mp4) on the same HD wolf at 30 fps. The left side uses the clips from `0eec0f0`. The right side uses the new clips. Both sides have the same mesh, skin and clip lengths.
+
+- Idle keeps the paws planted during a breath, a brief glance and a small tail sweep. The front paw centers drift less than 0.0002 Blender units along the body, down from roughly 0.010.
+- Bite braces the rear paws, takes a single step and drives the muzzle forward. Frame 7 at 30 fps is the first full reach, close to the 0.22-second impact cue in Token. The closed muzzle has no separate jaw bone, so the head and shoulders carry the snap.
+- Death begins with a recoil. The legs fold at different times and the head and tail settle after the body rolls onto its side. The last five frames hold the pose.
+
+On reimport, the approved walk matched at every sampled vertex across 305 samples. At 120 samples per second the revised idle, bite and death showed no intersections between nonadjacent triangles across 507 samples, including endpoints. The original bite had one affected sample and the original death had 40. Between baked frames the largest measured floor separation during the fall was 0.0059 Blender units, about 0.0042 world units at preview scale. The comparison uses in-place playback without a live target.
 
 The file opens on idle. For export, unmute all four NLA tracks and select WolfFacing, WolfRig and Wolf_HD in the active scene. Use Y up, NLA tracks, forced sampling and the full clip ranges. The embedded GLB check found one skinned mesh, 4,544 split vertex entries, 23 joints, four clips and one embedded image without external dependencies.
 
@@ -38,11 +48,11 @@ Run the preview with F6. V switches between the [Knight lineup](idle.png) and th
 
 | Key | Clip | Seconds | Moving bones |
 | --- | --- | ---: | ---: |
-| 1 | [idle](idle.png) | 2.000 | 14 |
+| 1 | [idle](idle.png) | 2.000 | 23 |
 | 2 | [walk](walk.png) | 2.533 | 23 |
 | 3 | [attack-melee-right](attack-melee-right.png) | 0.933 | 23 |
 | 4 | [die](die.png) | 1.267 | 23 |
 
-The [headless check](../../../../godot/dev/wolf_v2/check.gd) reported zero failures. Each clip resolved 35 tracks. The test compares bone poses at the start and 40% through each clip, checks both loop seams and exercises playback, turning, pause, view switching and cycle wrap. Godot emitted Unicode warnings on startup.
+The [headless check](../../../../godot/dev/wolf_v2/check.gd) reported zero failures. Each clip resolved 39 tracks. The test compares bone poses at the start and 40% through each clip, checks both loop seams and exercises playback, turning, pause, view switching and cycle wrap. Godot emitted Unicode warnings on startup.
 
 The cheek and chest are clearest in the [quarter view](quarter.png). At exploration zoom the difference is smaller. See the four cropped board views [one](corner0.png), [two](corner1.png), [three](corner2.png) and [four](corner3.png) under preview lighting. Live token selection and encounters are unchanged.
