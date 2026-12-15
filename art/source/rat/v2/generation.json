@@ -1,0 +1,29 @@
+{
+  "source": "concept.png",
+  "sha256": "8e10553d8e1f3f0e662be6222d6fd558b3db7fbfd8601e4e55e9403dd568063f",
+  "operation": "image_to_model",
+  "settings": {
+    "family": "hd",
+    "model_version": "v3.1-20260211",
+    "geometry_quality": "standard",
+    "face_limit": 16000,
+    "texture": true,
+    "texture_quality": "standard",
+    "pbr": false,
+    "delight": true,
+    "quad": false,
+    "idempotency_key": "emberdelve-rat-v2-8e10553d8e1f-hd31-01"
+  },
+  "task_id": "01a27b73-a740-7185-b3a5-8617f64f51cc",
+  "model_id": "01a27b74-9f8b-7e6f-833a-1754072321d0",
+  "export_settings": {
+    "format": "glb",
+    "texture_size": 1024,
+    "name": "Rat_v2",
+    "source_model_id": "01a27b74-9f8b-7e6f-833a-1754072321d0",
+    "idempotency_key": "emberdelve-rat-v2-8e10553d8e1f-hd31-glb1k-01"
+  },
+  "export_task_id": "01a27b74-c2c2-756a-b973-c0d313c6cfd1",
+  "export_id": "01a27b75-39bd-71fe-a871-5393af2ecf4c",
+  "raw_sha256": "d5aabf904d927fc73cefbdaedd7588173f901e8bfe8b91bea06c7e4b286c479d"
+}
