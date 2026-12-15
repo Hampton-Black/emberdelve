@@ -36,6 +36,16 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
 	},
+	# Tripo meshes skinned to KayKit Rig_Medium (art/tools/fit_to_rig_medium.py), so CLIPS
+	# play on them unchanged. A weapon comes from WEAPONS, not the mesh.
+	"goblin": {
+		"path": "res://world/kits/characters/tripo_goblin/Goblin.glb",
+		"height": 0.6,
+	},
+	"zombie": {
+		"path": "res://world/kits/characters/tripo_zombie/Zombie.glb",
+		"height": 0.8,
+	},
 	"brute": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
@@ -59,6 +69,13 @@ const CLIPS := {
 		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_General.glb",
 		"clip": "Death_A", "loop": false,
 	},
+}
+
+## What a kind holds in its weapon hand, hung on handslot.r. KayKit weapons share the
+## characters' scale, so they hang at 1:1 and the figure's height fit carries them.
+## A kind not listed is bare-handed.
+const WEAPONS := {
+	"goblin": "res://world/kits/kaykit_weapons/dagger_A.gltf",
 }
 
 const BASE_COLOR := {
@@ -292,6 +309,7 @@ func _mount_figure(kind: String) -> void:
 	elif _carries_light:
 		_mount_hostile_torch(model)
 	_player = _bind_clips(model)
+	_mount_weapon(model, kind)
 
 
 func _bind_clips(model: Node3D) -> AnimationPlayer:
@@ -446,6 +464,28 @@ func _mount_hostile_torch(model: Node3D) -> void:
 	mesh_root.name = "Mesh"
 	mesh_root.scale = Vector3.ONE * 0.35
 	attach.add_child(mesh_root)
+
+
+func _mount_weapon(model: Node3D, kind: String) -> void:
+	var path := String(WEAPONS.get(kind, ""))
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return
+	var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel == null or skel.find_bone("handslot.r") < 0:
+		return
+	var packed: PackedScene = load(path)
+	if packed == null:
+		return
+	var mesh_root := packed.instantiate() as Node3D
+	if mesh_root == null:
+		return
+	var attach := BoneAttachment3D.new()
+	attach.name = "Weapon"
+	attach.bone_name = "handslot.r"
+	skel.add_child(attach)
+	mesh_root.name = "Mesh"
+	attach.add_child(mesh_root)
+	_mark_party_layer(attach)
 
 
 func _mark_party_layer(root: Node) -> void:

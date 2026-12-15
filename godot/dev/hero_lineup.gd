@@ -59,6 +59,7 @@ func _ready() -> void:
 		player.add_animation_library("", Token._clip_library())
 		player.play(clip)
 		player.seek(seek, true)
+		_hang_weapon(model, CAST[i])
 	var shot := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
@@ -69,3 +70,16 @@ func _ready() -> void:
 		await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(shot)
 		get_tree().quit()
+
+
+## The weapon token.gd would hang, for whichever MODELS kind uses this mesh.
+func _hang_weapon(model: Node3D, path: String) -> void:
+	for kind in Token.MODELS:
+		if String(Token.MODELS[kind]["path"]) != path or not Token.WEAPONS.has(kind):
+			continue
+		var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
+		var attach := BoneAttachment3D.new()
+		attach.bone_name = "handslot.r"
+		skel.add_child(attach)
+		attach.add_child((load(Token.WEAPONS[kind]) as PackedScene).instantiate())
+		return

@@ -20,6 +20,8 @@ OUT = globals().get("OUT", "")          # Godot GLB to write
 NAME = globals().get("NAME", "Model")   # mesh object name
 WEAPON_SIDE = globals().get("WEAPON_SIDE", "r")  # "r"/"l": hand holding a weapon; None
 FLIP = globals().get("FLIP", False)
+# Cut the weapon off instead of skinning it: the game hangs a KayKit weapon on handslot.
+DROP_WEAPON = globals().get("DROP_WEAPON", False)
 
 # Rig_Medium rest pose, armature space, unscaled.
 SHOULDER_Z = 1.108
@@ -146,6 +148,14 @@ def run():
             x = x * (1 - t * (1 - k_leg))
         v.co = mathutils.Vector((x, y, z))
     me.update()
+
+    if DROP_WEAPON and weapon:
+        bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.verts[k] for k in range(len(bm.verts)) if seen[k] in weapon],
+                         context='VERTS')
+        bm.to_mesh(me); bm.free(); me.update()
+        seen, isl = islands(me)
+        weapon = set()
 
     ref = bpy.data.objects['Rig_Medium_KnightRef']
     old = bpy.data.objects.get('Rig_Medium')
