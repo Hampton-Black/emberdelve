@@ -22,13 +22,13 @@ static func for_speaker(speaker_id: String) -> Dictionary:
 
 
 ## Parser speaker ids are entity ids. Voice is keyed on kind — skeleton-2 is still a skeleton,
-## and the brute shares the hostile voice.
+## and the brute and the ghoul share the hostile voice.
 static func kind_for(speaker_id: String) -> String:
 	if speaker_id == "narrator" or speaker_id == "player":
 		return speaker_id
 	var kind := String(Table.entity(speaker_id).get("kind", ""))
 	if kind.is_empty():
 		return speaker_id
-	if kind == "brute":
+	if kind == "brute" or kind == "ghoul":
 		return "skeleton"
 	return kind

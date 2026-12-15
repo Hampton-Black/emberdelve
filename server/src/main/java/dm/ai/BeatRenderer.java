@@ -119,6 +119,12 @@ public final class BeatRenderer {
         return who + " " + tried + ". " + result;
     }
 
+    /** An incapacitated creature's turn, which passes with nothing done. */
+    public static String renderLostTurn(WorldState state, String actorId) {
+        return isParty(state, actorId) ? "You cannot move a muscle, and your turn passes."
+                : nameOf(state, actorId) + " cannot move, and its turn passes.";
+    }
+
     /** An attempt to break a grapple, and whether it worked. */
     public static String renderEscape(WorldState state, dm.model.Event.GrappleEscaped escape) {
         boolean player = isParty(state, escape.actorId());

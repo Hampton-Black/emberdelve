@@ -483,4 +483,50 @@ class CombatPhaseTwoTest {
         var result = ReplayRunner.replay(writer.path());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
+
+    // ---- m5c.13: the ghoul ----
+
+    @Test
+    @DisplayName("the ghoul is SRD 5.2.1's: AC 12, 22 hp, claws +4 for 1d4+2, immune to poison")
+    void ghoulStatBlock() {
+        var ghoul = new ContentLoader().entity("ghoul").spawn("ghoul", "crypt", 6, 6);
+        assertEquals(12, ghoul.ac());
+        assertEquals(22, ghoul.maxHp());
+        assertEquals(4, ghoul.toHit());
+        assertEquals("1d4", ghoul.damageDice());
+        assertEquals(2, ghoul.initiativeModifier());
+        assertTrue(ghoul.stats().conditionImmunities().contains(EffectKind.POISONED));
+        assertEquals(1, ghoul.stats().onHit().size());
+    }
+
+    @Test
+    @DisplayName("a ghoul's claw paralyzes on a failed CON save, the hero's turn passes, and it ends")
+    void ghoulParalyzes(@TempDir Path dir) {
+        var writer = SessionWriter.open(dir);
+        var log = new EventLog(writer);
+        log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L,
+                "none", "none"));
+        // Initiative 1 for the fighter and 20 for the ghoul: the ghoul goes first. Its claw: 15
+        // to hit, 2 damage; the fighter's CON save: 1.
+        var engine = new GameEngine(new ContentLoader(), log,
+                new ScriptedDiceRoller(1, 20, 15, 2, 1, 1, 1, 1, 1, 1));
+        engine.start();
+        engine.spawnHostile("ghoul", 6, 6);
+        var fighter = engine.state().find("fighter").orElseThrow();
+        log.append(new Event.EntityMoved(Instant.now(), "fighter",
+                fighter.x(), fighter.y(), 6, 5, 0));
+        var sink = new CombatSink.Buffer();
+        engine.combat().start(sink);
+        engine.combat().runAutomaticTurns(sink, () -> { });
+
+        assertTrue(sink.collectedBeats().contains("You are paralyzed."), sink.collectedBeats().toString());
+        assertTrue(sink.collectedBeats().contains("You cannot move a muscle, and your turn passes."));
+        assertFalse(engine.combat().has("fighter", EffectKind.PARALYZED),
+                "until the end of the fighter's next turn, which has passed");
+        assertTrue(sink.collectedBeats().contains("You are no longer paralyzed."));
+        writer.close();
+
+        var result = ReplayRunner.replay(writer.path());
+        assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
+    }
 }

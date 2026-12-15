@@ -267,6 +267,13 @@ public final class WsHandler {
                 sendDiffs(ctx, engine.spawnSkeleton(at.x(), at.y()));
             }
 
+            // M5 phase 2: the ghoul is reachable from here and nowhere else. The generator does
+            // not place it and spawn_entity's enum does not offer it (spec §16 P2-Q1).
+            case "debugSpawnGhoul" -> {
+                var at = engine.defaultSkeletonSpawn();
+                sendDiffs(ctx, engine.spawnHostile("ghoul", at.x(), at.y()));
+            }
+
             case "debugSetMode" -> sendDiffs(ctx,
                     engine.setMode(Mode.valueOf(message.path("mode").asText())));
 

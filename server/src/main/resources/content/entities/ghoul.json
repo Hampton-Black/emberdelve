@@ -1,0 +1,48 @@
+{
+  "id": "ghoul",
+  "kind": "ghoul",
+  "name": "Gnasht",
+  "ac": 12,
+  "maxHp": 22,
+  "toHit": 4,
+  "damageDice": "1d4",
+  "damageModifier": 2,
+  "speedFeet": 30,
+  "proficiency": 2,
+  "damageType": "SLASHING",
+  "defenses": {
+    "POISON": "IMMUNE"
+  },
+  "conditionImmunities": ["POISONED"],
+  "onHit": [
+    {
+      "effect": "save",
+      "ability": "CON",
+      "dc": 10,
+      "onFail": [
+        {"effect": "condition", "kind": "PARALYZED", "duration": "UNTIL_HOLDER_NEXT_TURN_END",
+         "rounds": 0}
+      ],
+      "onSuccess": []
+    }
+  ],
+  "abilityModifiers": {
+    "STR": 1,
+    "DEX": 2,
+    "CON": 0,
+    "INT": -2,
+    "WIS": 0,
+    "CHA": -2
+  },
+  "skillModifiers": {
+    "ATHLETICS": 1,
+    "PERCEPTION": 0,
+    "INVESTIGATION": -2,
+    "STEALTH": 2,
+    "PERSUASION": -2
+  },
+  "isPlayerControlled": false,
+  "description": "A hunched, hairless thing of grey-green skin stretched over bone, with long cracked claws and a mouth full of yellow teeth. Its touch leaves the limbs locked and useless.",
+  "voice": "skeleton",
+  "names": ["Gnasht", "Hollo", "Mirk", "Sallow", "Crouch"]
+}

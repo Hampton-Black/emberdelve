@@ -40,6 +40,12 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
 	},
+	# Placeholder until the art thread delivers a ghoul: the skeleton, tinted (spec §16 P2-Q4).
+	"ghoul": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.68,
+		"tint": Color(0.62, 0.78, 0.55),
+	},
 }
 
 const CLIPS := {
@@ -65,6 +71,7 @@ const BASE_COLOR := {
 	"fighter": Color(0.839216, 0.788235, 0.658824),
 	"skeleton": Color(0.560784, 0.290196, 0.239216),
 	"brute": Color(0.560784, 0.290196, 0.239216),
+	"ghoul": Color(0.560784, 0.290196, 0.239216),
 }
 
 const FALLBACK := Color(0.8, 0.8, 0.8)
@@ -286,6 +293,8 @@ func _mount_figure(kind: String) -> void:
 	figure.add_child(model)
 	_fit(model, _height)
 	_self_lit(model)
+	if spec.has("tint"):
+		_tint(model, spec["tint"])
 	if not _hostile:
 		_mount_carried_torch(model)
 		_mark_party_layer(self)
@@ -341,6 +350,22 @@ func _fit(model: Node3D, height: float) -> void:
 	var s := height / maxf(box.size.y, 1e-6)
 	model.scale = Vector3.ONE * s
 	model.position.y = -box.position.y * s
+
+
+## A placeholder told apart from the mesh it borrows: every surface's albedo multiplied by one
+## colour. Runs after _self_lit, which has already given each surface its own material copy.
+func _tint(root: Node, colour: Color) -> void:
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		var mesh := node as MeshInstance3D
+		if mesh == null or mesh.mesh == null:
+			continue
+		for i in mesh.mesh.get_surface_count():
+			var mat := mesh.get_surface_override_material(i) as BaseMaterial3D
+			if mat:
+				mat.albedo_color = mat.albedo_color * colour
 
 
 func _self_lit(root: Node) -> void:

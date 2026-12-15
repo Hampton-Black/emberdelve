@@ -379,7 +379,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	if debug_bar == null:
 		return
 	assert_true(debug_bar is HBoxContainer)
-	assert_eq(debug_bar.get_child_count(), 8)
+	assert_eq(debug_bar.get_child_count(), 9)
 	assert_eq(chrome.get_node("Overlay/Banner").visible, not Table.connected,
 		"the banner is the developer's loop, not a modal")
 	assert_true(chrome.get_node("Overlay/Title").visible)
@@ -1364,6 +1364,7 @@ const DEBUG_BUTTONS := [
 		"difficulty": "MEDIUM"}],
 	["reveal", {"type": "debugReveal", "propId": "alcove"}],
 	["spawn skeleton", {"type": "debugSpawnSkeleton"}],
+	["spawn ghoul", {"type": "debugSpawnGhoul"}],
 	["start combat", {"type": "debugStartCombat"}],
 	["combat mode", {"type": "debugSetMode", "mode": "COMBAT"}],
 	["explore mode", {"type": "debugSetMode", "mode": "EXPLORATION"}],
@@ -1382,10 +1383,10 @@ func _debug_bar() -> HBoxContainer:
 	return node
 
 
-func test_the_debug_bar_has_eight_buttons_with_the_right_labels() -> void:
+func test_the_debug_bar_has_nine_buttons_with_the_right_labels() -> void:
 	var bar := _debug_bar()
-	assert_eq(bar.get_child_count(), 8)
-	if bar.get_child_count() != 8:
+	assert_eq(bar.get_child_count(), 9)
+	if bar.get_child_count() != 9:
 		return
 	for i in DEBUG_BUTTONS.size():
 		var button := bar.get_child(i) as Button
@@ -1398,7 +1399,7 @@ func test_the_debug_bar_has_eight_buttons_with_the_right_labels() -> void:
 func test_pressing_a_debug_button_sends_the_exact_dictionary() -> void:
 	var bar := _debug_bar()
 	if bar.get_child_count() != DEBUG_BUTTONS.size():
-		assert_eq(bar.get_child_count(), 8)
+		assert_eq(bar.get_child_count(), 9)
 		return
 	for i in DEBUG_BUTTONS.size():
 		Net.outbound.clear()

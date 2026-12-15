@@ -10,6 +10,7 @@ const BUTTONS := [
 		"difficulty": "MEDIUM"}],
 	["reveal", {"type": "debugReveal", "propId": "alcove"}],
 	["spawn skeleton", {"type": "debugSpawnSkeleton"}],
+	["spawn ghoul", {"type": "debugSpawnGhoul"}],
 	["start combat", {"type": "debugStartCombat"}],
 	["combat mode", {"type": "debugSetMode", "mode": "COMBAT"}],
 	["explore mode", {"type": "debugSetMode", "mode": "EXPLORATION"}],

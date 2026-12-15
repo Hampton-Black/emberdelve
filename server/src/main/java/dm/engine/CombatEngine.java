@@ -1037,10 +1037,20 @@ public final class CombatEngine {
         int roster = state().combat().map(c -> c.order().size()).orElse(0);
         while (isActive() && ++guard <= roster + 1) {
             var actor = activeEntity().orElse(null);
-            if (actor == null || actor.isPlayerControlled()) {
+            if (actor == null) {
                 return;
             }
-            SkeletonAi.takeTurn(this, actor, sink, beat);
+            if (actor.isPlayerControlled()) {
+                // A hero who can do nothing has nothing to click: the turn passes by itself, so
+                // the player is not left staring at a bar with every verb greyed but End Turn.
+                if (!incapacitated(actor.id())) {
+                    return;
+                }
+                beat.run();
+                sink.beat(BeatRenderer.renderLostTurn(state(), actor.id()));
+            } else {
+                SkeletonAi.takeTurn(this, actor, sink, beat);
+            }
             if (isActive()) {
                 advanceTurn(sink);
                 sink.diffs(List.of(new Diff.CombatChanged(view())));

@@ -1006,3 +1006,14 @@ the milestone gate (§11).
   when the grappler is incapacitated, dead or out of reach, checked after every move, push,
   attack and condition. Monsters do not grapple yet and do not try to escape; nothing in the cast
   needs either.
+- **The ghoul (`m5c.13`)**, from SRD 5.2.1 p. 288: AC 12, 22 hp, speed 30 ft, STR +1, DEX +2,
+  CON +0, initiative +2, immune to Poison damage and to the Poisoned condition (Charmed and
+  Exhaustion are not conditions the engine has). It attacks with its **claw** (+4, 1d4+2
+  slashing): on a hit the target makes a DC 10 CON save or is Paralyzed until the end of its
+  next turn. *My calls:* the stat block's Multiattack (two bites) and its bite (+4, 1d6+2
+  piercing plus 1d6 necrotic) wait for 3a, which brings a creature more than one attack and
+  more than one damage type a swing; the claw is the attack that makes a ghoul a ghoul. The
+  "not an Undead or elf" exception waits for creature types. The ghoul is placed by the debug
+  bar's "spawn ghoul" and nothing else; it draws as a tinted Skeleton_Warrior until the art
+  thread delivers its own. A hero who is incapacitated on their own turn loses it without a
+  click: `runAutomaticTurns` passes it with a beat ("You cannot move a muscle").
