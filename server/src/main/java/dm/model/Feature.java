@@ -24,7 +24,27 @@ public enum Feature {
     CUNNING_ACTION(0, 0),
     /** Rogue. Bonus action, before moving: advantage on the next attack this turn; speed 0. */
     STEADY_AIM(0, 0),
-
+    /** Cleric. Two uses a delve; a rest regains one. Spent through Turn Undead or Preserve Life. */
+    CHANNEL_DIVINITY(2, 1),
+    /**
+     * Cleric, Channel Divinity, an action: each Undead within 30 feet makes a WIS save or is
+     * frightened and incapacitated for a minute, fleeing; it ends early on any damage.
+     */
+    TURN_UNDEAD(0, 0),
+    /**
+     * Life Domain, Channel Divinity, an action: up to 15 hit points shared among bloodied
+     * creatures within 30 feet, none above half its maximum. Alone, that is the cleric.
+     */
+    PRESERVE_LIFE(0, 0),
+    /** Life Domain. A slot's healing restores 2 + the slot's level more. */
+    DISCIPLE_OF_LIFE(0, 0),
+    /** Evoker. A damaging cantrip that misses, or is saved against, still deals half. */
+    POTENT_CANTRIP(0, 0),
+    /**
+     * Wizard. Once a delve, on a rest: slots back whose levels add up to 2 at most (half the
+     * wizard's level, rounded up), the highest spent first.
+     */
+    ARCANE_RECOVERY(1, 0),
     // ---- Monster traits (SRD 5.2.1) ----
 
     /**
@@ -37,7 +57,9 @@ public enum Feature {
     /** Hobgoblin. Advantage on an attack while an ally that can act stands beside the target. */
     PACK_TACTICS(0, 0),
     /** Goblin. 1d4 more damage on a hit whose attack roll had advantage. */
-    ADVANTAGE_DIE(0, 0);
+    ADVANTAGE_DIE(0, 0),
+    /** Skeleton, zombie, ghoul: Undead, which is what Turn Undead turns. A type, kept as a trait. */
+    UNDEAD(0, 0);
 
     private final int uses;
     private final int restRegains;
@@ -54,6 +76,11 @@ public enum Feature {
 
     public boolean isCounted() {
         return uses > 0;
+    }
+
+    /** The counted pool a use comes out of: Channel Divinity's options spend Channel Divinity. */
+    public Feature pool() {
+        return this == TURN_UNDEAD || this == PRESERVE_LIFE ? CHANNEL_DIVINITY : this;
     }
 
     /** What M4's rest gives back: SRD's short rest, which the rest stands in for (spec §7). */

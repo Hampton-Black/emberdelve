@@ -11,4 +11,6 @@ public enum CombatVerb { ATTACK, SHOVE, DASH, DISENGAGE, DODGE, POTION, STAND, G
     /** A ranged attack, at a creature in {@code CombatView.rangedTargets}. */
     SHOOT,
     /** A spell, at a creature in one of {@code CombatView.spells} (phase 3b). */
-    CAST }
+    CAST,
+    /** The cleric's Channel Divinity, each offered only when it would do something. */
+    TURN_UNDEAD, PRESERVE_LIFE }

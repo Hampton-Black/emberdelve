@@ -57,6 +57,8 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.SaveMade.class, name = "save_made"),
         @JsonSubTypes.Type(value = Event.SpellCast.class, name = "spell_cast"),
         @JsonSubTypes.Type(value = Event.AreaSpellCast.class, name = "area_spell_cast"),
+        @JsonSubTypes.Type(value = Event.ReactionAnswered.class, name = "reaction_answered"),
+        @JsonSubTypes.Type(value = Event.SlotsRecovered.class, name = "slots_recovered"),
 })
 public sealed interface Event {
 
@@ -290,6 +292,22 @@ public sealed interface Event {
         public AreaSpellCast {
             rolls = rolls == null ? List.of() : List.copyOf(rolls);
             hits = hits == null ? List.of() : List.copyOf(hits);
+        }
+    }
+
+    /**
+     * A player's answer to a reaction prompt (M5 spec §5d): an input, inert in the fold like
+     * {@code PlayerSaid}, recorded declines and all, so a replay can tell "declined" from "never
+     * asked". A Shield taken follows as its own {@link SpellCast}.
+     */
+    record ReactionAnswered(Instant at, String reactorId, Spell spell, boolean taken)
+            implements Event {}
+
+    /** Arcane Recovery on a rest: slots back, by level, and the feature's one use spent. */
+    record SlotsRecovered(Instant at, String actorId, java.util.Map<Integer, Integer> slots)
+            implements Event {
+        public SlotsRecovered {
+            slots = slots == null ? java.util.Map.of() : java.util.Map.copyOf(slots);
         }
     }
 

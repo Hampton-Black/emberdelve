@@ -1,0 +1,36 @@
+{
+  "id": "cleric",
+  "kind": "cleric",
+  "name": "Isolde",
+  "ac": 16,
+  "maxHp": 24,
+  "damageDice": "1d6",
+  "speedFeet": 30,
+  "proficiency": 2,
+  "attackAbility": "STR",
+  "damageType": "BLUDGEONING",
+  "saveProficiencies": ["WIS", "CHA"],
+  "abilityModifiers": {
+    "STR": 1,
+    "DEX": 1,
+    "CON": 2,
+    "INT": -1,
+    "WIS": 3,
+    "CHA": 0
+  },
+  "skillModifiers": {
+    "ATHLETICS": 1,
+    "PERCEPTION": 3,
+    "INVESTIGATION": -1,
+    "STEALTH": 1,
+    "PERSUASION": 2
+  },
+  "spellcasting": {
+    "ability": "WIS",
+    "spells": ["SACRED_FLAME", "GUIDING_BOLT", "CURE_WOUNDS", "HEALING_WORD", "SHIELD_OF_FAITH"],
+    "slots": {"1": 4, "2": 2}
+  },
+  "features": ["CHANNEL_DIVINITY", "TURN_UNDEAD", "PRESERVE_LIFE", "DISCIPLE_OF_LIFE"],
+  "isPlayerControlled": true,
+  "description": "A level-3 cleric of the Life domain, in a chain shirt under a road-grey tabard, with a mace, a battered shield and a holy symbol on a cord."
+}

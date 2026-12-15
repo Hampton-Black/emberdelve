@@ -411,9 +411,10 @@ public final class GameEngine {
 
     /**
      * The pregenerated heroes a delve can start with (M5 spec §3 item 13, §16a phase 3a): content
-     * ids, each a level 3 build transcribed from SRD 5.2.1. Cleric and Wizard join in 3b.
+     * ids, each a level 3 build transcribed from SRD 5.2.1: two martial classes from 3a, two
+     * casters from 3b.
      */
-    public static final List<String> PREGENS = List.of("fighter", "rogue");
+    public static final List<String> PREGENS = List.of("fighter", "rogue", "cleric", "wizard");
 
     private String pregen = "fighter";
 
@@ -1237,6 +1238,32 @@ public final class GameEngine {
      * Catch breath: four hit points, both clocks tick once. Exploration-only; refused with a
      * living hostile in the room, including WARY. Spec §5b.
      */
+    /**
+     * Arcane Recovery, once a delve, on a rest: spent slots back whose levels add up to 2 at most
+     * (half a level 3 wizard's level, rounded up), the highest first.
+     */
+    private void arcaneRecovery(Entity actor) {
+        var casting = actor.stats().spellcasting().orElse(null);
+        if (casting == null || !actor.stats().has(dm.model.Feature.ARCANE_RECOVERY)
+                || state().featureUses(actor.id(), dm.model.Feature.ARCANE_RECOVERY) <= 0) {
+            return;
+        }
+        int budget = 2;
+        var back = new java.util.TreeMap<Integer, Integer>();
+        for (int level = 5; level >= 1; level--) {
+            int spent = casting.slots().getOrDefault(level, 0)
+                    - state().spellSlots(actor.id(), level);
+            while (spent > 0 && level <= budget) {
+                back.merge(level, 1, Integer::sum);
+                budget -= level;
+                spent--;
+            }
+        }
+        if (!back.isEmpty()) {
+            log.append(new Event.SlotsRecovered(Instant.now(), actor.id(), back));
+        }
+    }
+
     public List<Diff> rest(String actorId) {
         requireOpen();
         if (combat.isActive()) {
@@ -1257,6 +1284,7 @@ public final class GameEngine {
         int hpFrom = actor.hp();
         int hpTo = Math.min(actor.maxHp(), hpFrom + 4);
         log.append(new Event.Rested(Instant.now(), actorId, hpTo));
+        arcaneRecovery(actor);
         directives.latch(Directive.aboutRoom(state().roomId(), ClockTables.REST));
 
         var diffs = new ArrayList<Diff>();

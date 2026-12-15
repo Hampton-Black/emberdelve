@@ -41,6 +41,7 @@
     "STEALTH": 2,
     "PERSUASION": -2
   },
+  "features": ["UNDEAD"],
   "isPlayerControlled": false,
   "description": "A hunched, hairless thing of grey-green skin stretched over bone, with long cracked claws and a mouth full of yellow teeth. Its touch leaves the limbs locked and useless.",
   "voice": "skeleton",

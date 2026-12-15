@@ -42,12 +42,17 @@ public enum EffectKind {
     /** Guiding Bolt: the next attack against it has advantage. Spent by that attack. */
     LIT,
     /** Ray of Frost: speed 10 feet less until the start of the caster's next turn. */
-    CHILLED;
+    CHILLED,
+    /** Shield: +5 AC until the start of the holder's next turn. */
+    SHIELDED,
+    /** Turn Undead: flees its turner; its fear and incapacity end with this, on any damage. */
+    TURNED;
 
     /** Dodge, Disengage and Steady Aim are things a creature does, not conditions put on it. */
     public boolean isCondition() {
         return this != DODGING && this != DISENGAGED && this != AIMING && this != STEADIED
-                && this != VEXING && this != WARDED && this != LIT && this != CHILLED;
+                && this != VEXING && this != WARDED && this != LIT && this != CHILLED
+                && this != SHIELDED && this != TURNED;
     }
 
     /** As the narrator says it: "Roderick is paralyzed". */

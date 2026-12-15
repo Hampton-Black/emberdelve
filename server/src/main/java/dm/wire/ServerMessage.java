@@ -26,6 +26,7 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.Roll.class, name = "roll"),
         @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error"),
         @JsonSubTypes.Type(value = ServerMessage.Footprints.class, name = "footprints"),
+        @JsonSubTypes.Type(value = ServerMessage.ReactionPrompt.class, name = "reactionPrompt"),
 })
 public sealed interface ServerMessage {
 
@@ -49,6 +50,13 @@ public sealed interface ServerMessage {
     record Roll(RollResult result) implements ServerMessage {}
 
     record Error(String message) implements ServerMessage {}
+
+    /**
+     * A reaction the player can spend now (M5 spec §14 Q5): the enemy turn is held until it is
+     * answered with {@code react}, or until {@code timeoutMs} passes, which declines.
+     */
+    record ReactionPrompt(String reactorId, String attackerId, String spell, int attackTotal,
+                          long timeoutMs) implements ServerMessage {}
 
     /** Where a picked area spell can be aimed, and what each aim covers (M5 spec §10a). */
     record Footprints(String spell, List<dm.model.Footprint> footprints)

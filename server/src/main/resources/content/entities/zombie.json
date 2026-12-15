@@ -15,7 +15,7 @@
     "POISON": "IMMUNE"
   },
   "conditionImmunities": ["POISONED"],
-  "features": ["UNDEAD_FORTITUDE"],
+  "features": ["UNDEAD", "UNDEAD_FORTITUDE"],
   "abilityModifiers": {
     "STR": 1,
     "DEX": -2,

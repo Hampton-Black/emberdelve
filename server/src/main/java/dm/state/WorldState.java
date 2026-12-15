@@ -163,6 +163,8 @@ public record WorldState(
                     .withSlotsOf(List.of(e.entity()));
             case Event.SpellCast e -> spellCast(e);
             case Event.AreaSpellCast e -> areaSpellCast(e);
+            case Event.ReactionAnswered ignored -> this;
+            case Event.SlotsRecovered e -> slotsRecovered(e);
             case Event.FeatureUsed e -> featureUsed(e);
             case Event.EntityMoved e -> moved(e);
             case Event.PartyMoved e -> partyMoved(e);
@@ -390,12 +392,30 @@ public record WorldState(
             nextEntities.put(e.targetId(), target.withHp(Math.min(target.maxHp(),
                     target.hp() + e.hpChange())));
         }
-        var nextCombat = combat.map(c -> e.spell().casting() == dm.model.Spell.Casting.BONUS_ACTION
-                ? c.spendBonusAction() : c.spendAction());
+        var nextCombat = combat.map(c -> switch (e.spell().casting()) {
+            case ACTION -> c.spendAction();
+            case BONUS_ACTION -> c.spendBonusAction();
+            case REACTION -> c.spendReaction(e.actorId());
+        });
         return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
                 dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
                 consumables, holdingObjective, takenProps, ending, markers, featureUses,
                 nextSlots);
+    }
+
+    /** Arcane Recovery: the slots come back and the feature's use is gone. */
+    private WorldState slotsRecovered(Event.SlotsRecovered e) {
+        var nextSlots = new LinkedHashMap<>(spellSlots);
+        var left = new LinkedHashMap<>(spellSlots.getOrDefault(e.actorId(), Map.of()));
+        e.slots().forEach((level, count) -> left.merge(level, count, Integer::sum));
+        nextSlots.put(e.actorId(), left);
+        var nextUses = new LinkedHashMap<>(featureUses);
+        var uses = new LinkedHashMap<>(featureUses.getOrDefault(e.actorId(), Map.of()));
+        uses.put(dm.model.Feature.ARCANE_RECOVERY, 0);
+        nextUses.put(e.actorId(), uses);
+        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
+                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+                holdingObjective, takenProps, ending, markers, nextUses, nextSlots);
     }
 
     /** An area spell: the slot and the action, then each creature caught takes what it took. */
@@ -432,9 +452,10 @@ public record WorldState(
      */
     private WorldState featureUsed(Event.FeatureUsed e) {
         var nextUses = new LinkedHashMap<>(featureUses);
-        if (e.feature().isCounted()) {
+        var pool = e.feature().pool();
+        if (pool.isCounted()) {
             var left = new LinkedHashMap<>(featureUses.getOrDefault(e.actorId(), Map.of()));
-            left.put(e.feature(), Math.max(0, left.getOrDefault(e.feature(), 0) - 1));
+            left.put(pool, Math.max(0, left.getOrDefault(pool, 0) - 1));
             nextUses.put(e.actorId(), left);
         }
         var nextEntities = new LinkedHashMap<>(entities);
@@ -447,6 +468,7 @@ public record WorldState(
             case SECOND_WIND -> c.spendBonusAction();
             case ACTION_SURGE -> c.regainAction();
             case STEADY_AIM -> c.spendBonusAction().spendMovement(c.movementRemaining());
+            case TURN_UNDEAD, PRESERVE_LIFE -> c.spendAction();
             default -> c;
         });
         return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,

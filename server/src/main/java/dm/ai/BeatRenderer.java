@@ -116,6 +116,14 @@ public final class BeatRenderer {
                     + (self ? (actorIsPlayer ? "you" : "it") : target) + ".";
         }
         String opening = actor + casts + spell + " at " + target;
+        if (cast.hits() == 0 && cast.hpChange() < 0) {
+            // Potent Cantrip: a miss or a save that still hurts.
+            return opening + ", and it only grazes, for " + (-cast.hpChange()) + " damage. "
+                    + (cast.killed()
+                    ? (targetIsPlayer ? "You are killed by it."
+                                      : capitalise(nameOf(state, cast.targetId())) + " is killed by it.")
+                    : condition(state, cast.targetId(), targetIsPlayer));
+        }
         if (cast.hits() == 0) {
             return opening + (cast.spell().shape() == dm.model.Spell.Shape.SAVE
                     ? ", and " + target + (targetIsPlayer ? " evade it." : " evades it.")
@@ -161,6 +169,17 @@ public final class BeatRenderer {
         return out.toString().trim();
     }
 
+    /** Turn Undead, per creature: it flees, or it stands its ground; or the turning ends. */
+    public static String renderTurned(WorldState state, String holderId, boolean turned) {
+        String name = capitalise(nameOf(state, holderId));
+        return turned ? name + " is turned, and flees." : name + " is not turned.";
+    }
+
+    /** The turning broken early, by a wound or by its turner falling. */
+    public static String renderTurnEnded(WorldState state, String holderId) {
+        return capitalise(nameOf(state, holderId)) + " stops fleeing.";
+    }
+
     /** Concentration broken: what the caster was holding ends with it. */
     public static String renderConcentrationLost(WorldState state, String casterId,
                                                  dm.model.Spell spell) {
@@ -183,6 +202,11 @@ public final class BeatRenderer {
                                                : " pushes past its limits, and has another action.");
             case STEADY_AIM -> who + (player ? " plant your feet and steady your aim."
                                              : " plants its feet and steadies its aim.");
+            case TURN_UNDEAD -> who + (player ? " raise your holy symbol and censure the dead."
+                                              : " raises a holy symbol and censures the dead.");
+            case PRESERVE_LIFE -> who + (player ? " call on the power to preserve life. "
+                                                : " calls on the power to preserve life. ")
+                    + condition(state, actorId, player);
             default -> who + (player ? " use " : " uses ") + feature.name().toLowerCase(java.util.Locale.ROOT)
                     .replace('_', ' ') + ".";
         };

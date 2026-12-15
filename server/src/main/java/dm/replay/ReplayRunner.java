@@ -60,6 +60,15 @@ public final class ReplayRunner {
         var log = new EventLog();
         var engine = new GameEngine(content, log, dice, roomsIn(recorded),
                 drawIn(recorded), namesIn(recorded));
+        // A player's answers to reaction prompts, read back in order rather than asked (§5d).
+        var answers = new java.util.ArrayDeque<>(recorded.stream()
+                .filter(Event.ReactionAnswered.class::isInstance)
+                .map(Event.ReactionAnswered.class::cast)
+                .toList());
+        engine.combat().reactions((reactorId, attackerId, attack) -> {
+            var answer = answers.pollFirst();
+            return answer != null && answer.taken();
+        });
         var dressed = new HashMap<String, dm.generate.Dressing>();
         for (var event : recorded) {
             if (event instanceof Event.RoomDressed e) {
@@ -113,6 +122,8 @@ public final class ReplayRunner {
                         case SECOND_WIND -> engine.combat().secondWind(e.actorId(), SILENT);
                         case ACTION_SURGE -> engine.combat().actionSurge(e.actorId(), SILENT);
                         case STEADY_AIM -> engine.combat().steadyAim(e.actorId(), SILENT);
+                        case TURN_UNDEAD -> engine.combat().turnUndead(e.actorId(), SILENT);
+                        case PRESERVE_LIFE -> engine.combat().preserveLife(e.actorId(), SILENT);
                         default -> throw new IllegalStateException(
                                 "no input drives " + e.feature());
                     }
@@ -124,6 +135,8 @@ public final class ReplayRunner {
                         case DODGE -> engine.combat().dodge(e.actorId(), SILENT);
                     }
                 }
+                // Shield is cast inside the attack it answers, which has already replayed it.
+                case Event.SpellCast e when e.spell() == dm.model.Spell.SHIELD -> { }
                 case Event.SpellCast e ->
                         engine.combat().cast(e.actorId(), e.spell(), e.targetId(), SILENT);
                 case Event.AreaSpellCast e -> engine.combat().castArea(e.actorId(), e.spell(),

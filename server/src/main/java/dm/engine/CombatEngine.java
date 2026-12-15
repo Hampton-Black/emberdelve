@@ -77,6 +77,12 @@ public final class CombatEngine {
      * turns it into a function that returns reactions. M5 spec §9a.
      */
     private Consumer<Window> windows = window -> { };
+    private ReactionPrompt reactions = ReactionPrompt.DECLINE;
+
+    /** Who answers a reaction that costs something: the socket, a test, or a replay's log. */
+    public void reactions(ReactionPrompt prompt) {
+        this.reactions = prompt == null ? ReactionPrompt.DECLINE : prompt;
+    }
 
     public CombatEngine(EventLog log, DiceRoller dice, Supplier<RoomDefinition> currentRoom) {
         this(log, dice, currentRoom, sink -> { });
@@ -533,8 +539,19 @@ public final class CombatEngine {
         endEffects(target.id(), EffectKind.LIT);
         sink.roll(attack);
         open(new Window.AttackRolled(actor.id(), target.id(), attack));
+        // Shield (M5 spec §14 Q5): asked only when +5 would turn this hit into a miss. The roll
+        // stays as it was thrown, a hit against the AC it was thrown at; the ward turns it.
+        boolean shielded = false;
+        if (shieldable(target, attack)) {
+            shielded = reactions.shield(target.id(), actor.id(), attack);
+            log.append(new Event.ReactionAnswered(Instant.now(), target.id(), Spell.SHIELD,
+                    shielded));
+            if (shielded) {
+                castShield(target, sink);
+            }
+        }
 
-        boolean missed = attack.outcome() == Outcome.MISS
+        boolean missed = shielded || attack.outcome() == Outcome.MISS
                 || attack.outcome() == Outcome.CRIT_FAIL;
         var damageType = weapon.type();
 
@@ -893,7 +910,8 @@ public final class CombatEngine {
         if (!actor.stats().has(feature)) {
             throw new IllegalArgumentException(actor.name() + " has no " + feature);
         }
-        if (feature.isCounted() && state().featureUses(actor.id(), feature) <= 0) {
+        var pool = feature.pool();
+        if (pool.isCounted() && state().featureUses(actor.id(), pool) <= 0) {
             throw new IllegalArgumentException(actor.name() + " has no " + feature + " left");
         }
         return actor;
@@ -1296,6 +1314,7 @@ public final class CombatEngine {
         }
         if (incapacitated(target.id())) {
             endConcentration(target.id(), sink);
+            endTurnedBy(target.id(), sink);
         }
         loosenGrapples(sink);
     }
@@ -1437,6 +1456,11 @@ public final class CombatEngine {
                     rolls.add(attack);
                     if (attack.outcome() == Outcome.MISS
                             || attack.outcome() == Outcome.CRIT_FAIL) {
+                        if (potent(actor, spell)) {
+                            int grazed = graze(actor, target, spell, type, rolls, sink);
+                            dealt.add(grazed);
+                            hp -= grazed;
+                        }
                         continue;
                     }
                     crit |= attack.isCrit();
@@ -1454,6 +1478,11 @@ public final class CombatEngine {
                 int dc = stats.spellSaveDc();
                 var save = savingThrow(target, spell.save().orElseThrow(), dc, actor.id(), sink);
                 save.ifPresent(rolls::add);
+                if (saved(save) && potent(actor, spell)) {
+                    int grazed = graze(actor, target, spell, type, rolls, sink);
+                    dealt.add(grazed);
+                    hp -= grazed;
+                }
                 if (!saved(save)) {
                     var damage = dice.roll(RollRequest.damage(actor.id(),
                             spell.dice().orElseThrow(), 0));
@@ -1478,8 +1507,11 @@ public final class CombatEngine {
                 hits = spell.count();
             }
             case HEAL -> {
+                // Disciple of Life: a slot's healing restores 2 + the slot's level more.
+                int disciple = option.slotLevel() > 0 && stats.has(Feature.DISCIPLE_OF_LIFE)
+                        ? 2 + option.slotLevel() : 0;
                 var healing = dice.roll(RollRequest.damage(actor.id(), spell.dice().orElseThrow(),
-                        stats.modifier(stats.spellcasting().orElseThrow().ability())));
+                        stats.modifier(stats.spellcasting().orElseThrow().ability()) + disciple));
                 sink.roll(healing);
                 rolls.add(healing);
                 hp = Math.min(target.maxHp(), hp + Math.max(0, healing.total()));
@@ -1528,6 +1560,158 @@ public final class CombatEngine {
         if (!settle(sink)) {
             sink.diffs(List.of(new Diff.CombatChanged(view())));
         }
+    }
+
+    /** Potent Cantrip: an evoker's damaging cantrip still deals half on a miss or a save. */
+    private static boolean potent(Entity caster, Spell spell) {
+        return spell.level() == 0 && spell.dice().isPresent()
+                && caster.stats().has(Feature.POTENT_CANTRIP);
+    }
+
+    /** Half a cantrip's damage, rolled and recorded, for a miss or a save. */
+    private int graze(Entity caster, Entity target, Spell spell, DamageType type,
+                      List<RollResult> rolls, CombatSink sink) {
+        var damage = dice.roll(RollRequest.damage(caster.id(), spell.dice().orElseThrow(), 0));
+        sink.roll(damage);
+        rolls.add(damage);
+        return target.stats().damageTaken(type, Math.max(0, damage.total()) / 2);
+    }
+
+    /** Whether {@code target} could turn {@code attack} with Shield now. */
+    private boolean shieldable(Entity target, RollResult attack) {
+        return attack.outcome() == Outcome.HIT
+                && target.stats().spellcasting().filter(c -> c.spells().contains(Spell.SHIELD))
+                        .isPresent()
+                && hasReaction(target.id())
+                && lowestSlot(target.id(), Spell.SHIELD.level()) > 0
+                && attack.total() < acOf(target) + 5;
+    }
+
+    /** Shield: the reaction and a slot, and +5 AC until the start of the caster's next turn. */
+    private void castShield(Entity caster, CombatSink sink) {
+        int slot = lowestSlot(caster.id(), Spell.SHIELD.level());
+        log.append(new Event.SpellCast(Instant.now(), caster.id(), caster.id(), Spell.SHIELD,
+                slot, List.of(), 0, 0, false));
+        applyEffect(caster.id(), caster.id(), EffectKind.SHIELDED,
+                EffectDuration.UNTIL_HOLDER_TURN_START);
+        sink.beat(BeatRenderer.renderSpell(state(), lastEvent(Event.SpellCast.class)));
+        sink.slotSpent();
+    }
+
+    // ---- Channel Divinity (M5 phase 3b) ----
+
+    /** Undead hostile to {@code actor} within 30 feet: what Turn Undead would turn. */
+    private List<Entity> turnable(Entity actor) {
+        return livingEntities().stream()
+                .filter(e -> e.isPlayerControlled() != actor.isPlayerControlled())
+                .filter(e -> e.stats().has(Feature.UNDEAD))
+                .filter(e -> actor.distanceTo(e) <= 6)
+                .filter(e -> !has(e.id(), EffectKind.TURNED))
+                .sorted(Comparator.comparing(Entity::id))
+                .toList();
+    }
+
+    /**
+     * Turn Undead: each Undead within 30 feet makes a WIS save against the cleric's spell save DC
+     * or is turned for a minute: frightened, incapacitated, and fleeing. Any damage ends it early.
+     */
+    public void turnUndead(String actorId, CombatSink sink) {
+        requireOpen();
+        var actor = requireFeature(actorId, Feature.TURN_UNDEAD);
+        requireAction(actor);
+        var undead = turnable(actor);
+        if (undead.isEmpty()) {
+            throw new IllegalArgumentException("Nothing undead is near enough to turn");
+        }
+        log.append(new Event.FeatureUsed(Instant.now(), actor.id(), Feature.TURN_UNDEAD,
+                Optional.empty(), 0));
+        sink.beat(BeatRenderer.renderFeature(state(), actor.id(), Feature.TURN_UNDEAD));
+        int dc = actor.stats().spellSaveDc();
+        int round = state().combat().map(CombatRecord::round).orElse(1);
+        for (var creature : undead) {
+            var roll = savingThrow(creature, Ability.WIS, dc, actor.id(), sink);
+            boolean saved = saved(roll);
+            log.append(new Event.SaveMade(Instant.now(), creature.id(), actor.id(), Ability.WIS,
+                    dc, roll, saved, Optional.empty()));
+            if (saved) {
+                sink.beat(BeatRenderer.renderTurned(state(), creature.id(), false));
+                continue;
+            }
+            applyEffect(actor.id(), creature.id(), EffectKind.TURNED,
+                    EffectDuration.UNTIL_REMOVED, round + 9, Optional.empty());
+            for (var kind : List.of(EffectKind.FRIGHTENED, EffectKind.INCAPACITATED)) {
+                if (!creature.stats().conditionImmunities().contains(kind)) {
+                    applyEffect(actor.id(), creature.id(), kind, EffectDuration.UNTIL_REMOVED,
+                            round + 9, Optional.empty());
+                }
+            }
+            sink.conditionLanded();
+            sink.beat(BeatRenderer.renderTurned(state(), creature.id(), true));
+        }
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /**
+     * Preserve Life, alone: a bloodied cleric heals up to half its maximum, 15 at most. The party
+     * is one hero, so the "bloodied creatures within 30 feet" are the cleric.
+     */
+    public void preserveLife(String actorId, CombatSink sink) {
+        requireOpen();
+        var actor = requireFeature(actorId, Feature.PRESERVE_LIFE);
+        requireAction(actor);
+        int healed = preservable(actor);
+        if (healed <= 0) {
+            throw new IllegalArgumentException(actor.name() + " is not bloodied");
+        }
+        log.append(new Event.FeatureUsed(Instant.now(), actor.id(), Feature.PRESERVE_LIFE,
+                Optional.empty(), healed));
+        sink.diffs(List.of(new Diff.StatChanged(actor.id(), "hp", actor.hp(),
+                actor.hp() + healed)));
+        sink.beat(BeatRenderer.renderFeature(state(), actor.id(), Feature.PRESERVE_LIFE));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /** What Preserve Life would restore now: up to half the maximum, 15 at most. */
+    private static int preservable(Entity actor) {
+        int cap = actor.maxHp() / 2;
+        return actor.hp() > cap ? 0 : Math.min(15, cap - actor.hp());
+    }
+
+    /** Turning ends on its holder: the fear, the incapacity and the flight, all at once. */
+    private void endTurning(String holderId, CombatSink sink) {
+        var turned = effectsOn(holderId).stream().filter(e -> e.kind() == EffectKind.TURNED)
+                .findFirst().orElse(null);
+        if (turned == null) {
+            return;
+        }
+        for (var effect : effectsOn(holderId)) {
+            if (effect.sourceId().equals(turned.sourceId()) && (effect.kind() == EffectKind.TURNED
+                    || effect.kind() == EffectKind.FRIGHTENED
+                    || effect.kind() == EffectKind.INCAPACITATED)) {
+                log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(), holderId,
+                        effect.kind()));
+            }
+        }
+        sink.beat(BeatRenderer.renderTurnEnded(state(), holderId));
+        sink.conditionEnded();
+    }
+
+    /** The cleric is down or incapacitated: everything it turned stops fleeing. */
+    private void endTurnedBy(String sourceId, CombatSink sink) {
+        var combat = state().combat().orElse(null);
+        if (combat == null) {
+            return;
+        }
+        combat.effects().stream()
+                .filter(e -> e.kind() == EffectKind.TURNED && e.sourceId().equals(sourceId))
+                .map(ActiveEffect::holderId).distinct().toList()
+                .forEach(holder -> endTurning(holder, sink));
+    }
+
+    /** The turner of a turned creature, if it is turned. */
+    Optional<String> turnedBy(String holderId) {
+        return effectsOn(holderId).stream().filter(e -> e.kind() == EffectKind.TURNED)
+                .map(ActiveEffect::sourceId).findFirst();
     }
 
     /**
@@ -1678,6 +1862,9 @@ public final class CombatEngine {
                 && c.actorId().equals(actor.id()) && c.slotLevel() > 0);
         var options = new ArrayList<SpellOption>();
         for (var spell : casting.spells()) {
+            if (spell.casting() == Spell.Casting.REACTION) {
+                continue;
+            }
             boolean economy = spell.casting() == Spell.Casting.ACTION ? actionAvailable()
                     : bonusActionAvailable();
             if (!economy) {
@@ -1747,7 +1934,8 @@ public final class CombatEngine {
 
     /** Its armour class now: Shield of Faith adds 2. */
     int acOf(Entity entity) {
-        return entity.ac() + (has(entity.id(), EffectKind.WARDED) ? 2 : 0);
+        return entity.ac() + (has(entity.id(), EffectKind.WARDED) ? 2 : 0)
+                + (has(entity.id(), EffectKind.SHIELDED) ? 5 : 0);
     }
 
     /** Its speed in squares this turn: Ray of Frost's chill takes 10 feet off. */
@@ -1766,8 +1954,12 @@ public final class CombatEngine {
         if (target == null) {
             return;
         }
+        if (blows.stream().anyMatch(b -> b > 0)) {
+            endTurning(targetId, sink);
+        }
         if (!target.isAlive()) {
             endConcentration(targetId, sink);
+            endTurnedBy(targetId, sink);
             return;
         }
         for (int blow : blows) {
@@ -2042,6 +2234,15 @@ public final class CombatEngine {
         }
         if (!spellOptions(actor).isEmpty()) {
             open.add(CombatVerb.CAST);
+        }
+        boolean divinity = state().featureUses(actor.id(), Feature.CHANNEL_DIVINITY) > 0;
+        if (actionAvailable() && divinity && stats.has(Feature.TURN_UNDEAD)
+                && !turnable(actor).isEmpty()) {
+            open.add(CombatVerb.TURN_UNDEAD);
+        }
+        if (actionAvailable() && divinity && stats.has(Feature.PRESERVE_LIFE)
+                && preservable(actor) > 0) {
+            open.add(CombatVerb.PRESERVE_LIFE);
         }
         if (bonus && stats.has(Feature.CUNNING_ACTION)) {
             open.add(CombatVerb.CUNNING_DASH);

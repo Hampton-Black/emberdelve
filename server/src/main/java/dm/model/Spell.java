@@ -32,6 +32,11 @@ public enum Spell {
     SHIELD_OF_FAITH(1, Casting.BONUS_ACTION, Shape.WARD, 12, null, null, null, 1, true),
     /** Level 2. Three rays, a ranged spell attack each, 120 ft, 2d6 fire a hit. */
     SCORCHING_RAY(2, Casting.ACTION, Shape.ATTACK, 24, "2d6", DamageType.FIRE, null, 3, false),
+    /**
+     * Level 1. A reaction when hit by an attack: +5 AC until the start of the caster's next turn,
+     * against the triggering attack too. Asked in the dice tray, never offered on the bar.
+     */
+    SHIELD(1, Casting.REACTION, Shape.WARD, 0, null, null, null, 1, false),
     /** Level 1. A 15-foot cone from the caster: DEX save, 3d6 fire, half on a success. */
     BURNING_HANDS(1, Casting.ACTION, Shape.SAVE, 0, "3d6", DamageType.FIRE, Ability.DEX, 1,
             false, Area.CONE, 3),
@@ -53,7 +58,7 @@ public enum Spell {
     }
 
     /** What casting it spends. */
-    public enum Casting { ACTION, BONUS_ACTION }
+    public enum Casting { ACTION, BONUS_ACTION, REACTION }
 
     /** How it reaches its target. */
     public enum Shape {

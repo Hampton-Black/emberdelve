@@ -1180,3 +1180,22 @@ the milestone gate (§11).
   shared, half on a success, the caster included if it stands in its own sphere. One
   `area_spell_cast` event carries the saves, the damage and each creature's result. The client's
   highlight lands with the Cast button in `m5c.24`.
+- **The casters (`m5c.24`, server).** Cleric (Life) Isolde and Wizard (Evoker) Corwin join the
+  title picker, transcribed from SRD 5.2.1 at level 3. Corwin's AC 14 is Mage Armor cast at dawn,
+  so he starts with three 1st-level slots, not four. Cleric: Channel Divinity is two uses, a rest
+  gives one back, spent by **Turn Undead** (each Undead within 30 ft, WIS save against the spell
+  save DC, or `TURNED` with frightened and incapacitated for ten rounds; any damage ends all three,
+  and so does the cleric dropping or being incapacitated; a turned creature runs from its turner
+  and does nothing else) and **Preserve Life** (an action; the party is one hero, so the bloodied
+  creatures within 30 ft are the cleric: up to half its maximum, 15 at most). **Disciple of Life**
+  adds 2 + the slot's level to a slot's healing. Divine Spark is left out: Sacred Flame and Guiding
+  Bolt already cover what it would do here. Wizard: **Potent Cantrip** (a missed or saved damaging
+  cantrip still deals half) and **Arcane Recovery** (once a delve, on a rest, slots whose levels add
+  to 2, highest first, as a `slots_recovered` event). Sculpt Spells is SRD level 6, not 3, and is
+  not built. **Shield** is the first reaction a player decides (§14 Q5): it is asked only when +5
+  would turn a hit that is not a crit into a miss and a slot and the reaction are free. The engine
+  asks through `ReactionPrompt`; the socket holds the enemy turn and sends `reactionPrompt`, and
+  declines after 8 seconds or if asked anywhere but the enemy turn's own thread. The answer is
+  logged as `reaction_answered`, declines too, so a replay answers from the log; a Shield taken is
+  a `spell_cast` with no rolls, and the attack is recorded as the miss it became. No upcasting:
+  every spell takes the lowest free slot.

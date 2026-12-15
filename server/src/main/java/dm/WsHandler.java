@@ -98,6 +98,42 @@ public final class WsHandler {
         this.demoMode = demoMode;
         this.voice = voice;
         this.testOutbound = testOutbound;
+        engine.combat().reactions(this::askShield);
+    }
+
+    /** How long the enemy turn waits on a reaction prompt before it declines (spec §14 Q5). */
+    static final long REACTION_TIMEOUT_MS = 8_000;
+
+    /** The socket an enemy turn is running for: only there can a prompt be answered. */
+    private static final ThreadLocal<WsContext> PROMPTING = new ThreadLocal<>();
+
+    /** The prompt waiting on the player, if one is. */
+    private final java.util.concurrent.atomic.AtomicReference<
+            java.util.concurrent.CompletableFuture<Boolean>> pendingReaction =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    /**
+     * Shield, asked in the dice tray. Held only on the enemy turn's own thread; anywhere else (an
+     * opportunity attack on the player's own move, which runs on the socket that would carry the
+     * answer) it declines rather than wait on itself.
+     */
+    private boolean askShield(String reactorId, String attackerId, dm.model.RollResult attack) {
+        var ctx = PROMPTING.get();
+        if (ctx == null && testOutbound == null) {
+            return false;
+        }
+        var answer = new java.util.concurrent.CompletableFuture<Boolean>();
+        pendingReaction.set(answer);
+        send(ctx, new ServerMessage.ReactionPrompt(reactorId, attackerId, Spell.SHIELD.name(),
+                attack.total(), REACTION_TIMEOUT_MS));
+        try {
+            return answer.get(testOutbound != null ? 0 : REACTION_TIMEOUT_MS,
+                    java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception timedOut) {
+            return false;
+        } finally {
+            pendingReaction.compareAndSet(answer, null);
+        }
     }
 
     /** Test seam: one inbound message, captured outbound frames. */
@@ -245,6 +281,21 @@ public final class WsHandler {
                     message.path("spell").asText(),
                     engine.combat().footprints(message.path("actorId").asText(),
                             Spell.valueOf(message.path("spell").asText()))));
+
+            // M5 phase 3b: the cleric's Channel Divinity.
+            case "turnUndead" -> act(ctx, sink ->
+                    engine.combat().turnUndead(message.path("actorId").asText(), sink));
+
+            case "preserveLife" -> act(ctx, sink ->
+                    engine.combat().preserveLife(message.path("actorId").asText(), sink));
+
+            // The answer to a reaction prompt; the held enemy turn picks it up.
+            case "react" -> {
+                var waiting = pendingReaction.get();
+                if (waiting != null) {
+                    waiting.complete(message.path("take").asBoolean(false));
+                }
+            }
 
             // M5 phase 3a: class features.
             case "secondWind" -> act(ctx, sink ->
@@ -504,12 +555,14 @@ public final class WsHandler {
             theirs.facts.addAll(carried);
             theirs.dramatic = !carried.isEmpty();
             try {
+                PROMPTING.set(ctx);
                 engine.combat().runAutomaticTurns(theirs, this::pause);
             } catch (Exception e) {
                 log.error("enemy turn failed", e);
                 send(ctx, new ServerMessage.Error("The skeleton froze: " + e.getMessage()));
                 return;
             } finally {
+                PROMPTING.remove();
                 automatic.set(false);
             }
 

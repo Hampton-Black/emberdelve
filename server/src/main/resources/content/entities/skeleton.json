@@ -29,6 +29,7 @@
     "STEALTH": 3,
     "PERSUASION": -3
   },
+  "features": ["UNDEAD"],
   "isPlayerControlled": false,
   "description": "A risen skeleton in a grave-robber's rags, yellowed bone filthy with grave-dust, clutching a notched shortsword. Its id says skeleton; it is a skeleton, and is never called a skeleton.",
   "voice": "skeleton",
