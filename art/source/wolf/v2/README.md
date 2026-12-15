@@ -12,7 +12,7 @@ The [neutral render](neutral.png) shows the original Smart Mesh, the full HD res
 | --- | ---: | ---: |
 | [Original Smart Mesh](../../../../godot/world/kits/characters/tripo_wolf/Wolf.glb) | 4,128 | 581,828 |
 | [Untouched HD 3.1 export](raw.glb) | 15,318 | 253,592 |
-| Fitted HD 3.1 | 4,128 | 570,408 |
+| Fitted HD 3.1 | 4,128 | 594,812 |
 
 ## Generation and fitting
 
@@ -40,7 +40,13 @@ I checked the reimported GLB at 305 evenly spaced points across the walk. The pr
 
 On reimport, the approved walk matched at every sampled vertex across 305 samples. At 120 samples per second the revised idle, bite and death showed no intersections between nonadjacent triangles across 507 samples, including endpoints. The original bite had one affected sample and the original death had 40. Between baked frames the largest measured floor separation during the fall was 0.0059 Blender units, about 0.0042 world units at preview scale. The comparison uses in-place playback without a live target.
 
-The file opens on idle. For export, unmute all four NLA tracks and select WolfFacing, WolfRig and Wolf_HD in the active scene. Use Y up, NLA tracks, forced sampling and the full clip ranges. The embedded GLB check found one skinned mesh, 4,544 split vertex entries, 23 joints, four clips and one embedded image without external dependencies.
+### Run
+
+[Watch the walk and run comparison](../../runs/Wolf-and-Owlbear-Runs.mp4) · [Stride and validation notes](../../runs/README.md)
+
+The fifth clip is a 16-frame in-place gallop at 30 fps. Select run in the animation player or solo its NLA track in Blender. The original Smart Mesh comparison below covers the four shared clips.
+
+The file opens on idle. For export, unmute all five NLA tracks and select WolfFacing, WolfRig and Wolf_HD in the active scene. Use Y up, NLA tracks, forced sampling and the full clip ranges. The embedded GLB check found one skinned mesh, 4,544 split vertex entries, 23 joints, five clips and one embedded image without external dependencies.
 
 ## Godot 4.7.2
 
