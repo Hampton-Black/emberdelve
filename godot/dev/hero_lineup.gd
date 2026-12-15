@@ -4,31 +4,28 @@ extends Node3D
 ## KayKit figure binds before it gets a MODELS entry. Run this scene; with
 ## `-- --shot=<path>` it saves one frame there and quits; `--clip=` and `--seek=` pick the pose.
 
+## Keep slot numbers stable in both checkouts. Use the same fallback as a live token.
 const CAST := [
-	"res://world/kits/characters/kaykit_adventurers/Knight.glb",
-	"res://world/kits/characters/kaykit_adventurers/Rogue.glb",
-	"res://world/kits/characters/kaykit_adventurers/Rogue_Hooded.glb",
-	"res://world/kits/characters/kaykit_adventurers/Mage.glb",
-	"res://world/kits/characters/kaykit_cleric/Cleric.glb",
-	"res://world/kits/characters/tripo_goblin/Goblin.glb",
-	"res://world/kits/characters/tripo_zombie/Zombie.glb",
-	"res://world/kits/characters/tripo_ghoul/Ghoul.glb",
-	"res://world/kits/characters/tripo_owlbear/Owlbear.glb",
-	"res://world/kits/characters/kaykit_orc_raider/OrcRaider.glb",
-	"res://world/kits/characters/kaykit_orc_brute/OrcBrute.glb",
-	"res://world/kits/characters/tripo_wolf/Wolf.glb",
-	"res://world/kits/characters/tripo_rat/Rat.glb",
+	"fighter", "rogue", "hooded", "wizard", "cleric", "goblin", "zombie",
+	"ghoul", "owlbear", "hobgoblin", "ogre", "wolf", "rat",
 ]
-
-## The lineup selects each monster’s attack and equipment by kind
-## without waiting on its MODELS entry (which the M5 branch owns).
-const KIND := {
-	"res://world/kits/characters/tripo_ghoul/Ghoul.glb": "ghoul",
-	"res://world/kits/characters/tripo_zombie/Zombie.glb": "zombie",
-	"res://world/kits/characters/tripo_goblin/Goblin.glb": "goblin",
-	"res://world/kits/characters/kaykit_orc_raider/OrcRaider.glb": "hobgoblin",
-	"res://world/kits/characters/kaykit_orc_brute/OrcBrute.glb": "ogre",
+const HOODED := Token.PREMIUM + "kaykit_adventurers/Rogue_Hooded.glb"
+const TRIPO := {
+	"goblin": "Goblin", "zombie": "Zombie", "ghoul": "Ghoul",
+	"owlbear": "Owlbear", "wolf": "Wolf", "rat": "Rat",
 }
+
+
+static func model_path(kind: String) -> String:
+	if kind == "hooded":
+		return HOODED if ResourceLoader.exists(HOODED) else Token.model_spec("rogue").path
+	if kind == "owlbear" and not Token.has_large_clips():
+		return "res://dev/owlbear_v2/Owlbear_refined.glb"
+	if TRIPO.has(kind):
+		return "res://world/kits/characters/tripo_%s/%s.glb" % [kind, TRIPO[kind]]
+	return Token.model_spec(kind).path
+
+
 @export var clip := "walk"
 @export var seek := 0.3
 ## Index into CAST to show alone, close up; -1 shows everyone.
@@ -63,7 +60,7 @@ func _ready() -> void:
 	for i in CAST.size():
 		if solo >= 0 and i != solo:
 			continue
-		var model: Node3D = (load(CAST[i]) as PackedScene).instantiate()
+		var model: Node3D = (load(model_path(CAST[i])) as PackedScene).instantiate()
 		add_child(model)
 		var box := MeshProp.aabb_of(model)
 		# Long, low bodies (the four-legged ones) fit by length, so they stay in frame.
@@ -76,10 +73,10 @@ func _ready() -> void:
 			model.add_child(player)
 			player.root_node = NodePath("..")
 			var large := model.find_child("Rig_Large", true, false) != null
-			player.add_animation_library("", Token._clip_library(large, KIND.get(CAST[i], "")))
+			player.add_animation_library("", Token._clip_library(large, CAST[i]))
 		player.play(clip)
 		player.seek(seek, true)
-		_hang_weapon(model, CAST[i])
+		Token.mount_weapon(model, CAST[i])
 		# A four-legged body turned three-quarters, so its legs read in a close-up.
 		if solo >= 0 and box.size.z > box.size.y * 1.4:
 			model.rotation_degrees.y = 55.0
@@ -93,15 +90,3 @@ func _ready() -> void:
 		await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(shot)
 		get_tree().quit()
-
-
-## The weapon token.gd would hang on this mesh's kind.
-func _hang_weapon(model: Node3D, path: String) -> void:
-	var kind := String(KIND.get(path, ""))
-	if Token.WEAPONS.has(kind):
-		var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
-		var attach := BoneAttachment3D.new()
-		attach.bone_name = "handslot.r"
-		skel.add_child(attach)
-		attach.add_child((load(Token.WEAPONS[kind]) as PackedScene).instantiate())
-		return

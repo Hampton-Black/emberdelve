@@ -5,7 +5,7 @@ description: Create, clean up, rig or evaluate an Emberdelve creature from refer
 
 # Create an Emberdelve creature
 
-Start from the repository root. Read [art direction](../../../art/ART_DIRECTION.md) and the [pipeline](../../../art/ASSET_PIPELINE.md). Use the [goblin](../../../art/source/goblin/v2/README.md) for a shared humanoid rig or the [owlbear](../../../art/source/owlbear/v2/README.md) for embedded quadruped clips. Follow the user's requested start and end stages.
+Start from the repository root. Read [art direction](../../../art/ART_DIRECTION.md) and the [pipeline](../../../art/ASSET_PIPELINE.md). Use the goblin for a shared humanoid rig or the owlbear for embedded quadruped clips. Their private reports live under `godot/premium/art/source/`. Verify the private submodule checkout before saving any original reference, raw generation or Blender project. Keep paid models and selected dependencies under `godot/premium/runtime/`. Only explicitly approved game-ready assets belong in the public inventory. Follow the pipeline for separate private and public commits. Follow the user's requested start and end stages.
 
 1. Check the branch, worktree, dirty files, existing versions, tool connections and open Blender and Godot projects. Choose unused source and preview paths. Keep the current token intact during experiments.
 2. Pick one coherent pose. Explain the reference choice and any design changes. Preserve supplied art. If a new concept is needed, make a single clean view and agree on the design before spending credits.

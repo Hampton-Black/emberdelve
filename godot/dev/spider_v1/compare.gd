@@ -1,5 +1,6 @@
 extends Control
 ## Developer study. Load the four static source GLBs straight from the art checkout.
+const SOURCE := "res://premium/art/source/spider/v1/"
 const STAGE := preload("res://dev/spider_v1/stage.tscn")
 const FILES := ["Widow", "Hunter"]
 const NAMES := ["Red-Kneed Widow", "Cave Hunter"]
@@ -15,6 +16,9 @@ var view := 0
 
 func _ready() -> void:
 	get_node("/root/Net").set_process(false)
+	if not FileAccess.file_exists(SOURCE + "widow/Widow.glb"):
+		_label(0.5, 0.5, 24, Color.WHITE).text = "Source comparison requires private assets. Open preview.tscn for both animated spiders."
+		return
 	for side in 2:
 		var panel := SubViewportContainer.new()
 		add_child(panel)
@@ -47,7 +51,7 @@ func _ready() -> void:
 					stage.add_child(tile)
 		for id in FILES:
 			var file: String = id + ("" if side == 0 else "Low") + ".glb"
-			var path := "res://../art/source/spider/v1/%s/%s" % [id.to_lower(), file]
+			var path := SOURCE + "%s/%s" % [id.to_lower(), file]
 			var gltf := GLTFDocument.new()
 			var state := GLTFState.new()
 			var err := gltf.append_from_file(ProjectSettings.globalize_path(path), state)
@@ -94,6 +98,8 @@ func _notification(what: int) -> void:
 
 
 func _refresh() -> void:
+	if heading == null:
+		return
 	heading.text = NAMES[species].to_upper() + "     /     " + VIEWS[view].to_upper()
 	for i in models.size():
 		models[i].visible = i % 2 == species

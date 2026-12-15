@@ -2,7 +2,7 @@
 
 Design for a small tabletop figure seen from above. Put it beside the KayKit Knight under warm light early. The outline, facing and action should remain clear when the stitching and individual teeth disappear.
 
-![Goblin in the Godot comparison scene](source/goblin/v2/idle.png)
+![Goblin in the Godot comparison scene](goblin-preview.png)
 
 ## Choose a reference
 
@@ -15,7 +15,7 @@ Design for a small tabletop figure seen from above. Put it beside the KayKit Kni
 
 Use broad matte planes with a few crisp transitions. Round the cheeks and belly gently. Keep stronger breaks at brows, ear tips, cuffs and feather tiers. Avoid fine hair, tiny loose pieces and noisy surface detail. Make materials read by color and shape in warm light.
 
-Choose two or three features that must survive reduction. For the [goblin](source/goblin/v2/concept.png), keep the ear span, crooked cream grin and boot silhouette. The warm vest separates the arms from the body. For the [owlbear](source/owlbear/v2/concept.png), protect the stern amber gaze, hooked beak and layered gold bib. Check the crown from above.
+Choose two or three features that must survive reduction. For the goblin, keep the ear span, crooked cream grin and boot silhouette. The warm vest separates the arms from the body. For the owlbear, protect the stern amber gaze, hooked beak and layered gold bib. Check the crown from above.
 
 ## Review at play scale
 
