@@ -1029,3 +1029,10 @@ the milestone gate (§11).
   it, two arm the board); Escape and LET GO appear only when the server offers them. An ability
   check with no skill (a DEX escape) reads "DEX CHECK" in the tray. *Not built:* the multi-die
   save tray waits for 3b, where an area spell first asks several creatures to save at once.
+- **A condition wearing off is narrated (playtest 2026-12-15).** Paralysis ends as the hero
+  ends the lost turn, and End Turn is not a dramatic action, so the beat "You are no longer
+  paralyzed" was collected and thrown away. The ghoul then paralyzed again, and the narrator
+  told three paralyses as one. A condition that ends at a turn's end now raises
+  `CombatSink.conditionEnded`; `WsHandler` carries the player's beats to the head of the foe's
+  turn and narrates that turn, so the order reads: free, struck, held again. Carried rather than
+  narrated alone, because a second call would lose the lock to the foe's turn and be dropped.

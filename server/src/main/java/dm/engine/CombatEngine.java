@@ -976,6 +976,7 @@ public final class CombatEngine {
                 if (effect.kind().isCondition() && !has(holderId, effect.kind())) {
                     sink.beat(BeatRenderer.renderCondition(state(), holderId, effect.kind(),
                             false));
+                    sink.conditionEnded();
                 }
             }
         }

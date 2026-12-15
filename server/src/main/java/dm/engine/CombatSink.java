@@ -36,6 +36,14 @@ public interface CombatSink {
     default void conditionLanded() {
     }
 
+    /**
+     * A condition ran out or was saved off at a turn's end, which the player did not choose and
+     * has to be told about: otherwise "paralyzed, lost a turn, paralyzed again" narrates as one
+     * long paralysis (playtest 2026-12-15).
+     */
+    default void conditionEnded() {
+    }
+
     /** Collects instead of sending, for callers that need the consequences as values. */
     final class Buffer implements CombatSink {
         private final List<Diff> diffs = new java.util.ArrayList<>();
@@ -78,6 +86,17 @@ public interface CombatSink {
 
         public int conditionsLanded() {
             return conditionsLanded;
+        }
+
+        private int conditionsEnded;
+
+        @Override
+        public void conditionEnded() {
+            conditionsEnded++;
+        }
+
+        public int conditionsEnded() {
+            return conditionsEnded;
         }
     }
 }

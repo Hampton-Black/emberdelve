@@ -392,9 +392,24 @@ public final class WsHandler {
         // beats only" exists precisely to stop that.
         if (mine.dramatic) {
             narrate(ctx, mine.facts);
+            handOff(ctx, List.of());
+            return;
         }
 
-        handOff(ctx);
+        // A condition that wore off as the player ended their turn is told at the head of the
+        // foe's turn, in order, rather than narrated alone: a second call would lose the lock to
+        // the foe's and be dropped, and without the line "paralyzed, attack, paralyzed again"
+        // reads as one paralysis (playtest 2026-12-15).
+        var carried = mine.ended ? List.copyOf(mine.facts) : List.<String>of();
+        if (!carried.isEmpty() && (!engine.combat().isActive() || engine.combat().isPlayerTurn())) {
+            narrate(ctx, carried);
+            return;
+        }
+        handOff(ctx, carried);
+    }
+
+    private void handOff(WsContext ctx) {
+        handOff(ctx, List.of());
     }
 
     /**
@@ -409,7 +424,7 @@ public final class WsHandler {
      * <p>The turn goes to a virtual thread because it spends real seconds on pacing and must not
      * hold the socket while it does.
      */
-    private void handOff(WsContext ctx) {
+    private void handOff(WsContext ctx, List<String> carried) {
         if (!engine.combat().isActive() || engine.combat().isPlayerTurn()) {
             return;
         }
@@ -424,6 +439,8 @@ public final class WsHandler {
 
         turns.submit(() -> {
             var theirs = new Beats(ctx);
+            theirs.facts.addAll(carried);
+            theirs.dramatic = !carried.isEmpty();
             try {
                 engine.combat().runAutomaticTurns(theirs, this::pause);
             } catch (Exception e) {
@@ -443,7 +460,7 @@ public final class WsHandler {
             // worth stopping for. Narrating every turn meant 226 characters of prose for a
             // swing that missed, every time — six straight misses became six paragraphs about
             // nothing happening, and a narrator filling silence is worse than the silence.
-            if (round == 1 || theirs.dramatic) {
+            if (round == 1 || theirs.dramatic || theirs.ended) {
                 narrate(ctx, theirs.facts);
             }
         });
@@ -532,6 +549,13 @@ public final class WsHandler {
         @Override
         public void conditionLanded() {
             dramatic = true;
+        }
+
+        private boolean ended;
+
+        @Override
+        public void conditionEnded() {
+            ended = true;
         }
     }
 

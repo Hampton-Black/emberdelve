@@ -523,7 +523,10 @@ class CombatPhaseTwoTest {
         assertTrue(sink.collectedBeats().contains("It is your turn, and you cannot move a muscle."));
         assertEquals("fighter", engine.combat().activeId(), "the turn waits for End Turn");
         assertTrue(engine.combat().view().actions().isEmpty(), "nothing to do but end it");
-        engine.combat().endTurn("fighter", sink);
+        var ending = new CombatSink.Buffer();
+        engine.combat().endTurn("fighter", ending);
+        assertEquals(1, ending.conditionsEnded(), "the narrator is told it wore off");
+        sink = ending;
         assertFalse(engine.combat().has("fighter", EffectKind.PARALYZED),
                 "until the end of the fighter's next turn, which has now ended");
         assertTrue(sink.collectedBeats().contains("You are no longer paralyzed."));
