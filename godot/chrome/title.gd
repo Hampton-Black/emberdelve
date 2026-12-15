@@ -12,7 +12,16 @@ extends Control
 ## than at the click is what lets the crypt exist before anyone speaks.
 
 
+## The level 3 pregens (M5 phase 3a), as content ids and the words on their buttons. Picking one
+## is the click that starts the session; a click anywhere else starts it as the fighter.
+const PREGENS := [
+	["fighter", "FIGHTER", "Champion · chain mail, longsword"],
+	["rogue", "ROGUE", "Thief · leather, shortsword, shortbow"],
+]
+
+
 func _ready() -> void:
+	_build_picker()
 	Table.started_changed.connect(func() -> void: visible = not Table.started)
 	# Table mirrors `connected` but has no signal of its own; Net is what actually flips.
 	Net.connected.connect(_refresh)
@@ -38,5 +47,32 @@ func _on_click(event: InputEvent) -> void:
 	# Order matters and is the whole mechanism: take the floor, then ask for the opening. The
 	# DM has it from this moment, not from the moment its first token lands — those are about
 	# 700ms apart, and in that window the input box and the debug bar were live.
+	_begin("")
+
+
+func _begin(pregen: String) -> void:
+	if Table.started or not Table.connected:
+		return
 	Table.set_started()
-	Net.begin()
+	Net.begin(pregen)
+
+
+func _build_picker() -> void:
+	var plate := get_node_or_null("Plate") as Control
+	if plate == null or plate.get_node_or_null("Pregens") != null:
+		return
+	var row := HBoxContainer.new()
+	row.name = "Pregens"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	plate.add_child(row)
+	plate.move_child(row, mini(2, plate.get_child_count() - 1))
+	for pregen in PREGENS:
+		var button := Button.new()
+		button.name = "Pregen_%s" % pregen[0]
+		button.text = "%s\n%s" % [pregen[1], pregen[2]]
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(200, 52)
+		button.add_theme_font_size_override("font_size", 12)
+		button.pressed.connect(_begin.bind(String(pregen[0])))
+		row.add_child(button)

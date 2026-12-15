@@ -17,7 +17,7 @@ class HarnessCrossCheckTest {
     private static final int FIGHTS = 4_000;
     private static final double BAR = 3.0;
 
-    private final Harness harness = new Harness(new ContentLoader());
+    private final Harness harness = new Harness(new ContentLoader(), true);
     private final Tables tables = new Tables(harness);
 
     @Test

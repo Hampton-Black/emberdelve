@@ -215,7 +215,7 @@ class CombatPhaseOneTest {
         assertEquals("skeleton", swing.actorId());
         assertEquals(Economy.REACTION, swing.economy());
         assertEquals(3, swing.damageDealt());
-        assertEquals(17, f.engine().state().find("fighter").orElseThrow().hp());
+        assertEquals(25, f.engine().state().find("fighter").orElseThrow().hp());
         var moved = f.last(Event.EntityMoved.class);
         assertEquals(new Square(6, 2), new Square(moved.x(), moved.y()));
         assertTrue(f.combat().view().actionAvailable(), "the fighter's own action is untouched");

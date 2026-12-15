@@ -35,13 +35,13 @@ class GameEngineEventsTest {
     @Test
     @DisplayName("the fighter starts with enough hit points to spend on the way down")
     void fighterStartsAtTwenty() {
-        assertEquals(20, engine.content().entity("fighter").maxHp());
+        assertEquals(28, engine.content().entity("fighter").maxHp());
 
         engine.start();
 
         var fighter = engine.state().find("fighter").orElseThrow();
-        assertEquals(20, fighter.hp());
-        assertEquals(20, fighter.maxHp());
+        assertEquals(28, fighter.hp());
+        assertEquals(28, fighter.maxHp());
     }
 
     @Test

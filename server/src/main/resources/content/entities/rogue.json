@@ -1,0 +1,30 @@
+{
+  "id": "rogue",
+  "kind": "rogue",
+  "name": "Wren",
+  "ac": 14,
+  "maxHp": 24,
+  "damageDice": "1d6",
+  "speedFeet": 30,
+  "proficiency": 2,
+  "attackAbility": "DEX",
+  "damageType": "PIERCING",
+  "saveProficiencies": ["DEX", "INT"],
+  "abilityModifiers": {
+    "STR": -1,
+    "DEX": 3,
+    "CON": 2,
+    "INT": 1,
+    "WIS": 1,
+    "CHA": 0
+  },
+  "skillModifiers": {
+    "ATHLETICS": -1,
+    "PERCEPTION": 5,
+    "INVESTIGATION": 3,
+    "STEALTH": 7,
+    "PERSUASION": 2
+  },
+  "isPlayerControlled": true,
+  "description": "A level-3 rogue, a thief by trade, in dark oiled leather, with a shortsword at the hip, a shortbow across the back and a hooded lantern."
+}

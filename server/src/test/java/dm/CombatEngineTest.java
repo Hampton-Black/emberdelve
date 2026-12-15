@@ -347,7 +347,7 @@ class CombatEngineTest {
 
         assertTrue(fixture.get("skeleton").isAdjacentTo(fixture.get("fighter")),
                 "it should have moved into reach");
-        assertEquals(15, fixture.get("fighter").hp(), "20 hp less 4+1 damage");
+        assertEquals(23, fixture.get("fighter").hp(), "28 hp less 4+1 damage");
         assertEquals("fighter", fixture.engine.combat().activeId(), "and then ended its turn");
     }
 
@@ -375,12 +375,12 @@ class CombatEngineTest {
     @Test
     @DisplayName("a wound is described, never counted — the narrator must not read hit points out")
     void woundIsDescribedNotCounted() {
-        // One skeleton hit is 1d4+1; from 16 that lands in the bloodied band (11/20), never a count.
+        // One skeleton hit is 1d4+1; from 20 that lands in the bloodied band (15/28), never a count.
         var fixture = fight(1, 20, 14, 4);
         fixture.start();
         fixture.place("skeleton", 6, 5);
         fixture.place("fighter", 6, 4);
-        fixture.put(fixture.get("fighter").withHp(16));
+        fixture.put(fixture.get("fighter").withHp(20));
 
         var sink = new CombatSink.Buffer();
         fixture.engine.combat().attack("skeleton", "fighter", sink);

@@ -209,7 +209,8 @@ a multi-tenant provider measure a moment, not a steady state.
 |---|---|
 | Rooms | A generated five-room site per delve by default (M1 gate, spec §9). The authored five — `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json` — behind `--site authored`. |
 | Party | `List<PartyMember>` containing one member |
-| Fighter | AC 16, HP 20, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
+| Fighter | Level 3 Champion (M5 phase 3a): AC 17, HP 28, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
+| Rogue | Level 3 Thief, picked on the title screen: AC 14, HP 24, speed 30ft, DEX 16 (+3); +5 to hit and 1d6+3 piercing, finesse. Features arrive with `m5c.17` |
 | Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
 | Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
 | Ghoul | AC 12, HP 22, +4 to hit, 1d4+2 claw, DC 10 CON or paralyzed; debug bar only (M5 phase 2) |

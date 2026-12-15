@@ -12,6 +12,7 @@ const SPEAKER_COLOR := {
 	"narrator": Color("cfc4ae"),
 	"skeleton": Color("8fae72"),
 	"fighter": Color("c9b083"),
+	"rogue": Color("c9b083"),
 	"player": Color("7fa8d0"),
 }
 

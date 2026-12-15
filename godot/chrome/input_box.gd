@@ -3,7 +3,13 @@ extends LineEdit
 ## Enter sends. Locked while the DM has the floor — a second turn typed underneath the first is
 ## a state the server has to drop as a collision.
 
-const ACTOR := "fighter"   # M0's only party member; addressed by id, never assumed to be alone
+## The hero speaking: the party member the server says is player-controlled, by id, never
+## assumed to be alone and never assumed to be the fighter (M5 phase 3a: the hero is picked).
+func _actor_id() -> String:
+	for e in Table.scene.get("entities", []):
+		if bool(e.get("isPlayerControlled", false)):
+			return String(e["id"])
+	return "fighter"
 
 
 func _ready() -> void:
@@ -23,7 +29,7 @@ func _send(typed: String) -> void:
 	clear()
 	# Local echo first, so the keypress is acknowledged inside 100ms with no model in the path.
 	Table.say_as_player(line)
-	Net.free_text(ACTOR, line)
+	Net.free_text(_actor_id(), line)
 
 
 func _relock() -> void:

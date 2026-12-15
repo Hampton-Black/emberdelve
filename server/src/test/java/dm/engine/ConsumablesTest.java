@@ -82,11 +82,11 @@ class ConsumablesTest {
     @Test
     @DisplayName("a potion at full hit points still spends and stays clamped")
     void potionAtFullHpStillSpends() {
-        assertEquals(20, engine.state().find("fighter").orElseThrow().hp());
+        assertEquals(28, engine.state().find("fighter").orElseThrow().hp());
 
         engine.useItem("fighter", Consumable.POTION);
 
-        assertEquals(20, engine.state().find("fighter").orElseThrow().hp());
+        assertEquals(28, engine.state().find("fighter").orElseThrow().hp());
         assertEquals(1, engine.state().consumableCount(Consumable.POTION));
     }
 

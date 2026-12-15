@@ -5,7 +5,8 @@ extends Control
 
 const YOURS := Color("7fae56")
 const AC := {
-	"fighter": 16,
+	"fighter": 17,
+	"rogue": 14,
 	"skeleton": 15,
 }
 

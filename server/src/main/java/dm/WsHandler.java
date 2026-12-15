@@ -221,14 +221,14 @@ public final class WsHandler {
 
             case "useItem" -> {
                 var item = Consumable.valueOf(message.path("item").asText("").toUpperCase());
-                sendDiffs(ctx, engine.useItem(message.path("actorId").asText("fighter"), item));
+                sendDiffs(ctx, engine.useItem(message.path("actorId").asText(hero()), item));
                 if (dm != null) {
                     turns.submit(() -> dm.narrateItem(item, turnSink(ctx)));
                 }
             }
 
             case "rest" -> {
-                String actorId = message.path("actorId").asText("fighter");
+                String actorId = message.path("actorId").asText(hero());
                 try {
                     sendDiffs(ctx, engine.rest(actorId));
                     if (dm != null) {
@@ -285,6 +285,22 @@ public final class WsHandler {
             // a sound, and the transcript — which is paced by the voice — desynchronised from it.
             // The client sends this from inside the click that starts the game.
             case "begin" -> {
+                // The hero picked on the title screen. The site stays; the session is laid out
+                // again around the new hero before a word is said, so the scene is resent first.
+                var pregen = message.path("pregen").asText("");
+                if (!pregen.isEmpty() && !pregen.equals(engine.pregen())) {
+                    try {
+                        engine.choosePregen(pregen);
+                    } catch (IllegalArgumentException e) {
+                        send(ctx, new ServerMessage.Error(e.getMessage()));
+                        return;
+                    }
+                    generation.incrementAndGet();
+                    if (dm != null) {
+                        dm.reset();
+                    }
+                    send(ctx, new ServerMessage.Scene(engine.scene()));
+                }
                 if (dm != null) {
                     turns.submit(() -> dm.openScene(turnSink(ctx), false));
                 } else {
@@ -336,7 +352,7 @@ public final class WsHandler {
             // A real roll down the real path, with no model in it. Exists so the dice tray's
             // feel can be tuned in a tight loop, and so the client works without an API key.
             case "debugRoll" -> send(ctx, new ServerMessage.Roll(engine.rollCheck(
-                    message.path("actorId").asText("fighter"),
+                    hero(),
                     Skill.valueOf(message.path("skill").asText("PERCEPTION")),
                     Difficulty.valueOf(message.path("difficulty").asText("MEDIUM")))));
 
@@ -570,12 +586,17 @@ public final class WsHandler {
         if (dm == null) {
             return;
         }
-        String actorId = engine.state().party().stream()
+        String actorId = hero();
+        // Recall, not a turn: emberdelve-5md.
+        turns.submit(() -> dm.narrateMarker(actorId, marker, turnSink(ctx)));
+    }
+
+    /** The hero's id: the first of the party, whichever pregen was picked (M5 phase 3a). */
+    private String hero() {
+        return engine.state().party().stream()
                 .map(PartyMember::entityId)
                 .findFirst()
                 .orElse("fighter");
-        // Recall, not a turn: emberdelve-5md.
-        turns.submit(() -> dm.narrateMarker(actorId, marker, turnSink(ctx)));
     }
 
     private void pause() {

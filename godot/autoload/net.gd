@@ -136,8 +136,12 @@ func send(message: Dictionary) -> void:
 
 # ---- The client messages, named rather than spelled out at every call site.
 
-func begin() -> void:
-	send({"type": "begin"})
+## [param pregen] is the hero picked on the title screen, a content id; empty keeps the server's.
+func begin(pregen: String = "") -> void:
+	var message := {"type": "begin"}
+	if not pregen.is_empty():
+		message["pregen"] = pregen
+	send(message)
 
 func restart() -> void:
 	send({"type": "restart"})

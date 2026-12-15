@@ -1036,3 +1036,20 @@ the milestone gate (§11).
   `CombatSink.conditionEnded`; `WsHandler` carries the player's beats to the head of the foe's
   turn and narrates that turn, so the order reads: free, struck, held again. Carried rather than
   narrated alone, because a second call would lose the lock to the foe's turn and be dropped.
+
+### 16c. Phase 3a as built
+
+- **SRD check and pregens (`m5c.16`).** Q4's assumption holds: SRD 5.2.1 carries Fighter
+  (Champion), Rogue (Thief), Cleric (Life Domain) and Wizard (Evoker), all four. Attribution is the
+  SRD's own statement, in `CREDITS.md`, with no other naming of the publisher. Two pregens at level
+  3, as content: **Roderick, Fighter (Champion)**, chain mail and the Defense fighting style for AC
+  17, 28 hp (10 + CON 2 at level 1, 6 + 2 a level after), longsword 1d8 + STR 3; **Wren, Rogue
+  (Thief)**, leather for AC 14, 24 hp (8 + 2, then 5 + 2), shortsword 1d6 + DEX 3 with finesse,
+  DEX and INT saves, Expertise in Stealth. Their features (Second Wind, Action Surge, Improved
+  Critical, Sneak Attack, Cunning Action, Fast Hands) are `m5c.17`; the shortbow waits on ranged
+  attacks (`m5c.19`). The title screen shows a button per pregen; the pick rides on `begin`, and
+  the server lays the same site out again around that hero before the opening is narrated, so the
+  log's `PartySpawned` names the hero and replay spawns the same one. A click off the buttons is
+  the fighter, as before. The rogue is the Knight tinted blue until its own model lands (P2-Q4).
+  The harness cross-check against the Python sim pins the M4 hero (AC 16, 20 hp), so a
+  disagreement there is the engine's, not the new stat block's.

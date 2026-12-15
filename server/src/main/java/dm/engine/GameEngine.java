@@ -360,7 +360,7 @@ public final class GameEngine {
         siteDressing.ifPresent(d -> log.append(new Event.SiteDressed(Instant.now(), d.name(),
                 d.premise(), d.whyTheReliquary())));
         var entrance = rooms.first();
-        var fighter = content.entity("fighter");
+        var fighter = content.entity(pregen);
         var starts = entrance.startPositions().party();
         var members = new ArrayList<Entity>();
 
@@ -407,6 +407,42 @@ public final class GameEngine {
      */
     public void restart() {
         restart(null);
+    }
+
+    /**
+     * The pregenerated heroes a delve can start with (M5 spec §3 item 13, §16a phase 3a): content
+     * ids, each a level 3 build transcribed from SRD 5.2.1. Cleric and Wizard join in 3b.
+     */
+    public static final List<String> PREGENS = List.of("fighter", "rogue");
+
+    private String pregen = "fighter";
+
+    public String pregen() {
+        return pregen;
+    }
+
+    /**
+     * The hero picked on the title screen. Lays the same site out again with that hero in it, so
+     * nothing has happened yet that a different hero would have done differently. A pick of the
+     * hero already standing there changes nothing.
+     */
+    public void choosePregen(String id) {
+        if (!PREGENS.contains(id)) {
+            throw new IllegalArgumentException("No pregen '" + id + "'; one of " + PREGENS);
+        }
+        if (id.equals(pregen)) {
+            return;
+        }
+        pregen = id;
+        restart(null);
+    }
+
+    /** Replay: the recorded party names the hero, so the next {@link #start} spawns that one. */
+    public void usePregen(String id) {
+        if (!PREGENS.contains(id)) {
+            throw new IllegalArgumentException("No pregen '" + id + "'; one of " + PREGENS);
+        }
+        pregen = id;
     }
 
     /**

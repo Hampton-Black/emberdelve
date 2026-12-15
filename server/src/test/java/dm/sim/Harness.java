@@ -46,8 +46,27 @@ final class Harness {
     private final ContentLoader content;
     private final Map<String, EntityDefinition> definitions = new ConcurrentHashMap<>();
 
+    /**
+     * The M4 hero the Python sim was written against: AC 16, 20 hp. M5 phase 3a made the fighter
+     * a level 3 Champion (AC 17, 28 hp); the cross-check still runs the old one, so a disagreement
+     * with Python is a disagreement in the engine and not a newer stat block.
+     */
+    static final int M4_AC = 16;
+    static final int M4_HP = 20;
+
+    private final boolean m4Hero;
+
     Harness(ContentLoader content) {
+        this(content, false);
+    }
+
+    Harness(ContentLoader content, boolean m4Hero) {
         this.content = content;
+        this.m4Hero = m4Hero;
+    }
+
+    int heroMax() {
+        return m4Hero ? M4_HP : definition("fighter").maxHp();
     }
 
     EntityDefinition definition(String kind) {
@@ -69,9 +88,16 @@ final class Harness {
         var room = stage.room();
         var combat = new CombatEngine(log, dice, () -> room);
 
-        var hero = definition("fighter")
-                .spawn(HERO_ID, WorldState.EMPTY.roomId(), stage.hero().x(), stage.hero().y())
-                .withHp(heroHp);
+        var heroAs = definition("fighter")
+                .spawn(HERO_ID, WorldState.EMPTY.roomId(), stage.hero().x(), stage.hero().y());
+        if (m4Hero) {
+            heroAs = new Entity(heroAs.id(), heroAs.kind(), heroAs.name(), M4_AC, M4_HP,
+                    M4_HP, heroAs.toHit(), heroAs.damageDice(), heroAs.damageModifier(),
+                    heroAs.speedFeet(), heroAs.initiativeModifier(), heroAs.roomId(),
+                    heroAs.x(), heroAs.y(), heroAs.isPlayerControlled(),
+                    heroAs.skillModifiers()).withStats(heroAs.stats());
+        }
+        var hero = heroAs.withHp(heroHp);
         log.append(new Event.PartySpawned(Instant.now(), List.of(hero)));
         if (potions > 0) {
             log.append(new Event.ConsumablesGranted(Instant.now(),

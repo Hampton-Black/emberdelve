@@ -137,7 +137,7 @@ class ProjectionTest {
         var log = new EventLog();
         var engine = started(log);
         engine.spawnSkeleton(6, 6);
-        damageFighterTo(log, engine, 10);
+        damageFighterTo(log, engine, 14);
 
         var fighter = engine.state().find("fighter").orElseThrow();
         String band = BeatRenderer.condition(fighter);
@@ -174,7 +174,7 @@ class ProjectionTest {
     void partyBlockSurvivesACrossing() {
         var log = new EventLog();
         var engine = started(log);
-        damageFighterTo(log, engine, 10);
+        damageFighterTo(log, engine, 14);
 
         var before = section(projection(engine), "## The party");
         assertTrue(before.contains("bloodied"), before);
@@ -239,7 +239,7 @@ class ProjectionTest {
         var log = new EventLog();
         var engine = started(log);
         engine.spawnSkeleton(6, 6);
-        damageFighterTo(log, engine, 10);
+        damageFighterTo(log, engine, 14);
 
         var text = projection(engine);
         var party = section(text, "## The party");

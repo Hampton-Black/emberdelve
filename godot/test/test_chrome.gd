@@ -433,8 +433,9 @@ func test_the_party_badge_names_the_player_and_their_armour() -> void:
 		return
 	assert_eq(name_l.text, "Roderick")
 	assert_eq(hp_l.text, "12/12")
-	assert_eq(ac_l.text, "AC 16")
-	assert_eq(badge.ac_for("fighter"), 16)
+	assert_eq(ac_l.text, "AC 17")
+	assert_eq(badge.ac_for("fighter"), 17)
+	assert_eq(badge.ac_for("rogue"), 14)
 	assert_eq(badge.ac_for("skeleton"), 15)
 
 
@@ -1638,3 +1639,33 @@ func test_way_out_confirm_without_the_objective_says_without() -> void:
 	if prompt == null:
 		return
 	assert_eq(prompt.text, "Leave the site, without the reliquary?")
+
+
+# ---- M5 phase 3a: the pregen picker
+
+func test_the_title_offers_each_pregen_and_a_pick_begins_as_that_hero() -> void:
+	Table.connected = true
+	var packed: PackedScene = load("res://chrome/chrome.tscn")
+	var chrome: Node = packed.instantiate()
+	add_child_autofree(chrome)
+	var title: Control = chrome.get_node("Overlay/Title")
+	var row := title.get_node("Plate/Pregens")
+	assert_eq(row.get_child_count(), 2)
+	var rogue: Button = row.get_node("Pregen_rogue")
+	assert_true(rogue.text.begins_with("ROGUE"))
+	Net.outbound.clear()
+	rogue.pressed.emit()
+	assert_true(Table.started)
+	var begins := Net.outbound.filter(func(m: Dictionary) -> bool: return m["type"] == "begin")
+	assert_eq(begins.size(), 1)
+	assert_eq(begins[0].get("pregen"), "rogue")
+
+
+func test_a_click_off_the_buttons_begins_with_no_pregen_named() -> void:
+	Table.connected = true
+	var title := _title()
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	title.gui_input.emit(click)
+	assert_eq(Net.outbound.size(), 1)
+	assert_false(Net.outbound[0].has("pregen"))

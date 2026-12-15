@@ -30,7 +30,7 @@ final class Tables {
 
     Tables(Harness harness) {
         this.harness = harness;
-        this.heroMax = harness.definition("fighter").maxHp();
+        this.heroMax = harness.heroMax();
     }
 
     int heroMax() {

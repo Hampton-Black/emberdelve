@@ -12,6 +12,7 @@ const TABLE := {
 	"narrator": {"prefer": ["Daniel", "Alex"], "pitch": 0.95, "rate": 0.96},
 	"skeleton": {"prefer": ["Ralph", "Bahh", "Trinoids"], "pitch": 1.25, "rate": 1.06},
 	"fighter": {"prefer": ["Reed", "Rocko", "Fred"], "pitch": 1.0, "rate": 1.0},
+	"rogue": {"prefer": ["Reed", "Rocko", "Fred"], "pitch": 1.0, "rate": 1.0},
 }
 
 const DEFAULT := {"prefer": [], "pitch": 1.0, "rate": 1.0}

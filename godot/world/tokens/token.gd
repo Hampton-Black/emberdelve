@@ -32,6 +32,12 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
 		"height": 0.8,
 	},
+	# Placeholder until the art thread delivers the KayKit Rogue: the Knight, tinted (P2-Q4).
+	"rogue": {
+		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
+		"height": 0.8,
+		"tint": Color(0.55, 0.62, 0.78),
+	},
 	"skeleton": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
@@ -69,6 +75,7 @@ const CLIPS := {
 
 const BASE_COLOR := {
 	"fighter": Color(0.839216, 0.788235, 0.658824),
+	"rogue": Color(0.839216, 0.788235, 0.658824),
 	"skeleton": Color(0.560784, 0.290196, 0.239216),
 	"brute": Color(0.560784, 0.290196, 0.239216),
 	"ghoul": Color(0.560784, 0.290196, 0.239216),

@@ -87,7 +87,10 @@ public final class ReplayRunner {
                 continue;
             }
             switch (event) {
-                case Event.PartySpawned ignored -> engine.start();
+                case Event.PartySpawned e -> {
+                    engine.usePregen(e.members().getFirst().kind());
+                    engine.start();
+                }
                 case Event.EntitySpawned e -> engine.spawnRecorded(e.entity());
                 case Event.PropRevealed e -> engine.revealProp(e.propId(), false);
                 case Event.CombatStarted ignored -> engine.combat().start(SILENT);
