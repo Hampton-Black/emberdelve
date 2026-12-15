@@ -36,16 +36,6 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
 	},
-	# Tripo meshes skinned to KayKit Rig_Medium (art/tools/fit_to_kaykit_rig.py), so CLIPS
-	# play on them unchanged. A weapon comes from WEAPONS, not the mesh.
-	"goblin": {
-		"path": "res://world/kits/characters/tripo_goblin/Goblin.glb",
-		"height": 0.6,
-	},
-	"zombie": {
-		"path": "res://world/kits/characters/tripo_zombie/Zombie.glb",
-		"height": 0.8,
-	},
 	"brute": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
@@ -98,6 +88,8 @@ const LARGE_CLIPS := {
 ## A kind not listed is bare-handed.
 const WEAPONS := {
 	"goblin": "res://world/kits/kaykit_weapons/dagger_A.gltf",
+	"hobgoblin": "res://world/kits/characters/kaykit_orc_raider/Orc_Axe.glb",
+	"ogre": "res://world/kits/characters/kaykit_orc_brute/Orc_Axe_Large.gltf",
 }
 
 const BASE_COLOR := {

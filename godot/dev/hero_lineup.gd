@@ -14,7 +14,17 @@ const CAST := [
 	"res://world/kits/characters/tripo_zombie/Zombie.glb",
 	"res://world/kits/characters/tripo_ghoul/Ghoul.glb",
 	"res://world/kits/characters/tripo_owlbear/Owlbear.glb",
+	"res://world/kits/characters/kaykit_orc_raider/OrcRaider.glb",
+	"res://world/kits/characters/kaykit_orc_brute/OrcBrute.glb",
 ]
+
+## The kind each monster mesh is drawn for, so the lineup hangs that kind's WEAPONS entry
+## without waiting on its MODELS entry (which the M5 branch owns).
+const KIND := {
+	"res://world/kits/characters/tripo_goblin/Goblin.glb": "goblin",
+	"res://world/kits/characters/kaykit_orc_raider/OrcRaider.glb": "hobgoblin",
+	"res://world/kits/characters/kaykit_orc_brute/OrcBrute.glb": "ogre",
+}
 @export var clip := "walk"
 @export var seek := 0.3
 ## Index into CAST to show alone, close up; -1 shows everyone.
@@ -74,11 +84,10 @@ func _ready() -> void:
 		get_tree().quit()
 
 
-## The weapon token.gd would hang, for whichever MODELS kind uses this mesh.
+## The weapon token.gd would hang on this mesh's kind.
 func _hang_weapon(model: Node3D, path: String) -> void:
-	for kind in Token.MODELS:
-		if String(Token.MODELS[kind]["path"]) != path or not Token.WEAPONS.has(kind):
-			continue
+	var kind := String(KIND.get(path, ""))
+	if Token.WEAPONS.has(kind):
 		var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
 		var attach := BoneAttachment3D.new()
 		attach.bone_name = "handslot.r"
