@@ -11,7 +11,8 @@ Module column before wiring a new prop: the packs do not agree on scale.
 |---|---|---|---|---|
 | `kaykit_dungeon/` | KayKit Dungeon Pack 1.1 FREE | Kay Lousberg | CC0 1.0 | **4 units = 1 square** (measured off `wall.gltf` AABB 4×4×1) |
 | `kaykit_halloween/` | KayKit Halloween Bits 1.0 FREE | Kay Lousberg | CC0 1.0 | **1 unit ≈ 1 metre**; props fitted from AABB |
-| `characters/kaykit_adventurers/` | KayKit Adventurers 2.0 FREE | Kay Lousberg | CC0 1.0 | Knight; fitted to ~0.8 world units tall |
+| `characters/kaykit_adventurers/` | KayKit Adventurers 2.0 (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | Knight, Rogue, Rogue_Hooded, Mage; fitted to ~0.8 world units tall |
+| `characters/kaykit_cleric/` | KayKit Mystery Monthly Series 6, Sep 2025 Cleric (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | Cleric; same 23-joint Rig_Medium as the adventurers |
 | `characters/kaykit_skeletons/` | KayKit Skeletons 1.1 FREE | Kay Lousberg | CC0 1.0 | Skeleton_Warrior; fitted to ~0.68 |
 | `characters/kaykit_animations/` | KayKit Character Animations 1.1 | Kay Lousberg | CC0 1.0 | Rig_Medium clips only |
 | `dungeon_props/` | Updated Modular Dungeon (May 2019) | Quaternius | CC0 1.0 | 2 units = 1 square |

@@ -1,0 +1,54 @@
+extends Node3D
+
+## Dev-only: the hero cast side by side on the real Rig_Medium clips, to check a new
+## KayKit figure binds before it gets a MODELS entry. Run this scene; with
+## `-- --shot=<path>` it saves one frame there and quits.
+
+const CAST := [
+	"res://world/kits/characters/kaykit_adventurers/Knight.glb",
+	"res://world/kits/characters/kaykit_adventurers/Rogue.glb",
+	"res://world/kits/characters/kaykit_adventurers/Rogue_Hooded.glb",
+	"res://world/kits/characters/kaykit_adventurers/Mage.glb",
+	"res://world/kits/characters/kaykit_cleric/Cleric.glb",
+]
+@export var clip := "walk"
+
+
+func _ready() -> void:
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color(0.16, 0.15, 0.14)
+	env.environment.ambient_light_color = Color(0.6, 0.6, 0.6)
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-45, 35, 0)
+	add_child(sun)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 0.5, 2.1)
+	cam.rotation_degrees.x = -4
+	add_child(cam)
+	for i in CAST.size():
+		var model: Node3D = (load(CAST[i]) as PackedScene).instantiate()
+		add_child(model)
+		var box := MeshProp.aabb_of(model)
+		var s := 0.8 / maxf(box.size.y, 1e-6)
+		model.scale = Vector3.ONE * s
+		model.position = Vector3((i - (CAST.size() - 1) / 2.0) * 0.7, -box.position.y * s, 0)
+		var player := AnimationPlayer.new()
+		model.add_child(player)
+		player.root_node = NodePath("..")
+		player.add_animation_library("", Token._clip_library())
+		player.play(clip)
+		player.seek(0.3, true)
+	var shot := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			shot = arg.trim_prefix("--shot=")
+	if shot != "":
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(shot)
+		get_tree().quit()
