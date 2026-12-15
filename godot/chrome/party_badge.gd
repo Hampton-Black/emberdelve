@@ -7,6 +7,8 @@ const YOURS := Color("7fae56")
 const AC := {
 	"fighter": 17,
 	"rogue": 14,
+	"cleric": 16,
+	"wizard": 14,
 	"skeleton": 15,
 }
 

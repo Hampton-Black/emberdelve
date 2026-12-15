@@ -58,6 +58,15 @@ var _stand: Button
 var _end: Button
 var _controls: VBoxContainer
 var _shove_ways: HBoxContainer
+var _cast: Button
+var _turn_undead: Button
+var _preserve_life: Button
+## The spells on offer, one button each, rebuilt from CombatView.spells while open.
+var _spell_row: HFlowContainer
+var _spells_open := false
+## Shield, asked on the enemy's turn: lives on the chip row, which is the part still showing.
+var _prompt: HBoxContainer
+var _prompt_text: Label
 ## Whether KNOCK DOWN and PUSH are showing. A view state, like a hover: the choice itself goes
 ## to Table.shove_mode once it is made.
 var _shove_open := false
@@ -102,6 +111,7 @@ func _ready() -> void:
 	Table.started_changed.connect(_redraw)
 	Table.errored.connect(func(_m: String) -> void: _redraw())
 	Table.shove_changed.connect(_redraw)
+	Table.reaction_changed.connect(_redraw)
 	_redraw()
 
 
@@ -117,6 +127,21 @@ func _build() -> void:
 	_round.modulate = Color(INK, 0.45)
 	_row.add_child(_round)
 
+	_prompt = HBoxContainer.new()
+	_prompt.name = "ReactionPrompt"
+	_prompt.mouse_filter = MOUSE_FILTER_IGNORE
+	_prompt.add_theme_constant_override("separation", 6)
+	_prompt.visible = false
+	_prompt_text = _label("PromptText", 11)
+	_prompt_text.add_theme_color_override("font_color", Color("f0d67a"))
+	_prompt.add_child(_prompt_text)
+	var take := _verb("TakeShield", "SHIELD")
+	take.pressed.connect(func() -> void: Table.answer_reaction(true))
+	_prompt.add_child(take)
+	var decline := _verb("DeclineShield", "TAKE THE HIT")
+	decline.pressed.connect(func() -> void: Table.answer_reaction(false))
+	_prompt.add_child(decline)
+
 	_track = HBoxContainer.new()
 	_track.name = "Track"
 	_track.mouse_filter = MOUSE_FILTER_IGNORE
@@ -124,6 +149,7 @@ func _build() -> void:
 	_track.size_flags_horizontal = SIZE_EXPAND_FILL
 	_track.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_child(_track)
+	_row.add_child(_prompt)
 
 	_controls = VBoxContainer.new()
 	_controls.name = "Controls"
@@ -166,6 +192,26 @@ func _build() -> void:
 	_surge = _verb("ActionSurge", "ACTION SURGE")
 	_surge.pressed.connect(func() -> void: _send_verb("ACTION_SURGE"))
 	actions.add_child(_surge)
+	_cast = _verb("Cast", "CAST")
+	_cast.pressed.connect(_toggle_spells)
+	_cast.visible = false
+	actions.add_child(_cast)
+	_turn_undead = _verb("TurnUndead", "TURN UNDEAD")
+	_turn_undead.pressed.connect(func() -> void: _send_verb("TURN_UNDEAD"))
+	_turn_undead.visible = false
+	actions.add_child(_turn_undead)
+	_preserve_life = _verb("PreserveLife", "PRESERVE LIFE")
+	_preserve_life.pressed.connect(func() -> void: _send_verb("PRESERVE_LIFE"))
+	_preserve_life.visible = false
+	actions.add_child(_preserve_life)
+
+	_spell_row = HFlowContainer.new()
+	_spell_row.name = "SpellRow"
+	_spell_row.mouse_filter = MOUSE_FILTER_IGNORE
+	_spell_row.add_theme_constant_override("h_separation", 6)
+	_spell_row.add_theme_constant_override("v_separation", 6)
+	_spell_row.visible = false
+	_controls.add_child(_spell_row)
 
 	_shove_ways = HBoxContainer.new()
 	_shove_ways.name = "ShoveWays"
@@ -342,6 +388,7 @@ func _sync(beat: Dictionary) -> void:
 
 	var active := Table.entity(String(combat.get("activeId", "")))
 	var yours := (not active.is_empty() and bool(active["isPlayerControlled"])) and not closing
+	_show_prompt()
 	_attack.visible = yours
 	_move.visible = yours
 	_end.visible = yours
@@ -352,8 +399,10 @@ func _sync(beat: Dictionary) -> void:
 		_escape.visible = false
 		_release.visible = false
 		for feature in [_shoot, _surge, _second_wind, _steady_aim, _cunning_dash,
-				_cunning_disengage]:
+				_cunning_disengage, _cast, _turn_undead, _preserve_life]:
 			feature.visible = false
+		_spells_open = false
+		_spell_row.visible = false
 	var verbs := _verbs_host()
 	if verbs != self:
 		verbs.visible = yours
@@ -378,6 +427,7 @@ func _sync(beat: Dictionary) -> void:
 		_light(_release, offered.has("RELEASE"))
 		_release.visible = offered.has("RELEASE")
 		_show_features(combat, offered)
+		_show_spells(combat, offered)
 		# Only for a hero with a bow, and lit when someone is in range and in sight.
 		_shoot.visible = offered.has("SHOOT") or not combat.get("rangedTargets", []).is_empty() \
 			or Table.shove_mode == "SHOOT"
@@ -562,6 +612,10 @@ func _send_verb(verb: String) -> void:
 			Net.cunning_action(actor, "DASH")
 		"CUNNING_DISENGAGE":
 			Net.cunning_action(actor, "DISENGAGE")
+		"TURN_UNDEAD":
+			Net.turn_undead(actor)
+		"PRESERVE_LIFE":
+			Net.preserve_life(actor)
 
 
 func _bonus_verb(row: Container, node_name: String, text: String, verb: String) -> Button:
@@ -592,6 +646,129 @@ func _counted(btn: Button, text: String, verb: String, uses: Dictionary,
 	if btn.visible:
 		btn.text = "%s ×%d" % [text, int(uses[verb])]
 	_light(btn, offered.has(verb))
+
+
+## The prompt shows while a reaction waits on the player, on anyone's turn.
+func _show_prompt() -> void:
+	var prompt := Table.reaction
+	_prompt.visible = not prompt.is_empty()
+	if prompt.is_empty():
+		return
+	var attacker := Table.entity(String(prompt.get("attackerId", "")))
+	var who := String(attacker.get("name", "It")) if not attacker.is_empty() else "It"
+	_prompt_text.text = "%s HITS · %d — SHIELD (+5 AC) TURNS IT?" % [who.to_upper(),
+		int(prompt.get("attackTotal", 0))]
+
+
+## Cast (M5 phase 3b): shown for a caster, lit when a spell is on offer. Channel Divinity's two
+## show while the cleric has uses left in the pool, lit only when they would do something.
+func _show_spells(combat: Dictionary, offered: Array[String]) -> void:
+	var slots: Dictionary = combat.get("spellSlots", {})
+	var options: Array = combat.get("spells", [])
+	_cast.visible = not slots.is_empty() or not options.is_empty()
+	_light(_cast, offered.has("CAST"))
+	_cast.text = "CAST" + slot_caption(slots)
+	if not offered.has("CAST"):
+		_spells_open = false
+	_mark_armed(_cast, _spells_open or Table.shove_mode.begins_with("CAST:")
+		or Table.shove_mode.begins_with("AREA:"))
+	_spell_row.visible = _spells_open
+	_fill_spells(options)
+	var uses: Dictionary = combat.get("featureUses", {})
+	var divinity := uses.has("CHANNEL_DIVINITY")
+	var left := int(uses.get("CHANNEL_DIVINITY", 0))
+	for pair in [[_turn_undead, "TURN UNDEAD", "TURN_UNDEAD"],
+			[_preserve_life, "PRESERVE LIFE", "PRESERVE_LIFE"]]:
+		var btn: Button = pair[0]
+		btn.visible = divinity
+		btn.text = "%s ×%d" % [pair[1], left]
+		_light(btn, offered.has(pair[2]))
+
+
+## " · 1st ×3 2nd ×2" for the slots left, or "" for a caster with none to show.
+static func slot_caption(slots: Dictionary) -> String:
+	var levels := slots.keys()
+	levels.sort_custom(func(a, b) -> bool: return int(a) < int(b))
+	var parts: Array[String] = []
+	for level in levels:
+		parts.append("%s ×%d" % [ordinal(int(level)), int(slots[level])])
+	return "" if parts.is_empty() else " · " + " ".join(parts)
+
+
+static func ordinal(n: int) -> String:
+	match n:
+		1:
+			return "1st"
+		2:
+			return "2nd"
+		3:
+			return "3rd"
+	return "%dth" % n
+
+
+## "FIRE BOLT", "HEALING WORD · BONUS", "MAGIC MISSILE · 1st".
+static func spell_caption(option: Dictionary) -> String:
+	var words := String(option.get("spell", "")).replace("_", " ")
+	var level := int(option.get("slotLevel", 0))
+	return words + ("" if level == 0 else " · " + ordinal(level))
+
+
+func _fill_spells(options: Array) -> void:
+	var wanted: Array[String] = []
+	for option in options:
+		var spell := String(option.get("spell", ""))
+		wanted.append("Spell_" + spell)
+		var btn := _spell_row.get_node_or_null("Spell_" + spell) as Button
+		if btn == null:
+			btn = _verb("Spell_" + spell, "")
+			btn.add_theme_font_size_override("font_size", 10)
+			btn.pressed.connect(_choose_spell.bind(spell))
+			_spell_row.add_child(btn)
+		btn.text = spell_caption(option)
+		_light(btn, _spells_open)
+		_mark_armed(btn, Table.shove_mode == "CAST:" + spell or Table.shove_mode == "AREA:" + spell)
+	for child in _spell_row.get_children():
+		if not wanted.has(String(child.name)):
+			_spell_row.remove_child(child)
+			child.queue_free()
+
+
+func _toggle_spells() -> void:
+	if _actor_id().is_empty() or not _offered("CAST"):
+		return
+	_spells_open = not _spells_open
+	if not _spells_open:
+		Table.disarm_shove()
+	_redraw()
+
+
+## Picking a spell: an area spell asks where it can go and arms the board; a spell with one
+## creature it can reach goes at once; with more, the next click on one of them sends it.
+func _choose_spell(spell: String) -> void:
+	var actor := _actor_id()
+	if actor.is_empty() or not _offered("CAST"):
+		return
+	var option := {}
+	for candidate in Table.combat_beat["view"].get("spells", []):
+		if String(candidate.get("spell", "")) == spell:
+			option = candidate
+	if option.is_empty():
+		return
+	if bool(option.get("area", false)):
+		if Table.shove_mode == "AREA:" + spell:
+			Table.disarm_shove()
+			return
+		Table.arm_shove("AREA:" + spell)
+		Net.request_footprints(actor, spell)
+		return
+	var targets: Array = option.get("targets", [])
+	if targets.size() == 1:
+		_spells_open = false
+		Table.disarm_shove()
+		Net.cast(actor, spell, String(targets[0]))
+		_redraw()
+		return
+	Table.arm_shove("" if Table.shove_mode == "CAST:" + spell else "CAST:" + spell)
 
 
 func _toggle_shove() -> void:

@@ -12,11 +12,13 @@ extends Control
 ## than at the click is what lets the crypt exist before anyone speaks.
 
 
-## The level 3 pregens (M5 phase 3a), as content ids and the words on their buttons. Picking one
+## The level 3 pregens (M5 phases 3a and 3b), as content ids and the words on their buttons. Picking one
 ## is the click that starts the session; a click anywhere else starts it as the fighter.
 const PREGENS := [
 	["fighter", "FIGHTER", "Champion · chain mail, longsword"],
 	["rogue", "ROGUE", "Thief · leather, shortsword, shortbow"],
+	["cleric", "CLERIC", "Life · chain shirt, mace, holy symbol"],
+	["wizard", "WIZARD", "Evoker · robe, dagger, spellbook"],
 ]
 
 

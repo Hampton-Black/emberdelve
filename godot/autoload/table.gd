@@ -51,6 +51,11 @@ var leave_confirm: Dictionary = {}
 ## the player was aiming at may have moved, fallen or gone.
 var shove_mode := ""
 signal shove_changed()
+## The aims an armed area spell (`shove_mode` "AREA:<SPELL>") can take, as the server sent them.
+var footprints: Array = []
+## A reaction prompt waiting on the player (M5 phase 3b: Shield), or `{}`.
+var reaction: Dictionary = {}
+signal reaction_changed()
 
 ## Set while a restart is in flight, so the fresh scene the server sends back is recognised as
 ## the end of this session rather than the middle of one.
@@ -71,6 +76,8 @@ func _ready() -> void:
 	Net.narration_end.connect(end_narration)
 	Net.roll.connect(add_roll)
 	Net.error.connect(set_error)
+	Net.footprints.connect(_on_footprints)
+	Net.reaction_prompt.connect(_on_reaction_prompt)
 	Net.connected.connect(func() -> void: connected = true)
 	Net.disconnected.connect(func(_reason: String) -> void: connected = false)
 
@@ -83,6 +90,8 @@ func reset() -> void:
 	leave_confirm = {}
 	leave_confirm_changed.emit()
 	shove_mode = ""
+	footprints = []
+	reaction = {}
 	_reset_talk()   # the transcript half, added in Task 8
 
 
@@ -624,7 +633,37 @@ func arm_shove(way: String) -> void:
 	if shove_mode == way:
 		return
 	shove_mode = way
+	footprints = []
 	shove_changed.emit()
+
+
+## Footprints answer the spell that is armed; a late answer for one since disarmed is dropped.
+func _on_footprints(spell: String, list: Array) -> void:
+	if shove_mode != "AREA:" + spell:
+		return
+	footprints = list
+	shove_changed.emit()
+
+
+func _on_reaction_prompt(prompt: Dictionary) -> void:
+	reaction = prompt
+	reaction_changed.emit()
+	# The server declines on its own clock; the prompt goes when it does.
+	var timeout := float(prompt.get("timeoutMs", 8000)) / 1000.0
+	if is_inside_tree():
+		get_tree().create_timer(timeout).timeout.connect(func() -> void:
+			if reaction == prompt:
+				reaction = {}
+				reaction_changed.emit())
+
+
+## Takes or declines the reaction on offer. Nothing on offer, nothing sent.
+func answer_reaction(take: bool) -> void:
+	if reaction.is_empty():
+		return
+	reaction = {}
+	Net.react(take)
+	reaction_changed.emit()
 
 
 func disarm_shove() -> void:

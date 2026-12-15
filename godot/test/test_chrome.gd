@@ -1125,6 +1125,91 @@ func test_shoot_shows_for_a_bow_and_with_one_foe_in_range_sends_at_once() -> voi
 	assert_eq(Table.shove_mode, "SHOOT")
 
 
+func test_cast_opens_the_spells_and_sends_each_the_way_it_aims() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK"])
+	await wait_frames(1)
+	var cast := _button(bar, "Cast")
+	if cast == null:
+		return
+	assert_false(cast.visible, "no spells, no button")
+	_open_with(["CAST"])
+	Table.combat_beat["view"]["spellSlots"] = {"1": 3, "2": 2}
+	Table.combat_beat["view"]["spells"] = [
+		{"spell": "FIRE_BOLT", "slotLevel": 0, "targets": ["skeleton"], "area": false},
+		{"spell": "MAGIC_MISSILE", "slotLevel": 1, "targets": ["skeleton", "brute"],
+			"area": false},
+		{"spell": "BURNING_HANDS", "slotLevel": 1, "targets": [], "area": true},
+	]
+	Table.combat_changed.emit()
+	assert_true(cast.visible)
+	assert_eq(cast.text, "CAST · 1st ×3 2nd ×2")
+	cast.pressed.emit()
+	var bolt := _button(bar, "Spell_FIRE_BOLT")
+	var missile := _button(bar, "Spell_MAGIC_MISSILE")
+	var hands := _button(bar, "Spell_BURNING_HANDS")
+	if bolt == null or missile == null or hands == null:
+		return
+	assert_eq(missile.text, "MAGIC MISSILE · 1st")
+	bolt.pressed.emit()
+	assert_eq(Net.outbound.back(), {"type": "cast", "actorId": "fighter", "spell": "FIRE_BOLT",
+		"targetId": "skeleton"}, "one creature in reach: it goes")
+	cast.pressed.emit()
+	var sent := Net.outbound.size()
+	missile.pressed.emit()
+	assert_eq(Net.outbound.size(), sent, "two: the board picks")
+	assert_eq(Table.shove_mode, "CAST:MAGIC_MISSILE")
+	hands.pressed.emit()
+	assert_eq(Table.shove_mode, "AREA:BURNING_HANDS")
+	assert_eq(Net.outbound.back(), {"type": "footprints", "actorId": "fighter",
+		"spell": "BURNING_HANDS"}, "an area spell asks where it can go")
+
+
+func test_channel_divinity_shows_its_pool_and_sends_each_option() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["TURN_UNDEAD"])
+	Table.combat_beat["view"]["featureUses"] = {"CHANNEL_DIVINITY": 2}
+	Table.combat_changed.emit()
+	await wait_frames(1)
+	var turn := _button(bar, "TurnUndead")
+	var preserve := _button(bar, "PreserveLife")
+	if turn == null or preserve == null:
+		return
+	assert_true(turn.visible)
+	assert_eq(turn.text, "TURN UNDEAD ×2")
+	assert_true(preserve.visible, "shown with the pool, dimmed until bloodied")
+	assert_true(preserve.disabled)
+	turn.pressed.emit()
+	assert_eq(Net.outbound.back(), {"type": "turnUndead", "actorId": "fighter"})
+
+
+func test_a_shield_prompt_shows_on_their_turn_and_sends_the_answer() -> void:
+	var bar := _combat_bar()
+	_open_our_turn()
+	Table.combat_beat["view"]["activeId"] = "skeleton"
+	Table.combat_changed.emit()
+	await wait_frames(1)
+	var prompt: Control = bar.find_child("ReactionPrompt", true, false)
+	assert_not_null(prompt, "ReactionPrompt")
+	if prompt == null:
+		return
+	assert_false(prompt.visible)
+	Net.dispatch({"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
+		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 8000})
+	assert_true(prompt.visible)
+	var take := _button(bar, "TakeShield")
+	if take == null:
+		return
+	take.pressed.emit()
+	assert_eq(Net.outbound.back(), {"type": "react", "take": true})
+	assert_false(prompt.visible, "answered once, gone")
+	var sent := Net.outbound.size()
+	Table.answer_reaction(false)
+	assert_eq(Net.outbound.size(), sent, "nothing on offer, nothing sent")
+
+
 func test_exploration_shows_no_chips_or_verbs() -> void:
 	var packed: PackedScene = load("res://chrome/chrome.tscn")
 	assert_not_null(packed, "chrome.tscn")
@@ -1710,7 +1795,7 @@ func test_the_title_offers_each_pregen_and_a_pick_begins_as_that_hero() -> void:
 	add_child_autofree(chrome)
 	var title: Control = chrome.get_node("Overlay/Title")
 	var row := title.get_node("Plate/Pregens")
-	assert_eq(row.get_child_count(), 2)
+	assert_eq(row.get_child_count(), 4)
 	var rogue: Button = row.get_node("Pregen_rogue")
 	assert_true(rogue.text.begins_with("ROGUE"))
 	Net.outbound.clear()

@@ -16,6 +16,10 @@ signal narration(segment: Dictionary)
 signal narration_end()
 signal roll(result: Dictionary)
 signal error(message: String)
+## Where a picked area spell can be aimed (M5 phase 3b): `{aim: {x, y}, squares: [{x, y}]}` each.
+signal footprints(spell: String, list: Array)
+## A reaction the hero can spend now; the enemy turn is held until it is answered.
+signal reaction_prompt(prompt: Dictionary)
 signal connected()
 signal disconnected(reason: String)
 
@@ -114,6 +118,10 @@ func dispatch(message: Dictionary) -> void:
 			roll.emit(message["result"])
 		"error":
 			error.emit(String(message.get("message", "")))
+		"footprints":
+			footprints.emit(String(message.get("spell", "")), message.get("footprints", []))
+		"reactionPrompt":
+			reaction_prompt.emit(message)
 		_:
 			# A message type this client does not know is not a crash. The server and the two
 			# clients drift by exactly one field at a time during the bridge.
@@ -205,6 +213,27 @@ func steady_aim(actor_id: String) -> void:
 ## [param action] is "DASH" or "DISENGAGE", taken as the bonus action.
 func cunning_action(actor_id: String, action: String) -> void:
 	send({"type": "cunningAction", "actorId": actor_id, "action": action})
+
+## M5 phase 3b: spells. The server lists what can be cast at whom in CombatView.spells.
+func cast(actor_id: String, spell: String, target_id: String) -> void:
+	send({"type": "cast", "actorId": actor_id, "spell": spell, "targetId": target_id})
+
+func cast_area(actor_id: String, spell: String, x: int, y: int) -> void:
+	send({"type": "castArea", "actorId": actor_id, "spell": spell, "x": x, "y": y})
+
+## Asks where an area spell can go; answered by [signal footprints]. Read-only on the server.
+func request_footprints(actor_id: String, spell: String) -> void:
+	send({"type": "footprints", "actorId": actor_id, "spell": spell})
+
+func turn_undead(actor_id: String) -> void:
+	send({"type": "turnUndead", "actorId": actor_id})
+
+func preserve_life(actor_id: String) -> void:
+	send({"type": "preserveLife", "actorId": actor_id})
+
+## The answer to a reaction prompt: [param take] casts it, false lets the blow land.
+func react(take: bool) -> void:
+	send({"type": "react", "take": take})
 
 func use_item(actor_id: String, item: String) -> void:
 	send({"type": "useItem", "actorId": actor_id, "item": item})

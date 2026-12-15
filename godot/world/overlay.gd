@@ -38,6 +38,10 @@ const BLOCKED_TINT := Color8(0xe0, 0x3b, 0x30)
 ## not amber: it has to leave the warm end to read against a torchlit floor, and it must not be
 ## mistaken for the blue of a safe move or the red of a target.
 const PROVOKE_TINT := Color8(0xd4, 0x4c, 0xa8)
+## What an area spell would cover: fire-orange, apart from the red of a target.
+const AREA_TINT := Color8(0xf0, 0x8a, 0x2c)
+## An aim square is drawn smaller than a move, so the footprint over it reads as the bigger thing.
+const AIM_SIZE := 0.5
 
 const MOVE_SIZE := 0.86
 const HOVER_SIZE := 0.92
@@ -50,6 +54,7 @@ var _exit_mat: StandardMaterial3D
 var _prop_mat: StandardMaterial3D
 var _blocked_mat: StandardMaterial3D
 var _live_door_mat: StandardMaterial3D
+var _area_mat: StandardMaterial3D
 ## Which room's doors are lit as live, or "" when none are. Doors stay clickable while the DM
 ## speaks on arrival (spec §8d) and a click drops the rest of the speech, but nothing on the board
 ## said so: playtest 2026-12-13 read the arrival narration as a lock. The doors say so now.
@@ -92,6 +97,28 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 		# The skeleton's turn is not the player's to click through.
 		if actor.is_empty() or not bool(actor.get("isPlayerControlled", false)):
 			return {}
+		# An armed area spell: the click is an aim square, whatever stands on it.
+		if Table.shove_mode.begins_with("AREA:"):
+			if _footprint_at(square).is_empty():
+				return {}
+			return {
+				"kind": "area",
+				"actor_id": String(actor["id"]),
+				"spell": Table.shove_mode.substr(5),
+				"square": square,
+			}
+		# An armed single-target spell: the next click on someone it can reach casts it.
+		if Table.shove_mode.begins_with("CAST:"):
+			var spell := Table.shove_mode.substr(5)
+			if entity_id.is_empty() or not _spell_targets(combat, spell).has(entity_id):
+				return {}
+			return {
+				"kind": "cast",
+				"actor_id": String(actor["id"]),
+				"spell": spell,
+				"target_id": entity_id,
+				"square": square,
+			}
 		# An armed Shove turns the next click on a foe into the shove, not a swing.
 		if not entity_id.is_empty() and not Table.shove_mode.is_empty():
 			if not _in_shove_targets(combat, entity_id, Table.shove_mode):
@@ -249,6 +276,14 @@ func commit(action: Dictionary) -> void:
 				Net.shove(String(action["actor_id"]), String(action["target_id"]),
 					String(action["mode"]))
 			Table.disarm_shove()
+		"cast":
+			Net.cast(String(action["actor_id"]), String(action["spell"]),
+				String(action["target_id"]))
+			Table.disarm_shove()
+		"area":
+			var aim: Vector2i = action["square"]
+			Net.cast_area(String(action["actor_id"]), String(action["spell"]), aim.x, aim.y)
+			Table.disarm_shove()
 		"exit":
 			Table.cross_exit(String(action["exit_id"]))
 		"prop":
@@ -263,6 +298,7 @@ func commit(action: Dictionary) -> void:
 func set_hover(square: Variant = null, kind: String = "") -> void:
 	_ensure()
 	var hover := $Hover as MeshInstance3D
+	_show_footprint(square if kind == "area" else null)
 	if not (square is Vector2i):
 		hover.visible = false
 		return
@@ -282,6 +318,8 @@ func set_hover(square: Variant = null, kind: String = "") -> void:
 			hover.material_override = _prop_mat
 		"blocked":
 			hover.material_override = _blocked_mat
+		"area":
+			hover.material_override = _area_mat
 		_:
 			hover.material_override = _hover_mat
 	hover.visible = true
@@ -329,6 +367,13 @@ func refresh() -> void:
 	var world := _host()
 	if world == null:
 		return
+	# An armed area spell shows only where it can be aimed; the hover shows what each covers.
+	if Table.shove_mode.begins_with("AREA:"):
+		for footprint in Table.footprints:
+			var aim: Dictionary = footprint.get("aim", {})
+			_add_quad($Targets, world.grid_to_world(world.current_room_id(), int(aim.get("x", 0)),
+				int(aim.get("y", 0))), _target_mat, AIM_SIZE)
+		return
 	for cell in combat.get("legalMoves", []):
 		var at := Vector2i(int(cell["x"]), int(cell["y"]))
 		var mat := _provoke_mat if _in_list(combat.get("provokingMoves", []), at) else _move_mat
@@ -336,6 +381,8 @@ func refresh() -> void:
 	# An armed SHOOT marks who the bow can reach; otherwise the melee targets.
 	var marked: Array = combat.get("rangedTargets", []) if Table.shove_mode == "SHOOT" \
 		else combat.get("legalTargets", [])
+	if Table.shove_mode.begins_with("CAST:"):
+		marked = _spell_targets(combat, Table.shove_mode.substr(5))
 	for id in marked:
 		var entity := Table.entity(String(id))
 		if entity.is_empty():
@@ -381,6 +428,47 @@ func _in_shove_targets(combat: Dictionary, entity_id: String, way: String) -> bo
 	return false
 
 
+## Who [param spell] can be cast at now, from the options the server ships.
+func _spell_targets(combat: Dictionary, spell: String) -> Array[String]:
+	var out: Array[String] = []
+	for option in combat.get("spells", []):
+		if String(option.get("spell", "")) == spell:
+			for id in option.get("targets", []):
+				out.append(String(id))
+	return out
+
+
+## The footprint aimed at [param square], or `{}` when it is not an aim.
+func _footprint_at(square: Variant) -> Dictionary:
+	if not (square is Vector2i):
+		return {}
+	var at: Vector2i = square
+	for footprint in Table.footprints:
+		var aim: Dictionary = footprint.get("aim", {})
+		if int(aim.get("x", -1)) == at.x and int(aim.get("y", -1)) == at.y:
+			return footprint
+	return {}
+
+
+## Lights the squares the hovered aim would cover; none when not hovering an aim.
+func _show_footprint(square: Variant) -> void:
+	var holder := $Footprint as Node3D
+	_clear(holder)
+	var footprint := _footprint_at(square)
+	var world := _host()
+	if footprint.is_empty() or world == null:
+		return
+	for cell in footprint.get("squares", []):
+		_add_quad(holder, world.grid_to_world(world.current_room_id(), int(cell["x"]),
+			int(cell["y"])), _area_mat, MOVE_SIZE)
+
+
+## How many squares the hovered footprint lights. For tests.
+func footprint_count() -> int:
+	var holder := get_node_or_null("Footprint")
+	return 0 if holder == null else holder.get_child_count()
+
+
 func _in_list(cells: Array, at: Vector2i) -> bool:
 	for cell in cells:
 		if int(cell["x"]) == at.x and int(cell["y"]) == at.y:
@@ -419,6 +507,7 @@ func _ensure() -> void:
 		_prop_mat = _tint_material(PROP_TINT, 0.7)
 		_blocked_mat = _tint_material(BLOCKED_TINT, 0.7)
 		_live_door_mat = _tint_material(EXIT_TINT, 0.4)
+		_area_mat = _tint_material(AREA_TINT, 0.5)
 	if get_node_or_null("Moves") == null:
 		var moves := Node3D.new()
 		moves.name = "Moves"
@@ -427,6 +516,10 @@ func _ensure() -> void:
 		var targets := Node3D.new()
 		targets.name = "Targets"
 		add_child(targets)
+	if get_node_or_null("Footprint") == null:
+		var footprint := Node3D.new()
+		footprint.name = "Footprint"
+		add_child(footprint)
 	if get_node_or_null("LiveDoors") == null:
 		var live := Node3D.new()
 		live.name = "LiveDoors"

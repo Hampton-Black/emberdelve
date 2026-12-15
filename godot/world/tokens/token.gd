@@ -38,6 +38,18 @@ const MODELS := {
 		"height": 0.8,
 		"tint": Color(0.55, 0.62, 0.78),
 	},
+	# The phase 3b casters, on the tinted Knight until the art thread delivers KayKit's Mage and
+	# a cleric: warm white for the cleric, violet for the wizard.
+	"cleric": {
+		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
+		"height": 0.8,
+		"tint": Color(0.92, 0.86, 0.66),
+	},
+	"wizard": {
+		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
+		"height": 0.8,
+		"tint": Color(0.62, 0.5, 0.82),
+	},
 	"skeleton": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
@@ -98,6 +110,8 @@ const CLIPS := {
 const BASE_COLOR := {
 	"fighter": Color(0.839216, 0.788235, 0.658824),
 	"rogue": Color(0.839216, 0.788235, 0.658824),
+	"cleric": Color(0.839216, 0.788235, 0.658824),
+	"wizard": Color(0.839216, 0.788235, 0.658824),
 	"skeleton": Color(0.560784, 0.290196, 0.239216),
 	"brute": Color(0.560784, 0.290196, 0.239216),
 	"ghoul": Color(0.560784, 0.290196, 0.239216),
