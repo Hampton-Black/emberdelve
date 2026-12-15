@@ -212,6 +212,7 @@ a multi-tenant provider measure a moment, not a steady state.
 | Fighter | AC 16, HP 20, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
 | Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
 | Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
+| Ghoul | AC 12, HP 22, +4 to hit, 1d4+2 claw, DC 10 CON or paralyzed; debug bar only (M5 phase 2) |
 | Attack resolution | `d20 + bonus >= AC`; nat 20 doubles dice. No crit tables, no resistances. |
 | Skill check DCs | A 5-value enum only: 5 / 10 / 15 / 20 / 25 |
 | Voices | Two voice IDs in config, chosen by entity **kind** |
@@ -735,11 +736,27 @@ an action economy: one action, one bonus action and one reaction a round. The ac
 Attack, Shove (SRD 5.2: the target's STR or DEX save against DC 8 + STR + proficiency; knock
 prone, or push 5 ft only where there is room), Dash, Disengage or Dodge; the bonus action is a
 potion, which heals 8. Leaving a foe's reach provokes an opportunity attack, taken automatically,
-one per foe per move. Three effects only — prone, dodging, disengaged — kept on `CombatRecord`
-and ended at turn boundaries or with the fight. A prone creature stands for half its speed
-before it can move. Stat blocks derive the hero's attack (`CombatStats`); damage carries a type
-and defenses apply. No reach weapons, no cover, no other conditions, no spells: those are later
-phases, each arriving with the content it adjudicates.
+one per foe per move. Effects are kept on `CombatRecord` and end at turn boundaries, at a round
+limit, on a repeat save, or with the fight. A prone creature stands for half its speed before it
+can move. Stat blocks derive the hero's attack (`CombatStats`); damage carries a type and
+defenses apply.
+
+**Since M5 phase 2** (spec §16b, beads `m5c.9`–`m5c.15`): saving throws name their ability (schema
+7) and go through one path, `CombatEngine.savingThrow`. A stat block may carry `onHit` effects,
+read by a small interpreter (`Effect`: apply a condition, or make a save that branches), and
+`conditionImmunities`. The nine SRD 5.2.1 conditions are effects: blinded, frightened, grappled,
+incapacitated, paralyzed, poisoned, prone, restrained, unconscious, each read from the rules
+glossary rather than memory; paralyzed and unconscious *bring* incapacitated, derived when asked.
+A paralyzed or unconscious creature fails STR and DEX saves with no die thrown, and a hit from
+beside it is a crit. A hero who cannot act loses the turn without a click. **Grapple** is an
+action beside Shove: same save, `GRAPPLED` sourced by the grappler, dragged at double cost,
+escaped with Athletics (or a DEX check standing for Acrobatics), released for free, ended when
+the grappler is out of reach or incapacitated. The **ghoul** (SRD 5.2.1 numbers, claw only, its
+paralysis until the end of the target's next turn) is on the debug bar and nowhere else: the
+generator does not place it and `spawn_entity` does not offer it. A condition reaches the
+narrator as a plain beat and as a tag in the world state, never with a duration. No reach
+weapons, no ranged attacks, no line of sight, no spells, no concentration: those are 3a and 3b,
+each arriving with the content it adjudicates.
 
 **The client lights what the server offers.** `CombatView.actions` lists the verbs open this
 turn; `provokingMoves` marks the squares that draw an opportunity attack; `pushTargets` the foes

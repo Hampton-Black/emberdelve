@@ -49,7 +49,13 @@ enum HeroPolicy {
      * {@link #WEAKEST_FIRST}, but the first time a foe is in reach the hero knocks it prone
      * instead of swinging. Measures what Shove alone is worth to a hero with one attack a turn.
      */
-    SHOVE_FIRST;
+    SHOVE_FIRST,
+    /**
+     * M5 phase 2: grabs the first foe in reach instead of its first swing, then swings. A held foe
+     * cannot walk off, but it swings back as before, so this measures what holding is worth to a
+     * lone hero with one attack a turn.
+     */
+    GRAPPLE_FIRST;
 
     /** The hero's average damage, 1d8+3 rounded up: a foe at or under it likely falls to a hit. */
     private static final int LIKELY_KILL = 8;
@@ -86,6 +92,11 @@ enum HeroPolicy {
                 combat.dodge(heroId, sink);
                 return;
             }
+            if (this == GRAPPLE_FIRST && !grappledYet(log)
+                    && combat.view().actions().contains(CombatVerb.GRAPPLE)) {
+                combat.grapple(heroId, id, sink);
+                return;
+            }
             if (this == SHOVE_FIRST && !shovedYet(log)
                     && combat.view().actions().contains(CombatVerb.SHOVE)) {
                 combat.shove(heroId, id, ShoveMode.KNOCK_DOWN, sink);
@@ -120,6 +131,10 @@ enum HeroPolicy {
         log.append(new Event.ItemUsed(Instant.now(), hero.id(), Consumable.POTION, potions - 1));
     }
 
+    private static boolean grappledYet(EventLog log) {
+        return log.events().stream().anyMatch(Event.Grappled.class::isInstance);
+    }
+
     private static boolean shovedYet(EventLog log) {
         return log.events().stream().anyMatch(Event.Shoved.class::isInstance);
     }
@@ -129,7 +144,7 @@ enum HeroPolicy {
         var foes = livingFoes(log);
         return switch (this) {
             case ROSTER_ORDER -> foes.stream().findFirst();
-            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST -> foes.stream()
+            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST -> foes.stream()
                     .min(Comparator.comparingInt(hero::distanceTo).thenComparing(Entity::id));
         };
     }
@@ -139,7 +154,7 @@ enum HeroPolicy {
         return switch (this) {
             case ROSTER_ORDER -> inReach.contains(goal.id()) ? Optional.of(goal.id())
                     : Optional.empty();
-            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST -> livingFoes(log).stream()
+            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST -> livingFoes(log).stream()
                     .filter(e -> inReach.contains(e.id()))
                     .min(Comparator.comparingInt(Entity::hp).thenComparing(Entity::id))
                     .map(Entity::id);
