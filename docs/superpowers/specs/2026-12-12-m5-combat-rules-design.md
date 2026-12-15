@@ -1015,8 +1015,12 @@ the milestone gate (§11).
   more than one damage type a swing; the claw is the attack that makes a ghoul a ghoul. The
   "not an Undead or elf" exception waits for creature types. The ghoul is placed by the debug
   bar's "spawn ghoul" and nothing else; it draws as a tinted Skeleton_Warrior until the art
-  thread delivers its own. A hero who is incapacitated on their own turn loses it without a
-  click: `runAutomaticTurns` passes it with a beat ("You cannot move a muscle").
+  thread delivers its own. A hero who is incapacitated on their own turn keeps the turn and
+  ends it by hand: every verb is greyed but End Turn, and the narrator is told ("It is your
+  turn, and you cannot move a muscle") with the foe's turn that caused it. *Playtest
+  2026-12-15:* the first cut passed the turn automatically, which ran the ghoul's two swings
+  together (a paralysis, a lost turn, then a natural 20 that paralyzed again) and read as a
+  double attack. Hampton asked for the lost turn to be seen and clicked through.
 - **The client (`m5c.14`).** Conditions are read from `CombatView.effects`, not added to
   `EntityView`: every condition today is a combat effect and ends with the fight, so the fight's
   picture is where they already are. A token captions its bar with what it holds ("paralyzed ·

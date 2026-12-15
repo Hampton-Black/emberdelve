@@ -748,7 +748,7 @@ read by a small interpreter (`Effect`: apply a condition, or make a save that br
 incapacitated, paralyzed, poisoned, prone, restrained, unconscious, each read from the rules
 glossary rather than memory; paralyzed and unconscious *bring* incapacitated, derived when asked.
 A paralyzed or unconscious creature fails STR and DEX saves with no die thrown, and a hit from
-beside it is a crit. A hero who cannot act loses the turn without a click. **Grapple** is an
+beside it is a crit. A hero who cannot act still has the turn and ends it by hand, so the lost turn is seen. **Grapple** is an
 action beside Shove: same save, `GRAPPLED` sourced by the grappler, dragged at double cost,
 escaped with Athletics (or a DEX check standing for Acrobatics), released for free, ended when
 the grappler is out of reach or incapacitated. The **ghoul** (SRD 5.2.1 numbers, claw only, its

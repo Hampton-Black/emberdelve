@@ -1041,16 +1041,15 @@ public final class CombatEngine {
                 return;
             }
             if (actor.isPlayerControlled()) {
-                // A hero who can do nothing has nothing to click: the turn passes by itself, so
-                // the player is not left staring at a bar with every verb greyed but End Turn.
-                if (!incapacitated(actor.id())) {
-                    return;
+                // A hero who can do nothing still has the turn, and ends it by hand: passing it
+                // automatically ran the foe's two swings together and hid the lost turn
+                // (playtest 2026-12-15). The narrator is told, with the foe's turn it closes.
+                if (incapacitated(actor.id())) {
+                    sink.beat(BeatRenderer.renderLostTurn(state(), actor.id()));
                 }
-                beat.run();
-                sink.beat(BeatRenderer.renderLostTurn(state(), actor.id()));
-            } else {
-                SkeletonAi.takeTurn(this, actor, sink, beat);
+                return;
             }
+            SkeletonAi.takeTurn(this, actor, sink, beat);
             if (isActive()) {
                 advanceTurn(sink);
                 sink.diffs(List.of(new Diff.CombatChanged(view())));

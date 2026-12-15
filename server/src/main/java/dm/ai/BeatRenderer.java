@@ -119,9 +119,9 @@ public final class BeatRenderer {
         return who + " " + tried + ". " + result;
     }
 
-    /** An incapacitated creature's turn, which passes with nothing done. */
+    /** An incapacitated creature's turn: nothing it can do but let it go. */
     public static String renderLostTurn(WorldState state, String actorId) {
-        return isParty(state, actorId) ? "You cannot move a muscle, and your turn passes."
+        return isParty(state, actorId) ? "It is your turn, and you cannot move a muscle."
                 : nameOf(state, actorId) + " cannot move, and its turn passes.";
     }
 

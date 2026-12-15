@@ -500,7 +500,7 @@ class CombatPhaseTwoTest {
     }
 
     @Test
-    @DisplayName("a ghoul's claw paralyzes on a failed CON save, the hero's turn passes, and it ends")
+    @DisplayName("a ghoul's claw paralyzes on a failed CON save, the hero ends the lost turn, and it ends")
     void ghoulParalyzes(@TempDir Path dir) {
         var writer = SessionWriter.open(dir);
         var log = new EventLog(writer);
@@ -520,9 +520,12 @@ class CombatPhaseTwoTest {
         engine.combat().runAutomaticTurns(sink, () -> { });
 
         assertTrue(sink.collectedBeats().contains("You are paralyzed."), sink.collectedBeats().toString());
-        assertTrue(sink.collectedBeats().contains("You cannot move a muscle, and your turn passes."));
+        assertTrue(sink.collectedBeats().contains("It is your turn, and you cannot move a muscle."));
+        assertEquals("fighter", engine.combat().activeId(), "the turn waits for End Turn");
+        assertTrue(engine.combat().view().actions().isEmpty(), "nothing to do but end it");
+        engine.combat().endTurn("fighter", sink);
         assertFalse(engine.combat().has("fighter", EffectKind.PARALYZED),
-                "until the end of the fighter's next turn, which has passed");
+                "until the end of the fighter's next turn, which has now ended");
         assertTrue(sink.collectedBeats().contains("You are no longer paralyzed."));
         writer.close();
 
