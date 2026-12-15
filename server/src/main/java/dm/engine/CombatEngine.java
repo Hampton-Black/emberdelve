@@ -423,7 +423,7 @@ public final class CombatEngine {
     }
 
     /** Hostiles within the ranged weapon's long range and in line of sight. */
-    private List<String> rangedTargets(Entity actor) {
+    List<String> rangedTargets(Entity actor) {
         var weapon = actor.stats().ranged().orElse(null);
         if (weapon == null || !actionAvailable() || incapacitated(actor.id())) {
             return List.of();
@@ -441,6 +441,11 @@ public final class CombatEngine {
         var room = terrain();
         return LineOfSight.clear(new Square(from.x(), from.y()), new Square(to.x(), to.y()),
                 room::blocksSight);
+    }
+
+    /** Line of sight from a square the creature is not standing on yet, for an AI choosing one. */
+    boolean inSightFrom(Square from, Entity to) {
+        return LineOfSight.clear(from, new Square(to.x(), to.y()), terrain()::blocksSight);
     }
 
     /** Frightened: disadvantage while a source of the fear is in line of sight. */
@@ -1463,7 +1468,7 @@ public final class CombatEngine {
         return state().combat().map(c -> c.effectsOn(holderId)).orElse(List.of());
     }
 
-    boolean has(String holderId, EffectKind kind) {
+    public boolean has(String holderId, EffectKind kind) {
         return state().combat().map(c -> c.has(holderId, kind)).orElse(false);
     }
 
@@ -2188,7 +2193,7 @@ public final class CombatEngine {
                 }
                 return;
             }
-            SkeletonAi.takeTurn(this, actor, sink, beat);
+            MonsterAi.takeTurn(this, actor, sink, beat);
             if (isActive()) {
                 advanceTurn(sink);
                 sink.diffs(List.of(new Diff.CombatChanged(view())));
@@ -2197,7 +2202,7 @@ public final class CombatEngine {
     }
 
     /**
-     * What {@link SkeletonAi} is allowed to ask for. Package-private: the AI is not a client,
+     * What {@link MonsterAi} is allowed to ask for. Package-private: the AI is not a client,
      * and it goes through the same legality checks the player's clicks do.
      *
      * @return the actor at its new square — entities are immutable, so the caller's copy is stale
@@ -2405,7 +2410,7 @@ public final class CombatEngine {
      * The legal squares an opportunity attack waits on, from the same path {@link #moveTo} walks
      * — so the warning and the swing cannot disagree (M5 spec §15c P1-Q4).
      */
-    private List<Square> provokingMoves(Entity actor) {
+    List<Square> provokingMoves(Entity actor) {
         var legal = legalMoves(actor);
         if (legal.isEmpty() || has(actor.id(), EffectKind.DISENGAGED)) {
             return List.of();

@@ -356,6 +356,11 @@ public final class BeatRenderer {
         return nameOf(state, actorId) + " advances toward " + address(state, targetId) + ".";
     }
 
+    /** A monster stepping back out of reach, or to where its bow is best. */
+    public static String renderWithdraw(WorldState state, String actorId, String fromId) {
+        return nameOf(state, actorId) + " falls back from " + address(state, fromId) + ".";
+    }
+
     private static String address(WorldState state, String entityId) {
         return isParty(state, entityId) ? "you" : nameOf(state, entityId);
     }

@@ -1214,3 +1214,24 @@ the milestone gate (§11).
   `MULTIATTACK`: its Attack is two Rends, the second only on a target still up and beside it, and
   a replay drives both from the first. Large creatures still take one square. The ghoul joins
   the generator when its model is merged from the art branch.
+
+### 16e. Phase 4 as built
+
+- **Roles (`m5c.27`).** `SkeletonAi` is now `MonsterAi`, and a closed `Role` table keyed by kind
+  decides each monster's turn. A kind the table does not name is a `BRUTE`, as every monster was
+  before. Every role shares the front of the turn (a turned creature runs, an incapacitated one
+  passes, a prone one stands), and every choice ties by position or id with no dice of its own, so
+  replay re-drives the events and never re-runs the AI.
+  - `BRUTE` (skeleton, zombie, ogre, brute, bat, ooze, owlbear): close on the nearest foe, swing.
+  - `SKIRMISHER` (goblin): swing, then Nimble Escape (a bonus-action Disengage) and walk back out
+    of reach with what movement is left. If it cannot reach its foe this turn, it shoots instead.
+  - `CONTROLLER` (ghoul, giant spider): web first where it can, then as a brute. With one hero,
+    "spread conditions before damage" has nobody to spread them to.
+  - `RANGED` (hobgoblin): beside its foe, the sword, since walking off draws a free swing.
+    Otherwise the square, among those it can reach without provoking, that keeps the foe in sight
+    and is as far off as the bow's normal range allows, then the shot.
+  - `SWARM` (giant rat, wolf): as a brute, but of the squares as near its foe, the one farthest
+    from the rest of its side, so a pack takes the hero's sides rather than queueing.
+
+  The wolf is in both rows of §8's table; it is a swarm, for Pack Tactics. The bat and the ooze
+  have no row there, and are brutes.
