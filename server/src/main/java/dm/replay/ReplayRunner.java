@@ -102,6 +102,8 @@ public final class ReplayRunner {
                 // An opportunity attack is part of the move that provoked it; that move's run
                 // has already consumed it. One that reaches here was not, and diverges loudly.
                 case Event.AttackResolved e when e.economy() == dm.model.Economy.REACTION -> { }
+                case Event.AttackResolved e when e.ranged() ->
+                        engine.combat().shoot(e.actorId(), e.targetId(), SILENT);
                 case Event.AttackResolved e ->
                         engine.combat().attack(e.actorId(), e.targetId(), SILENT);
                 case Event.ActionTaken e when e.economy() == dm.model.Economy.BONUS_ACTION ->

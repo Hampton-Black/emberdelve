@@ -83,8 +83,11 @@ public sealed interface Event {
      *
      * <p>8 (M5 phase 3a): the hero is a level 3 pregen, picked on the title screen, with class
      * features ({@code feature_used}) and Sneak Attack's dice on the attack that dealt them.
+     *
+     * <p>9 (M5 phase 3a): the fighter's battleaxe topples, the rogue's blades vex, and an attack
+     * records whether it was ranged.
      */
-    int SCHEMA_VERSION = 8;
+    int SCHEMA_VERSION = 9;
 
     Instant at();
 
@@ -176,13 +179,15 @@ public sealed interface Event {
                            * Sneak Attack's extra dice (M5 phase 3a), rolled after the weapon's.
                            * {@code damageDealt} already includes them.
                            */
-                          Optional<RollResult> sneakAttack) implements Event {
+                          Optional<RollResult> sneakAttack,
+                          /** Made with the ranged weapon (M5 phase 3a). */
+                          boolean ranged) implements Event {
 
         public AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
                               Optional<RollResult> damage, int damageDealt, boolean hit,
                               boolean killed, Economy economy, DamageType damageType) {
             this(at, actorId, targetId, attack, damage, damageDealt, hit, killed, economy,
-                    damageType, Optional.empty());
+                    damageType, Optional.empty(), false);
         }
 
         /** An action, in the attacker's own turn. Most callers, and every test written before M5. */

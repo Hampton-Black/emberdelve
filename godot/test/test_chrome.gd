@@ -1101,6 +1101,30 @@ func test_class_features_show_for_the_hero_who_has_them_with_their_counts() -> v
 		"action": "DASH"})
 
 
+func test_shoot_shows_for_a_bow_and_with_one_foe_in_range_sends_at_once() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK"])
+	await wait_frames(1)
+	var shoot := _button(bar, "Shoot")
+	if shoot == null:
+		return
+	assert_false(shoot.visible, "no bow, no button")
+	_open_with(["SHOOT"])
+	Table.combat_beat["view"]["rangedTargets"] = ["skeleton"]
+	Table.combat_changed.emit()
+	assert_true(shoot.visible)
+	shoot.pressed.emit()
+	assert_eq(Net.outbound.back(), {"type": "shoot", "actorId": "fighter",
+		"targetId": "skeleton"})
+	Table.combat_beat["view"]["rangedTargets"] = ["skeleton", "brute"]
+	Table.combat_changed.emit()
+	var sent := Net.outbound.size()
+	shoot.pressed.emit()
+	assert_eq(Net.outbound.size(), sent, "two in range: the board picks")
+	assert_eq(Table.shove_mode, "SHOOT")
+
+
 func test_exploration_shows_no_chips_or_verbs() -> void:
 	var packed: PackedScene = load("res://chrome/chrome.tscn")
 	assert_not_null(packed, "chrome.tscn")

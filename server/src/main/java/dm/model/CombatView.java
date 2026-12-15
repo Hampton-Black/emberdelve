@@ -34,6 +34,8 @@ public record CombatView(
         List<String> pushTargets,
         List<EffectView> effects,
         /** Counted class features the active combatant has left (M5 spec §10a): counts only. */
-        java.util.Map<Feature, Integer> featureUses
+        java.util.Map<Feature, Integer> featureUses,
+        /** Who a ranged attack can reach now: in long range and in line of sight (phase 3a). */
+        List<String> rangedTargets
 ) {
 }

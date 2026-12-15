@@ -14,6 +14,8 @@ import dm.model.EffectDuration;
 import dm.model.SaveEnds;
 import dm.model.EffectKind;
 import dm.model.Feature;
+import dm.model.DamageType;
+import dm.model.Mastery;
 import dm.model.EffectView;
 import dm.model.Economy;
 import dm.model.Diff;
@@ -164,7 +166,8 @@ public final class CombatEngine {
                 combat.effects().stream()
                         .map(e -> new EffectView(e.holderId(), e.kind()))
                         .toList(),
-                actor.map(a -> featureUsesOf(a)).orElse(java.util.Map.of()));
+                actor.map(a -> featureUsesOf(a)).orElse(java.util.Map.of()),
+                actor.map(this::rangedTargets).orElse(List.of()));
     }
 
     public String activeId() {
@@ -351,7 +354,7 @@ public final class CombatEngine {
             if (reactor.isEmpty() || !hasReaction(reactor.get().id())) {
                 continue;
             }
-            resolveAttack(reactor.get(), mover, Economy.REACTION, sink);
+            resolveAttack(reactor.get(), mover, Economy.REACTION, false, sink);
             if (settle(sink) || !state().find(moverId).map(Entity::isAlive).orElse(false)) {
                 if (isActive()) {
                     sink.diffs(List.of(new Diff.CombatChanged(view())));
@@ -391,11 +394,55 @@ public final class CombatEngine {
         loosenGrapples(sink);
     }
 
+    /** A ranged attack with the actor's ranged weapon, at a creature in range and in sight. */
+    public void shoot(String actorId, String targetId, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        requireAction(actor);
+        var target = state().find(targetId).orElseThrow(
+                () -> new IllegalArgumentException("No such entity: " + targetId));
+        if (!rangedTargets(actor).contains(targetId)) {
+            throw new IllegalArgumentException(
+                    actor.name() + " cannot shoot " + target.name() + " from there");
+        }
+        resolveAttack(actor, target, Economy.ACTION, true, sink);
+        loosenGrapples(sink);
+        if (!settle(sink)) {
+            sink.diffs(List.of(new Diff.CombatChanged(view())));
+        }
+    }
+
+    /** Hostiles within the ranged weapon's long range and in line of sight. */
+    private List<String> rangedTargets(Entity actor) {
+        var weapon = actor.stats().ranged().orElse(null);
+        if (weapon == null || !actionAvailable() || incapacitated(actor.id())) {
+            return List.of();
+        }
+        return livingEntities().stream()
+                .filter(e -> e.isPlayerControlled() != actor.isPlayerControlled())
+                .filter(e -> actor.distanceTo(e) <= weapon.longSquares())
+                .filter(e -> inSight(actor, e))
+                .map(Entity::id)
+                .toList();
+    }
+
+    /** Line of sight between two creatures, across this room's props ({@link LineOfSight}). */
+    boolean inSight(Entity from, Entity to) {
+        var room = terrain();
+        return LineOfSight.clear(new Square(from.x(), from.y()), new Square(to.x(), to.y()),
+                room::blocksSight);
+    }
+
+    /** Frightened: disadvantage while a source of the fear is in line of sight. */
+    private boolean fearInSight(Entity holder) {
+        return fearSources(holder.id()).stream().anyMatch(fear -> inSight(holder, fear));
+    }
+
     public void attack(String actorId, String targetId, CombatSink sink) {
         requireOpen();
         var declared = declareAttack(actorId, targetId);
 
-        resolveAttack(declared.actor(), declared.target(), Economy.ACTION, sink);
+        resolveAttack(declared.actor(), declared.target(), Economy.ACTION, false, sink);
         loosenGrapples(sink);
 
         if (!settle(sink)) {
@@ -447,9 +494,26 @@ public final class CombatEngine {
      * narrated backwards, with the player's hit points draining under a scene describing the
      * opposite.
      */
-    private void resolveAttack(Entity actor, Entity target, Economy economy, CombatSink sink) {
-        var advantage = advantageFor(actor, target);
-        RollResult attack = dice.roll(RollRequest.attack(actor.id(), target.id(), actor.toHit(),
+    /** What an attack is made with: the melee weapon the stat block carries, or its ranged one. */
+    private record Weapon(String dice, int toHit, int damageModifier, DamageType type,
+                          Optional<Mastery> mastery) {
+        static Weapon of(Entity actor, boolean ranged) {
+            if (ranged) {
+                var r = actor.stats().ranged().orElseThrow(
+                        () -> new IllegalArgumentException(actor.name() + " has no ranged weapon"));
+                return new Weapon(r.damageDice(), r.toHit(), r.damageModifier(), r.damageType(),
+                        r.mastery());
+            }
+            return new Weapon(actor.damageDice(), actor.toHit(), actor.damageModifier(),
+                    actor.stats().damageType(), actor.stats().mastery());
+        }
+    }
+
+    private void resolveAttack(Entity actor, Entity target, Economy economy, boolean ranged,
+                               CombatSink sink) {
+        var weapon = Weapon.of(actor, ranged);
+        var advantage = ranged ? rangedAdvantage(actor, target) : advantageFor(actor, target);
+        RollResult attack = dice.roll(RollRequest.attack(actor.id(), target.id(), weapon.toHit(),
                 target.ac(), advantage));
         // Improved Critical (Champion): a natural 19 is a critical hit, and a critical hit hits.
         // The roll is re-read before anyone sees it, so the tray says CRIT.
@@ -466,19 +530,20 @@ public final class CombatEngine {
 
         boolean missed = attack.outcome() == Outcome.MISS
                 || attack.outcome() == Outcome.CRIT_FAIL;
-        var damageType = actor.stats().damageType();
+        var damageType = weapon.type();
 
         if (missed) {
             log.append(new Event.AttackResolved(Instant.now(), actor.id(), target.id(),
-                    attack, Optional.empty(), 0, false, false, economy, damageType));
+                    attack, Optional.empty(), 0, false, false, economy, damageType,
+                    Optional.empty(), ranged));
             sink.beat(BeatRenderer.render(log.state(), lastAttack()));
             return;
         }
 
         boolean crit = attack.isCrit() || autoCrit(actor, target);
-        String damageDice = crit ? doubled(actor.damageDice()) : actor.damageDice();
+        String damageDice = crit ? doubled(weapon.dice()) : weapon.dice();
         RollResult damage = dice.roll(
-                RollRequest.damage(actor.id(), damageDice, actor.damageModifier()));
+                RollRequest.damage(actor.id(), damageDice, weapon.damageModifier()));
         sink.roll(damage);
         open(new Window.DamageLanding(actor.id(), target.id(), damage));
 
@@ -496,13 +561,35 @@ public final class CombatEngine {
 
         log.append(new Event.AttackResolved(Instant.now(), actor.id(), target.id(),
                 attack, Optional.of(damage), dealt, true, !hurt.isAlive(), economy, damageType,
-                sneak));
+                sneak, ranged));
 
         sink.diffs(List.of(new Diff.StatChanged(target.id(), "hp", target.hp(), hurt.hp())));
         sink.beat(BeatRenderer.render(log.state(), lastAttack()));
         // On hit (M5 spec §4): what rides on the attack, after the damage, on a target still up.
         applyEffects(actor.id(), target.id(), actor.stats().onHit(), sink);
-        mastery(actor, target, dealt, sink);
+        mastery(actor, target, weapon.mastery(), dealt, sink);
+    }
+
+    /**
+     * A ranged attack's advantage: everything melee has, then disadvantage beyond normal range and
+     * with a hostile beside the shooter who can act (SRD 5.2.1). Prone is range-aware in
+     * {@link #advantageFor} already.
+     */
+    Advantage rangedAdvantage(Entity attacker, Entity target) {
+        var base = advantageFor(attacker, target);
+        var weapon = attacker.stats().ranged().orElseThrow();
+        boolean far = attacker.distanceTo(target) > weapon.normalSquares();
+        boolean pressed = livingEntities().stream()
+                .filter(e -> e.isPlayerControlled() != attacker.isPlayerControlled())
+                .filter(e -> !incapacitated(e.id()))
+                .anyMatch(attacker::isAdjacentTo);
+        if (!far && !pressed) {
+            return base;
+        }
+        return switch (base) {
+            case ADVANTAGE -> Advantage.NORMAL;
+            default -> Advantage.DISADVANTAGE;
+        };
     }
 
     /**
@@ -514,17 +601,20 @@ public final class CombatEngine {
     Advantage advantageFor(Entity attacker, Entity target) {
         var against = conditionsOn(target.id());
         var by = conditionsOn(attacker.id());
+        boolean beside = attacker.isAdjacentTo(target);
         boolean advantage = has(attacker.id(), EffectKind.AIMING)
                 || vexing(attacker.id(), target.id())
-                || against.contains(EffectKind.PRONE)
+                || (against.contains(EffectKind.PRONE) && beside)
                 || against.contains(EffectKind.BLINDED)
                 || against.contains(EffectKind.PARALYZED)
                 || against.contains(EffectKind.RESTRAINED)
                 || against.contains(EffectKind.UNCONSCIOUS);
         boolean disadvantage = dodging(target.id())
+                // Prone: an attack from farther than 5 feet has disadvantage (SRD 5.2.1).
+                || (against.contains(EffectKind.PRONE) && !beside)
                 || by.contains(EffectKind.PRONE)
                 || by.contains(EffectKind.BLINDED)
-                || by.contains(EffectKind.FRIGHTENED)
+                || (by.contains(EffectKind.FRIGHTENED) && fearInSight(attacker))
                 || by.contains(EffectKind.POISONED)
                 || by.contains(EffectKind.RESTRAINED)
                 || (by.contains(EffectKind.GRAPPLED) && !grappledBy(attacker.id(), target.id()));
@@ -658,8 +748,9 @@ public final class CombatEngine {
      * always worth using, so it is never asked: Topple on a creature already down does nothing and
      * is not rolled.
      */
-    private void mastery(Entity actor, Entity target, int dealt, CombatSink sink) {
-        var mastery = actor.stats().mastery().orElse(null);
+    private void mastery(Entity actor, Entity target, Optional<Mastery> property, int dealt,
+                         CombatSink sink) {
+        var mastery = property.orElse(null);
         var standing = state().find(target.id()).filter(Entity::isAlive).orElse(null);
         if (mastery == null || standing == null) {
             return;
@@ -1424,6 +1515,9 @@ public final class CombatEngine {
         }
         boolean targets = !legalTargets(actor).isEmpty();
         boolean holding = grappling(actor.id()).isPresent();
+        if (!rangedTargets(actor).isEmpty()) {
+            open.add(CombatVerb.SHOOT);
+        }
         if (targets) {
             open.add(CombatVerb.ATTACK);
             open.add(CombatVerb.SHOVE);

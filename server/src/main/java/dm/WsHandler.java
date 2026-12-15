@@ -220,6 +220,9 @@ public final class WsHandler {
             case "release" -> act(ctx, sink ->
                     engine.combat().release(message.path("actorId").asText(), sink));
 
+            case "shoot" -> act(ctx, sink -> engine.combat().shoot(
+                    message.path("actorId").asText(), message.path("targetId").asText(), sink));
+
             // M5 phase 3a: class features.
             case "secondWind" -> act(ctx, sink ->
                     engine.combat().secondWind(message.path("actorId").asText(), sink));

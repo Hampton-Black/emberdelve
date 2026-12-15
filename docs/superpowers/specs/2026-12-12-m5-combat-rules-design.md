@@ -1079,3 +1079,21 @@ the milestone gate (§11).
   `VEXING` on the rogue, sourced on the target, for advantage on the next attack at it before the
   end of the rogue's next turn, which is also what Sneak Attack wants. Every mastery here is always
   worth using, so none is asked. Monsters have none.
+- **Ranged attacks and line of sight (`m5c.19`).** A stat block may carry a `ranged` weapon,
+  resolved to numbers at load (`RangedAttack`: dice, type, to-hit, damage bonus, normal and long
+  range in squares, mastery). The rogue's shortbow is 1d6 piercing, 80/320 ft, Vex. **Shoot** is
+  an action at anyone in `CombatView.rangedTargets`: hostile, alive, within long range and in line
+  of sight; adjacent foes included. Disadvantage beyond normal range, and with a hostile beside the
+  shooter who can act; prone is now range-aware for every attack (advantage within 5 ft,
+  disadvantage beyond); frightened imposes disadvantage only while a source of the fear is in
+  sight. The attack records `ranged`, so replay drives `shoot` (**schema 9**). Opportunity attacks
+  and every monster stay melee. **Line of sight**, recorded here as the algorithm cover and Hide
+  will stand on (`LineOfSight`): a segment from the centre of one square to the centre of the
+  other, walked square by square as a supercover line (Amanatides and Woo, in integers); every
+  square it enters, ends excluded, must not block sight; where it passes exactly through a corner
+  it is blocked only if both squares beside the corner block. Only pillars and statues block sight
+  (`PropType.blocksSight`); low furniture is cover at most, and cover is phase 5. Creatures never
+  block. Everything is in one room, so walls never come into it. The client arms SHOOT as it arms
+  Grapple: one foe in range sends at once, more arm the board, which marks the foes in range.
+  **Clip mapping (§10b):** a shot plays the melee swing until the art thread imports KayKit's
+  ranged rig clips; the token faces the target either way.

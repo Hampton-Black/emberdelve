@@ -26,6 +26,15 @@
     "PERSUASION": 2
   },
   "mastery": "VEX",
+  "ranged": {
+    "weapon": "shortbow",
+    "damageDice": "1d6",
+    "damageType": "PIERCING",
+    "ability": "DEX",
+    "normalFeet": 80,
+    "longFeet": 320,
+    "mastery": "VEX"
+  },
   "features": ["SNEAK_ATTACK", "CUNNING_ACTION", "STEADY_AIM"],
   "isPlayerControlled": true,
   "description": "A level-3 rogue, a thief by trade, in dark oiled leather, with a shortsword at the hip, a shortbow across the back and a hooded lantern."

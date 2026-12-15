@@ -7,4 +7,6 @@ package dm.model;
 public enum CombatVerb { ATTACK, SHOVE, DASH, DISENGAGE, DODGE, POTION, STAND, GRAPPLE, ESCAPE,
     RELEASE,
     /** M5 phase 3a: class features, offered only to a hero who has them and can use them now. */
-    SECOND_WIND, ACTION_SURGE, STEADY_AIM, CUNNING_DASH, CUNNING_DISENGAGE }
+    SECOND_WIND, ACTION_SURGE, STEADY_AIM, CUNNING_DASH, CUNNING_DISENGAGE,
+    /** A ranged attack, at a creature in {@code CombatView.rangedTargets}. */
+    SHOOT }

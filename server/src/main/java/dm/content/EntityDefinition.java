@@ -47,7 +47,9 @@ public record EntityDefinition(
         /** Class features, by name: a pregen's (M5 phase 3a). */
         Set<dm.model.Feature> features,
         /** The weapon's mastery property, for a pregen with Weapon Mastery. */
-        dm.model.Mastery mastery
+        dm.model.Mastery mastery,
+        /** A ranged weapon: the rogue's shortbow. */
+        RangedDefinition ranged
 ) {
     public EntityDefinition {
         names = names == null ? List.of() : List.copyOf(names);
@@ -79,7 +81,7 @@ public record EntityDefinition(
         return new EntityDefinition(id, kind, name, ac, maxHp, toHit, damageDice, damageModifier,
                 speedFeet, abilityModifiers, skillModifiers, isPlayerControlled, description, voice,
                 names, proficiency, attackAbility, saveProficiencies, damageType, defenses, onHit,
-                conditionImmunities, Set.of(), null);
+                conditionImmunities, Set.of(), null, ranged);
     }
 
     /** Instantiate at full health at the given square. */
@@ -111,7 +113,9 @@ public record EntityDefinition(
     public CombatStats stats() {
         return new CombatStats(abilityModifiers, proficiency, saveProficiencies, damageType,
                 defenses, onHit, conditionImmunities, features,
-                java.util.Optional.ofNullable(mastery));
+                java.util.Optional.ofNullable(mastery),
+                java.util.Optional.ofNullable(ranged)
+                        .map(r -> r.resolve(abilityModifiers, proficiency)));
     }
 
     private int ability(Ability ability) {

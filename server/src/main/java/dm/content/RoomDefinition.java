@@ -204,6 +204,12 @@ public record RoomDefinition(
      * whether or not anyone has rolled initiative, and a rule that only existed inside
      * {@code CombatEngine} would let the player stroll through it between fights.
      */
+    /** Whether a prop on (x, y) stops a line of sight through it. */
+    public boolean blocksSight(int x, int y) {
+        return props.stream()
+                .anyMatch(p -> p.x() == x && p.y() == y && p.type().blocksSight());
+    }
+
     public boolean isObstructed(int x, int y) {
         return props.stream()
                 .anyMatch(p -> p.x() == x && p.y() == y && p.type().blocksMovement());

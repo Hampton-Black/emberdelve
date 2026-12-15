@@ -64,6 +64,8 @@ func _ready() -> void:
 	_ensure()
 	if _host() == null:
 		Table.scene_changed.connect(refresh)
+	# Arming a shot swaps the marked foes from reach to range; nothing about the room changes.
+	Table.shove_changed.connect(refresh)
 	refresh()
 
 
@@ -241,6 +243,8 @@ func commit(action: Dictionary) -> void:
 			# A grapple is aimed exactly as a shove is, so it rides the same arming.
 			if String(action["mode"]) == "GRAPPLE":
 				Net.grapple(String(action["actor_id"]), String(action["target_id"]))
+			elif String(action["mode"]) == "SHOOT":
+				Net.shoot(String(action["actor_id"]), String(action["target_id"]))
 			else:
 				Net.shove(String(action["actor_id"]), String(action["target_id"]),
 					String(action["mode"]))
@@ -329,7 +333,10 @@ func refresh() -> void:
 		var at := Vector2i(int(cell["x"]), int(cell["y"]))
 		var mat := _provoke_mat if _in_list(combat.get("provokingMoves", []), at) else _move_mat
 		_add_quad($Moves, world.grid_to_world(world.current_room_id(), at.x, at.y), mat, MOVE_SIZE)
-	for id in combat.get("legalTargets", []):
+	# An armed SHOOT marks who the bow can reach; otherwise the melee targets.
+	var marked: Array = combat.get("rangedTargets", []) if Table.shove_mode == "SHOOT" \
+		else combat.get("legalTargets", [])
+	for id in marked:
 		var entity := Table.entity(String(id))
 		if entity.is_empty():
 			continue
@@ -358,6 +365,12 @@ func _in_targets(combat: Dictionary, entity_id: String) -> bool:
 ## The foes an armed shove can be aimed at: any legal target to knock down, and only those the
 ## server lists in `pushTargets` to push, because a push needs a free square behind the foe.
 func _in_shove_targets(combat: Dictionary, entity_id: String, way: String) -> bool:
+	# A shot is aimed by the same arming, at whoever is in range and in sight.
+	if way == "SHOOT":
+		for id in combat.get("rangedTargets", []):
+			if String(id) == entity_id:
+				return true
+		return false
 	if not _in_targets(combat, entity_id):
 		return false
 	if way != "PUSH":

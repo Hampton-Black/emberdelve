@@ -44,6 +44,13 @@ public final class BeatRenderer {
                                 boolean actorIsPlayer, boolean targetIsPlayer, String actor,
                                 String target) {
 
+        if (!attack.hit() && attack.ranged()) {
+            String verb = attack.attack().outcome() == Outcome.CRIT_FAIL
+                    ? (actorIsPlayer ? "loose at %s and fumble the shot badly."
+                                     : "looses at %s and fumbles the shot badly.")
+                    : (actorIsPlayer ? "shoot at %s and miss." : "shoots at %s and misses.");
+            return actor + " " + verb.formatted(target);
+        }
         if (!attack.hit()) {
             String verb = attack.attack().outcome() == Outcome.CRIT_FAIL
                     ? (actorIsPlayer ? "swing at %s and fumble badly." : "swings at %s and fumbles badly.")
@@ -54,6 +61,8 @@ public final class BeatRenderer {
         String hit = attack.attack().isCrit()
                 ? (actorIsPlayer ? "land a critical hit on %s for %d damage."
                                  : "lands a critical hit on %s for %d damage.")
+                : attack.ranged()
+                ? (actorIsPlayer ? "shoot %s for %d damage." : "shoots %s for %d damage.")
                 : (actorIsPlayer ? "hit %s for %d damage." : "hits %s for %d damage.");
 
         // A kill replaces the wound clause; it does not replace the sentence. The killing blow
@@ -68,7 +77,8 @@ public final class BeatRenderer {
 
         // Sneak Attack is said, not counted: the damage figure already includes it.
         String sneak = attack.sneakAttack().isPresent()
-                ? (actorIsPlayer ? "Your blade finds the gap in " + possessive(state, attack.targetId())
+                ? (actorIsPlayer ? (attack.ranged() ? "Your arrow" : "Your blade")
+                                   + " finds the gap in " + possessive(state, attack.targetId())
                                    + " guard. "
                                  : capitalise(nameOf(state, attack.actorId()))
                                    + " strikes where the guard is open. ")

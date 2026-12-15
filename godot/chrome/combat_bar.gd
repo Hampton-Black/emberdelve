@@ -45,6 +45,7 @@ var _grapple: Button
 var _escape: Button
 var _release: Button
 var _surge: Button
+var _shoot: Button
 var _second_wind: Button
 var _steady_aim: Button
 var _cunning_dash: Button
@@ -141,6 +142,9 @@ func _build() -> void:
 
 	_attack = _verb("Attack", "ATTACK")
 	actions.add_child(_attack)
+	_shoot = _verb("Shoot", "SHOOT")
+	_shoot.pressed.connect(_choose_shoot)
+	actions.add_child(_shoot)
 	_shove = _verb("Shove", "SHOVE")
 	_shove.pressed.connect(_toggle_shove)
 	actions.add_child(_shove)
@@ -347,7 +351,8 @@ func _sync(beat: Dictionary) -> void:
 		_stand.visible = false
 		_escape.visible = false
 		_release.visible = false
-		for feature in [_surge, _second_wind, _steady_aim, _cunning_dash, _cunning_disengage]:
+		for feature in [_shoot, _surge, _second_wind, _steady_aim, _cunning_dash,
+				_cunning_disengage]:
 			feature.visible = false
 	var verbs := _verbs_host()
 	if verbs != self:
@@ -373,6 +378,11 @@ func _sync(beat: Dictionary) -> void:
 		_light(_release, offered.has("RELEASE"))
 		_release.visible = offered.has("RELEASE")
 		_show_features(combat, offered)
+		# Only for a hero with a bow, and lit when someone is in range and in sight.
+		_shoot.visible = offered.has("SHOOT") or not combat.get("rangedTargets", []).is_empty() \
+			or Table.shove_mode == "SHOOT"
+		_light(_shoot, offered.has("SHOOT"))
+		_mark_armed(_shoot, Table.shove_mode == "SHOOT")
 		if not offered.has("SHOVE"):
 			_shove_open = false
 		_shove_ways.visible = _shove_open
@@ -627,6 +637,24 @@ func _choose_grapple() -> void:
 		_redraw()
 		return
 	Table.arm_shove("" if Table.shove_mode == "GRAPPLE" else "GRAPPLE")
+
+
+## Shoot: with one foe in range and in sight, the shot goes; with more, the next click on one
+## of them does. Aimed through the same arming as Shove and Grapple.
+func _choose_shoot() -> void:
+	var actor := _actor_id()
+	if actor.is_empty() or not _offered("SHOOT"):
+		return
+	var candidates: Array = Table.combat_beat["view"].get("rangedTargets", [])
+	if candidates.is_empty():
+		return
+	_shove_open = false
+	if candidates.size() == 1:
+		Table.disarm_shove()
+		Net.shoot(actor, String(candidates[0]))
+		_redraw()
+		return
+	Table.arm_shove("" if Table.shove_mode == "SHOOT" else "SHOOT")
 
 
 func _end_turn() -> void:

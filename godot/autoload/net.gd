@@ -188,6 +188,10 @@ func escape(actor_id: String) -> void:
 func release(actor_id: String) -> void:
 	send({"type": "release", "actorId": actor_id})
 
+## A ranged attack at a creature in CombatView.rangedTargets (M5 phase 3a).
+func shoot(actor_id: String, target_id: String) -> void:
+	send({"type": "shoot", "actorId": actor_id, "targetId": target_id})
+
 ## M5 phase 3a: class features. The server decides whether each is open (CombatView.actions).
 func second_wind(actor_id: String) -> void:
 	send({"type": "secondWind", "actorId": actor_id})

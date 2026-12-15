@@ -327,6 +327,27 @@ func test_an_armed_push_at_a_foe_with_nothing_behind_it_sends_nothing() -> void:
 	assert_eq(Net.outbound.size(), 0, "not in pushTargets, and no swing either")
 
 
+func test_an_armed_shot_goes_to_a_foe_in_range_and_nowhere_else() -> void:
+	var scene := _fighting("keeper", [], [])
+	scene["combat"]["rangedTargets"] = ["skeleton"]
+	Table.set_scene(scene)
+	Table.arm_shove("SHOOT")
+	var world := _world_tree()
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 1)
+	if Net.outbound.is_empty():
+		return
+	assert_eq(Net.outbound[0], {"type": "shoot", "actorId": "keeper", "targetId": "skeleton"})
+	assert_eq(Table.shove_mode, "", "the shot is spent once sent")
+
+	Net.outbound.clear()
+	scene["combat"]["rangedTargets"] = []
+	Table.set_scene(scene)
+	Table.arm_shove("SHOOT")
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 0, "out of sight, so no shot and no swing")
+
+
 func test_a_combat_update_disarms_the_shove() -> void:
 	Table.set_scene(_fighting("keeper", [], ["skeleton"]))
 	Table.arm_shove("KNOCK_DOWN")

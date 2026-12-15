@@ -31,7 +31,9 @@ public record CombatStats(
         /** Class features (M5 phase 3a). Empty for every monster. */
         Set<Feature> features,
         /** The wielded weapon's mastery, for a hero with Weapon Mastery (M5 phase 3a). */
-        java.util.Optional<Mastery> mastery
+        java.util.Optional<Mastery> mastery,
+        /** A ranged weapon, if it carries one (M5 phase 3a). */
+        java.util.Optional<RangedAttack> ranged
 ) {
     /** A creature with no stat block: every modifier 0, no proficiency, takes everything. */
     public static final CombatStats NONE = new CombatStats(
@@ -51,7 +53,8 @@ public record CombatStats(
                        Map<DamageType, Defense> defenses, List<Effect> onHit,
                        Set<EffectKind> conditionImmunities) {
         this(abilities, proficiency, saveProficiencies, damageType, defenses, onHit,
-                conditionImmunities, Set.of(), java.util.Optional.empty());
+                conditionImmunities, Set.of(), java.util.Optional.empty(),
+                java.util.Optional.empty());
     }
 
     public CombatStats {
@@ -83,6 +86,7 @@ public record CombatStats(
         }
         features = Collections.unmodifiableSet(has);
         mastery = mastery == null ? java.util.Optional.empty() : mastery;
+        ranged = ranged == null ? java.util.Optional.empty() : ranged;
     }
 
     public boolean has(Feature feature) {
@@ -92,7 +96,7 @@ public record CombatStats(
     /** The same stat block, with {@code effects} riding on its attack. */
     public CombatStats withOnHit(List<Effect> effects) {
         return new CombatStats(abilities, proficiency, saveProficiencies, damageType, defenses,
-                effects, conditionImmunities, features, mastery);
+                effects, conditionImmunities, features, mastery, ranged);
     }
 
     public int modifier(Ability ability) {
