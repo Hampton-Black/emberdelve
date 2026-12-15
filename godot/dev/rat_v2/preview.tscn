@@ -71,4 +71,7 @@ rotation_degrees = Vector3(0, 30, 0)
 position = Vector3(0.717, 0, -0.717)
 rotation_degrees = Vector3(0, -8, 0)
 
+[node name="Walker" parent="." instance=ExtResource("v2")]
+visible = false
+
 [node name="HUD" type="CanvasLayer" parent="."]

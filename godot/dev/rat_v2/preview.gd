@@ -1,8 +1,10 @@
 extends Node3D
 ## Compare the two embedded rat rigs. V switches between board and profile views.
-const CLIPS := ["idle", "walk", "attack-melee-right", "die"]
-const NAMES := ["Idle", "Walk", "Bite", "Death"]
-const DURATIONS := [3.0, 3.0, 1.4, 2.4]
+const CLIPS := ["idle", "walk", "attack-melee-right", "die", "run"]
+const NAMES := ["Idle", "Walk", "Bite", "Death", "Walk and run"]
+const DURATIONS := [3.0, 3.0, 1.4, 2.4, 3.0]
+const ORIGINAL_LABEL := "Smart Mesh   ·   6,114 tris"
+const REVISED_LABEL := "HD 3.1   ·   6,114 tris"
 var players: Array[AnimationPlayer]
 var status: Label
 var profile := false
@@ -45,10 +47,10 @@ func _ready() -> void:
 	knight.play("idle")
 	_label("EMBERDELVE    /    GIANT RAT", 0.5, 0.065, 22, Color("ffce87"))
 	status = _label("", 0.5, 0.125, 38)
-	captions.append(_label("Smart Mesh   ·   6,114 tris", 0.19, 0.83, 23))
+	captions.append(_label(ORIGINAL_LABEL, 0.19, 0.83, 23))
 	captions.append(_label("Knight   ·   0.8 units", 0.5, 0.83, 23))
-	captions.append(_label("HD 3.1   ·   6,114 tris", 0.81, 0.83, 23, Color("ffce87")))
-	_label("1  Idle      2  Walk      3  Bite      4  Death         A  Cycle       Space  Pause       Q / E  Turn       V  View", 0.5, 0.93, 21)
+	captions.append(_label(REVISED_LABEL, 0.81, 0.83, 23, Color("ffce87")))
+	_label("1  Idle      2  Walk      3  Bite      4  Death      5  Run         A  Cycle       Space  Pause       Q / E  Turn       V  View", 0.5, 0.93, 21)
 	_play(0)
 
 
@@ -69,6 +71,7 @@ func _toggle_view() -> void:
 		var label := captions[2 * i]
 		label.anchor_left = 0.5 + side * (0.24 if profile else 0.31)
 		label.anchor_right = label.anchor_left
+	_place_walker()
 
 
 func _label(caption: String, x: float, y: float, size_px: int, color := Color("ffeedb")) -> Label:
@@ -94,14 +97,30 @@ func _label(caption: String, x: float, y: float, size_px: int, color := Color("f
 	return label
 
 
+func _place_walker() -> void:
+	$Walker.transform = $Revised.transform
+	$Walker.position.x = $Original.position.x
+	$Walker.position.z = $Original.position.z
+
+
 func _play(index: int) -> void:
 	clip = index
 	elapsed = 0
 	frozen = false
 	status.text = NAMES[index]
+	# Only the HD rat has a run. Show its walk alongside it for this clip.
+	var running: bool = CLIPS[index] == "run"
+	players[0].stop()
+	$Original.visible = not running
+	$Walker.visible = running
+	_place_walker()
+	players[0] = ($Walker if running else $Original).find_child("AnimationPlayer", true, false)
+	captions[0].text = "HD 3.1   ·   Walk" if running else ORIGINAL_LABEL
+	captions[2].text = "HD 3.1   ·   Run" if running else REVISED_LABEL
 	for player in players:
-		var key: String = CLIPS[index]
-		player.get_animation(key).loop_mode = Animation.LOOP_LINEAR if index < 2 else Animation.LOOP_NONE
+		var key: String = "walk" if running and player == players[0] else CLIPS[index]
+		var looping := key in ["idle", "walk", "run"]
+		player.get_animation(key).loop_mode = Animation.LOOP_LINEAR if looping else Animation.LOOP_NONE
 		player.speed_scale = 1
 		player.stop()
 		player.play(key)
@@ -120,7 +139,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.keycode:
-		KEY_1, KEY_2, KEY_3, KEY_4:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
 			cycle = false
 			_play(event.keycode - KEY_1)
 		KEY_V:
@@ -134,5 +153,5 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				p.speed_scale = 0 if frozen else 1
 			status.text = NAMES[clip] + ("  ·  paused" if frozen else "")
 		KEY_Q, KEY_E:
-			for model in [$Original, $Knight, $Revised]:
+			for model in [$Original, $Knight, $Revised, $Walker]:
 				model.rotate_y(PI / 2 if event.keycode == KEY_Q else -PI / 2)
