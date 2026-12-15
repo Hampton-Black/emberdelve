@@ -1069,6 +1069,38 @@ func test_escape_and_let_go_show_only_when_offered() -> void:
 		assert_eq(Net.outbound[1]["type"], "release")
 
 
+func test_class_features_show_for_the_hero_who_has_them_with_their_counts() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK"])
+	await wait_frames(1)
+	var wind := _button(bar, "SecondWind")
+	var surge := _button(bar, "ActionSurge")
+	var aim := _button(bar, "SteadyAim")
+	var dash := _button(bar, "CunningDash")
+	if wind == null or surge == null or aim == null or dash == null:
+		return
+	assert_false(wind.visible, "a rogue's view carries no counted features")
+	assert_false(aim.visible)
+	Table.combat_beat["view"]["featureUses"] = {"SECOND_WIND": 2, "ACTION_SURGE": 0}
+	_open_with(["ATTACK", "SECOND_WIND"])
+	Table.combat_beat["view"]["featureUses"] = {"SECOND_WIND": 2, "ACTION_SURGE": 0}
+	Table.combat_changed.emit()
+	assert_true(wind.visible)
+	assert_eq(wind.text, "SECOND WIND ×2")
+	assert_false(wind.disabled)
+	assert_true(surge.visible, "shown at 0, dimmed, so the player knows it is spent")
+	assert_true(surge.disabled)
+	wind.pressed.emit()
+	assert_eq(Net.outbound.back(), {"type": "secondWind", "actorId": "fighter"})
+	_open_with(["STEADY_AIM", "CUNNING_DASH"])
+	assert_true(aim.visible)
+	assert_true(dash.visible)
+	dash.pressed.emit()
+	assert_eq(Net.outbound.back(), {"type": "cunningAction", "actorId": "fighter",
+		"action": "DASH"})
+
+
 func test_exploration_shows_no_chips_or_verbs() -> void:
 	var packed: PackedScene = load("res://chrome/chrome.tscn")
 	assert_not_null(packed, "chrome.tscn")

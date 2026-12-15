@@ -1053,3 +1053,19 @@ the milestone gate (§11).
   the fighter, as before. The rogue is the Knight tinted blue until its own model lands (P2-Q4).
   The harness cross-check against the Python sim pins the M4 hero (AC 16, 20 hp), so a
   disagreement there is the engine's, not the new stat block's.
+- **Class features (`m5c.17`).** A stat block carries `features`, a closed enum (`Feature`), read
+  by the engine; counted ones are folded per creature (`WorldState.featureUses`) and shipped as
+  counts on `CombatView.featureUses`. **Fighter:** Second Wind (bonus action, 1d10 + 3, two uses),
+  Action Surge (one use, offered once the action is spent, so it is never wasted), Improved
+  Critical (a natural 19 is re-read as a crit before the tray sees it, so it says CRIT and hits),
+  Remarkable Athlete (advantage on initiative and on Athletics, the escape contest included).
+  Defense is already in the AC. **Rogue:** Sneak Attack (2d6, once a turn, rolled as its own die
+  and recorded on the attack; advantage or an ally beside the target, so solo it is advantage),
+  Cunning Action (Dash or Disengage as the bonus action), Steady Aim (bonus action before moving:
+  `AIMING` for the next attack, `STEADIED` for speed 0, neither a condition). **Schema 8.** M4's
+  rest regains one Second Wind and the Action Surge (spec §7). Left out, and why: the Champion's
+  half-speed move after a crit (a free move without opportunity attacks wants a move grant the
+  engine does not have yet), Hide (no stealth rules), and Fast Hands (the potion is already
+  everyone's bonus action, so it changes nothing in combat). The rules tests written against a
+  featureless hero run on `ContentLoader.featureless()`: Remarkable Athlete's second initiative
+  die shifts every scripted fight, and the features have tests of their own.

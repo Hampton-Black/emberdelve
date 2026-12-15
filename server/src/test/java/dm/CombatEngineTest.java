@@ -31,7 +31,7 @@ class CombatEngineTest {
     /** Fighter: AC 16, 20 hp, +5 to hit, 1d8+3, DEX +1. Skeleton: AC 12, 6 hp, +3, 1d4+1, DEX +2. */
     private static Fixture fight(Integer... faces) {
         var log = new EventLog();
-        var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(faces));
+        var engine = new GameEngine(ContentLoader.featureless(), log, new ScriptedDiceRoller(faces));
         engine.start();
         engine.spawnSkeleton(6, 6);
         return new Fixture(engine, log);
@@ -64,7 +64,7 @@ class CombatEngineTest {
     private CombatEngine engineWith(List<Integer> faces) {
         log = new dm.state.EventLog();
         sink = new CombatSink.Buffer();
-        var content = new ContentLoader();
+        var content = ContentLoader.featureless();
         var game = new GameEngine(content, log, new ScriptedDiceRoller(faces));
         game.start();
         game.spawnSkeleton(game.defaultSkeletonSpawn().x(), game.defaultSkeletonSpawn().y());

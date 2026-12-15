@@ -66,7 +66,34 @@ public final class BeatRenderer {
                                   : capitalise(target) + " is killed by the blow.")
                 : condition(state, attack.targetId(), targetIsPlayer);
 
-        return actor + " " + hit.formatted(target, attack.damageDealt()) + " " + outcome;
+        // Sneak Attack is said, not counted: the damage figure already includes it.
+        String sneak = attack.sneakAttack().isPresent()
+                ? (actorIsPlayer ? "Your blade finds the gap in " + possessive(state, attack.targetId())
+                                   + " guard. "
+                                 : capitalise(nameOf(state, attack.actorId()))
+                                   + " strikes where the guard is open. ")
+                : "";
+        return actor + " " + hit.formatted(target, attack.damageDealt()) + " " + sneak + outcome;
+    }
+
+    private static String possessive(WorldState state, String entityId) {
+        return isParty(state, entityId) ? "your" : nameOf(state, entityId) + "'s";
+    }
+
+    /** A class feature used (M5 phase 3a), in the same person rule as {@link #render}. */
+    public static String renderFeature(WorldState state, String actorId, dm.model.Feature feature) {
+        boolean player = isParty(state, actorId);
+        String who = player ? "You" : nameOf(state, actorId);
+        return switch (feature) {
+            case SECOND_WIND -> who + (player ? " catch your second wind. " : " catches a second wind. ")
+                    + condition(state, actorId, player);
+            case ACTION_SURGE -> who + (player ? " push past your limits, and have another action."
+                                               : " pushes past its limits, and has another action.");
+            case STEADY_AIM -> who + (player ? " plant your feet and steady your aim."
+                                             : " plants its feet and steadies its aim.");
+            default -> who + (player ? " use " : " uses ") + feature.name().toLowerCase(java.util.Locale.ROOT)
+                    .replace('_', ' ') + ".";
+        };
     }
 
     /** Dash, Disengage or Dodge, in the same person rule as {@link #render}. */

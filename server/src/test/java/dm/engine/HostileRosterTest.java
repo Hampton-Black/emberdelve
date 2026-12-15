@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class HostileRosterTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.featureless();
     private static final Instant T = Instant.parse("2026-09-13T08:00:00Z");
 
     private static GameEngine started(EventLog log, Integer... faces) {
@@ -77,9 +77,9 @@ class HostileRosterTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 7")
+    @DisplayName("SCHEMA_VERSION stays 8")
     void schemaVersionStaysFour() {
-        assertEquals(7, Event.SCHEMA_VERSION);
+        assertEquals(8, Event.SCHEMA_VERSION);
     }
 
     @Test
@@ -277,7 +277,7 @@ class HostileRosterTest {
 
         assertEquals("brute", engine.state().find("brute").orElseThrow().kind());
 
-        var result = ReplayRunner.replay(writer.path());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
 
         var replayed = EventLog.load(writer.path()).state();

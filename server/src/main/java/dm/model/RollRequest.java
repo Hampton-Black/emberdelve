@@ -25,6 +25,12 @@ public record RollRequest(
         Optional<Ability> ability
 ) {
     /** The target's AC rides in the {@code dc} slot so the roller can resolve the outcome itself. */
+    /** The same roll, with advantage or disadvantage: a feature's, decided by the engine. */
+    public RollRequest withAdvantage(Advantage next) {
+        return new RollRequest(dice, modifier, next, purpose, actorId, targetId, dc, skill,
+                ability);
+    }
+
     public static RollRequest attack(String actorId, String targetId, int toHit, int targetAc) {
         return attack(actorId, targetId, toHit, targetAc, Advantage.NORMAL);
     }

@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class PlaceMarkerTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.featureless();
     private static final Pattern COORD = Pattern.compile("\\(\\d+,\\d+\\)");
     private static final String SCORCH_TEXT = "The flagstones here are blackened, as if a fire sat too long.";
 
@@ -65,9 +65,9 @@ class PlaceMarkerTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 7")
+    @DisplayName("SCHEMA_VERSION stays 8")
     void schemaVersionStays4() {
-        assertEquals(7, Event.SCHEMA_VERSION);
+        assertEquals(8, Event.SCHEMA_VERSION);
     }
 
     @Test

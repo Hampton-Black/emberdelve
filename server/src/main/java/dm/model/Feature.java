@@ -1,0 +1,48 @@
+package dm.model;
+
+/**
+ * A class feature a pregen's stat block carries (M5 phase 3a, spec §3 items 13 and 16). Closed,
+ * like every enum the engine reads: a feature is a rule in the engine, never a string in content.
+ * Transcribed from SRD 5.2.1 at level 3.
+ */
+public enum Feature {
+    /** Fighter. Bonus action: regain 1d10 + fighter level. Two uses; a rest regains one. */
+    SECOND_WIND(2, 1),
+    /** Fighter. One more action this turn. One use; a rest regains it. */
+    ACTION_SURGE(1, 1),
+    /** Champion. A weapon attack crits on a natural 19 or 20. */
+    IMPROVED_CRITICAL(0, 0),
+    /** Champion. Advantage on initiative and on Athletics checks. */
+    REMARKABLE_ATHLETE(0, 0),
+    /**
+     * Rogue. Once a turn, 2d6 more on a hit with advantage, or with an ally beside the target
+     * and no disadvantage. Every rogue weapon here is finesse or ranged.
+     */
+    SNEAK_ATTACK(0, 0),
+    /** Rogue. Dash or Disengage as a bonus action. Hide waits on stealth rules. */
+    CUNNING_ACTION(0, 0),
+    /** Rogue. Bonus action, before moving: advantage on the next attack this turn; speed 0. */
+    STEADY_AIM(0, 0);
+
+    private final int uses;
+    private final int restRegains;
+
+    Feature(int uses, int restRegains) {
+        this.uses = uses;
+        this.restRegains = restRegains;
+    }
+
+    /** Uses a delve starts with; 0 for a feature that is not counted. */
+    public int uses() {
+        return uses;
+    }
+
+    public boolean isCounted() {
+        return uses > 0;
+    }
+
+    /** What M4's rest gives back: SRD's short rest, which the rest stands in for (spec §7). */
+    public int restRegains() {
+        return restRegains;
+    }
+}

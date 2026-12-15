@@ -9,6 +9,7 @@ import dm.model.Combatant;
 import dm.model.Entity;
 import dm.model.Event;
 import dm.model.Fact;
+import dm.model.Feature;
 import dm.model.LightingPreset;
 import dm.model.Marker;
 import dm.model.Mode;
@@ -52,7 +53,9 @@ public record WorldState(
         boolean holdingObjective,
         Set<PropRef> takenProps,
         Optional<Ending> ending,
-        List<Marker> markers
+        List<Marker> markers,
+        /** Counted class features left, per creature (M5 phase 3a). Shipped as counts. */
+        Map<String, Map<Feature, Integer>> featureUses
 ) {
 
     /** Spec §8: a backstop against a model that asserts something every single turn. */
@@ -70,7 +73,7 @@ public record WorldState(
     public static final WorldState EMPTY = new WorldState(
             "crypt", Map.of(), List.of(), Mode.EXPLORATION, Set.of(), Set.of("crypt"),
             Map.of(), Optional.empty(), List.of(), 0, STARTING_CLOCKS, Map.of(), Map.of(),
-            false, Set.of(), Optional.empty(), List.of());
+            false, Set.of(), Optional.empty(), List.of(), Map.of());
 
     public WorldState {
         entities = Map.copyOf(entities);
@@ -84,6 +87,14 @@ public record WorldState(
         consumables = Map.copyOf(consumables);
         takenProps = Set.copyOf(takenProps);
         markers = List.copyOf(markers);
+        var uses = new LinkedHashMap<String, Map<Feature, Integer>>();
+        featureUses.forEach((id, left) -> uses.put(id, Map.copyOf(left)));
+        featureUses = Map.copyOf(uses);
+    }
+
+    /** Uses of {@code feature} {@code entityId} has left; 0 when it has none or it is not counted. */
+    public int featureUses(String entityId, Feature feature) {
+        return featureUses.getOrDefault(entityId, Map.of()).getOrDefault(feature, 0);
     }
 
     public int consumableCount(Consumable item) {
@@ -136,8 +147,9 @@ public record WorldState(
      */
     public WorldState apply(Event event) {
         return switch (event) {
-            case Event.PartySpawned e -> withParty(e.members());
-            case Event.EntitySpawned e -> withEntity(e.entity());
+            case Event.PartySpawned e -> withParty(e.members()).withFeaturesOf(e.members());
+            case Event.EntitySpawned e -> withEntity(e.entity()).withFeaturesOf(List.of(e.entity()));
+            case Event.FeatureUsed e -> featureUsed(e);
             case Event.EntityMoved e -> moved(e);
             case Event.PartyMoved e -> partyMoved(e);
             case Event.AttackResolved e -> attacked(e);
@@ -209,7 +221,7 @@ public record WorldState(
         return new WorldState(arrival, next,
                 members.stream().map(m -> new PartyMember(m.id())).toList(), mode,
                 revealedProps, visited, dressings, combat, facts, consecutiveFailedChecks,
-                clocks, lighting, consumables, holdingObjective, takenProps, ending, markers);
+                clocks, lighting, consumables, holdingObjective, takenProps, ending, markers, featureUses);
     }
 
     private WorldState withEntity(Entity entity) {
@@ -244,7 +256,7 @@ public record WorldState(
 
         return new WorldState(e.toRoomId(), next, party, mode, revealedProps, visited,
                 dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
-                holdingObjective, takenProps, ending, markers);
+                holdingObjective, takenProps, ending, markers, featureUses);
     }
 
     private WorldState clockTicked(Event.ClockTicked e) {
@@ -258,13 +270,13 @@ public record WorldState(
                 clock.kind()));
         return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
                 dressings, combat, facts, consecutiveFailedChecks, next, lighting, consumables,
-                holdingObjective, takenProps, ending, markers);
+                holdingObjective, takenProps, ending, markers, featureUses);
     }
 
     private WorldState consumablesGranted(Event.ConsumablesGranted e) {
         return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
                 dressings, combat, facts, consecutiveFailedChecks, clocks, lighting,
-                Map.copyOf(e.counts()), holdingObjective, takenProps, ending, markers);
+                Map.copyOf(e.counts()), holdingObjective, takenProps, ending, markers, featureUses);
     }
 
     private WorldState itemUsed(Event.ItemUsed e) {
@@ -282,7 +294,7 @@ public record WorldState(
         var nextCombat = combat.map(CombatRecord::spendBonusAction);
         return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
                 dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
-                Map.copyOf(nextConsumables), holdingObjective, takenProps, ending, markers);
+                Map.copyOf(nextConsumables), holdingObjective, takenProps, ending, markers, featureUses);
     }
 
     private WorldState rested(Event.Rested e) {
@@ -292,9 +304,75 @@ public record WorldState(
         }
         var nextEntities = new LinkedHashMap<>(entities);
         nextEntities.put(e.actorId(), actor.withHp(e.hpAfter()));
+        // M4's rest stands in for SRD's short rest: short-rest features come back (spec §7).
+        var nextUses = new LinkedHashMap<>(featureUses);
+        var left = new LinkedHashMap<>(featureUses.getOrDefault(e.actorId(), Map.of()));
+        for (var feature : actor.stats().features()) {
+            if (feature.isCounted()) {
+                left.put(feature, Math.min(feature.uses(),
+                        left.getOrDefault(feature, 0) + feature.restRegains()));
+            }
+        }
+        if (!left.isEmpty()) {
+            nextUses.put(e.actorId(), left);
+        }
         return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
                 dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
-                holdingObjective, takenProps, ending, markers);
+                holdingObjective, takenProps, ending, markers, nextUses);
+    }
+
+    /** A creature arrives with every counted feature whole. */
+    private WorldState withFeaturesOf(List<Entity> arrivals) {
+        var nextUses = new LinkedHashMap<>(featureUses);
+        for (var entity : arrivals) {
+            var left = new java.util.EnumMap<Feature, Integer>(Feature.class);
+            for (var feature : entity.stats().features()) {
+                if (feature.isCounted()) {
+                    left.put(feature, feature.uses());
+                }
+            }
+            if (left.isEmpty()) {
+                nextUses.remove(entity.id());
+            } else {
+                nextUses.put(entity.id(), left);
+            }
+        }
+        return withFeatureUses(nextUses);
+    }
+
+    private WorldState withFeatureUses(Map<String, Map<Feature, Integer>> nextUses) {
+        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
+                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+                holdingObjective, takenProps, ending, markers, nextUses);
+    }
+
+    /**
+     * A class feature: a use spent where it is counted, then what it does to the turn. Second Wind
+     * and Steady Aim are the bonus action; Action Surge gives the action back; Steady Aim leaves
+     * no movement. Second Wind's healing is on the event, so the fold reads no dice.
+     */
+    private WorldState featureUsed(Event.FeatureUsed e) {
+        var nextUses = new LinkedHashMap<>(featureUses);
+        if (e.feature().isCounted()) {
+            var left = new LinkedHashMap<>(featureUses.getOrDefault(e.actorId(), Map.of()));
+            left.put(e.feature(), Math.max(0, left.getOrDefault(e.feature(), 0) - 1));
+            nextUses.put(e.actorId(), left);
+        }
+        var nextEntities = new LinkedHashMap<>(entities);
+        var actor = entities.get(e.actorId());
+        if (actor != null && e.healed() > 0) {
+            nextEntities.put(e.actorId(), actor.withHp(Math.min(actor.maxHp(),
+                    actor.hp() + e.healed())));
+        }
+        var nextCombat = combat.map(c -> switch (e.feature()) {
+            case SECOND_WIND -> c.spendBonusAction();
+            case ACTION_SURGE -> c.regainAction();
+            case STEADY_AIM -> c.spendBonusAction().spendMovement(c.movementRemaining());
+            default -> c;
+        });
+        return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
+                dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
+                consumables, holdingObjective, takenProps, ending, markers, nextUses);
     }
 
     private WorldState lightingChanged(Event.RoomLightingChanged e) {
@@ -302,7 +380,7 @@ public record WorldState(
         next.put(e.roomId(), e.to());
         return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
                 dressings, combat, facts, consecutiveFailedChecks, clocks, next, consumables,
-                holdingObjective, takenProps, ending, markers);
+                holdingObjective, takenProps, ending, markers, featureUses);
     }
 
     private WorldState attacked(Event.AttackResolved e) {
@@ -417,13 +495,13 @@ public record WorldState(
         next.add(new PropRef(roomId, propId));
         return new WorldState(this.roomId, entities, party, mode, revealedProps, visitedRoomIds,
                 dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
-                holding, next, ending, markers);
+                holding, next, ending, markers, featureUses);
     }
 
     private WorldState delveEnded(Event.DelveEnded e) {
         return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
                 dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
-                holdingObjective, takenProps, Optional.of(e.ending()), markers);
+                holdingObjective, takenProps, Optional.of(e.ending()), markers, featureUses);
     }
 
     private WorldState combatStarted(List<Combatant> order) {
@@ -469,7 +547,7 @@ public record WorldState(
         next.add(new Marker(e.id(), e.roomId(), e.tag(), e.x(), e.y(), e.text()));
         return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
                 dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
-                holdingObjective, takenProps, ending, next);
+                holdingObjective, takenProps, ending, next, featureUses);
     }
 
     private int speedOf(String entityId) {
@@ -482,13 +560,13 @@ public record WorldState(
                             int newFailedChecks) {
         return new WorldState(roomId, newEntities, newParty, newMode, newRevealed, newVisited,
                 dressings, newCombat, newFacts, newFailedChecks, clocks, lighting, consumables,
-                holdingObjective, takenProps, ending, markers);
+                holdingObjective, takenProps, ending, markers, featureUses);
     }
 
     private WorldState copyWithDressings(Map<String, Dressing> newDressings) {
         return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
                 newDressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
-                holdingObjective, takenProps, ending, markers);
+                holdingObjective, takenProps, ending, markers, featureUses);
     }
 
     private WorldState dressed(Event.RoomDressed e) {

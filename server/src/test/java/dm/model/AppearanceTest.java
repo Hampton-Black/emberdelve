@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class AppearanceTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.featureless();
 
     @Test
     @DisplayName("barrel and chest are both CONTAINER appearances, and both block")
@@ -120,9 +120,9 @@ class AppearanceTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 7")
+    @DisplayName("SCHEMA_VERSION stays 8")
     void schemaVersionUnchanged() {
-        assertEquals(7, Event.SCHEMA_VERSION);
+        assertEquals(8, Event.SCHEMA_VERSION);
     }
 
     @Test

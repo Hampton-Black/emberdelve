@@ -5,4 +5,6 @@ package dm.model;
  * open right now, decided by the server; the client lights those and dims the rest.
  */
 public enum CombatVerb { ATTACK, SHOVE, DASH, DISENGAGE, DODGE, POTION, STAND, GRAPPLE, ESCAPE,
-    RELEASE }
+    RELEASE,
+    /** M5 phase 3a: class features, offered only to a hero who has them and can use them now. */
+    SECOND_WIND, ACTION_SURGE, STEADY_AIM, CUNNING_DASH, CUNNING_DISENGAGE }

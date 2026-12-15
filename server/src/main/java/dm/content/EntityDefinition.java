@@ -43,7 +43,9 @@ public record EntityDefinition(
         DamageType damageType,
         Map<DamageType, Defense> defenses,
         List<dm.model.Effect> onHit,
-        Set<dm.model.EffectKind> conditionImmunities
+        Set<dm.model.EffectKind> conditionImmunities,
+        /** Class features, by name: a pregen's (M5 phase 3a). */
+        Set<dm.model.Feature> features
 ) {
     public EntityDefinition {
         names = names == null ? List.of() : List.copyOf(names);
@@ -53,6 +55,7 @@ public record EntityDefinition(
         onHit = onHit == null ? List.of() : List.copyOf(onHit);
         conditionImmunities = conditionImmunities == null ? Set.of()
                 : Set.copyOf(conditionImmunities);
+        features = features == null ? Set.of() : Set.copyOf(features);
         boolean derived = attackAbility != null;
         boolean flat = toHit != null || damageModifier != null;
         if (derived == flat) {
@@ -66,6 +69,14 @@ public record EntityDefinition(
         if (damageType == null) {
             throw new IllegalArgumentException("Entity " + id + " names no damageType");
         }
+    }
+
+    /** The same stat block with no class features: what a rules test fights with. */
+    public EntityDefinition withoutFeatures() {
+        return new EntityDefinition(id, kind, name, ac, maxHp, toHit, damageDice, damageModifier,
+                speedFeet, abilityModifiers, skillModifiers, isPlayerControlled, description, voice,
+                names, proficiency, attackAbility, saveProficiencies, damageType, defenses, onHit,
+                conditionImmunities, Set.of());
     }
 
     /** Instantiate at full health at the given square. */
@@ -96,7 +107,7 @@ public record EntityDefinition(
 
     public CombatStats stats() {
         return new CombatStats(abilityModifiers, proficiency, saveProficiencies, damageType,
-                defenses, onHit, conditionImmunities);
+                defenses, onHit, conditionImmunities, features);
     }
 
     private int ability(Ability ability) {

@@ -32,6 +32,8 @@ public record CombatView(
         List<Square> provokingMoves,
         /** Targets a shove can push: the square directly away from the shover is open. */
         List<String> pushTargets,
-        List<EffectView> effects
+        List<EffectView> effects,
+        /** Counted class features the active combatant has left (M5 spec §10a): counts only. */
+        java.util.Map<Feature, Integer> featureUses
 ) {
 }

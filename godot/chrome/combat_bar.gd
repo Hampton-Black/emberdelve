@@ -44,6 +44,11 @@ var _dodge: Button
 var _grapple: Button
 var _escape: Button
 var _release: Button
+var _surge: Button
+var _second_wind: Button
+var _steady_aim: Button
+var _cunning_dash: Button
+var _cunning_disengage: Button
 var _knock_down: Button
 var _push: Button
 var _potion: Button
@@ -154,6 +159,9 @@ func _build() -> void:
 	_escape = _verb("Escape", "ESCAPE")
 	_escape.pressed.connect(func() -> void: _send_verb("ESCAPE"))
 	actions.add_child(_escape)
+	_surge = _verb("ActionSurge", "ACTION SURGE")
+	_surge.pressed.connect(func() -> void: _send_verb("ACTION_SURGE"))
+	actions.add_child(_surge)
 
 	_shove_ways = HBoxContainer.new()
 	_shove_ways.name = "ShoveWays"
@@ -181,6 +189,11 @@ func _build() -> void:
 	_potion.add_theme_font_size_override("font_size", 10)
 	_potion.pressed.connect(func() -> void: _send_verb("POTION"))
 	bonus.add_child(_potion)
+	_second_wind = _bonus_verb(bonus, "SecondWind", "SECOND WIND", "SECOND_WIND")
+	_steady_aim = _bonus_verb(bonus, "SteadyAim", "STEADY AIM", "STEADY_AIM")
+	_cunning_dash = _bonus_verb(bonus, "CunningDash", "DASH", "CUNNING_DASH")
+	_cunning_disengage = _bonus_verb(bonus, "CunningDisengage", "DISENGAGE",
+		"CUNNING_DISENGAGE")
 
 	var feet := HBoxContainer.new()
 	feet.name = "MoveRow"
@@ -334,6 +347,8 @@ func _sync(beat: Dictionary) -> void:
 		_stand.visible = false
 		_escape.visible = false
 		_release.visible = false
+		for feature in [_surge, _second_wind, _steady_aim, _cunning_dash, _cunning_disengage]:
+			feature.visible = false
 	var verbs := _verbs_host()
 	if verbs != self:
 		verbs.visible = yours
@@ -357,6 +372,7 @@ func _sync(beat: Dictionary) -> void:
 		_escape.visible = offered.has("ESCAPE")
 		_light(_release, offered.has("RELEASE"))
 		_release.visible = offered.has("RELEASE")
+		_show_features(combat, offered)
 		if not offered.has("SHOVE"):
 			_shove_open = false
 		_shove_ways.visible = _shove_open
@@ -526,6 +542,46 @@ func _send_verb(verb: String) -> void:
 			Net.escape(actor)
 		"RELEASE":
 			Net.release(actor)
+		"SECOND_WIND":
+			Net.second_wind(actor)
+		"ACTION_SURGE":
+			Net.action_surge(actor)
+		"STEADY_AIM":
+			Net.steady_aim(actor)
+		"CUNNING_DASH":
+			Net.cunning_action(actor, "DASH")
+		"CUNNING_DISENGAGE":
+			Net.cunning_action(actor, "DISENGAGE")
+
+
+func _bonus_verb(row: Container, node_name: String, text: String, verb: String) -> Button:
+	var btn := _verb(node_name, text)
+	btn.add_theme_font_size_override("font_size", 10)
+	btn.pressed.connect(func() -> void: _send_verb(verb))
+	btn.visible = false
+	row.add_child(btn)
+	return btn
+
+
+## Class features (M5 phase 3a). A counted one shows while the hero has it, lit when offered and
+## carrying its count; the rest show only when offered, which is only for a hero who has them.
+func _show_features(combat: Dictionary, offered: Array[String]) -> void:
+	var uses: Dictionary = combat.get("featureUses", {})
+	_counted(_second_wind, "SECOND WIND", "SECOND_WIND", uses, offered)
+	_counted(_surge, "ACTION SURGE", "ACTION_SURGE", uses, offered)
+	for pair in [[_steady_aim, "STEADY_AIM"], [_cunning_dash, "CUNNING_DASH"],
+			[_cunning_disengage, "CUNNING_DISENGAGE"]]:
+		var btn: Button = pair[0]
+		btn.visible = offered.has(pair[1])
+		_light(btn, offered.has(pair[1]))
+
+
+func _counted(btn: Button, text: String, verb: String, uses: Dictionary,
+		offered: Array[String]) -> void:
+	btn.visible = uses.has(verb)
+	if btn.visible:
+		btn.text = "%s ×%d" % [text, int(uses[verb])]
+	_light(btn, offered.has(verb))
 
 
 func _toggle_shove() -> void:

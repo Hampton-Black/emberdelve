@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class OccupantsTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.featureless();
 
     private static GameEngine site(ClockDraw draw) {
         var engine = new GameEngine(CONTENT, new EventLog(),
@@ -59,9 +59,9 @@ class OccupantsTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 7")
+    @DisplayName("SCHEMA_VERSION stays 8")
     void schemaStays4() {
-        assertEquals(7, Event.SCHEMA_VERSION);
+        assertEquals(8, Event.SCHEMA_VERSION);
     }
 
     @Test
@@ -219,7 +219,7 @@ class OccupantsTest {
         toUndercroft(engine);
         writer.close();
 
-        var result = ReplayRunner.replay(writer.path());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 
@@ -239,7 +239,7 @@ class OccupantsTest {
         writer.close();
 
         assertTrue(engine.combat().isActive());
-        var result = ReplayRunner.replay(writer.path());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 }

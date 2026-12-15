@@ -53,6 +53,7 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.GrappleEscaped.class, name = "grapple_escaped"),
         @JsonSubTypes.Type(value = Event.GrappleReleased.class, name = "grapple_released"),
         @JsonSubTypes.Type(value = Event.Dragged.class, name = "dragged"),
+        @JsonSubTypes.Type(value = Event.FeatureUsed.class, name = "feature_used"),
         @JsonSubTypes.Type(value = Event.SaveMade.class, name = "save_made"),
 })
 public sealed interface Event {
@@ -77,8 +78,13 @@ public sealed interface Event {
      * <p>6 (M5 phase 1): an entity carries a stat block ({@code stats}); an attack records its
      * economy and damage type; the turn's economy, effects, shoves and standing up are events.
      * M5 spec §15.
+     *
+     * <p>7 (M5 phase 2): a save names its ability.
+     *
+     * <p>8 (M5 phase 3a): the hero is a level 3 pregen, picked on the title screen, with class
+     * features ({@code feature_used}) and Sneak Attack's dice on the attack that dealt them.
      */
-    int SCHEMA_VERSION = 7;
+    int SCHEMA_VERSION = 8;
 
     Instant at();
 
@@ -165,7 +171,19 @@ public sealed interface Event {
                            * What the blow dealt. {@code damageDealt} is already after the target's
                            * defense, so the fold never reads this; the beat and the record do.
                            */
-                          DamageType damageType) implements Event {
+                          DamageType damageType,
+                          /**
+                           * Sneak Attack's extra dice (M5 phase 3a), rolled after the weapon's.
+                           * {@code damageDealt} already includes them.
+                           */
+                          Optional<RollResult> sneakAttack) implements Event {
+
+        public AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
+                              Optional<RollResult> damage, int damageDealt, boolean hit,
+                              boolean killed, Economy economy, DamageType damageType) {
+            this(at, actorId, targetId, attack, damage, damageDealt, hit, killed, economy,
+                    damageType, Optional.empty());
+        }
 
         /** An action, in the attacker's own turn. Most callers, and every test written before M5. */
         public AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
@@ -182,6 +200,14 @@ public sealed interface Event {
      */
     record ActionTaken(Instant at, String actorId, TurnAction action, Economy economy,
                        int movementGained) implements Event {}
+
+    /**
+     * A class feature used (M5 phase 3a). Counted features lose a use. Second Wind is a bonus
+     * action that heals {@code healed}; Action Surge gives the action back; Steady Aim is a bonus
+     * action that leaves no movement, and its effects follow as {@link EffectApplied}.
+     */
+    record FeatureUsed(Instant at, String actorId, Feature feature, Optional<RollResult> roll,
+                       int healed) implements Event {}
 
     /** An effect lands on a creature. M5 spec §15c P1-Q2. */
     record EffectApplied(Instant at, ActiveEffect effect) implements Event {}

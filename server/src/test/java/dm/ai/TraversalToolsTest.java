@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TraversalToolsTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.featureless();
 
     private static GameEngine started(EventLog log) {
         var engine = new GameEngine(CONTENT, log, new ScriptedDiceRoller(10, 10, 10, 10),

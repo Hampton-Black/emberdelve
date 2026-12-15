@@ -13,6 +13,7 @@ import dm.model.Effect;
 import dm.model.EffectDuration;
 import dm.model.SaveEnds;
 import dm.model.EffectKind;
+import dm.model.Feature;
 import dm.model.EffectView;
 import dm.model.Economy;
 import dm.model.Diff;
@@ -162,7 +163,8 @@ public final class CombatEngine {
                 actor.map(this::pushTargets).orElse(List.of()),
                 combat.effects().stream()
                         .map(e -> new EffectView(e.holderId(), e.kind()))
-                        .toList());
+                        .toList(),
+                actor.map(a -> featureUsesOf(a)).orElse(java.util.Map.of()));
     }
 
     public String activeId() {
@@ -196,8 +198,12 @@ public final class CombatEngine {
         var rolled = new ArrayList<Combatant>();
         var initiativeRolls = new HashMap<String, RollResult>();
         for (var entity : livingEntities()) {
-            RollResult result = dice.roll(
-                    RollRequest.initiative(entity.id(), entity.initiativeModifier()));
+            var initiative = RollRequest.initiative(entity.id(), entity.initiativeModifier());
+            // Remarkable Athlete (Champion): advantage on initiative.
+            if (entity.stats().has(Feature.REMARKABLE_ATHLETE)) {
+                initiative = initiative.withAdvantage(Advantage.ADVANTAGE);
+            }
+            RollResult result = dice.roll(initiative);
             initiativeRolls.put(entity.id(), result);
             sink.roll(result);
             rolled.add(new Combatant(entity.id(), entity.name(), result.total(),
@@ -442,8 +448,18 @@ public final class CombatEngine {
      * opposite.
      */
     private void resolveAttack(Entity actor, Entity target, Economy economy, CombatSink sink) {
+        var advantage = advantageFor(actor, target);
         RollResult attack = dice.roll(RollRequest.attack(actor.id(), target.id(), actor.toHit(),
-                target.ac(), advantageFor(actor, target)));
+                target.ac(), advantage));
+        // Improved Critical (Champion): a natural 19 is a critical hit, and a critical hit hits.
+        // The roll is re-read before anyone sees it, so the tray says CRIT.
+        if (actor.stats().has(Feature.IMPROVED_CRITICAL) && attack.natural() == 19
+                && attack.outcome() != Outcome.CRIT) {
+            attack = new RollResult(attack.request(), attack.faces(), attack.total(),
+                    Outcome.CRIT);
+        }
+        // Steady Aim's advantage is for one attack.
+        endEffects(actor.id(), EffectKind.AIMING);
         sink.roll(attack);
         open(new Window.AttackRolled(actor.id(), target.id(), attack));
 
@@ -465,11 +481,21 @@ public final class CombatEngine {
         sink.roll(damage);
         open(new Window.DamageLanding(actor.id(), target.id(), damage));
 
-        int dealt = target.stats().damageTaken(damageType, Math.max(0, damage.total()));
+        Optional<RollResult> sneak = Optional.empty();
+        if (sneakAttackApplies(actor, target, advantage)) {
+            var rolled = dice.roll(RollRequest.damage(actor.id(),
+                    crit ? doubled(SNEAK_ATTACK_DICE) : SNEAK_ATTACK_DICE, 0));
+            sink.roll(rolled);
+            sneak = Optional.of(rolled);
+        }
+
+        int rolledDamage = damage.total() + sneak.map(RollResult::total).orElse(0);
+        int dealt = target.stats().damageTaken(damageType, Math.max(0, rolledDamage));
         var hurt = target.damaged(dealt);
 
         log.append(new Event.AttackResolved(Instant.now(), actor.id(), target.id(),
-                attack, Optional.of(damage), dealt, true, !hurt.isAlive(), economy, damageType));
+                attack, Optional.of(damage), dealt, true, !hurt.isAlive(), economy, damageType,
+                sneak));
 
         sink.diffs(List.of(new Diff.StatChanged(target.id(), "hp", target.hp(), hurt.hp())));
         sink.beat(BeatRenderer.render(log.state(), lastAttack()));
@@ -486,7 +512,8 @@ public final class CombatEngine {
     Advantage advantageFor(Entity attacker, Entity target) {
         var against = conditionsOn(target.id());
         var by = conditionsOn(attacker.id());
-        boolean advantage = against.contains(EffectKind.PRONE)
+        boolean advantage = has(attacker.id(), EffectKind.AIMING)
+                || against.contains(EffectKind.PRONE)
                 || against.contains(EffectKind.BLINDED)
                 || against.contains(EffectKind.PARALYZED)
                 || against.contains(EffectKind.RESTRAINED)
@@ -535,7 +562,8 @@ public final class CombatEngine {
     boolean speedZero(String holderId) {
         var on = conditionsOn(holderId);
         return on.contains(EffectKind.GRAPPLED) || on.contains(EffectKind.PARALYZED)
-                || on.contains(EffectKind.RESTRAINED) || on.contains(EffectKind.UNCONSCIOUS);
+                || on.contains(EffectKind.RESTRAINED) || on.contains(EffectKind.UNCONSCIOUS)
+                || on.contains(EffectKind.STEADIED);
     }
 
     /** SRD 5.2.1 Dodge: no benefit while incapacitated or at speed 0. */
@@ -615,6 +643,149 @@ public final class CombatEngine {
             case DODGE -> applyEffect(actor.id(), actor.id(), EffectKind.DODGING,
                     EffectDuration.UNTIL_HOLDER_TURN_START);
             case DASH -> { }
+        }
+        sink.beat(BeatRenderer.renderAction(state(), actor.id(), action));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    // ---- Class features (M5 phase 3a) ----
+
+    /** Sneak Attack at level 3. */
+    static final String SNEAK_ATTACK_DICE = "2d6";
+
+    /** Second Wind's healing die; the fighter's level is added to it. */
+    static final String SECOND_WIND_DICE = "1d10";
+    static final int PREGEN_LEVEL = 3;
+
+    /** Counted features {@code actor} has left, for the view. */
+    private java.util.Map<Feature, Integer> featureUsesOf(Entity actor) {
+        var left = new java.util.EnumMap<Feature, Integer>(Feature.class);
+        for (var feature : actor.stats().features()) {
+            if (feature.isCounted()) {
+                left.put(feature, state().featureUses(actor.id(), feature));
+            }
+        }
+        return java.util.Map.copyOf(left);
+    }
+
+    /**
+     * SRD 5.2.1 Sneak Attack, once a turn: a hit with advantage, or with an ally of the attacker
+     * beside the target who can act, and no disadvantage. Every rogue weapon here is finesse or
+     * ranged, so the weapon never disqualifies it. Solo, the ally clause waits on a party.
+     */
+    private boolean sneakAttackApplies(Entity actor, Entity target, Advantage advantage) {
+        if (!actor.stats().has(Feature.SNEAK_ATTACK) || sneakAttackedThisTurn(actor.id())) {
+            return false;
+        }
+        if (advantage == Advantage.ADVANTAGE) {
+            return true;
+        }
+        boolean allyBeside = livingEntities().stream()
+                .filter(e -> !e.id().equals(actor.id()))
+                .filter(e -> e.isPlayerControlled() == actor.isPlayerControlled())
+                .filter(e -> !incapacitated(e.id()))
+                .anyMatch(e -> e.isAdjacentTo(target));
+        return allyBeside && advantage != Advantage.DISADVANTAGE;
+    }
+
+    /** The events of the turn in progress: everything since the last turn began. */
+    private List<Event> thisTurn() {
+        var events = log.events();
+        int i = events.size() - 1;
+        while (i >= 0 && !(events.get(i) instanceof Event.TurnAdvanced)
+                && !(events.get(i) instanceof Event.CombatStarted)) {
+            i--;
+        }
+        return events.subList(i + 1, events.size());
+    }
+
+    private boolean sneakAttackedThisTurn(String actorId) {
+        return thisTurn().stream().anyMatch(e -> e instanceof Event.AttackResolved a
+                && a.actorId().equals(actorId) && a.sneakAttack().isPresent());
+    }
+
+    private boolean movedThisTurn(String actorId) {
+        return thisTurn().stream().anyMatch(e -> e instanceof Event.EntityMoved m
+                && m.entityId().equals(actorId));
+    }
+
+    private Entity requireFeature(String actorId, Feature feature) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        requireCapable(actor);
+        if (!actor.stats().has(feature)) {
+            throw new IllegalArgumentException(actor.name() + " has no " + feature);
+        }
+        if (feature.isCounted() && state().featureUses(actor.id(), feature) <= 0) {
+            throw new IllegalArgumentException(actor.name() + " has no " + feature + " left");
+        }
+        return actor;
+    }
+
+    private void requireBonusAction(Entity actor) {
+        if (!bonusActionAvailable()) {
+            throw new IllegalArgumentException(actor.name() + " has used the bonus action");
+        }
+    }
+
+    /** Second Wind: a bonus action, 1d10 + fighter level back. */
+    public void secondWind(String actorId, CombatSink sink) {
+        var actor = requireFeature(actorId, Feature.SECOND_WIND);
+        requireBonusAction(actor);
+        RollResult roll = dice.roll(RollRequest.damage(actor.id(), SECOND_WIND_DICE,
+                PREGEN_LEVEL));
+        sink.roll(roll);
+        int healed = Math.min(actor.maxHp() - actor.hp(), Math.max(0, roll.total()));
+        log.append(new Event.FeatureUsed(Instant.now(), actor.id(), Feature.SECOND_WIND,
+                Optional.of(roll), healed));
+        var after = state().find(actor.id()).orElseThrow();
+        sink.diffs(List.of(new Diff.StatChanged(actor.id(), "hp", actor.hp(), after.hp())));
+        sink.beat(BeatRenderer.renderFeature(state(), actor.id(), Feature.SECOND_WIND));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /** Action Surge: one more action this turn. Offered once the first is spent. */
+    public void actionSurge(String actorId, CombatSink sink) {
+        var actor = requireFeature(actorId, Feature.ACTION_SURGE);
+        if (actionAvailable()) {
+            throw new IllegalArgumentException(actor.name() + " has not acted yet");
+        }
+        log.append(new Event.FeatureUsed(Instant.now(), actor.id(), Feature.ACTION_SURGE,
+                Optional.empty(), 0));
+        sink.beat(BeatRenderer.renderFeature(state(), actor.id(), Feature.ACTION_SURGE));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /** Steady Aim: a bonus action before moving; advantage on the next attack, speed 0. */
+    public void steadyAim(String actorId, CombatSink sink) {
+        var actor = requireFeature(actorId, Feature.STEADY_AIM);
+        requireBonusAction(actor);
+        if (movedThisTurn(actor.id())) {
+            throw new IllegalArgumentException(actor.name() + " has already moved this turn");
+        }
+        log.append(new Event.FeatureUsed(Instant.now(), actor.id(), Feature.STEADY_AIM,
+                Optional.empty(), 0));
+        applyEffect(actor.id(), actor.id(), EffectKind.AIMING, EffectDuration.UNTIL_HOLDER_TURN_END);
+        applyEffect(actor.id(), actor.id(), EffectKind.STEADIED,
+                EffectDuration.UNTIL_HOLDER_TURN_END);
+        sink.beat(BeatRenderer.renderFeature(state(), actor.id(), Feature.STEADY_AIM));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /** Cunning Action: Dash or Disengage as the bonus action. */
+    public void cunningAction(String actorId, TurnAction action, CombatSink sink) {
+        var actor = requireFeature(actorId, Feature.CUNNING_ACTION);
+        requireBonusAction(actor);
+        if (action == TurnAction.DODGE) {
+            throw new IllegalArgumentException("Cunning Action is Dash or Disengage");
+        }
+        int gained = action == TurnAction.DASH && !speedZero(actor.id())
+                ? actor.speedSquares() : 0;
+        log.append(new Event.ActionTaken(Instant.now(), actor.id(), action,
+                Economy.BONUS_ACTION, gained));
+        if (action == TurnAction.DISENGAGE) {
+            applyEffect(actor.id(), actor.id(), EffectKind.DISENGAGED,
+                    EffectDuration.UNTIL_HOLDER_TURN_END);
         }
         sink.beat(BeatRenderer.renderAction(state(), actor.id(), action));
         sink.diffs(List.of(new Diff.CombatChanged(view())));
@@ -779,6 +950,9 @@ public final class CombatEngine {
                 ? RollRequest.contest(actor.id(), grappler.id(), dm.model.Skill.ATHLETICS,
                         athletics, dc)
                 : RollRequest.abilityCheck(actor.id(), grappler.id(), Ability.DEX, dex, dc);
+        if (athletics >= dex && actor.stats().has(Feature.REMARKABLE_ATHLETE)) {
+            request = request.withAdvantage(Advantage.ADVANTAGE);
+        }
         RollResult check = dice.roll(request);
         sink.roll(check);
         boolean escaped = check.outcome() == Outcome.SUCCESS || check.outcome() == Outcome.CRIT;
@@ -1219,6 +1393,24 @@ public final class CombatEngine {
         }
         if (holding) {
             open.add(CombatVerb.RELEASE);
+        }
+        var stats = actor.stats();
+        boolean bonus = bonusActionAvailable();
+        if (bonus && stats.has(Feature.SECOND_WIND)
+                && state().featureUses(actor.id(), Feature.SECOND_WIND) > 0) {
+            open.add(CombatVerb.SECOND_WIND);
+        }
+        // Offered once the action is spent: surging with it still open would waste the use.
+        if (!actionAvailable() && stats.has(Feature.ACTION_SURGE)
+                && state().featureUses(actor.id(), Feature.ACTION_SURGE) > 0) {
+            open.add(CombatVerb.ACTION_SURGE);
+        }
+        if (bonus && stats.has(Feature.STEADY_AIM) && !movedThisTurn(actor.id())) {
+            open.add(CombatVerb.STEADY_AIM);
+        }
+        if (bonus && stats.has(Feature.CUNNING_ACTION)) {
+            open.add(CombatVerb.CUNNING_DASH);
+            open.add(CombatVerb.CUNNING_DISENGAGE);
         }
         return List.copyOf(open);
     }

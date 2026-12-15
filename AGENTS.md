@@ -759,6 +759,12 @@ narrator as a plain beat and as a tag in the world state, never with a duration.
 weapons, no ranged attacks, no line of sight, no spells, no concentration: those are 3a and 3b,
 each arriving with the content it adjudicates.
 
+**Since M5 phase 3a** (spec §16c): the hero is a level 3 pregen picked on the title screen,
+Fighter (Champion) or Rogue (Thief), with class features read from a closed `Feature` enum on the
+stat block. Second Wind and Action Surge are counted and come back on M4's rest; Sneak Attack is
+its own die on the attack. Rules tests that predate the features build their engine with
+`ContentLoader.featureless()`.
+
 **The client lights what the server offers.** `CombatView.actions` lists the verbs open this
 turn; `provokingMoves` marks the squares that draw an opportunity attack; `pushTargets` the foes
 a push can move; `effects` what is on whom. The combat bar greys every verb not in the list and

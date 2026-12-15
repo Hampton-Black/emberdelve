@@ -5,6 +5,7 @@ import dm.ai.DmService;
 import dm.engine.CombatSink;
 import dm.engine.GameEngine;
 import dm.model.Difficulty;
+import dm.model.TurnAction;
 import dm.model.Entity;
 import dm.model.Consumable;
 import dm.model.ShoveMode;
@@ -218,6 +219,20 @@ public final class WsHandler {
 
             case "release" -> act(ctx, sink ->
                     engine.combat().release(message.path("actorId").asText(), sink));
+
+            // M5 phase 3a: class features.
+            case "secondWind" -> act(ctx, sink ->
+                    engine.combat().secondWind(message.path("actorId").asText(), sink));
+
+            case "actionSurge" -> act(ctx, sink ->
+                    engine.combat().actionSurge(message.path("actorId").asText(), sink));
+
+            case "steadyAim" -> act(ctx, sink ->
+                    engine.combat().steadyAim(message.path("actorId").asText(), sink));
+
+            case "cunningAction" -> act(ctx, sink -> engine.combat().cunningAction(
+                    message.path("actorId").asText(),
+                    TurnAction.valueOf(message.path("action").asText()), sink));
 
             case "useItem" -> {
                 var item = Consumable.valueOf(message.path("item").asText("").toUpperCase());

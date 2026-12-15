@@ -30,11 +30,15 @@ public enum EffectKind {
     RESTRAINED,
     /** Incapacitated and prone, speed 0, fails STR and DEX saves; attacks against it at
      *  advantage, a hit from within 5 feet is a critical hit. Still prone when it ends. */
-    UNCONSCIOUS;
+    UNCONSCIOUS,
+    /** Steady Aim: advantage on its next attack this turn. Spent by that attack. */
+    AIMING,
+    /** Steady Aim: speed 0 until the end of the turn. */
+    STEADIED;
 
-    /** Dodge and Disengage are things a creature does, not conditions put on it. */
+    /** Dodge, Disengage and Steady Aim are things a creature does, not conditions put on it. */
     public boolean isCondition() {
-        return this != DODGING && this != DISENGAGED;
+        return this != DODGING && this != DISENGAGED && this != AIMING && this != STEADIED;
     }
 
     /** As the narrator says it: "Roderick is paralyzed". */

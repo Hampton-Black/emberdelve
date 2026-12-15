@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class DelveEndingTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.featureless();
 
     private static GameEngine started(EventLog log, Integer... faces) {
         var engine = new GameEngine(CONTENT, log, new ScriptedDiceRoller(faces),
@@ -148,7 +148,7 @@ class DelveEndingTest {
         assertEquals("reliquary", report.objectiveName());
         assertNull(report.hurt());
         assertEquals(ObjectiveFate.LEFT_WHERE_IT_LAY, report.objective());
-        assertEquals(7, Event.SCHEMA_VERSION);
+        assertEquals(8, Event.SCHEMA_VERSION);
         assertEquals(1, report.roomsEntered());
         assertEquals(2, report.roomsInSite());
     }

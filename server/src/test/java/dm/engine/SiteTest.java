@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class SiteTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.featureless();
     private static final String[] SITE = {
             "crypt", "gallery", "chapel", "undercroft", "vault"};
 
@@ -254,9 +254,9 @@ class SiteTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 7")
+    @DisplayName("SCHEMA_VERSION stays 8")
     void schemaVersionUnchanged() {
-        assertEquals(7, Event.SCHEMA_VERSION);
+        assertEquals(8, Event.SCHEMA_VERSION);
     }
 
     @Test

@@ -17,7 +17,7 @@ class HarnessCrossCheckTest {
     private static final int FIGHTS = 4_000;
     private static final double BAR = 3.0;
 
-    private final Harness harness = new Harness(new ContentLoader(), true);
+    private final Harness harness = new Harness(ContentLoader.featureless(), true);
     private final Tables tables = new Tables(harness);
 
     @Test
@@ -44,7 +44,7 @@ class HarnessCrossCheckTest {
     @Test
     @DisplayName("every authored fight runs to an end with the hero closing in from the door")
     void roomsRun() {
-        for (var stage : Ladder.rooms(new ContentLoader())) {
+        for (var stage : Ladder.rooms(ContentLoader.featureless())) {
             for (long seed = 0; seed < 50; seed++) {
                 int left = harness.fight(stage, 20, HeroPolicy.WEAKEST_FIRST,
                         RandomDiceRoller.seeded(seed));

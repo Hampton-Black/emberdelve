@@ -25,6 +25,7 @@
     "STEALTH": 7,
     "PERSUASION": 2
   },
+  "features": ["SNEAK_ATTACK", "CUNNING_ACTION", "STEADY_AIM"],
   "isPlayerControlled": true,
   "description": "A level-3 rogue, a thief by trade, in dark oiled leather, with a shortsword at the hip, a shortbow across the back and a hooded lantern."
 }

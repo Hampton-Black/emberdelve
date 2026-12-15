@@ -188,6 +188,20 @@ func escape(actor_id: String) -> void:
 func release(actor_id: String) -> void:
 	send({"type": "release", "actorId": actor_id})
 
+## M5 phase 3a: class features. The server decides whether each is open (CombatView.actions).
+func second_wind(actor_id: String) -> void:
+	send({"type": "secondWind", "actorId": actor_id})
+
+func action_surge(actor_id: String) -> void:
+	send({"type": "actionSurge", "actorId": actor_id})
+
+func steady_aim(actor_id: String) -> void:
+	send({"type": "steadyAim", "actorId": actor_id})
+
+## [param action] is "DASH" or "DISENGAGE", taken as the bonus action.
+func cunning_action(actor_id: String, action: String) -> void:
+	send({"type": "cunningAction", "actorId": actor_id, "action": action})
+
 func use_item(actor_id: String, item: String) -> void:
 	send({"type": "useItem", "actorId": actor_id, "item": item})
 

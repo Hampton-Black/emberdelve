@@ -46,13 +46,17 @@ public final class ReplayRunner {
     }
 
     public static Result replay(Path jsonl) {
+        return replay(jsonl, new ContentLoader());
+    }
+
+    /** Against other content: a rules test's session, played with {@link ContentLoader#featureless}. */
+    public static Result replay(Path jsonl, ContentLoader content) {
         var recorded = EventLog.load(jsonl).events();
 
         var dice = new ReplayDiceRoller(recorded.stream()
                 .flatMap(ReplayRunner::rollsIn)
                 .toList());
 
-        var content = new ContentLoader();
         var log = new EventLog();
         var engine = new GameEngine(content, log, dice, roomsIn(recorded),
                 drawIn(recorded), namesIn(recorded));
@@ -100,6 +104,17 @@ public final class ReplayRunner {
                 case Event.AttackResolved e when e.economy() == dm.model.Economy.REACTION -> { }
                 case Event.AttackResolved e ->
                         engine.combat().attack(e.actorId(), e.targetId(), SILENT);
+                case Event.ActionTaken e when e.economy() == dm.model.Economy.BONUS_ACTION ->
+                        engine.combat().cunningAction(e.actorId(), e.action(), SILENT);
+                case Event.FeatureUsed e -> {
+                    switch (e.feature()) {
+                        case SECOND_WIND -> engine.combat().secondWind(e.actorId(), SILENT);
+                        case ACTION_SURGE -> engine.combat().actionSurge(e.actorId(), SILENT);
+                        case STEADY_AIM -> engine.combat().steadyAim(e.actorId(), SILENT);
+                        default -> throw new IllegalStateException(
+                                "no input drives " + e.feature());
+                    }
+                }
                 case Event.ActionTaken e -> {
                     switch (e.action()) {
                         case DASH -> engine.combat().dash(e.actorId(), SILENT);
@@ -261,8 +276,10 @@ public final class ReplayRunner {
 
     private static java.util.stream.Stream<RollResult> rollsIn(Event event) {
         return switch (event) {
-            case Event.AttackResolved e -> java.util.stream.Stream.concat(
-                    java.util.stream.Stream.of(e.attack()), e.damage().stream());
+            case Event.AttackResolved e -> java.util.stream.Stream.of(
+                    java.util.stream.Stream.of(e.attack()), e.damage().stream(),
+                    e.sneakAttack().stream()).flatMap(x -> x);
+            case Event.FeatureUsed e -> e.roll().stream();
             case Event.CheckResolved e -> java.util.stream.Stream.of(e.roll());
             case Event.Shoved e -> e.save().stream();
             case Event.SaveMade e -> e.save().stream();

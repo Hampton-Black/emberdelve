@@ -58,6 +58,12 @@ public record CombatRecord(
                 bonusActionAvailable, reactionsSpent, effects);
     }
 
+    /** Action Surge: the action is open again. */
+    public CombatRecord regainAction() {
+        return new CombatRecord(order, activeId, round, movementRemaining, true,
+                bonusActionAvailable, reactionsSpent, effects);
+    }
+
     public CombatRecord spendBonusAction() {
         return new CombatRecord(order, activeId, round, movementRemaining, actionAvailable, false,
                 reactionsSpent, effects);

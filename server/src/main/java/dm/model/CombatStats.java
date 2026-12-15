@@ -27,7 +27,9 @@ public record CombatStats(
         DamageType damageType,
         Map<DamageType, Defense> defenses,
         List<Effect> onHit,
-        Set<EffectKind> conditionImmunities
+        Set<EffectKind> conditionImmunities,
+        /** Class features (M5 phase 3a). Empty for every monster. */
+        Set<Feature> features
 ) {
     /** A creature with no stat block: every modifier 0, no proficiency, takes everything. */
     public static final CombatStats NONE = new CombatStats(
@@ -38,7 +40,16 @@ public record CombatStats(
                        Set<Ability> saveProficiencies, DamageType damageType,
                        Map<DamageType, Defense> defenses) {
         this(abilities, proficiency, saveProficiencies, damageType, defenses, List.of(),
-                Set.of());
+                Set.of(), Set.of());
+    }
+
+    /** Phase 2's shape: no class features. */
+    public CombatStats(Map<Ability, Integer> abilities, int proficiency,
+                       Set<Ability> saveProficiencies, DamageType damageType,
+                       Map<DamageType, Defense> defenses, List<Effect> onHit,
+                       Set<EffectKind> conditionImmunities) {
+        this(abilities, proficiency, saveProficiencies, damageType, defenses, onHit,
+                conditionImmunities, Set.of());
     }
 
     public CombatStats {
@@ -64,12 +75,21 @@ public record CombatStats(
             immune.addAll(conditionImmunities);
         }
         conditionImmunities = Collections.unmodifiableSet(immune);
+        var has = EnumSet.noneOf(Feature.class);
+        if (features != null) {
+            has.addAll(features);
+        }
+        features = Collections.unmodifiableSet(has);
+    }
+
+    public boolean has(Feature feature) {
+        return features.contains(feature);
     }
 
     /** The same stat block, with {@code effects} riding on its attack. */
     public CombatStats withOnHit(List<Effect> effects) {
         return new CombatStats(abilities, proficiency, saveProficiencies, damageType, defenses,
-                effects, conditionImmunities);
+                effects, conditionImmunities, features);
     }
 
     public int modifier(Ability ability) {

@@ -1146,8 +1146,13 @@ public final class GameEngine {
         var actor = state().find(actorId).orElseThrow(
                 () -> new IllegalArgumentException("No such entity: " + actorId));
 
-        var result = dice.roll(
-                RollRequest.skillCheck(actorId, skill, actor.skillModifier(skill), difficulty));
+        var request = RollRequest.skillCheck(actorId, skill, actor.skillModifier(skill),
+                difficulty);
+        // Remarkable Athlete (Champion): advantage on Athletics.
+        if (skill == Skill.ATHLETICS && actor.stats().has(dm.model.Feature.REMARKABLE_ATHLETE)) {
+            request = request.withAdvantage(dm.model.Advantage.ADVANTAGE);
+        }
+        var result = dice.roll(request);
         log.append(new Event.CheckResolved(Instant.now(), actorId, Optional.of(skill),
                 difficulty.dc(), result, result.outcome()));
         pendingDiffs = result.natural() == 1 ? tickClock(ClockId.LIGHT) : List.of();
