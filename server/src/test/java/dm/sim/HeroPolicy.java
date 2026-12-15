@@ -8,6 +8,7 @@ import dm.model.Consumable;
 import dm.model.Entity;
 import dm.model.Event;
 import dm.model.ShoveMode;
+import dm.model.Spell;
 import dm.model.Square;
 import dm.state.EventLog;
 
@@ -72,7 +73,26 @@ enum HeroPolicy {
      * as the move allows, so a slow foe spends its turn closing. Vex carries the stab's advantage
      * into the next one.
      */
-    ROGUE;
+    ROGUE,
+
+    /**
+     * M5 phase 3b, the Life cleric: at half or under, or with a hit in reach that could drop her,
+     * Preserve Life if it is open, then Healing Word (else a potion) as the bonus action. Turn
+     * Undead when two or more undead are standing. Against a nearest foe vulnerable to her mace (a
+     * skeleton), close and swing. Otherwise Guiding Bolt while three or more 1st-level slots are
+     * left (two are kept for healing), else Sacred Flame, at the weakest foe not turned; the mace
+     * when no spell reaches anyone. Shield of Faith is never cast: a slot each fight left her no
+     * Healing Word by the third, and measured, it cost 17 points of delves lost.
+     */
+    CLERIC,
+
+    /**
+     * M5 phase 3b, the evoker: a potion when a hit in reach could drop him; Shield whenever it is
+     * asked. Burning Hands or Shatter at the aim that catches the most foes, when that is two or
+     * more and not himself; else Scorching Ray, then Magic Missile, then Fire Bolt at the weakest.
+     * Then, with no foe beside him, he steps as far from them as the move allows.
+     */
+    WIZARD;
 
     /** The hero's average damage, 1d8+3 rounded up: a foe at or under it likely falls to a hit. */
     private static final int LIKELY_KILL = 8;
@@ -84,6 +104,14 @@ enum HeroPolicy {
         }
         if (this == ROGUE) {
             rogueTurn(combat, log, heroId, sink);
+            return;
+        }
+        if (this == CLERIC) {
+            clericTurn(combat, log, heroId, sink);
+            return;
+        }
+        if (this == WIZARD) {
+            wizardTurn(combat, log, heroId, sink);
             return;
         }
         var hero = find(log, heroId);
@@ -198,6 +226,149 @@ enum HeroPolicy {
                 .ifPresent(s -> combat.moveTo(heroId, s.x(), s.y(), sink));
     }
 
+    private static void clericTurn(CombatEngine combat, EventLog log, String heroId,
+                                   CombatSink sink) {
+        var hero = find(log, heroId);
+        if (hero.hp() * 2 <= hero.maxHp() || reachThreat(log, combat.view()) >= hero.hp()) {
+            if (combat.view().actions().contains(CombatVerb.PRESERVE_LIFE)) {
+                combat.preserveLife(heroId, sink);
+            }
+            if (!castAt(combat, heroId, Spell.HEALING_WORD, heroId, sink)) {
+                drinkIfAble(combat, log, find(log, heroId));
+            }
+        }
+        long undead = livingFoes(log).stream()
+                .filter(e -> e.stats().has(dm.model.Feature.UNDEAD)).count();
+        if (undead >= 2 && combat.view().actions().contains(CombatVerb.TURN_UNDEAD)) {
+            combat.turnUndead(heroId, sink);
+        }
+        if (!combat.isActive() || !combat.view().actionAvailable()) {
+            return;
+        }
+        // The mace is the better blow against a foe that breaks under it: a skeleton's DEX save
+        // shrugs off Sacred Flame half the time, and bludgeoning doubles on it.
+        var me = find(log, heroId);
+        var nearest = livingFoes(log).stream()
+                .min(Comparator.comparingInt(me::distanceTo).thenComparing(Entity::id));
+        if (nearest.isPresent() && nearest.get().stats().defenses()
+                .get(me.stats().damageType()) == dm.model.Defense.VULNERABLE) {
+            closeAndStrike(combat, log, heroId, sink);
+            return;
+        }
+        var bolt = log.state().spellSlots(heroId, 1) >= 3 ? Spell.GUIDING_BOLT : null;
+        for (var spell : java.util.Arrays.asList(bolt, Spell.SACRED_FLAME)) {
+            if (spell == null) {
+                continue;
+            }
+            var target = weakestUnturned(combat, log, targets(combat.view(), spell));
+            if (target.isPresent()) {
+                combat.cast(heroId, spell, target.get(), sink);
+                return;
+            }
+        }
+        closeAndStrike(combat, log, heroId, sink);
+    }
+
+    private static void wizardTurn(CombatEngine combat, EventLog log, String heroId,
+                                   CombatSink sink) {
+        var hero = find(log, heroId);
+        if (reachThreat(log, combat.view()) >= hero.hp()) {
+            drinkIfAble(combat, log, hero);
+        }
+        if (combat.view().actionAvailable() && !castArea(combat, log, heroId, sink)) {
+            boolean cast = false;
+            for (var spell : List.of(Spell.SCORCHING_RAY, Spell.MAGIC_MISSILE, Spell.FIRE_BOLT)) {
+                var target = weakestUnturned(combat, log, targets(combat.view(), spell));
+                if (target.isPresent()) {
+                    combat.cast(heroId, spell, target.get(), sink);
+                    cast = true;
+                    break;
+                }
+            }
+            if (!cast && !closeAndStrike(combat, log, heroId, sink)) {
+                return;
+            }
+        }
+        if (!combat.isActive() || !heroId.equals(combat.activeId())) {
+            return;
+        }
+        var me = find(log, heroId);
+        var foes = livingFoes(log);
+        if (foes.stream().anyMatch(me::isAdjacentTo)) {
+            return;
+        }
+        int now = foes.stream().mapToInt(me::distanceTo).min().orElse(0);
+        combat.view().legalMoves().stream()
+                .filter(s -> !combat.view().provokingMoves().contains(s))
+                .max(Comparator
+                        .comparingInt((Square s) -> foes.stream()
+                                .mapToInt(f -> chebyshev(s, f.x(), f.y())).min().orElse(0))
+                        .thenComparingInt(s -> -s.y())
+                        .thenComparingInt(s -> -s.x()))
+                .filter(s -> foes.stream().mapToInt(f -> chebyshev(s, f.x(), f.y())).min()
+                        .orElse(0) > now)
+                .ifPresent(s -> combat.moveTo(heroId, s.x(), s.y(), sink));
+    }
+
+    /** The area spell at the aim catching the most foes, two or more and never the caster. */
+    private static boolean castArea(CombatEngine combat, EventLog log, String heroId,
+                                    CombatSink sink) {
+        var hero = find(log, heroId);
+        var foes = livingFoes(log);
+        Spell best = null;
+        dm.model.Footprint aim = null;
+        int caught = 1;
+        for (var option : combat.view().spells()) {
+            if (!option.area()) {
+                continue;
+            }
+            for (var footprint : combat.footprints(heroId, option.spell())) {
+                var squares = new java.util.HashSet<>(footprint.squares());
+                if (squares.contains(new Square(hero.x(), hero.y()))) {
+                    continue;
+                }
+                int n = (int) foes.stream().filter(f -> squares.contains(new Square(f.x(), f.y())))
+                        .count();
+                if (n > caught) {
+                    caught = n;
+                    best = option.spell();
+                    aim = footprint;
+                }
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        combat.castArea(heroId, best, aim.aim().x(), aim.aim().y(), sink);
+        return true;
+    }
+
+    /** Spell on {@code targetId} if it is on offer there now. */
+    private static boolean castAt(CombatEngine combat, String heroId, Spell spell, String targetId,
+                                  CombatSink sink) {
+        if (!combat.isActive() || !targets(combat.view(), spell).contains(targetId)) {
+            return false;
+        }
+        combat.cast(heroId, spell, targetId, sink);
+        return true;
+    }
+
+    private static List<String> targets(CombatView view, Spell spell) {
+        return view.spells().stream().filter(o -> o.spell() == spell)
+                .flatMap(o -> o.targets().stream()).toList();
+    }
+
+    /** The weakest foe among {@code ids}, turned ones last. */
+    private static Optional<String> weakestUnturned(CombatEngine combat, EventLog log,
+                                                    List<String> ids) {
+        return livingFoes(log).stream()
+                .filter(e -> ids.contains(e.id()))
+                .min(Comparator.comparing((Entity e) -> combat.has(e.id(),
+                                dm.model.EffectKind.TURNED))
+                        .thenComparingInt(Entity::hp).thenComparing(Entity::id))
+                .map(Entity::id);
+    }
+
     /**
      * {@link #WEAKEST_FIRST}'s close and swing. False when there was nobody left to walk at, or
      * the walk ended the fight.
@@ -269,7 +440,8 @@ enum HeroPolicy {
         var foes = livingFoes(log);
         return switch (this) {
             case ROSTER_ORDER -> foes.stream().findFirst();
-            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST, FIGHTER, ROGUE -> foes.stream()
+            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST, FIGHTER, ROGUE, CLERIC,
+                 WIZARD -> foes.stream()
                     .min(Comparator.comparingInt(hero::distanceTo).thenComparing(Entity::id));
         };
     }
@@ -279,7 +451,8 @@ enum HeroPolicy {
         return switch (this) {
             case ROSTER_ORDER -> inReach.contains(goal.id()) ? Optional.of(goal.id())
                     : Optional.empty();
-            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST, FIGHTER, ROGUE -> livingFoes(log).stream()
+            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST, FIGHTER, ROGUE, CLERIC,
+                 WIZARD -> livingFoes(log).stream()
                     .filter(e -> inReach.contains(e.id()))
                     .min(Comparator.comparingInt(Entity::hp).thenComparing(Entity::id))
                     .map(Entity::id);

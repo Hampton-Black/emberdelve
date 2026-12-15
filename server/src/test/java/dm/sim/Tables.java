@@ -158,10 +158,12 @@ final class Tables {
             int rests = RESTS;
             int potions = POTIONS;
             Map<dm.model.Feature, Integer> uses = Map.of();
+            Map<Integer, Integer> slots = null;
             boolean first = true;
             for (var fight : site.fights()) {
                 boolean spent = uses.entrySet().stream()
-                        .anyMatch(e -> e.getValue() < e.getKey().uses());
+                        .anyMatch(e -> e.getKey().restRegains() > 0
+                                && e.getValue() < e.getKey().uses());
                 if (!first && rests > 0 && (hp < heroMax * 0.8 || spent)) {
                     hp = Math.min(heroMax, hp + REST);
                     rests--;
@@ -169,13 +171,31 @@ final class Tables {
                             dm.model.Feature.class);
                     uses.forEach((f, left) -> back.put(f, Math.min(f.uses(),
                             left + f.restRegains())));
+                    // Arcane Recovery, as GameEngine.rest has it: once, slot levels adding to 2.
+                    if (slots != null && back.getOrDefault(dm.model.Feature.ARCANE_RECOVERY, 0) > 0) {
+                        var full = harness.definition(harness.heroId()).spellcasting().slots();
+                        var next = new java.util.HashMap<>(slots);
+                        int budget = 2;
+                        for (int level = 5; level >= 1; level--) {
+                            while (level <= budget && next.getOrDefault(level, 0)
+                                    < full.getOrDefault(level, 0)) {
+                                next.merge(level, 1, Integer::sum);
+                                budget -= level;
+                            }
+                        }
+                        if (!next.equals(slots)) {
+                            back.put(dm.model.Feature.ARCANE_RECOVERY, 0);
+                            slots = next;
+                        }
+                    }
                     uses = back;
                 }
                 first = false;
-                var result = harness.fight(fight, hp, potions, uses, policy, dice);
+                var result = harness.fight(fight, hp, potions, uses, slots, policy, dice);
                 hp = result.hp();
                 potions = result.potions();
                 uses = result.uses();
+                slots = result.slots().isEmpty() ? null : result.slots();
                 if (hp <= 0) {
                     return new Outcome(0, rests + potions);
                 }

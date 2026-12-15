@@ -1256,3 +1256,11 @@ the milestone gate (§11).
 
   Two calls on the enemy round now: the stance call before it and the narration after. The
   narration is still one call per round (§10d), as it already was.
+- **The 3b retune (`m5c.26`).** `docs/evidence/m5-phase3b-harness.md`, 20 generated sites, each
+  class on its own harness policy. Delves lost, full clears with two potions and two rests:
+  fighter 4.9%, rogue 16.5%, cleric 5.0%, wizard 6.4%. No content changed. The quick run had the
+  cleric at 37.6%, and the fault was the policy, not her stat block: Shield of Faith cast every
+  fight spent the slots Healing Word needed by the third, and Sacred Flame is a DEX save a
+  skeleton passes about half the time while her mace does double to it. A cleric who maces
+  skeletons and keeps her slots for healing loses 5%. The rogue is still the outlier, as in 3a,
+  and on the same rooms: two skeletons at once, which a Thief alone does not out-trade.

@@ -97,12 +97,12 @@ final class Harness {
      * What one fight left: the hero's hit points, the potions not drunk in it, and the uses of
      * each counted class feature (Second Wind, Action Surge) still to spend.
      */
-    record Result(int hp, int potions, Map<Feature, Integer> uses) {
+    record Result(int hp, int potions, Map<Feature, Integer> uses, Map<Integer, Integer> slots) {
     }
 
     /** A fight with {@code potions} in the pack, for a policy that drinks them mid-fight. */
     Result fight(Stage stage, int heroHp, int potions, HeroPolicy policy, DiceRoller dice) {
-        return fight(stage, heroHp, potions, Map.of(), policy, dice);
+        return fight(stage, heroHp, potions, Map.of(), null, policy, dice);
     }
 
     /**
@@ -110,10 +110,12 @@ final class Harness {
      * hero has left, and a feature it does not name is at full.
      */
     Result fight(Stage stage, int heroHp, int potions, Map<Feature, Integer> uses,
-                 HeroPolicy policy, DiceRoller dice) {
+                 Map<Integer, Integer> slots, HeroPolicy policy, DiceRoller dice) {
         var log = new EventLog();
         var room = stage.room();
         var combat = new CombatEngine(log, dice, () -> room);
+        // A careful wizard takes every Shield the engine offers: it is only offered when it works.
+        combat.reactions((reactor, attacker, attack) -> true);
         String heroId = heroKind;
 
         var heroAs = definition(heroKind)
@@ -137,6 +139,17 @@ final class Harness {
             for (int i = 0; i < spent; i++) {
                 log.append(new Event.FeatureUsed(Instant.now(), heroId, feature,
                         java.util.Optional.empty(), 0));
+            }
+        }
+        // Slots spent earlier in the delve: a cast out of combat spends one and touches nothing else.
+        if (slots != null) {
+            for (var level : log.state().spellSlotsOf(heroId).keySet()) {
+                int spent = log.state().spellSlots(heroId, level) - slots.getOrDefault(level, 0);
+                for (int i = 0; i < spent; i++) {
+                    log.append(new Event.SpellCast(Instant.now(), heroId, heroId,
+                            level == 1 ? dm.model.Spell.MAGIC_MISSILE : dm.model.Spell.SCORCHING_RAY,
+                            level, List.of(), 0, 0, false));
+                }
             }
         }
         if (potions > 0) {
@@ -182,7 +195,8 @@ final class Harness {
             }
         }
         return new Result(log.state().find(heroId).map(Entity::hp).orElse(0),
-                log.state().consumableCount(Consumable.POTION), left);
+                log.state().consumableCount(Consumable.POTION), left,
+                Map.copyOf(log.state().spellSlotsOf(heroId)));
     }
 
     private static Entity withDex(Entity e, int dex) {
