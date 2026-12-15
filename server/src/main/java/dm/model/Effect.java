@@ -19,6 +19,7 @@ import java.util.Optional;
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Effect.ApplyCondition.class, name = "condition"),
         @JsonSubTypes.Type(value = Effect.Save.class, name = "save"),
+        @JsonSubTypes.Type(value = Effect.Damage.class, name = "damage"),
 })
 public sealed interface Effect {
 
@@ -39,6 +40,18 @@ public sealed interface Effect {
                 throw new IllegalArgumentException("rounds cannot be negative: " + rounds);
             }
             saveEnds = saveEnds == null ? Optional.empty() : saveEnds;
+        }
+    }
+
+    /**
+     * Damage outside the attack's own: a giant spider's poison riding on its bite (M5 phase 3b).
+     * Its own roll and its own type, so a creature immune to poison takes none of it.
+     */
+    record Damage(String dice, DamageType damageType) implements Effect {
+        public Damage {
+            if (dice == null || damageType == null) {
+                throw new IllegalArgumentException("damage needs dice and a type");
+            }
         }
     }
 

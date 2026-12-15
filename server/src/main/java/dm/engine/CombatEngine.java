@@ -453,6 +453,15 @@ public final class CombatEngine {
         var declared = declareAttack(actorId, targetId);
 
         resolveAttack(declared.actor(), declared.target(), Economy.ACTION, false, sink);
+        // Multiattack: the second blow, if the first left the target up and still in reach.
+        if (declared.actor().stats().has(Feature.MULTIATTACK) && isActive()) {
+            var actor = state().find(actorId).orElseThrow();
+            var target = state().find(targetId).orElseThrow();
+            if (actor.isAlive() && target.isAlive() && !incapacitated(actorId)
+                    && actor.isAdjacentTo(target)) {
+                resolveAttack(actor, target, Economy.ACTION, false, sink);
+            }
+        }
         loosenGrapples(sink);
 
         if (!settle(sink)) {
@@ -523,8 +532,10 @@ public final class CombatEngine {
                                CombatSink sink) {
         var weapon = Weapon.of(actor, ranged);
         var advantage = ranged ? rangedAdvantage(actor, target) : advantageFor(actor, target);
-        RollResult attack = dice.roll(RollRequest.attack(actor.id(), target.id(), weapon.toHit(),
-                acOf(target), advantage));
+        // Corrosive Form: a melee weapon pitted by an ooze hits less often.
+        int dulled = ranged ? 0 : Math.min(4, count(actor.id(), EffectKind.DULLED));
+        RollResult attack = dice.roll(RollRequest.attack(actor.id(), target.id(),
+                weapon.toHit() - dulled, acOf(target), advantage));
         // Improved Critical (Champion): a natural 19 is a critical hit, and a critical hit hits.
         // The roll is re-read before anyone sees it, so the tray says CRIT.
         if (actor.stats().has(Feature.IMPROVED_CRITICAL) && attack.natural() == 19
@@ -606,6 +617,11 @@ public final class CombatEngine {
         sink.diffs(List.of(new Diff.StatChanged(target.id(), "hp", target.hp(), hurt.hp())));
         sink.beat(BeatRenderer.render(log.state(), lastAttack()));
         afterDamage(target.id(), List.of(dealt), actor.id(), sink);
+        if (!ranged && dealt > 0 && target.stats().has(Feature.CORROSIVE_FORM)
+                && count(actor.id(), EffectKind.DULLED) < 4) {
+            applyEffect(target.id(), actor.id(), EffectKind.DULLED, EffectDuration.UNTIL_REMOVED);
+            sink.beat(BeatRenderer.renderDulled(state(), actor.id()));
+        }
         // On hit (M5 spec §4): what rides on the attack, after the damage, on a target still up.
         applyEffects(actor.id(), target.id(), actor.stats().onHit(), sink);
         mastery(actor, target, weapon.mastery(), dealt, sink);
@@ -1141,6 +1157,10 @@ public final class CombatEngine {
         requireOpen();
         var actor = requireActive(actorId);
         requireAction(actor);
+        if (!has(actor.id(), EffectKind.GRAPPLED) && has(actor.id(), EffectKind.WEBBED)) {
+            escapeWeb(actor, sink);
+            return;
+        }
         var hold = effectsOn(actor.id()).stream()
                 .filter(e -> e.kind() == EffectKind.GRAPPLED).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(actor.name() + " is not held"));
@@ -1165,6 +1185,31 @@ public final class CombatEngine {
                     EffectKind.GRAPPLED));
         }
         sink.beat(BeatRenderer.renderEscape(state(), lastEvent(Event.GrappleEscaped.class)));
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    /**
+     * Tearing free of a web: an action and a Strength (Athletics) check against the web's DC 13.
+     * SRD 5.2.1 has the web broken as an object (AC 10, 5 hp); a check stands in for that here,
+     * as SRD 5.1's DC 12 Strength check did, so Escape is the one way out of anything that holds.
+     */
+    private void escapeWeb(Entity actor, CombatSink sink) {
+        var web = effectsOn(actor.id()).stream().filter(e -> e.kind() == EffectKind.WEBBED)
+                .findFirst().orElseThrow();
+        var request = RollRequest.contest(actor.id(), web.sourceId(), dm.model.Skill.ATHLETICS,
+                actor.skillModifier(dm.model.Skill.ATHLETICS), WEB_DC);
+        if (actor.stats().has(Feature.REMARKABLE_ATHLETE)) {
+            request = request.withAdvantage(Advantage.ADVANTAGE);
+        }
+        RollResult check = dice.roll(request);
+        sink.roll(check);
+        boolean escaped = check.outcome() == Outcome.SUCCESS || check.outcome() == Outcome.CRIT;
+        log.append(new Event.GrappleEscaped(Instant.now(), actor.id(), web.sourceId(), WEB_DC,
+                check, escaped));
+        if (escaped) {
+            tearWeb(actor.id());
+        }
+        sink.beat(BeatRenderer.renderWebEscape(state(), actor.id(), escaped));
         sink.diffs(List.of(new Diff.CombatChanged(view())));
     }
 
@@ -1276,6 +1321,20 @@ public final class CombatEngine {
             }
             switch (effect) {
                 case Effect.ApplyCondition c -> applyCondition(sourceId, target, c, sink);
+                case Effect.Damage d -> {
+                    var roll = dice.roll(RollRequest.damage(sourceId, d.dice(), 0));
+                    sink.roll(roll);
+                    int dealt = target.stats().damageTaken(d.damageType(),
+                            Math.max(0, roll.total()));
+                    var hurt = target.damaged(dealt);
+                    log.append(new Event.EffectDamage(Instant.now(), sourceId, targetId, roll,
+                            d.damageType(), dealt, !hurt.isAlive()));
+                    sink.diffs(List.of(new Diff.StatChanged(targetId, "hp", target.hp(),
+                            hurt.hp())));
+                    sink.beat(BeatRenderer.renderEffectDamage(state(),
+                            lastEvent(Event.EffectDamage.class)));
+                    afterDamage(targetId, List.of(dealt), sourceId, sink);
+                }
                 case Effect.Save save -> {
                     var roll = savingThrow(target, save.ability(), save.dc(), sourceId, sink);
                     boolean saved = saved(roll);
@@ -1295,6 +1354,18 @@ public final class CombatEngine {
     private void applyCondition(String sourceId, Entity target, Effect.ApplyCondition c,
             CombatSink sink) {
         if (target.stats().conditionImmunities().contains(c.kind())) {
+            return;
+        }
+        // Knocked down while already down is no new condition (a wolf's bite on a prone hero).
+        if (c.kind() == EffectKind.PRONE && has(target.id(), EffectKind.PRONE)) {
+            return;
+        }
+        if (c.kind() == EffectKind.CORRODED) {
+            if (acOf(target) > 10) {
+                applyEffect(sourceId, target.id(), EffectKind.CORRODED,
+                        EffectDuration.UNTIL_REMOVED);
+                sink.beat(BeatRenderer.renderCorroded(state(), target.id()));
+            }
             return;
         }
         int round = state().combat().map(CombatRecord::round).orElse(1);
@@ -1560,6 +1631,81 @@ public final class CombatEngine {
         if (!settle(sink)) {
             sink.diffs(List.of(new Diff.CombatChanged(view())));
         }
+    }
+
+    /** An ooze's eaten armor: -1 AC a stack, never taking it below 10. */
+    private int corrosion(Entity entity) {
+        int stacks = count(entity.id(), EffectKind.CORRODED);
+        return stacks == 0 ? 0 : Math.min(stacks, Math.max(0, entity.ac() - 10));
+    }
+
+    /** How many of {@code kind} {@code holderId} holds: the stacking effects count. */
+    int count(String holderId, EffectKind kind) {
+        return (int) effectsOn(holderId).stream().filter(e -> e.kind() == kind).count();
+    }
+
+    // ---- The giant spider's web (M5 phase 3b) ----
+
+    /** Whether {@code spider} can web {@code target} now: a use, the action, 60 feet, sight. */
+    boolean canWeb(Entity spider, Entity target) {
+        return spider.stats().has(Feature.WEB)
+                && state().featureUses(spider.id(), Feature.WEB) > 0
+                && actionAvailable() && !incapacitated(spider.id())
+                && spider.distanceTo(target) <= 12 && inSight(spider, target)
+                && !has(target.id(), EffectKind.WEBBED);
+    }
+
+    /** Web: DEX save DC 13, or restrained in it until the creature tears free. */
+    public void web(String actorId, String targetId, CombatSink sink) {
+        requireOpen();
+        var spider = requireActive(actorId);
+        var target = state().find(targetId).orElseThrow(
+                () -> new IllegalArgumentException("No such entity: " + targetId));
+        if (!canWeb(spider, target)) {
+            throw new IllegalArgumentException(spider.name() + " cannot web " + target.name());
+        }
+        log.append(new Event.FeatureUsed(Instant.now(), spider.id(), Feature.WEB,
+                Optional.empty(), 0));
+        sink.beat(BeatRenderer.renderWeb(state(), spider.id(), target.id()));
+        var roll = savingThrow(target, Ability.DEX, WEB_DC, spider.id(), sink);
+        boolean saved = saved(roll);
+        log.append(new Event.SaveMade(Instant.now(), target.id(), spider.id(), Ability.DEX,
+                WEB_DC, roll, saved, Optional.empty()));
+        if (!saved && !target.stats().conditionImmunities().contains(EffectKind.RESTRAINED)) {
+            applyEffect(spider.id(), target.id(), EffectKind.WEBBED, EffectDuration.UNTIL_REMOVED);
+            applyCondition(spider.id(), target, new Effect.ApplyCondition(EffectKind.RESTRAINED,
+                    EffectDuration.UNTIL_REMOVED, 0, Optional.empty()), sink);
+        }
+        sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    static final int WEB_DC = 13;
+
+    /** A web torn: the restraint it brought and its mark both end. */
+    private void tearWeb(String holderId) {
+        var web = effectsOn(holderId).stream().filter(e -> e.kind() == EffectKind.WEBBED)
+                .findFirst().orElse(null);
+        if (web == null) {
+            return;
+        }
+        for (var effect : effectsOn(holderId)) {
+            if (effect.sourceId().equals(web.sourceId()) && (effect.kind() == EffectKind.WEBBED
+                    || effect.kind() == EffectKind.RESTRAINED)) {
+                log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(), holderId,
+                        effect.kind()));
+            }
+        }
+    }
+
+    /** At the start of its turn, a creature whose Web is spent rolls to get it back. */
+    private void recharge(String id) {
+        var creature = state().find(id).orElse(null);
+        if (creature == null || !creature.stats().has(Feature.WEB)
+                || state().featureUses(id, Feature.WEB) > 0) {
+            return;
+        }
+        var roll = dice.roll(RollRequest.damage(id, "1d6", 0));
+        log.append(new Event.Recharged(Instant.now(), id, Feature.WEB, roll, roll.total() >= 5));
     }
 
     /** Potent Cantrip: an evoker's damaging cantrip still deals half on a miss or a save. */
@@ -1935,7 +2081,8 @@ public final class CombatEngine {
     /** Its armour class now: Shield of Faith adds 2. */
     int acOf(Entity entity) {
         return entity.ac() + (has(entity.id(), EffectKind.WARDED) ? 2 : 0)
-                + (has(entity.id(), EffectKind.SHIELDED) ? 5 : 0);
+                + (has(entity.id(), EffectKind.SHIELDED) ? 5 : 0)
+                - corrosion(entity);
     }
 
     /** Its speed in squares this turn: Ray of Frost's chill takes 10 feet off. */
@@ -2119,6 +2266,8 @@ public final class CombatEngine {
                 endEffectsLasting(nextId, EffectDuration.UNTIL_HOLDER_TURN_START);
                 // Ray of Frost's chill lasts until the start of its caster's next turn.
                 endSourced(nextId, EffectDuration.UNTIL_SOURCE_TURN_START, Integer.MAX_VALUE);
+                // A spent Web may come back on a 5 or 6 (Recharge 5-6).
+                recharge(nextId);
                 return;
             }
         }
@@ -2212,7 +2361,8 @@ public final class CombatEngine {
                 && movementRemaining() >= standCost(actor)) {
             open.add(CombatVerb.STAND);
         }
-        if (actionAvailable() && has(actor.id(), EffectKind.GRAPPLED)) {
+        if (actionAvailable() && (has(actor.id(), EffectKind.GRAPPLED)
+                || has(actor.id(), EffectKind.WEBBED))) {
             open.add(CombatVerb.ESCAPE);
         }
         if (holding) {
@@ -2281,7 +2431,7 @@ public final class CombatEngine {
         for (var other : livingEntities()) {
             occupied.add(new Square(other.x(), other.y()));
         }
-        return isPassable(to, occupied) ? Optional.of(to) : Optional.empty();
+        return isPassable(to, occupied, false) ? Optional.of(to) : Optional.empty();
     }
 
     /**
@@ -2294,6 +2444,10 @@ public final class CombatEngine {
     Map<Square, Integer> reachable(Entity actor) {
         var cost = new HashMap<>(search(actor).cost());
         cost.remove(new Square(actor.x(), actor.y()));
+        // A flier crosses furniture but comes down on the floor.
+        if (actor.stats().has(Feature.FLIES)) {
+            cost.keySet().removeIf(this::obstructed);
+        }
         return cost;
     }
 
@@ -2329,6 +2483,7 @@ public final class CombatEngine {
             }
         }
 
+        boolean flies = actor.stats().has(Feature.FLIES);
         // Dragging a grappled creature doubles every square (SRD 5.2.1).
         int step = grappling(actor.id()).isPresent() ? 2 : 1;
         // Dash can leave the active combatant more movement than its speed.
@@ -2348,7 +2503,7 @@ public final class CombatEngine {
                         continue;
                     }
                     var next = new Square(square.x() + dx, square.y() + dy);
-                    if (cost.containsKey(next) || !isPassable(next, occupied)) {
+                    if (cost.containsKey(next) || !isPassable(next, occupied, flies)) {
                         continue;
                     }
                     cost.put(next, here + step);
@@ -2369,12 +2524,17 @@ public final class CombatEngine {
         return Math.max(Math.abs(square.x() - entity.x()), Math.abs(square.y() - entity.y()));
     }
 
-    private boolean isPassable(Square square, Set<Square> occupied) {
+    private boolean isPassable(Square square, Set<Square> occupied, boolean flies) {
         var room = currentRoom.get();
         return square.x() >= 0 && square.x() < room.width()
                 && square.y() >= 0 && square.y() < room.height()
-                && !GameEngine.obstructs(room, state().takenIn(room.roomId()), square.x(), square.y())
+                && (flies || !obstructed(square))
                 && !occupied.contains(square);
+    }
+
+    private boolean obstructed(Square square) {
+        var room = currentRoom.get();
+        return GameEngine.obstructs(room, state().takenIn(room.roomId()), square.x(), square.y());
     }
 
     /**

@@ -165,6 +165,28 @@ public record WorldState(
             case Event.AreaSpellCast e -> areaSpellCast(e);
             case Event.ReactionAnswered ignored -> this;
             case Event.SlotsRecovered e -> slotsRecovered(e);
+            case Event.EffectDamage e -> {
+                var hit = entities.get(e.targetId());
+                if (hit == null) {
+                    yield this;
+                }
+                var nextEntities = new LinkedHashMap<>(entities);
+                nextEntities.put(e.targetId(), hit.damaged(e.dealt()));
+                yield new WorldState(roomId, nextEntities, party, mode, revealedProps,
+                        visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks,
+                        lighting, consumables, holdingObjective, takenProps, ending, markers,
+                        featureUses, spellSlots);
+            }
+            case Event.Recharged e -> {
+                if (!e.recharged()) {
+                    yield this;
+                }
+                var nextUses = new LinkedHashMap<>(featureUses);
+                var left = new LinkedHashMap<>(featureUses.getOrDefault(e.actorId(), Map.of()));
+                left.put(e.feature(), e.feature().uses());
+                nextUses.put(e.actorId(), left);
+                yield withFeatureUses(nextUses);
+            }
             case Event.FeatureUsed e -> featureUsed(e);
             case Event.EntityMoved e -> moved(e);
             case Event.PartyMoved e -> partyMoved(e);
@@ -468,7 +490,7 @@ public record WorldState(
             case SECOND_WIND -> c.spendBonusAction();
             case ACTION_SURGE -> c.regainAction();
             case STEADY_AIM -> c.spendBonusAction().spendMovement(c.movementRemaining());
-            case TURN_UNDEAD, PRESERVE_LIFE -> c.spendAction();
+            case TURN_UNDEAD, PRESERVE_LIFE, WEB -> c.spendAction();
             default -> c;
         });
         return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,

@@ -379,7 +379,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	if debug_bar == null:
 		return
 	assert_true(debug_bar is HBoxContainer)
-	assert_eq(debug_bar.get_child_count(), 13)
+	assert_eq(debug_bar.get_child_count(), 19)
 	assert_eq(chrome.get_node("Overlay/Banner").visible, not Table.connected,
 		"the banner is the developer's loop, not a modal")
 	assert_true(chrome.get_node("Overlay/Title").visible)
@@ -1553,6 +1553,12 @@ const DEBUG_BUTTONS := [
 	["goblin", {"type": "debugSpawn", "kind": "goblin"}],
 	["hobgoblin", {"type": "debugSpawn", "kind": "hobgoblin"}],
 	["ogre", {"type": "debugSpawn", "kind": "ogre"}],
+	["rat", {"type": "debugSpawn", "kind": "rat"}],
+	["wolf", {"type": "debugSpawn", "kind": "wolf"}],
+	["bat", {"type": "debugSpawn", "kind": "bat"}],
+	["ooze", {"type": "debugSpawn", "kind": "ooze"}],
+	["spider", {"type": "debugSpawn", "kind": "spider"}],
+	["owlbear", {"type": "debugSpawn", "kind": "owlbear"}],
 	["start combat", {"type": "debugStartCombat"}],
 	["combat mode", {"type": "debugSetMode", "mode": "COMBAT"}],
 	["explore mode", {"type": "debugSetMode", "mode": "EXPLORATION"}],
@@ -1571,9 +1577,9 @@ func _debug_bar() -> HBoxContainer:
 	return node
 
 
-func test_the_debug_bar_has_thirteen_buttons_with_the_right_labels() -> void:
+func test_the_debug_bar_has_nineteen_buttons_with_the_right_labels() -> void:
 	var bar := _debug_bar()
-	assert_eq(bar.get_child_count(), 13)
+	assert_eq(bar.get_child_count(), 19)
 	if bar.get_child_count() != 9:
 		return
 	for i in DEBUG_BUTTONS.size():
@@ -1587,7 +1593,7 @@ func test_the_debug_bar_has_thirteen_buttons_with_the_right_labels() -> void:
 func test_pressing_a_debug_button_sends_the_exact_dictionary() -> void:
 	var bar := _debug_bar()
 	if bar.get_child_count() != DEBUG_BUTTONS.size():
-		assert_eq(bar.get_child_count(), 13)
+		assert_eq(bar.get_child_count(), 19)
 		return
 	for i in DEBUG_BUTTONS.size():
 		Net.outbound.clear()

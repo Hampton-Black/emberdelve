@@ -63,6 +63,14 @@ final class SkeletonAi {
         beat.run();
 
         Entity self = actor;
+        // A spider webs first, from wherever it stands, then closes on what it caught.
+        if (combat.canWeb(self, foe)) {
+            combat.web(self.id(), foe.id(), sink);
+            if (!combat.isActive()) {
+                return;
+            }
+            beat.run();
+        }
         // Knocked down on the player's turn: get up first, for half its speed (M5 spec §15).
         if (combat.has(self.id(), dm.model.EffectKind.PRONE) && !combat.speedZero(self.id())
                 && combat.movementRemaining() >= CombatEngine.standCost(self)) {

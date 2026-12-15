@@ -53,7 +53,8 @@ public final class WsHandler {
 
     /** Monsters a debug spawn may place: those the generator does not (M5 spec §16 P2-Q4). */
     static final java.util.Set<String> DEBUG_ROSTER =
-            java.util.Set.of("ghoul", "zombie", "goblin", "hobgoblin", "ogre");
+            java.util.Set.of("ghoul", "zombie", "goblin", "hobgoblin", "ogre",
+                    "rat", "wolf", "bat", "ooze", "spider", "owlbear");
 
     /**
      * Whether an enemy turn is already running.

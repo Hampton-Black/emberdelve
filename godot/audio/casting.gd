@@ -32,6 +32,7 @@ static func kind_for(speaker_id: String) -> String:
 	var kind := String(Table.entity(speaker_id).get("kind", ""))
 	if kind.is_empty():
 		return speaker_id
-	if kind in ["brute", "ghoul", "zombie", "goblin", "hobgoblin", "ogre"]:
+	if kind in ["brute", "ghoul", "zombie", "goblin", "hobgoblin", "ogre", "rat", "wolf", "bat",
+			"ooze", "spider", "owlbear"]:
 		return "skeleton"
 	return kind

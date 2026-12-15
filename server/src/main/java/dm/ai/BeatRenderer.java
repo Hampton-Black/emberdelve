@@ -169,6 +169,50 @@ public final class BeatRenderer {
         return out.toString().trim();
     }
 
+    /** A spider's poison, or any damage riding on a hit: "The poison burns you for 7." */
+    public static String renderEffectDamage(WorldState state, dm.model.Event.EffectDamage hit) {
+        boolean player = isParty(state, hit.targetId());
+        String type = hit.damageType().name().toLowerCase(java.util.Locale.ROOT);
+        String who = player ? "you" : nameOf(state, hit.targetId());
+        if (hit.dealt() == 0) {
+            return capitalise(who) + (player ? " shrug off the " : " shrugs off the ") + type + ".";
+        }
+        String line = "The " + type + " burns " + who + " for " + hit.dealt() + " more. ";
+        if (hit.killed()) {
+            return line + (player ? "You are killed by it." : capitalise(who) + " is killed by it.");
+        }
+        return line + condition(state, hit.targetId(), player);
+    }
+
+    /** Corrosive Form: "Your weapon pits and dulls." */
+    public static String renderDulled(WorldState state, String holderId) {
+        return isParty(state, holderId) ? "Your weapon pits and dulls where it struck the ooze."
+                : capitalise(nameOf(state, holderId)) + "'s weapon pits and dulls.";
+    }
+
+    /** A pseudopod's acid on armor: "Your armor smokes and softens." */
+    public static String renderCorroded(WorldState state, String holderId) {
+        return isParty(state, holderId) ? "Your armor smokes and softens under the acid."
+                : capitalise(nameOf(state, holderId)) + "'s armor smokes and softens.";
+    }
+
+    /** "Ithil spits a web at you." */
+    public static String renderWeb(WorldState state, String spiderId, String targetId) {
+        String target = isParty(state, targetId) ? "you" : nameOf(state, targetId);
+        return capitalise(nameOf(state, spiderId)) + " spits a web at " + target + ".";
+    }
+
+    /** Tearing at a web: free, or still stuck. */
+    public static String renderWebEscape(WorldState state, String actorId, boolean escaped) {
+        boolean player = isParty(state, actorId);
+        String who = player ? "You" : nameOf(state, actorId);
+        if (escaped) {
+            return who + (player ? " tear free of the web." : " tears free of the web.");
+        }
+        return who + (player ? " strain against the web and stay stuck."
+                             : " strains against the web and stays stuck.");
+    }
+
     /** Turn Undead, per creature: it flees, or it stands its ground; or the turning ends. */
     public static String renderTurned(WorldState state, String holderId, boolean turned) {
         String name = capitalise(nameOf(state, holderId));

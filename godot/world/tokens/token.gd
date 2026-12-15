@@ -86,6 +86,38 @@ const MODELS := {
 		"height": 1.0,
 		"tint": Color(0.7, 0.6, 0.45),
 	},
+	# The phase 3b beasts, on the tinted skeleton until the art thread delivers each (P2-Q4),
+	# sized only so a rat reads smaller than an owlbear. Debug spawn only until then.
+	"rat": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.36,
+		"tint": Color(0.55, 0.5, 0.45),
+	},
+	"wolf": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.5,
+		"tint": Color(0.6, 0.62, 0.66),
+	},
+	"bat": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.5,
+		"tint": Color(0.42, 0.36, 0.42),
+	},
+	"ooze": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.4,
+		"tint": Color(0.55, 0.58, 0.6),
+	},
+	"spider": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.5,
+		"tint": Color(0.3, 0.28, 0.32),
+	},
+	"owlbear": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 1.05,
+		"tint": Color(0.62, 0.48, 0.34),
+	},
 }
 
 const CLIPS := {
@@ -119,6 +151,12 @@ const BASE_COLOR := {
 	"goblin": Color(0.560784, 0.290196, 0.239216),
 	"hobgoblin": Color(0.560784, 0.290196, 0.239216),
 	"ogre": Color(0.560784, 0.290196, 0.239216),
+	"rat": Color(0.560784, 0.290196, 0.239216),
+	"wolf": Color(0.560784, 0.290196, 0.239216),
+	"bat": Color(0.560784, 0.290196, 0.239216),
+	"ooze": Color(0.560784, 0.290196, 0.239216),
+	"spider": Color(0.560784, 0.290196, 0.239216),
+	"owlbear": Color(0.560784, 0.290196, 0.239216),
 }
 
 const FALLBACK := Color(0.8, 0.8, 0.8)

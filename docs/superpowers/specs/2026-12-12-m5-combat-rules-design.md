@@ -1199,3 +1199,18 @@ the milestone gate (§11).
   logged as `reaction_answered`, declines too, so a replay answers from the log; a Shield taken is
   a `spell_cast` with no rolls, and the attack is recorded as the miss it became. No upcasting:
   every spell takes the lowest free slot.
+- **The rest of the roster (`m5c.25`).** Six SRD 5.2.1 beasts, debug spawn only until the art
+  thread delivers each one's model (P2-Q4); until then each is the skeleton, tinted and sized.
+  Giant **rat** (Pack Tactics) and **wolf** (Pack Tactics; its bite knocks prone, no save) are
+  content. The giant **bat** `FLIES`: its path crosses furniture, and it lands only on open floor.
+  The **gray ooze** has its resistances and immunities; its pseudopod leaves `CORRODED` (-1 AC
+  each, never below 10) and `CORROSIVE_FORM` leaves `DULLED` on a melee weapon that damages it
+  (-1 to hit each, to -4; SRD's -5 destroys the weapon, and the hero has one). Both last the fight,
+  since effects live on the fight. The giant **spider**'s bite carries 2d6 poison through a new
+  effect, `damage`, recorded as `effect_damage`; its `WEB` is one use, recharged on a 5 or 6 at
+  the start of its turn (`recharged`), and leaves `RESTRAINED` with a `WEBBED` mark. SRD 5.2.1
+  breaks the web as an object; here Escape tears free with Athletics against DC 13, as SRD 5.1's
+  Strength check did, so Escape is the one way out of anything that holds. The **owlbear** has
+  `MULTIATTACK`: its Attack is two Rends, the second only on a target still up and beside it, and
+  a replay drives both from the first. Large creatures still take one square. The ghoul joins
+  the generator when its model is merged from the art branch.

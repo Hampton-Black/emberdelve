@@ -58,6 +58,20 @@ public enum Feature {
     PACK_TACTICS(0, 0),
     /** Goblin. 1d4 more damage on a hit whose attack roll had advantage. */
     ADVANTAGE_DIE(0, 0),
+    /** Owlbear. Its Attack is two attacks, each against whoever it can still reach. */
+    MULTIATTACK(0, 0),
+    /** Giant bat. Flies: its path passes over furniture, though it cannot stop on any. */
+    FLIES(0, 0),
+    /**
+     * Gray ooze. A melee weapon that damages it takes a cumulative -1 to hit, to -4 (SRD's -5
+     * destroys the weapon, and a hero here has one). Its pseudopod's armor rider is its onHit.
+     */
+    CORROSIVE_FORM(0, 0),
+    /**
+     * Giant spider. Web, an action at one creature within 60 feet in sight: DEX save DC 13 or
+     * restrained until it tears free. One use, recharged on a 5 or 6 at the start of its turn.
+     */
+    WEB(1, 0),
     /** Skeleton, zombie, ghoul: Undead, which is what Turn Undead turns. A type, kept as a trait. */
     UNDEAD(0, 0);
 

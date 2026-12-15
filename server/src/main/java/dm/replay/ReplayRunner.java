@@ -88,6 +88,7 @@ public final class ReplayRunner {
 
         var skipBundle = new HashSet<Class<? extends Event>>();
         var consumed = new HashSet<Integer>();
+        int[] multiattackLeft = {0};
         for (int index = 0; index < recorded.size(); index++) {
             var event = recorded.get(index);
             if (consumed.contains(index)) {
@@ -111,10 +112,15 @@ public final class ReplayRunner {
                 // An opportunity attack is part of the move that provoked it; that move's run
                 // has already consumed it. One that reaches here was not, and diverges loudly.
                 case Event.AttackResolved e when e.economy() == dm.model.Economy.REACTION -> { }
+                // A multiattack's later blows are part of the Attack that made the first.
+                case Event.AttackResolved e when multiattackLeft[0] > 0 -> multiattackLeft[0]--;
                 case Event.AttackResolved e when e.ranged() ->
                         engine.combat().shoot(e.actorId(), e.targetId(), SILENT);
-                case Event.AttackResolved e ->
-                        engine.combat().attack(e.actorId(), e.targetId(), SILENT);
+                case Event.AttackResolved e -> {
+                    long before = attacksBy(log, e.actorId());
+                    engine.combat().attack(e.actorId(), e.targetId(), SILENT);
+                    multiattackLeft[0] = (int) (attacksBy(log, e.actorId()) - before) - 1;
+                }
                 case Event.ActionTaken e when e.economy() == dm.model.Economy.BONUS_ACTION ->
                         engine.combat().cunningAction(e.actorId(), e.action(), SILENT);
                 case Event.FeatureUsed e -> {
@@ -124,6 +130,9 @@ public final class ReplayRunner {
                         case STEADY_AIM -> engine.combat().steadyAim(e.actorId(), SILENT);
                         case TURN_UNDEAD -> engine.combat().turnUndead(e.actorId(), SILENT);
                         case PRESERVE_LIFE -> engine.combat().preserveLife(e.actorId(), SILENT);
+                        // The web's target is the creature whose save follows it.
+                        case WEB -> engine.combat().web(e.actorId(),
+                                webTarget(recorded, index, e.actorId()), SILENT);
                         default -> throw new IllegalStateException(
                                 "no input drives " + e.feature());
                     }
@@ -183,6 +192,21 @@ public final class ReplayRunner {
         }
 
         return compare(recorded, log.events());
+    }
+
+    private static long attacksBy(EventLog log, String actorId) {
+        return log.events().stream().filter(ev -> ev instanceof Event.AttackResolved a
+                && a.actorId().equals(actorId)).count();
+    }
+
+    /** Whoever saves against a web: the next save in the log with the spider as its source. */
+    private static String webTarget(List<Event> recorded, int index, String spiderId) {
+        for (int i = index + 1; i < recorded.size(); i++) {
+            if (recorded.get(i) instanceof Event.SaveMade save && save.sourceId().equals(spiderId)) {
+                return save.saverId();
+            }
+        }
+        throw new IllegalStateException("a web with no save after it");
     }
 
     /**
@@ -299,6 +323,8 @@ public final class ReplayRunner {
                     java.util.stream.Stream.of(e.attack()), e.damage().stream(),
                     e.bonusDice().stream(), e.fortitude().stream()).flatMap(x -> x);
             case Event.FeatureUsed e -> e.roll().stream();
+            case Event.EffectDamage e -> java.util.stream.Stream.of(e.roll());
+            case Event.Recharged e -> java.util.stream.Stream.of(e.roll());
             case Event.SpellCast e -> e.rolls().stream();
             case Event.AreaSpellCast e -> e.rolls().stream();
             case Event.CheckResolved e -> java.util.stream.Stream.of(e.roll());

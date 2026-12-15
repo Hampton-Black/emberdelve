@@ -1,0 +1,61 @@
+{
+  "id": "ooze",
+  "kind": "ooze",
+  "name": "Gray Ooze",
+  "ac": 9,
+  "maxHp": 22,
+  "toHit": 3,
+  "damageDice": "2d8",
+  "damageModifier": 1,
+  "speedFeet": 10,
+  "proficiency": 2,
+  "damageType": "ACID",
+  "defenses": {
+    "ACID": "RESISTANT",
+    "COLD": "RESISTANT",
+    "FIRE": "RESISTANT"
+  },
+  "conditionImmunities": [
+    "BLINDED",
+    "FRIGHTENED",
+    "GRAPPLED",
+    "PRONE",
+    "RESTRAINED"
+  ],
+  "onHit": [
+    {
+      "effect": "condition",
+      "kind": "CORRODED",
+      "duration": "UNTIL_REMOVED",
+      "rounds": 0
+    }
+  ],
+  "abilityModifiers": {
+    "STR": 1,
+    "DEX": -2,
+    "CON": 3,
+    "INT": -5,
+    "WIS": -2,
+    "CHA": -4
+  },
+  "skillModifiers": {
+    "ATHLETICS": 1,
+    "PERCEPTION": -2,
+    "INVESTIGATION": -5,
+    "STEALTH": 2,
+    "PERSUASION": -4
+  },
+  "features": [
+    "CORROSIVE_FORM"
+  ],
+  "isPlayerControlled": false,
+  "description": "A slick of grey ooze that looks like wet stone until it moves. It eats metal and wood alike.",
+  "voice": "skeleton",
+  "names": [
+    "Gray Ooze",
+    "Slough",
+    "Seep",
+    "Murk",
+    "Rheum"
+  ]
+}

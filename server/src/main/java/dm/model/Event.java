@@ -59,6 +59,8 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.AreaSpellCast.class, name = "area_spell_cast"),
         @JsonSubTypes.Type(value = Event.ReactionAnswered.class, name = "reaction_answered"),
         @JsonSubTypes.Type(value = Event.SlotsRecovered.class, name = "slots_recovered"),
+        @JsonSubTypes.Type(value = Event.EffectDamage.class, name = "effect_damage"),
+        @JsonSubTypes.Type(value = Event.Recharged.class, name = "recharged"),
 })
 public sealed interface Event {
 
@@ -310,6 +312,15 @@ public sealed interface Event {
             slots = slots == null ? java.util.Map.of() : java.util.Map.copyOf(slots);
         }
     }
+
+    /** Damage from an effect rather than an attack's own dice: a spider's poison (§4). */
+    record EffectDamage(Instant at, String sourceId, String targetId, RollResult roll,
+                        dm.model.DamageType damageType, int dealt, boolean killed)
+            implements Event {}
+
+    /** A recharge die at the start of a turn: a 5 or 6 gives {@code feature}'s use back. */
+    record Recharged(Instant at, String actorId, Feature feature, RollResult roll,
+                     boolean recharged) implements Event {}
 
     /** One creature an area spell caught. */
     record AreaHit(String targetId, boolean saved, int dealt, boolean killed) {}

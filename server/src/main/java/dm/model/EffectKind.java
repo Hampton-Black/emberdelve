@@ -46,13 +46,20 @@ public enum EffectKind {
     /** Shield: +5 AC until the start of the holder's next turn. */
     SHIELDED,
     /** Turn Undead: flees its turner; its fear and incapacity end with this, on any damage. */
-    TURNED;
+    TURNED,
+    /** A gray ooze's pseudopod: -1 AC each, never below 10. For the fight. */
+    CORRODED,
+    /** Corrosive Form: the holder's melee weapon, -1 to hit each, to -4. For the fight. */
+    DULLED,
+    /** A giant spider's web: marks the restraint it brings, which an Escape tears free of. */
+    WEBBED;
 
     /** Dodge, Disengage and Steady Aim are things a creature does, not conditions put on it. */
     public boolean isCondition() {
         return this != DODGING && this != DISENGAGED && this != AIMING && this != STEADIED
                 && this != VEXING && this != WARDED && this != LIT && this != CHILLED
-                && this != SHIELDED && this != TURNED;
+                && this != SHIELDED && this != TURNED && this != CORRODED && this != DULLED
+                && this != WEBBED;
     }
 
     /** As the narrator says it: "Roderick is paralyzed". */
