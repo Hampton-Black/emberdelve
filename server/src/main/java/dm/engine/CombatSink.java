@@ -44,6 +44,13 @@ public interface CombatSink {
     default void conditionEnded() {
     }
 
+    /**
+     * A spell that spent a slot was cast (M5 phase 3b). A slot is a delve's worth of something,
+     * so the narrator stops for it as it does for a kill; a cantrip is narrated like a swing.
+     */
+    default void slotSpent() {
+    }
+
     /** Collects instead of sending, for callers that need the consequences as values. */
     final class Buffer implements CombatSink {
         private final List<Diff> diffs = new java.util.ArrayList<>();

@@ -49,7 +49,9 @@ public record EntityDefinition(
         /** The weapon's mastery property, for a pregen with Weapon Mastery. */
         dm.model.Mastery mastery,
         /** A ranged weapon: the rogue's shortbow. */
-        RangedDefinition ranged
+        RangedDefinition ranged,
+        /** A caster's ability, spells and slots (M5 phase 3b). */
+        dm.model.Spellcasting spellcasting
 ) {
     public EntityDefinition {
         names = names == null ? List.of() : List.copyOf(names);
@@ -81,7 +83,7 @@ public record EntityDefinition(
         return new EntityDefinition(id, kind, name, ac, maxHp, toHit, damageDice, damageModifier,
                 speedFeet, abilityModifiers, skillModifiers, isPlayerControlled, description, voice,
                 names, proficiency, attackAbility, saveProficiencies, damageType, defenses, onHit,
-                conditionImmunities, Set.of(), null, ranged);
+                conditionImmunities, Set.of(), null, ranged, spellcasting);
     }
 
     /**
@@ -96,7 +98,7 @@ public record EntityDefinition(
                         Skill.STEALTH, 6, Skill.PERSUASION, -1),
                 isPlayerControlled, description, voice, names, proficiency, attackAbility,
                 saveProficiencies, damageType, defenses, onHit, Set.of(), features, mastery,
-                null);
+                null, null);
     }
 
     /** Instantiate at full health at the given square. */
@@ -130,7 +132,8 @@ public record EntityDefinition(
                 defenses, onHit, conditionImmunities, features,
                 java.util.Optional.ofNullable(mastery),
                 java.util.Optional.ofNullable(ranged)
-                        .map(r -> r.resolve(abilityModifiers, proficiency)));
+                        .map(r -> r.resolve(abilityModifiers, proficiency)),
+                java.util.Optional.ofNullable(spellcasting));
     }
 
     private int ability(Ability ability) {

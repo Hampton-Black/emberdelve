@@ -27,6 +27,8 @@ import dm.model.Outcome;
 import dm.model.RollRequest;
 import dm.model.RollResult;
 import dm.model.ShoveMode;
+import dm.model.Spell;
+import dm.model.SpellOption;
 import dm.model.Square;
 import dm.model.TurnAction;
 import dm.state.CombatRecord;
@@ -167,7 +169,9 @@ public final class CombatEngine {
                         .map(e -> new EffectView(e.holderId(), e.kind()))
                         .toList(),
                 actor.map(a -> featureUsesOf(a)).orElse(java.util.Map.of()),
-                actor.map(this::rangedTargets).orElse(List.of()));
+                actor.map(this::rangedTargets).orElse(List.of()),
+                actor.map(this::spellOptions).orElse(List.of()),
+                actor.map(a -> slotsOf(a)).orElse(java.util.Map.of()));
     }
 
     public String activeId() {
@@ -514,7 +518,7 @@ public final class CombatEngine {
         var weapon = Weapon.of(actor, ranged);
         var advantage = ranged ? rangedAdvantage(actor, target) : advantageFor(actor, target);
         RollResult attack = dice.roll(RollRequest.attack(actor.id(), target.id(), weapon.toHit(),
-                target.ac(), advantage));
+                acOf(target), advantage));
         // Improved Critical (Champion): a natural 19 is a critical hit, and a critical hit hits.
         // The roll is re-read before anyone sees it, so the tray says CRIT.
         if (actor.stats().has(Feature.IMPROVED_CRITICAL) && attack.natural() == 19
@@ -525,6 +529,8 @@ public final class CombatEngine {
         // Steady Aim's advantage is for one attack, and so is Vex's against this target.
         endEffects(actor.id(), EffectKind.AIMING);
         endVex(actor.id(), target.id());
+        // Guiding Bolt's light is spent by the next attack against it, hit or miss.
+        endEffects(target.id(), EffectKind.LIT);
         sink.roll(attack);
         open(new Window.AttackRolled(actor.id(), target.id(), attack));
 
@@ -582,6 +588,7 @@ public final class CombatEngine {
 
         sink.diffs(List.of(new Diff.StatChanged(target.id(), "hp", target.hp(), hurt.hp())));
         sink.beat(BeatRenderer.render(log.state(), lastAttack()));
+        afterDamage(target.id(), List.of(dealt), actor.id(), sink);
         // On hit (M5 spec §4): what rides on the attack, after the damage, on a target still up.
         applyEffects(actor.id(), target.id(), actor.stats().onHit(), sink);
         mastery(actor, target, weapon.mastery(), dealt, sink);
@@ -622,6 +629,7 @@ public final class CombatEngine {
         boolean advantage = has(attacker.id(), EffectKind.AIMING)
                 || (attacker.stats().has(Feature.PACK_TACTICS) && allyBeside(attacker, target))
                 || vexing(attacker.id(), target.id())
+                || has(target.id(), EffectKind.LIT)
                 || (against.contains(EffectKind.PRONE) && beside)
                 || against.contains(EffectKind.BLINDED)
                 || against.contains(EffectKind.PARALYZED)
@@ -745,7 +753,7 @@ public final class CombatEngine {
         requireOpen();
         var actor = requireActive(actorId);
         requireAction(actor);
-        int gained = action == TurnAction.DASH ? actor.speedSquares() : 0;
+        int gained = action == TurnAction.DASH ? speed(actor) : 0;
         log.append(new Event.ActionTaken(Instant.now(), actor.id(), action, Economy.ACTION,
                 gained));
         switch (action) {
@@ -956,7 +964,7 @@ public final class CombatEngine {
             throw new IllegalArgumentException("Nimble Escape is Disengage");
         }
         int gained = action == TurnAction.DASH && !speedZero(actor.id())
-                ? actor.speedSquares() : 0;
+                ? speed(actor) : 0;
         log.append(new Event.ActionTaken(Instant.now(), actor.id(), action,
                 Economy.BONUS_ACTION, gained));
         if (action == TurnAction.DISENGAGE) {
@@ -1224,9 +1232,16 @@ public final class CombatEngine {
     private void applyEffect(String sourceId, String holderId, EffectKind kind,
                              EffectDuration duration, int lastRound,
                              Optional<SaveEnds> saveEnds) {
+        applyEffect(sourceId, holderId, kind, duration, lastRound, saveEnds, Optional.empty());
+    }
+
+    /** @param concentrationOf the spell a concentration effect is held for, by name */
+    private void applyEffect(String sourceId, String holderId, EffectKind kind,
+                             EffectDuration duration, int lastRound,
+                             Optional<SaveEnds> saveEnds, Optional<String> concentrationOf) {
         long applied = log.events().stream().filter(Event.EffectApplied.class::isInstance).count();
         var effect = new ActiveEffect("effect-" + (applied + 1), sourceId, holderId, kind,
-                duration, Optional.empty(), lastRound, saveEnds);
+                duration, concentrationOf, lastRound, saveEnds);
         log.append(new Event.EffectApplied(Instant.now(), effect));
     }
 
@@ -1278,6 +1293,9 @@ public final class CombatEngine {
         if (c.kind().isCondition()) {
             sink.conditionLanded();
             sink.beat(BeatRenderer.renderCondition(state(), target.id(), c.kind(), true));
+        }
+        if (incapacitated(target.id())) {
+            endConcentration(target.id(), sink);
         }
         loosenGrapples(sink);
     }
@@ -1374,6 +1392,295 @@ public final class CombatEngine {
         throw new IllegalStateException("no " + type.getSimpleName() + " in the log");
     }
 
+    // ---- Spells (M5 phase 3b) ----
+
+    /**
+     * Casts {@code spell} at {@code targetId}, from the lowest slot that holds it (no upcasting:
+     * a slot level would be a choice the bar has no room for yet). One event carries every die the
+     * spell threw; what it leaves behind (light, a chill, a ward) follows as effects.
+     */
+    public void cast(String actorId, Spell spell, String targetId, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        requireCapable(actor);
+        var option = spellOptions(actor).stream().filter(o -> o.spell() == spell).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        actor.name() + " cannot cast " + spell.label() + " now"));
+        var target = state().find(targetId).orElseThrow(
+                () -> new IllegalArgumentException("No such entity: " + targetId));
+        if (!option.targets().contains(targetId)) {
+            throw new IllegalArgumentException(
+                    actor.name() + " cannot cast " + spell.label() + " at " + target.name());
+        }
+        // Starting a second concentration spell ends the first (SRD 5.2.1).
+        if (spell.concentration()) {
+            endConcentration(actor.id(), sink);
+        }
+        var stats = actor.stats();
+        var rolls = new ArrayList<RollResult>();
+        var dealt = new ArrayList<Integer>();
+        int hits = 0;
+        int hp = target.hp();
+        boolean crit = false;
+        var type = spell.damageType().orElse(DamageType.FORCE);
+        switch (spell.shape()) {
+            case ATTACK -> {
+                for (int i = 0; i < spell.count() && hp > 0; i++) {
+                    var advantage = spellAdvantage(actor, target);
+                    var attack = dice.roll(RollRequest.attack(actor.id(), target.id(),
+                            stats.spellAttackBonus(), acOf(target), advantage));
+                    endEffects(target.id(), EffectKind.LIT);
+                    sink.roll(attack);
+                    rolls.add(attack);
+                    if (attack.outcome() == Outcome.MISS
+                            || attack.outcome() == Outcome.CRIT_FAIL) {
+                        continue;
+                    }
+                    crit |= attack.isCrit();
+                    var damage = dice.roll(RollRequest.damage(actor.id(), attack.isCrit()
+                            ? doubled(spell.dice().orElseThrow()) : spell.dice().orElseThrow(), 0));
+                    sink.roll(damage);
+                    rolls.add(damage);
+                    int taken = target.stats().damageTaken(type, Math.max(0, damage.total()));
+                    dealt.add(taken);
+                    hp -= taken;
+                    hits++;
+                }
+            }
+            case SAVE -> {
+                int dc = stats.spellSaveDc();
+                var save = savingThrow(target, spell.save().orElseThrow(), dc, actor.id(), sink);
+                save.ifPresent(rolls::add);
+                if (!saved(save)) {
+                    var damage = dice.roll(RollRequest.damage(actor.id(),
+                            spell.dice().orElseThrow(), 0));
+                    sink.roll(damage);
+                    rolls.add(damage);
+                    int taken = target.stats().damageTaken(type, Math.max(0, damage.total()));
+                    dealt.add(taken);
+                    hp -= taken;
+                    hits = 1;
+                }
+            }
+            case AUTO_HIT -> {
+                // Three darts at one creature: thrown together, so the tray shows three dice.
+                var damage = dice.roll(RollRequest.damage(actor.id(),
+                        spell.count() + spell.dice().orElseThrow().substring(1),
+                        spell.count() * spell.flatPerThrow()));
+                sink.roll(damage);
+                rolls.add(damage);
+                int taken = target.stats().damageTaken(type, Math.max(0, damage.total()));
+                dealt.add(taken);
+                hp -= taken;
+                hits = spell.count();
+            }
+            case HEAL -> {
+                var healing = dice.roll(RollRequest.damage(actor.id(), spell.dice().orElseThrow(),
+                        stats.modifier(stats.spellcasting().orElseThrow().ability())));
+                sink.roll(healing);
+                rolls.add(healing);
+                hp = Math.min(target.maxHp(), hp + Math.max(0, healing.total()));
+            }
+            case WARD -> { }
+        }
+        // Undead Fortitude, as a blade's: after the damage, on the cast's own event.
+        if (hp <= 0 && !dealt.isEmpty() && target.stats().has(Feature.UNDEAD_FORTITUDE)
+                && type != DamageType.RADIANT && !crit) {
+            int total = dealt.stream().mapToInt(Integer::intValue).sum();
+            var fortitude = savingThrow(target, Ability.CON, 5 + total, actor.id(), sink);
+            fortitude.ifPresent(rolls::add);
+            if (saved(fortitude)) {
+                hp = 1;
+            }
+        }
+        int change = Math.max(0, hp) - target.hp();
+        boolean killed = hp <= 0 && change < 0;
+        log.append(new Event.SpellCast(Instant.now(), actor.id(), target.id(), spell,
+                option.slotLevel(), rolls, hits, change, killed));
+        if (change != 0) {
+            sink.diffs(List.of(new Diff.StatChanged(target.id(), "hp", target.hp(),
+                    target.hp() + change)));
+        }
+        sink.beat(BeatRenderer.renderSpell(state(), lastEvent(Event.SpellCast.class)));
+        if (option.slotLevel() > 0) {
+            sink.slotSpent();
+        }
+
+        boolean alive = state().find(target.id()).filter(Entity::isAlive).isPresent();
+        int round = state().combat().map(CombatRecord::round).orElse(1);
+        if (alive && hits > 0 && spell == Spell.GUIDING_BOLT) {
+            applyEffect(actor.id(), target.id(), EffectKind.LIT,
+                    EffectDuration.UNTIL_SOURCE_TURN_END, round + 1, Optional.empty());
+        }
+        if (alive && hits > 0 && spell == Spell.RAY_OF_FROST) {
+            applyEffect(actor.id(), target.id(), EffectKind.CHILLED,
+                    EffectDuration.UNTIL_SOURCE_TURN_START, 0, Optional.empty());
+        }
+        if (spell == Spell.SHIELD_OF_FAITH) {
+            applyEffect(actor.id(), target.id(), EffectKind.WARDED, EffectDuration.CONCENTRATION,
+                    0, Optional.empty(), Optional.of(spell.name()));
+        }
+        afterDamage(target.id(), dealt, actor.id(), sink);
+        loosenGrapples(sink);
+        if (!settle(sink)) {
+            sink.diffs(List.of(new Diff.CombatChanged(view())));
+        }
+    }
+
+    /**
+     * The spells {@code actor} can cast now: the action or bonus action it needs is open, a slot
+     * holds it, no slot has been spent this turn already (SRD 5.2.1: one spell slot a turn), and
+     * someone is in range and in sight. A heal is offered only at someone hurt, a ward only at
+     * someone it is not already on.
+     */
+    List<SpellOption> spellOptions(Entity actor) {
+        var casting = actor.stats().spellcasting().orElse(null);
+        if (casting == null || incapacitated(actor.id())) {
+            return List.of();
+        }
+        boolean slotSpent = thisTurn().stream().anyMatch(e -> e instanceof Event.SpellCast c
+                && c.actorId().equals(actor.id()) && c.slotLevel() > 0);
+        var options = new ArrayList<SpellOption>();
+        for (var spell : casting.spells()) {
+            boolean economy = spell.casting() == Spell.Casting.ACTION ? actionAvailable()
+                    : bonusActionAvailable();
+            if (!economy) {
+                continue;
+            }
+            int slot = 0;
+            if (spell.level() > 0) {
+                if (slotSpent) {
+                    continue;
+                }
+                slot = lowestSlot(actor.id(), spell.level());
+                if (slot == 0) {
+                    continue;
+                }
+            }
+            var targets = spellTargets(actor, spell);
+            if (!targets.isEmpty()) {
+                options.add(new SpellOption(spell, slot, targets));
+            }
+        }
+        return List.copyOf(options);
+    }
+
+    private List<String> spellTargets(Entity actor, Spell spell) {
+        return livingEntities().stream()
+                .filter(e -> spell.onAllies() == (e.isPlayerControlled() == actor.isPlayerControlled()))
+                .filter(e -> e.id().equals(actor.id()) || actor.distanceTo(e) <= spell.rangeSquares())
+                .filter(e -> e.id().equals(actor.id()) || inSight(actor, e))
+                .filter(e -> spell.shape() != Spell.Shape.HEAL || e.hp() < e.maxHp())
+                .filter(e -> spell.shape() != Spell.Shape.WARD || !has(e.id(), EffectKind.WARDED))
+                .map(Entity::id)
+                .toList();
+    }
+
+    /** The lowest slot level at or above {@code level} with a slot left; 0 when none. */
+    private int lowestSlot(String casterId, int level) {
+        for (int slot = level; slot <= 9; slot++) {
+            if (state().spellSlots(casterId, slot) > 0) {
+                return slot;
+            }
+        }
+        return 0;
+    }
+
+    private java.util.Map<Integer, Integer> slotsOf(Entity actor) {
+        return state().spellSlots().getOrDefault(actor.id(), java.util.Map.of());
+    }
+
+    /** A ranged spell attack: a ranged attack's disadvantage with an able foe beside the caster. */
+    private Advantage spellAdvantage(Entity caster, Entity target) {
+        var base = advantageFor(caster, target);
+        boolean pressed = livingEntities().stream()
+                .filter(e -> e.isPlayerControlled() != caster.isPlayerControlled())
+                .filter(e -> !incapacitated(e.id()))
+                .anyMatch(caster::isAdjacentTo);
+        if (!pressed) {
+            return base;
+        }
+        return base == Advantage.ADVANTAGE ? Advantage.NORMAL : Advantage.DISADVANTAGE;
+    }
+
+    /** Its armour class now: Shield of Faith adds 2. */
+    int acOf(Entity entity) {
+        return entity.ac() + (has(entity.id(), EffectKind.WARDED) ? 2 : 0);
+    }
+
+    /** Its speed in squares this turn: Ray of Frost's chill takes 10 feet off. */
+    int speed(Entity entity) {
+        return Math.max(0, entity.speedSquares() - (has(entity.id(), EffectKind.CHILLED) ? 2 : 0));
+    }
+
+    /**
+     * After damage lands on {@code targetId}: a creature that dropped stops concentrating, and one
+     * still up makes a CON save for each blow (DC 10 or half the damage, at most 30), until one
+     * fails (SRD 5.2.1).
+     */
+    private void afterDamage(String targetId, List<Integer> blows, String sourceId,
+                             CombatSink sink) {
+        var target = state().find(targetId).orElse(null);
+        if (target == null) {
+            return;
+        }
+        if (!target.isAlive()) {
+            endConcentration(targetId, sink);
+            return;
+        }
+        for (int blow : blows) {
+            var held = concentrationOf(targetId);
+            if (held.isEmpty() || blow <= 0) {
+                return;
+            }
+            int dc = Math.min(30, Math.max(10, blow / 2));
+            var roll = savingThrow(target, Ability.CON, dc, sourceId, sink);
+            boolean kept = saved(roll);
+            log.append(new Event.SaveMade(Instant.now(), targetId, sourceId, Ability.CON, dc,
+                    roll, kept, Optional.of(held.get(0).instanceId())));
+            if (!kept) {
+                endConcentration(targetId, sink);
+                return;
+            }
+        }
+    }
+
+    /** What {@code casterId} is concentrating on: the effects it holds by concentration. */
+    private List<ActiveEffect> concentrationOf(String casterId) {
+        return state().combat().map(c -> c.effects().stream()
+                .filter(e -> e.sourceId().equals(casterId)
+                        && e.duration() == EffectDuration.CONCENTRATION)
+                .toList()).orElse(List.of());
+    }
+
+    /** Concentration ends: every effect it held ends with it, and the narrator is told once. */
+    private void endConcentration(String casterId, CombatSink sink) {
+        var held = concentrationOf(casterId);
+        for (var effect : held) {
+            log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(), effect.holderId(),
+                    effect.kind()));
+        }
+        held.stream().flatMap(e -> e.concentrationOf().stream()).findFirst()
+                .map(Spell::valueOf)
+                .ifPresent(spell -> sink.beat(
+                        BeatRenderer.renderConcentrationLost(state(), casterId, spell)));
+    }
+
+    /** Ends effects {@code sourceId} holds open with {@code duration}, up to {@code round}. */
+    private void endSourced(String sourceId, EffectDuration duration, int round) {
+        var combat = state().combat().orElse(null);
+        if (combat == null) {
+            return;
+        }
+        for (var effect : combat.effects()) {
+            if (effect.sourceId().equals(sourceId) && effect.duration() == duration
+                    && (effect.lastRound() == 0 || effect.lastRound() <= round)) {
+                log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(),
+                        effect.holderId(), effect.kind()));
+            }
+        }
+    }
+
     // ---- The skeleton's turn ----
 
     /**
@@ -1459,6 +1766,8 @@ public final class CombatEngine {
         // Disengage lasts until the end of its holder's turn, which is now.
         endEffectsLasting(combat.activeId(), EffectDuration.UNTIL_HOLDER_TURN_END);
         endOfTurnEffects(combat.activeId(), combat.round(), sink);
+        // Guiding Bolt's light lasts until the end of its caster's next turn.
+        endSourced(combat.activeId(), EffectDuration.UNTIL_SOURCE_TURN_END, combat.round());
         var order = combat.order();
         int turnIndex = indexOf(order, combat.activeId());
         int round = combat.round();
@@ -1474,6 +1783,8 @@ public final class CombatEngine {
                 log.append(new Event.TurnAdvanced(Instant.now(), nextId, round));
                 // Dodge lasts until the start of its holder's next turn, which is now.
                 endEffectsLasting(nextId, EffectDuration.UNTIL_HOLDER_TURN_START);
+                // Ray of Frost's chill lasts until the start of its caster's next turn.
+                endSourced(nextId, EffectDuration.UNTIL_SOURCE_TURN_START, Integer.MAX_VALUE);
                 return;
             }
         }
@@ -1587,6 +1898,9 @@ public final class CombatEngine {
         if (bonus && stats.has(Feature.STEADY_AIM) && !movedThisTurn(actor.id())) {
             open.add(CombatVerb.STEADY_AIM);
         }
+        if (!spellOptions(actor).isEmpty()) {
+            open.add(CombatVerb.CAST);
+        }
         if (bonus && stats.has(Feature.CUNNING_ACTION)) {
             open.add(CombatVerb.CUNNING_DASH);
             open.add(CombatVerb.CUNNING_DISENGAGE);
@@ -1676,8 +1990,8 @@ public final class CombatEngine {
         int step = grappling(actor.id()).isPresent() ? 2 : 1;
         // Dash can leave the active combatant more movement than its speed.
         int limit = actor.id().equals(activeId())
-                ? Math.max(actor.speedSquares(), movementRemaining())
-                : actor.speedSquares();
+                ? Math.max(speed(actor), movementRemaining())
+                : speed(actor);
         while (!queue.isEmpty()) {
             var square = queue.removeFirst();
             int here = cost.get(square);

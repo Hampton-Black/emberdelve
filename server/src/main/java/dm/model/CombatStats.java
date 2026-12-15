@@ -33,7 +33,9 @@ public record CombatStats(
         /** The wielded weapon's mastery, for a hero with Weapon Mastery (M5 phase 3a). */
         java.util.Optional<Mastery> mastery,
         /** A ranged weapon, if it carries one (M5 phase 3a). */
-        java.util.Optional<RangedAttack> ranged
+        java.util.Optional<RangedAttack> ranged,
+        /** What it casts, and with what (M5 phase 3b). Empty for every martial creature. */
+        java.util.Optional<Spellcasting> spellcasting
 ) {
     /** A creature with no stat block: every modifier 0, no proficiency, takes everything. */
     public static final CombatStats NONE = new CombatStats(
@@ -55,6 +57,17 @@ public record CombatStats(
         this(abilities, proficiency, saveProficiencies, damageType, defenses, onHit,
                 conditionImmunities, Set.of(), java.util.Optional.empty(),
                 java.util.Optional.empty());
+    }
+
+    /** Phase 3a's shape: no spells. */
+    public CombatStats(Map<Ability, Integer> abilities, int proficiency,
+                       Set<Ability> saveProficiencies, DamageType damageType,
+                       Map<DamageType, Defense> defenses, List<Effect> onHit,
+                       Set<EffectKind> conditionImmunities, Set<Feature> features,
+                       java.util.Optional<Mastery> mastery,
+                       java.util.Optional<RangedAttack> ranged) {
+        this(abilities, proficiency, saveProficiencies, damageType, defenses, onHit,
+                conditionImmunities, features, mastery, ranged, java.util.Optional.empty());
     }
 
     public CombatStats {
@@ -87,6 +100,17 @@ public record CombatStats(
         features = Collections.unmodifiableSet(has);
         mastery = mastery == null ? java.util.Optional.empty() : mastery;
         ranged = ranged == null ? java.util.Optional.empty() : ranged;
+        spellcasting = spellcasting == null ? java.util.Optional.empty() : spellcasting;
+    }
+
+    /** Proficiency plus the casting ability's modifier: a spell attack's bonus. */
+    public int spellAttackBonus() {
+        return spellcasting.map(c -> proficiency + modifier(c.ability())).orElse(0);
+    }
+
+    /** 8 + proficiency + the casting ability's modifier. */
+    public int spellSaveDc() {
+        return 8 + spellAttackBonus();
     }
 
     public boolean has(Feature feature) {

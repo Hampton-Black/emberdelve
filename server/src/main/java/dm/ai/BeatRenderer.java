@@ -93,6 +93,52 @@ public final class BeatRenderer {
                 + fortitude + outcome;
     }
 
+    /**
+     * A spell, whole (M5 phase 3b), in the same person rule as {@link #render}: who cast what at
+     * whom, and what it did. A wound is described, never counted, as a swing's is.
+     */
+    public static String renderSpell(WorldState state, Event.SpellCast cast) {
+        boolean actorIsPlayer = isParty(state, cast.actorId());
+        boolean targetIsPlayer = isParty(state, cast.targetId());
+        boolean self = cast.actorId().equals(cast.targetId());
+        String actor = actorIsPlayer ? "You" : nameOf(state, cast.actorId());
+        String target = self ? (actorIsPlayer ? "yourself" : "itself")
+                : address(state, cast.targetId());
+        String spell = cast.spell().label();
+        String casts = actorIsPlayer ? " cast " : " casts ";
+        if (cast.spell().shape() == dm.model.Spell.Shape.HEAL) {
+            return actor + casts + spell + " on " + target + ", and wounds close. "
+                    + condition(state, cast.targetId(), targetIsPlayer);
+        }
+        if (cast.spell().shape() == dm.model.Spell.Shape.WARD) {
+            return actor + casts + spell + " on " + target
+                    + ", and a shimmering ward settles around "
+                    + (self ? (actorIsPlayer ? "you" : "it") : target) + ".";
+        }
+        String opening = actor + casts + spell + " at " + target;
+        if (cast.hits() == 0) {
+            return opening + (cast.spell().shape() == dm.model.Spell.Shape.SAVE
+                    ? ", and " + target + (targetIsPlayer ? " evade it." : " evades it.")
+                    : ", and it misses.");
+        }
+        String landed = cast.spell().count() > 1 && cast.spell().shape()
+                == dm.model.Spell.Shape.ATTACK
+                ? ", and " + cast.hits() + " of " + cast.spell().count() + " strike for "
+                : ", and it strikes for ";
+        String outcome = cast.killed()
+                ? (targetIsPlayer ? "You are killed by it."
+                                  : capitalise(nameOf(state, cast.targetId())) + " is killed by it.")
+                : condition(state, cast.targetId(), targetIsPlayer);
+        return opening + landed + (-cast.hpChange()) + " damage. " + outcome;
+    }
+
+    /** Concentration broken: what the caster was holding ends with it. */
+    public static String renderConcentrationLost(WorldState state, String casterId,
+                                                 dm.model.Spell spell) {
+        return (isParty(state, casterId) ? "Your" : nameOf(state, casterId) + "'s")
+                + " concentration breaks, and " + spell.label() + " ends.";
+    }
+
     private static String possessive(WorldState state, String entityId) {
         return isParty(state, entityId) ? "your" : nameOf(state, entityId) + "'s";
     }

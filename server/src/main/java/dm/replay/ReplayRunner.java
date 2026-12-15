@@ -124,6 +124,8 @@ public final class ReplayRunner {
                         case DODGE -> engine.combat().dodge(e.actorId(), SILENT);
                     }
                 }
+                case Event.SpellCast e ->
+                        engine.combat().cast(e.actorId(), e.spell(), e.targetId(), SILENT);
                 case Event.Shoved e ->
                         engine.combat().shove(e.actorId(), e.targetId(), e.mode(), SILENT);
                 case Event.StoodUp e -> engine.combat().stand(e.entityId(), SILENT);
@@ -282,6 +284,7 @@ public final class ReplayRunner {
                     java.util.stream.Stream.of(e.attack()), e.damage().stream(),
                     e.bonusDice().stream(), e.fortitude().stream()).flatMap(x -> x);
             case Event.FeatureUsed e -> e.roll().stream();
+            case Event.SpellCast e -> e.rolls().stream();
             case Event.CheckResolved e -> java.util.stream.Stream.of(e.roll());
             case Event.Shoved e -> e.save().stream();
             case Event.SaveMade e -> e.save().stream();

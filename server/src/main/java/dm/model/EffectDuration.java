@@ -13,5 +13,14 @@ public enum EffectDuration {
      * it, when the effect lands, to {@code UNTIL_REMOVED} with the round it runs out in, so no
      * applied effect ever carries it.
      */
-    UNTIL_HOLDER_NEXT_TURN_END
+    UNTIL_HOLDER_NEXT_TURN_END,
+    /** Ray of Frost: until the start of the source's next turn. */
+    UNTIL_SOURCE_TURN_START,
+    /**
+     * Guiding Bolt: until the end of the source's turn in {@code lastRound}, which is the round
+     * after the cast.
+     */
+    UNTIL_SOURCE_TURN_END,
+    /** Shield of Faith: for as long as the source concentrates on it. */
+    CONCENTRATION
 }

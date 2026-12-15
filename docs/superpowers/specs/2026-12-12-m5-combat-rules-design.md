@@ -1134,3 +1134,34 @@ the milestone gate (§11).
   open ground; the staged rooms, with distance to shoot across, are what keep its delve at 16.5%).
   The debug roster says the hobgoblin pair and the ogre are beyond a lone level 3 hero; neither is
   placed.
+
+### 16d. Phase 3b as built
+
+- **Spellcasting, slots and concentration (`m5c.22`, schema 10).** A stat block may carry
+  `spellcasting`: the ability it casts with, its spells, and its slots by level. `Spell` is a
+  closed enum of nine, transcribed from SRD 5.2.1 at level 3's numbers, each with its level,
+  casting time, shape (spell attack, save, never-misses, heal, ward), range, dice and whether it
+  concentrates: Fire Bolt, Ray of Frost, Sacred Flame, Magic Missile, Guiding Bolt, Cure Wounds,
+  Healing Word, Shield of Faith, Scorching Ray. `CombatEngine.cast` is the only path; one
+  `spell_cast` event carries the slot, the economy and every die in the order thrown, and what
+  the spell leaves behind is an effect (`LIT` for Guiding Bolt, `CHILLED` for Ray of Frost,
+  `WARDED` for Shield of Faith). Decisions made in building it, each reversible:
+  - **The lowest slot that holds the spell is spent; no upcasting.** A slot level is a choice the
+    combat bar has no room for yet. Slots are never regained inside a delve (§7); Arcane Recovery
+    arrives with the Wizard (`m5c.24`).
+  - **One slot a turn** (SRD 5.2.1): once a slot is spent, no other levelled spell is offered that
+    turn; cantrips still are.
+  - **Single target until area templates.** Magic Missile's three darts and Scorching Ray's three
+    rays all go at the one creature named; the rays stop once it drops.
+  - **A spell attack is a ranged attack:** disadvantage with an able foe beside the caster.
+  - **Concentration is a duration** (`EffectDuration.CONCENTRATION`), held by the caster as the
+    effect's source, with the spell named on the effect. It ends on a second concentration spell,
+    on a failed CON save for each blow (DC 10 or half the damage, at most 30), when the caster is
+    incapacitated or drops, and with the fight. The save is a `save_made` against the effect.
+  - **What the server offers:** `CombatView.spells` lists each castable spell with its slot and
+    targets (in range, in sight; a heal only at someone hurt, a ward only where there is none),
+    and `spellSlots` the counts. `CAST` lights when any is open.
+  - **Narration:** a spell that spends a slot is narrated, like a kill; a cantrip is narrated only
+    on a kill or a crit, like a swing.
+  - **Out of combat, nothing is cast yet.** Healing between fights is the Cleric's biggest job;
+    how a player asks for it outside initiative (a DM tool, or a button) is open for `m5c.24`.

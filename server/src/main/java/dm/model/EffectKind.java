@@ -36,12 +36,18 @@ public enum EffectKind {
     /** Steady Aim: speed 0 until the end of the turn. */
     STEADIED,
     /** Vex: advantage on the holder's next attack against the effect's source. */
-    VEXING;
+    VEXING,
+    /** Shield of Faith: +2 AC, while its caster concentrates. */
+    WARDED,
+    /** Guiding Bolt: the next attack against it has advantage. Spent by that attack. */
+    LIT,
+    /** Ray of Frost: speed 10 feet less until the start of the caster's next turn. */
+    CHILLED;
 
     /** Dodge, Disengage and Steady Aim are things a creature does, not conditions put on it. */
     public boolean isCondition() {
         return this != DODGING && this != DISENGAGED && this != AIMING && this != STEADIED
-                && this != VEXING;
+                && this != VEXING && this != WARDED && this != LIT && this != CHILLED;
     }
 
     /** As the narrator says it: "Roderick is paralyzed". */

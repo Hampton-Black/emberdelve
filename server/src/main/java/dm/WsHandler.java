@@ -6,6 +6,7 @@ import dm.engine.CombatSink;
 import dm.engine.GameEngine;
 import dm.model.Difficulty;
 import dm.model.TurnAction;
+import dm.model.Spell;
 import dm.model.Entity;
 import dm.model.Consumable;
 import dm.model.ShoveMode;
@@ -226,6 +227,12 @@ public final class WsHandler {
 
             case "shoot" -> act(ctx, sink -> engine.combat().shoot(
                     message.path("actorId").asText(), message.path("targetId").asText(), sink));
+
+            // M5 phase 3b: a spell, at one creature; the server picks the slot.
+            case "cast" -> act(ctx, sink -> engine.combat().cast(
+                    message.path("actorId").asText(),
+                    Spell.valueOf(message.path("spell").asText()),
+                    message.path("targetId").asText(), sink));
 
             // M5 phase 3a: class features.
             case "secondWind" -> act(ctx, sink ->
@@ -591,6 +598,11 @@ public final class WsHandler {
 
         @Override
         public void conditionLanded() {
+            dramatic = true;
+        }
+
+        @Override
+        public void slotSpent() {
             dramatic = true;
         }
 

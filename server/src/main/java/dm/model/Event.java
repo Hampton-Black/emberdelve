@@ -55,6 +55,7 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.Dragged.class, name = "dragged"),
         @JsonSubTypes.Type(value = Event.FeatureUsed.class, name = "feature_used"),
         @JsonSubTypes.Type(value = Event.SaveMade.class, name = "save_made"),
+        @JsonSubTypes.Type(value = Event.SpellCast.class, name = "spell_cast"),
 })
 public sealed interface Event {
 
@@ -86,8 +87,11 @@ public sealed interface Event {
      *
      * <p>9 (M5 phase 3a): the fighter's battleaxe topples, the rogue's blades vex, and an attack
      * records whether it was ranged.
+     *
+     * <p>10 (M5 phase 3b): a creature may carry spellcasting, a spell cast is an event, and an
+     * effect may be held by concentration.
      */
-    int SCHEMA_VERSION = 9;
+    int SCHEMA_VERSION = 10;
 
     Instant at();
 
@@ -252,6 +256,25 @@ public sealed interface Event {
     record SaveMade(Instant at, String saverId, String sourceId, Ability ability, int dc,
                     Optional<RollResult> save, boolean saved, Optional<String> against)
             implements Event {}
+
+    /**
+     * A spell, whole (M5 phase 3b): the slot and the action or bonus action it spent, and every
+     * die it threw in the order it threw them, so a replay asks for them in that order.
+     *
+     * @param slotLevel 0 for a cantrip
+     * @param rolls     attack then damage per throw that hit; a save then its damage; healing
+     * @param hits      throws that landed (darts always do; a failed save counts one)
+     * @param hpChange  what the target's hit points moved by: negative for harm, positive for
+     *                  healing
+     * @param killed    the target dropped
+     */
+    record SpellCast(Instant at, String actorId, String targetId, Spell spell, int slotLevel,
+                     List<RollResult> rolls, int hits, int hpChange, boolean killed)
+            implements Event {
+        public SpellCast {
+            rolls = rolls == null ? List.of() : List.copyOf(rolls);
+        }
+    }
 
     /** Off the ground, for half the creature's speed. Its {@link EffectEnded} follows. */
     record StoodUp(Instant at, String entityId, int movementSpent) implements Event {}

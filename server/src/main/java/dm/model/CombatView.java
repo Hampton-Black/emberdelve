@@ -36,6 +36,10 @@ public record CombatView(
         /** Counted class features the active combatant has left (M5 spec §10a): counts only. */
         java.util.Map<Feature, Integer> featureUses,
         /** Who a ranged attack can reach now: in long range and in line of sight (phase 3a). */
-        List<String> rangedTargets
+        List<String> rangedTargets,
+        /** Spells the active combatant can cast now, each with its slot and targets (phase 3b). */
+        List<SpellOption> spells,
+        /** The active combatant's slots left, by slot level: counts only. */
+        java.util.Map<Integer, Integer> spellSlots
 ) {
 }
