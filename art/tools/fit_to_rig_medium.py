@@ -22,6 +22,9 @@ WEAPON_SIDE = globals().get("WEAPON_SIDE", "r")  # "r"/"l": hand holding a weapo
 FLIP = globals().get("FLIP", False)
 # Cut the weapon off instead of skinning it: the game hangs a KayKit weapon on handslot.
 DROP_WEAPON = globals().get("DROP_WEAPON", False)
+# Rotate drooping (A-pose) arms up to the rig's level arms. Opt-in: a weapon held low
+# reads as a drooped arm, and the goblin and zombie fit better without it.
+ARM_RAISE = globals().get("ARM_RAISE", False)
 
 # Rig_Medium rest pose, armature space, unscaled.
 SHOULDER_Z = 1.108
@@ -54,6 +57,9 @@ def run():
     if coll.name not in bpy.context.scene.collection.children:
         bpy.context.scene.collection.children.link(coll)
     coll.hide_viewport = False  # parent_set silently does nothing on hidden objects
+    lc = bpy.context.view_layer.layer_collection.children.get(coll.name)
+    if lc is not None:
+        lc.exclude = False; lc.hide_viewport = False
     for o in list(coll.objects):
         bpy.data.objects.remove(o)
     before = set(bpy.data.objects)
@@ -93,6 +99,36 @@ def run():
         v.co = rot @ v.co
     vs = [v.co.copy() for v in me.vertices]
     H = max(c.z for c in vs)
+
+    # Raise A-posed arms to the rig's T-pose. Rig_Medium's arms rest level, and the clips
+    # rotate from there: a drooped arm would droop further in every pose. Pivot where the
+    # arm leaves the body (first slice out from the centre with nothing near the floor).
+    raised = 0.0
+    half0 = max(abs(c.x) for c in vs)
+    sx = None
+    for f in [i / 40 for i in range(6, 30)]:
+        sl = [c.z for c in vs if abs(abs(c.x) - f * half0) < 0.02 * half0]
+        if sl and min(sl) > 0.35 * H:
+            sx = f * half0; sz = sorted(sl)[len(sl) // 2]
+            break
+    hand = [c for c in vs if abs(c.x) > 0.9 * half0]
+    if ARM_RAISE and sx is not None and hand:
+        hz = sum(c.z for c in hand) / len(hand); hx = sum(abs(c.x) for c in hand) / len(hand)
+        theta = math.atan2(sz - hz, hx - sx)
+        if theta > math.radians(12):
+            raised = math.degrees(theta)
+            ramp = 0.12 * half0
+            for v in me.vertices:
+                ax = abs(v.co.x)
+                if ax <= sx or v.co.z < 0.35 * H:
+                    continue
+                a = theta * min(1.0, (ax - sx) / ramp)
+                dx, dz = ax - sx, v.co.z - sz
+                nx = dx * math.cos(a) - dz * math.sin(a); nz = dx * math.sin(a) + dz * math.cos(a)
+                v.co.x = math.copysign(sx + nx, v.co.x); v.co.z = sz + nz
+            me.update()
+            vs = [v.co.copy() for v in me.vertices]
+            H = max(c.z for c in vs)
 
     # landmarks
     half = max(abs(c.x) for c in vs)
@@ -211,16 +247,33 @@ def run():
     for k in src:
         kd.insert(me.vertices[k].co, k)
     kd.balance()
+    # Rigid bits (teeth, buckles, claws apart from the hand) move as one: the whole island
+    # takes the weights found at its centre, and anything centred in the skull is head.
+    # Per-vertex copying split a ghoul's teeth between the jaw and the neck.
+    rigid = {}
+    for i, m in enumerate(isl):
+        if i in weapon or i in big or len(m) > 0.05 * len(me.vertices):
+            continue
+        c = sum((me.vertices[k].co for k in m), mathutils.Vector()) / len(m)
+        if c.z > bones['head'][0].z:
+            rigid[i] = {'head': 1.0}
+        else:
+            rigid[i] = dict(W[kd.find(c)[1]])
     for v in me.vertices:
         i = seen[v.index]
+        if i in rigid:
+            W[v.index] = dict(rigid[i])
+            continue
         if i in weapon or i in big or v.co.z > neck:
             continue
         _, k, _ = kd.find(v.co)
         W[v.index] = dict(W[k])
 
+    # Clear by index: removing through v.groups' own elements skips every other one,
+    # which left stray arm weights on teeth.
     for v in me.vertices:
-        for g in list(v.groups):
-            VG[g.group].remove([v.index])
+        for gid in [g.group for g in v.groups]:
+            VG[gid].remove([v.index])
     for v in me.vertices:
         w = W[v.index]; t = sum(w.values())
         for n, x in w.items():
@@ -233,7 +286,7 @@ def run():
             "shoulder": round(sh, 3), "tip": round(tip, 3), "k_arm": round(k_arm, 3),
             "k_leg": round(k_leg, 3), "islands": len(isl), "weapon": sorted(weapon),
             "big": sorted(big), "verts": len(me.vertices),
-            "hand_island": hand_island, "flip": FLIP}
+            "hand_island": hand_island, "flip": FLIP, "raised_deg": round(raised, 1)}
 
 
 result = run()

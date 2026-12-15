@@ -12,6 +12,7 @@ const CAST := [
 	"res://world/kits/characters/kaykit_cleric/Cleric.glb",
 	"res://world/kits/characters/tripo_goblin/Goblin.glb",
 	"res://world/kits/characters/tripo_zombie/Zombie.glb",
+	"res://world/kits/characters/tripo_ghoul/Ghoul.glb",
 ]
 @export var clip := "walk"
 @export var seek := 0.3
