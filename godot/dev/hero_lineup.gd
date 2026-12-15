@@ -14,12 +14,16 @@ const CAST := [
 ]
 @export var clip := "walk"
 @export var seek := 0.3
+## Index into CAST to show alone, close up; -1 shows everyone.
+@export var solo := -1
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--clip="):
 			clip = arg.trim_prefix("--clip=")
+		if arg.begins_with("--solo="):
+			solo = int(arg.trim_prefix("--solo="))
 		if arg.begins_with("--seek="):
 			seek = float(arg.trim_prefix("--seek="))
 	var env := WorldEnvironment.new()
@@ -36,13 +40,18 @@ func _ready() -> void:
 	cam.position = Vector3(0, 0.5, 2.1)
 	cam.rotation_degrees.x = -4
 	add_child(cam)
+	if solo >= 0:
+		cam.position = Vector3(0.35, 0.5, 1.0)
+		cam.rotation_degrees = Vector3(-6, 18, 0)
 	for i in CAST.size():
+		if solo >= 0 and i != solo:
+			continue
 		var model: Node3D = (load(CAST[i]) as PackedScene).instantiate()
 		add_child(model)
 		var box := MeshProp.aabb_of(model)
 		var s := 0.8 / maxf(box.size.y, 1e-6)
 		model.scale = Vector3.ONE * s
-		model.position = Vector3((i - (CAST.size() - 1) / 2.0) * 0.75, -box.position.y * s, 0)
+		model.position = Vector3(0.0 if solo >= 0 else (i - (CAST.size() - 1) / 2.0) * 0.75, -box.position.y * s, 0)
 		var player := AnimationPlayer.new()
 		model.add_child(player)
 		player.root_node = NodePath("..")
