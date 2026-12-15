@@ -186,9 +186,12 @@ final class SiteFurnisher {
 
     /**
      * How many mobs each room holds, inside the site budget: at most three skeletons in at most
-     * two rooms, beside the hoard's brute (§16 Q2). When the objective holds mobs, a depth room
+     * two rooms, two to a room, beside the hoard's brute (§16 Q2). When the objective holds mobs, a depth room
      * gets lighter.
      */
+    /** The most skeletons one room holds (M5 phase 3a retune). */
+    static final int MAX_PER_ROOM = 2;
+
     static Map<String, Integer> budget(GenRandom random, SiteLayout layout) {
         var mobs = new LinkedHashMap<String, Integer>();
         int skeletons = SiteRules.MAX_SKELETONS;
@@ -206,7 +209,10 @@ final class SiteFurnisher {
             if (rooms <= 0 || skeletons <= 0) {
                 break;
             }
-            int n = Math.min(random.between(2, 3), skeletons);
+            // Two at most since M5 phase 3a: three SRD skeletons dropped the fighter from full in
+            // half its fights and the rogue in three of four (m5-phase3a-harness.md §3). The
+            // draw stays, so every other choice a seed makes is unchanged.
+            int n = Math.min(Math.min(random.between(2, 3), MAX_PER_ROOM), skeletons);
             mobs.put(depth.roomId(), n);
             skeletons -= n;
             rooms--;

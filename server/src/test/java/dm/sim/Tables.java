@@ -141,6 +141,55 @@ final class Tables {
                 survived.stream().mapToInt(Outcome::spare).average().orElse(0));
     }
 
+    /**
+     * M5 phase 3a: a full clear of one generated site, its fights in order, with the hero's two
+     * potions carried into them and drunk as {@code policy} decides, and its counted features
+     * (Second Wind, Action Surge) carried from fight to fight. Between fights, while below 80% or
+     * with a feature spent, the hero rests as M4's rest does: 4 hp and one use of each feature
+     * back, twice a delve.
+     */
+    Delve siteDelve(Sites.Site site, int n, HeroPolicy policy) {
+        long key = key("site " + site.seed() + " " + policy, 0);
+        record Outcome(int hp, int spare) {
+        }
+        var outcomes = IntStream.range(0, n).parallel().mapToObj(i -> {
+            var dice = RandomDiceRoller.seeded(seed(key, i));
+            int hp = heroMax;
+            int rests = RESTS;
+            int potions = POTIONS;
+            Map<dm.model.Feature, Integer> uses = Map.of();
+            boolean first = true;
+            for (var fight : site.fights()) {
+                boolean spent = uses.entrySet().stream()
+                        .anyMatch(e -> e.getValue() < e.getKey().uses());
+                if (!first && rests > 0 && (hp < heroMax * 0.8 || spent)) {
+                    hp = Math.min(heroMax, hp + REST);
+                    rests--;
+                    var back = new java.util.EnumMap<dm.model.Feature, Integer>(
+                            dm.model.Feature.class);
+                    uses.forEach((f, left) -> back.put(f, Math.min(f.uses(),
+                            left + f.restRegains())));
+                    uses = back;
+                }
+                first = false;
+                var result = harness.fight(fight, hp, potions, uses, policy, dice);
+                hp = result.hp();
+                potions = result.potions();
+                uses = result.uses();
+                if (hp <= 0) {
+                    return new Outcome(0, rests + potions);
+                }
+            }
+            return new Outcome(hp, rests + potions);
+        }).toList();
+
+        var survived = outcomes.stream().filter(o -> o.hp() > 0).toList();
+        double lost = 100.0 * (n - survived.size()) / n;
+        return new Delve(lost,
+                survived.stream().mapToInt(Outcome::hp).average().orElse(0),
+                survived.stream().mapToInt(Outcome::spare).average().orElse(0));
+    }
+
     private static long key(String name, int hp) {
         return SEED * 31 + name.hashCode() * 1_000_003L + hp;
     }

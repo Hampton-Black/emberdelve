@@ -55,12 +55,37 @@ enum HeroPolicy {
      * cannot walk off, but it swings back as before, so this measures what holding is worth to a
      * lone hero with one attack a turn.
      */
-    GRAPPLE_FIRST;
+    GRAPPLE_FIRST,
+
+    /**
+     * M5 phase 3a, the Champion as a careful player runs one: when the hardest hit in reach could
+     * drop the fighter or it is at half or under, Second Wind (else a potion) as the bonus action;
+     * then {@link #WEAKEST_FIRST}, and Action Surge for a second swing the first time a foe is
+     * still in reach after the first. Topple is the battleaxe's and needs no choosing.
+     */
+    FIGHTER,
+
+    /**
+     * M5 phase 3a, the Thief: a potion when the hardest hit in reach could drop it. With nobody in
+     * reach and someone in sight, Steady Aim and a shot (advantage, so Sneak Attack). With someone
+     * in reach, stab the weakest, then Cunning Action to Disengage and step as far from every foe
+     * as the move allows, so a slow foe spends its turn closing. Vex carries the stab's advantage
+     * into the next one.
+     */
+    ROGUE;
 
     /** The hero's average damage, 1d8+3 rounded up: a foe at or under it likely falls to a hit. */
     private static final int LIKELY_KILL = 8;
 
     void takeTurn(CombatEngine combat, EventLog log, String heroId, CombatSink sink) {
+        if (this == FIGHTER) {
+            fighterTurn(combat, log, heroId, sink);
+            return;
+        }
+        if (this == ROGUE) {
+            rogueTurn(combat, log, heroId, sink);
+            return;
+        }
         var hero = find(log, heroId);
         if (this == TACTICAL && reachThreat(log, combat.view()) >= hero.hp()) {
             drinkIfAble(combat, log, hero);
@@ -106,6 +131,106 @@ enum HeroPolicy {
         });
     }
 
+    private static void fighterTurn(CombatEngine combat, EventLog log, String heroId,
+                                    CombatSink sink) {
+        var hero = find(log, heroId);
+        if (reachThreat(log, combat.view()) >= hero.hp() || hero.hp() * 2 <= hero.maxHp()) {
+            if (combat.view().actions().contains(CombatVerb.SECOND_WIND)) {
+                combat.secondWind(heroId, sink);
+            } else {
+                drinkIfAble(combat, log, hero);
+            }
+        }
+        if (!closeAndStrike(combat, log, heroId, sink)) {
+            return;
+        }
+        if (surgeReady(combat, log, heroId)) {
+            combat.actionSurge(heroId, sink);
+            weakestInReach(log, combat.view().legalTargets())
+                    .ifPresent(id -> combat.attack(heroId, id, sink));
+        }
+    }
+
+    /** Action Surge is offered once the action is spent; it is only worth it with a foe in reach. */
+    private static boolean surgeReady(CombatEngine combat, EventLog log, String heroId) {
+        if (!combat.isActive() || !heroId.equals(combat.activeId())) {
+            return false;
+        }
+        var view = combat.view();
+        return view.actions().contains(CombatVerb.ACTION_SURGE)
+                && livingFoes(log).stream().anyMatch(e -> find(log, heroId).isAdjacentTo(e));
+    }
+
+    private static void rogueTurn(CombatEngine combat, EventLog log, String heroId,
+                                  CombatSink sink) {
+        var hero = find(log, heroId);
+        if (reachThreat(log, combat.view()) >= hero.hp()) {
+            drinkIfAble(combat, log, hero);
+        }
+        var view = combat.view();
+        if (view.legalTargets().isEmpty() && !view.rangedTargets().isEmpty()) {
+            if (view.actions().contains(CombatVerb.STEADY_AIM)) {
+                combat.steadyAim(heroId, sink);
+            }
+            weakestInReach(log, combat.view().rangedTargets())
+                    .ifPresent(id -> combat.shoot(heroId, id, sink));
+            return;
+        }
+        if (!closeAndStrike(combat, log, heroId, sink)) {
+            return;
+        }
+        if (!combat.isActive() || !heroId.equals(combat.activeId())
+                || !combat.view().actions().contains(CombatVerb.CUNNING_DISENGAGE)) {
+            return;
+        }
+        combat.cunningAction(heroId, dm.model.TurnAction.DISENGAGE, sink);
+        var me = find(log, heroId);
+        var foes = livingFoes(log);
+        int now = foes.stream().mapToInt(me::distanceTo).min().orElse(0);
+        combat.view().legalMoves().stream()
+                .max(Comparator
+                        .comparingInt((Square s) -> foes.stream()
+                                .mapToInt(f -> chebyshev(s, f.x(), f.y())).min().orElse(0))
+                        .thenComparingInt(s -> -s.y())
+                        .thenComparingInt(s -> -s.x()))
+                .filter(s -> foes.stream().mapToInt(f -> chebyshev(s, f.x(), f.y())).min()
+                        .orElse(0) > now)
+                .ifPresent(s -> combat.moveTo(heroId, s.x(), s.y(), sink));
+    }
+
+    /**
+     * {@link #WEAKEST_FIRST}'s close and swing. False when there was nobody left to walk at, or
+     * the walk ended the fight.
+     */
+    private static boolean closeAndStrike(CombatEngine combat, EventLog log, String heroId,
+                                          CombatSink sink) {
+        var hero = find(log, heroId);
+        var target = livingFoes(log).stream()
+                .min(Comparator.comparingInt(hero::distanceTo).thenComparing(Entity::id));
+        if (target.isEmpty()) {
+            return false;
+        }
+        var view = combat.view();
+        if (!view.legalTargets().contains(target.get().id())) {
+            closeOn(combat, view, hero, target.get(), sink);
+            if (!combat.isActive()) {
+                return false;
+            }
+        }
+        if (combat.view().actionAvailable()) {
+            weakestInReach(log, combat.view().legalTargets())
+                    .ifPresent(id -> combat.attack(heroId, id, sink));
+        }
+        return combat.isActive();
+    }
+
+    private static Optional<String> weakestInReach(EventLog log, List<String> inReach) {
+        return livingFoes(log).stream()
+                .filter(e -> inReach.contains(e.id()))
+                .min(Comparator.comparingInt(Entity::hp).thenComparing(Entity::id))
+                .map(Entity::id);
+    }
+
     /** The most one swing from a foe in reach could deal, crits aside. */
     private static int reachThreat(EventLog log, CombatView view) {
         return livingFoes(log).stream()
@@ -144,7 +269,7 @@ enum HeroPolicy {
         var foes = livingFoes(log);
         return switch (this) {
             case ROSTER_ORDER -> foes.stream().findFirst();
-            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST -> foes.stream()
+            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST, FIGHTER, ROGUE -> foes.stream()
                     .min(Comparator.comparingInt(hero::distanceTo).thenComparing(Entity::id));
         };
     }
@@ -154,7 +279,7 @@ enum HeroPolicy {
         return switch (this) {
             case ROSTER_ORDER -> inReach.contains(goal.id()) ? Optional.of(goal.id())
                     : Optional.empty();
-            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST -> livingFoes(log).stream()
+            case WEAKEST_FIRST, TACTICAL, SHOVE_FIRST, GRAPPLE_FIRST, FIGHTER, ROGUE -> livingFoes(log).stream()
                     .filter(e -> inReach.contains(e.id()))
                     .min(Comparator.comparingInt(Entity::hp).thenComparing(Entity::id))
                     .map(Entity::id);

@@ -1116,3 +1116,21 @@ the milestone gate (§11).
   shooting, Nimble Escape and Pack Tactics positioning are the roles of phase 4. Rules tests
   written before this fight the M4 skeleton through `ContentLoader.phaseTwo()` (which also
   strips class features), because they count its hit points.
+- **Phase 3a close, measured (`m5c.21`, `docs/evidence/m5-phase3a-harness.md`).** The harness
+  plays either pregen (`Harness(content, kind)`) with a class policy (`HeroPolicy.FIGHTER`: Second
+  Wind at threat or half, Action Surge for a second swing; `ROGUE`: Steady Aim and a shot with
+  nobody in reach, else stab and Cunning Disengage away), over the rooms 20 generated sites stage
+  and over a full clear of each site with potions, Second Wind and Action Surge carried and M4's
+  rest between fights. §1's cross-check still runs the M4 hero and skeleton (`phaseTwo()`) and is
+  within the bar. **The one retune:** three SRD skeletons in one room dropped the fighter from full
+  in half its fights and the rogue in three of four, so a generated room now holds two at most
+  (`SiteFurnisher.MAX_PER_ROOM`, the draw kept so a seed's other choices are unchanged). After it,
+  a full clear is lost 4.9% of the time as the fighter and 16.5% as the rogue, against M4's 25%
+  target; the fighter's features are most of that (weakest-first with none of them loses two
+  skeletons 49% of the time, against 10%). Two readings to carry: **the rogue's kiting is worth
+  nothing on open ground** against speed-30 foes, which close and swing anyway, so its numbers
+  equal plain stabbing, and Sneak Attack alone fires only through Vex or Steady Aim; and the
+  rogue's doubt window against two skeletons is gone (it is dropped from full 67% of the time on
+  open ground; the staged rooms, with distance to shoot across, are what keep its delve at 16.5%).
+  The debug roster says the hobgoblin pair and the ogre are beyond a lone level 3 hero; neither is
+  placed.

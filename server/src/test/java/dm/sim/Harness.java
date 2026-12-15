@@ -9,6 +9,7 @@ import dm.model.Consumable;
 import dm.model.Diff;
 import dm.model.Entity;
 import dm.model.Event;
+import dm.model.Feature;
 import dm.model.RollResult;
 import dm.state.EventLog;
 import dm.state.WorldState;
@@ -28,7 +29,6 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 final class Harness {
 
-    static final String HERO_ID = "fighter";
 
     /** A turn the engine never ends would hang a parallel run; no real fight gets near this. */
     private static final int MAX_TURNS = 2_000;
@@ -55,18 +55,33 @@ final class Harness {
     static final int M4_HP = 20;
 
     private final boolean m4Hero;
+    /** The pregen fighting: its kind is also its id, as the game spawns it. */
+    private final String heroKind;
 
     Harness(ContentLoader content) {
         this(content, false);
     }
 
     Harness(ContentLoader content, boolean m4Hero) {
+        this(content, m4Hero, "fighter");
+    }
+
+    Harness(ContentLoader content, String heroKind) {
+        this(content, false, heroKind);
+    }
+
+    private Harness(ContentLoader content, boolean m4Hero, String heroKind) {
         this.content = content;
         this.m4Hero = m4Hero;
+        this.heroKind = heroKind;
+    }
+
+    String heroId() {
+        return heroKind;
     }
 
     int heroMax() {
-        return m4Hero ? M4_HP : definition("fighter").maxHp();
+        return m4Hero ? M4_HP : definition(heroKind).maxHp();
     }
 
     EntityDefinition definition(String kind) {
@@ -78,18 +93,31 @@ final class Harness {
         return fight(stage, heroHp, 0, policy, dice).hp();
     }
 
-    /** What one fight left: the hero's hit points, and the potions not drunk in it. */
-    record Result(int hp, int potions) {
+    /**
+     * What one fight left: the hero's hit points, the potions not drunk in it, and the uses of
+     * each counted class feature (Second Wind, Action Surge) still to spend.
+     */
+    record Result(int hp, int potions, Map<Feature, Integer> uses) {
     }
 
     /** A fight with {@code potions} in the pack, for a policy that drinks them mid-fight. */
     Result fight(Stage stage, int heroHp, int potions, HeroPolicy policy, DiceRoller dice) {
+        return fight(stage, heroHp, potions, Map.of(), policy, dice);
+    }
+
+    /**
+     * A fight in the middle of a delve: {@code uses} says how many of each counted feature the
+     * hero has left, and a feature it does not name is at full.
+     */
+    Result fight(Stage stage, int heroHp, int potions, Map<Feature, Integer> uses,
+                 HeroPolicy policy, DiceRoller dice) {
         var log = new EventLog();
         var room = stage.room();
         var combat = new CombatEngine(log, dice, () -> room);
+        String heroId = heroKind;
 
-        var heroAs = definition("fighter")
-                .spawn(HERO_ID, WorldState.EMPTY.roomId(), stage.hero().x(), stage.hero().y());
+        var heroAs = definition(heroKind)
+                .spawn(heroId, WorldState.EMPTY.roomId(), stage.hero().x(), stage.hero().y());
         if (m4Hero) {
             heroAs = new Entity(heroAs.id(), heroAs.kind(), heroAs.name(), M4_AC, M4_HP,
                     M4_HP, heroAs.toHit(), heroAs.damageDice(), heroAs.damageModifier(),
@@ -99,12 +127,24 @@ final class Harness {
         }
         var hero = heroAs.withHp(heroHp);
         log.append(new Event.PartySpawned(Instant.now(), List.of(hero)));
+        // Uses spent earlier in the delve: a FeatureUsed out of combat only counts one down.
+        for (var feature : hero.stats().features()) {
+            if (!feature.isCounted()) {
+                continue;
+            }
+            int spent = feature.uses() - Math.min(feature.uses(),
+                    uses.getOrDefault(feature, feature.uses()));
+            for (int i = 0; i < spent; i++) {
+                log.append(new Event.FeatureUsed(Instant.now(), heroId, feature,
+                        java.util.Optional.empty(), 0));
+            }
+        }
         if (potions > 0) {
             log.append(new Event.ConsumablesGranted(Instant.now(),
                     Map.of(Consumable.POTION, potions)));
         }
         if (!room.roomId().equals(WorldState.EMPTY.roomId())) {
-            log.append(new Event.PartyMoved(Instant.now(), List.of(HERO_ID),
+            log.append(new Event.PartyMoved(Instant.now(), List.of(heroId),
                     WorldState.EMPTY.roomId(), room.roomId(), "", stage.hero().x(),
                     stage.hero().y()));
         }
@@ -126,17 +166,23 @@ final class Harness {
             if (++turns > MAX_TURNS) {
                 throw new IllegalStateException(stage.name() + ": fight did not end");
             }
-            if (HERO_ID.equals(combat.activeId())) {
-                policy.takeTurn(combat, log, HERO_ID, QUIET);
-                if (combat.isActive() && HERO_ID.equals(combat.activeId())) {
-                    combat.endTurn(HERO_ID, QUIET);
+            if (heroId.equals(combat.activeId())) {
+                policy.takeTurn(combat, log, heroId, QUIET);
+                if (combat.isActive() && heroId.equals(combat.activeId())) {
+                    combat.endTurn(heroId, QUIET);
                 }
             } else {
                 combat.runAutomaticTurns(QUIET, () -> { });
             }
         }
-        return new Result(log.state().find(HERO_ID).map(Entity::hp).orElse(0),
-                log.state().consumableCount(Consumable.POTION));
+        var left = new java.util.EnumMap<Feature, Integer>(Feature.class);
+        for (var feature : hero.stats().features()) {
+            if (feature.isCounted()) {
+                left.put(feature, log.state().featureUses(heroId, feature));
+            }
+        }
+        return new Result(log.state().find(heroId).map(Entity::hp).orElse(0),
+                log.state().consumableCount(Consumable.POTION), left);
     }
 
     private static Entity withDex(Entity e, int dex) {

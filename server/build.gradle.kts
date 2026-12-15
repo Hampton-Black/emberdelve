@@ -48,7 +48,7 @@ tasks.register<JavaExec>("recordFixture") {
 }
 
 // M5 phase 0's tuning harness: real CombatEngine, random dice, a scripted hero, no model.
-// Writes docs/evidence/m5-phase1-harness.md (phase 0's report stays as m5-phase0-harness.md). --args='--quick' runs a tenth of the samples.
+// Writes docs/evidence/m5-phase3a-harness.md (earlier phases keep theirs in docs/evidence/). --args='--quick' runs a tenth of the samples.
 tasks.register<JavaExec>("sim") {
     group = "verification"
     description = "Runs the combat tuning harness and writes its report"
