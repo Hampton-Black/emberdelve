@@ -29,7 +29,9 @@ public record CombatStats(
         List<Effect> onHit,
         Set<EffectKind> conditionImmunities,
         /** Class features (M5 phase 3a). Empty for every monster. */
-        Set<Feature> features
+        Set<Feature> features,
+        /** The wielded weapon's mastery, for a hero with Weapon Mastery (M5 phase 3a). */
+        java.util.Optional<Mastery> mastery
 ) {
     /** A creature with no stat block: every modifier 0, no proficiency, takes everything. */
     public static final CombatStats NONE = new CombatStats(
@@ -40,7 +42,7 @@ public record CombatStats(
                        Set<Ability> saveProficiencies, DamageType damageType,
                        Map<DamageType, Defense> defenses) {
         this(abilities, proficiency, saveProficiencies, damageType, defenses, List.of(),
-                Set.of(), Set.of());
+                Set.of());
     }
 
     /** Phase 2's shape: no class features. */
@@ -49,7 +51,7 @@ public record CombatStats(
                        Map<DamageType, Defense> defenses, List<Effect> onHit,
                        Set<EffectKind> conditionImmunities) {
         this(abilities, proficiency, saveProficiencies, damageType, defenses, onHit,
-                conditionImmunities, Set.of());
+                conditionImmunities, Set.of(), java.util.Optional.empty());
     }
 
     public CombatStats {
@@ -80,6 +82,7 @@ public record CombatStats(
             has.addAll(features);
         }
         features = Collections.unmodifiableSet(has);
+        mastery = mastery == null ? java.util.Optional.empty() : mastery;
     }
 
     public boolean has(Feature feature) {
@@ -89,7 +92,7 @@ public record CombatStats(
     /** The same stat block, with {@code effects} riding on its attack. */
     public CombatStats withOnHit(List<Effect> effects) {
         return new CombatStats(abilities, proficiency, saveProficiencies, damageType, defenses,
-                effects, conditionImmunities, features);
+                effects, conditionImmunities, features, mastery);
     }
 
     public int modifier(Ability ability) {

@@ -210,7 +210,7 @@ static func conditions_by_holder(combat) -> Dictionary:
 	for effect in combat.get("effects", []):
 		var kind := String(effect.get("kind", ""))
 		# Things a creature does, not conditions on it (EffectKind.isCondition).
-		if kind.is_empty() or kind in ["DODGING", "DISENGAGED", "AIMING", "STEADIED"]:
+		if kind.is_empty() or kind in ["DODGING", "DISENGAGED", "AIMING", "STEADIED", "VEXING"]:
 			continue
 		var holder := String(effect.get("holderId", ""))
 		var mine: Array = out.get(holder, [])

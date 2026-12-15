@@ -1069,3 +1069,13 @@ the milestone gate (§11).
   everyone's bonus action, so it changes nothing in combat). The rules tests written against a
   featureless hero run on `ContentLoader.featureless()`: Remarkable Athlete's second initiative
   die shifts every scripted fight, and the features have tests of their own.
+- **Weapon mastery (`m5c.18`).** A stat block carries the wielded weapon's `mastery`, a closed
+  `Mastery` enum grown as the kits need it: **Topple** and **Vex**. The fighter now carries a
+  **battleaxe** (1d8 slashing, the longsword's numbers) because the longsword's mastery is Sap, and
+  Topple is what makes prone worth taking alone (phase 1 playtest). Topple: on a hit, a CON save
+  against 8 + STR + proficiency (13), or prone, through the effect interpreter, so it is a save
+  with a narrated condition like any other; not rolled at a creature already down. Vex (the
+  rogue's shortsword, and its shortbow when ranged lands): a hit that deals damage leaves
+  `VEXING` on the rogue, sourced on the target, for advantage on the next attack at it before the
+  end of the rogue's next turn, which is also what Sneak Attack wants. Every mastery here is always
+  worth using, so none is asked. Monsters have none.

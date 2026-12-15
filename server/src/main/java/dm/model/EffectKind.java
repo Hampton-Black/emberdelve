@@ -34,11 +34,14 @@ public enum EffectKind {
     /** Steady Aim: advantage on its next attack this turn. Spent by that attack. */
     AIMING,
     /** Steady Aim: speed 0 until the end of the turn. */
-    STEADIED;
+    STEADIED,
+    /** Vex: advantage on the holder's next attack against the effect's source. */
+    VEXING;
 
     /** Dodge, Disengage and Steady Aim are things a creature does, not conditions put on it. */
     public boolean isCondition() {
-        return this != DODGING && this != DISENGAGED && this != AIMING && this != STEADIED;
+        return this != DODGING && this != DISENGAGED && this != AIMING && this != STEADIED
+                && this != VEXING;
     }
 
     /** As the narrator says it: "Roderick is paralyzed". */

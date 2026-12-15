@@ -45,7 +45,9 @@ public record EntityDefinition(
         List<dm.model.Effect> onHit,
         Set<dm.model.EffectKind> conditionImmunities,
         /** Class features, by name: a pregen's (M5 phase 3a). */
-        Set<dm.model.Feature> features
+        Set<dm.model.Feature> features,
+        /** The weapon's mastery property, for a pregen with Weapon Mastery. */
+        dm.model.Mastery mastery
 ) {
     public EntityDefinition {
         names = names == null ? List.of() : List.copyOf(names);
@@ -71,12 +73,13 @@ public record EntityDefinition(
         }
     }
 
-    /** The same stat block with no class features: what a rules test fights with. */
+    /** The same stat block with no class features and no weapon mastery: what a rules test
+     *  written before phase 3a fights with. */
     public EntityDefinition withoutFeatures() {
         return new EntityDefinition(id, kind, name, ac, maxHp, toHit, damageDice, damageModifier,
                 speedFeet, abilityModifiers, skillModifiers, isPlayerControlled, description, voice,
                 names, proficiency, attackAbility, saveProficiencies, damageType, defenses, onHit,
-                conditionImmunities, Set.of());
+                conditionImmunities, Set.of(), null);
     }
 
     /** Instantiate at full health at the given square. */
@@ -107,7 +110,8 @@ public record EntityDefinition(
 
     public CombatStats stats() {
         return new CombatStats(abilityModifiers, proficiency, saveProficiencies, damageType,
-                defenses, onHit, conditionImmunities, features);
+                defenses, onHit, conditionImmunities, features,
+                java.util.Optional.ofNullable(mastery));
     }
 
     private int ability(Ability ability) {

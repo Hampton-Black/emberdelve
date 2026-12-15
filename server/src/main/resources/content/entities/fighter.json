@@ -25,7 +25,8 @@
     "STEALTH": 1,
     "PERSUASION": 0
   },
+  "mastery": "TOPPLE",
   "features": ["SECOND_WIND", "ACTION_SURGE", "IMPROVED_CRITICAL", "REMARKABLE_ATHLETE"],
   "isPlayerControlled": true,
-  "description": "A level-3 fighter, a champion of the old wars, in chain mail and a scarred surcoat, carrying a longsword and a guttering lantern."
+  "description": "A level-3 fighter, a champion of the old wars, in chain mail and a scarred surcoat, carrying a battleaxe and a guttering lantern."
 }

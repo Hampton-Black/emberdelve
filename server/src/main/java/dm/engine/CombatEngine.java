@@ -458,8 +458,9 @@ public final class CombatEngine {
             attack = new RollResult(attack.request(), attack.faces(), attack.total(),
                     Outcome.CRIT);
         }
-        // Steady Aim's advantage is for one attack.
+        // Steady Aim's advantage is for one attack, and so is Vex's against this target.
         endEffects(actor.id(), EffectKind.AIMING);
+        endVex(actor.id(), target.id());
         sink.roll(attack);
         open(new Window.AttackRolled(actor.id(), target.id(), attack));
 
@@ -501,6 +502,7 @@ public final class CombatEngine {
         sink.beat(BeatRenderer.render(log.state(), lastAttack()));
         // On hit (M5 spec §4): what rides on the attack, after the damage, on a target still up.
         applyEffects(actor.id(), target.id(), actor.stats().onHit(), sink);
+        mastery(actor, target, dealt, sink);
     }
 
     /**
@@ -513,6 +515,7 @@ public final class CombatEngine {
         var against = conditionsOn(target.id());
         var by = conditionsOn(attacker.id());
         boolean advantage = has(attacker.id(), EffectKind.AIMING)
+                || vexing(attacker.id(), target.id())
                 || against.contains(EffectKind.PRONE)
                 || against.contains(EffectKind.BLINDED)
                 || against.contains(EffectKind.PARALYZED)
@@ -646,6 +649,58 @@ public final class CombatEngine {
         }
         sink.beat(BeatRenderer.renderAction(state(), actor.id(), action));
         sink.diffs(List.of(new Diff.CombatChanged(view())));
+    }
+
+    // ---- Weapon mastery (M5 phase 3a) ----
+
+    /**
+     * The weapon's mastery property after a hit (SRD 5.2.1). Every property the kits carry is
+     * always worth using, so it is never asked: Topple on a creature already down does nothing and
+     * is not rolled.
+     */
+    private void mastery(Entity actor, Entity target, int dealt, CombatSink sink) {
+        var mastery = actor.stats().mastery().orElse(null);
+        var standing = state().find(target.id()).filter(Entity::isAlive).orElse(null);
+        if (mastery == null || standing == null) {
+            return;
+        }
+        switch (mastery) {
+            case TOPPLE -> {
+                if (!has(target.id(), EffectKind.PRONE)) {
+                    applyEffects(actor.id(), target.id(), List.of(new Effect.Save(Ability.CON,
+                            masteryDc(actor), List.of(new Effect.ApplyCondition(EffectKind.PRONE,
+                                    EffectDuration.UNTIL_REMOVED, 0, Optional.empty())),
+                            List.of())), sink);
+                }
+            }
+            case VEX -> {
+                if (dealt > 0) {
+                    int round = state().combat().map(CombatRecord::round).orElse(1);
+                    applyEffect(target.id(), actor.id(), EffectKind.VEXING,
+                            EffectDuration.UNTIL_HOLDER_NEXT_TURN_END,
+                            nextTurnEndRound(actor.id(), round), Optional.empty());
+                }
+            }
+        }
+    }
+
+    /** 8 + the ability the attack used + proficiency, which for a hero is 8 + its to-hit. */
+    private static int masteryDc(Entity actor) {
+        return 8 + actor.toHit();
+    }
+
+    private boolean vexing(String holderId, String targetId) {
+        return effectsOn(holderId).stream().anyMatch(e -> e.kind() == EffectKind.VEXING
+                && e.sourceId().equals(targetId));
+    }
+
+    private void endVex(String holderId, String targetId) {
+        for (var effect : effectsOn(holderId)) {
+            if (effect.kind() == EffectKind.VEXING && effect.sourceId().equals(targetId)) {
+                log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(), holderId,
+                        EffectKind.VEXING));
+            }
+        }
     }
 
     // ---- Class features (M5 phase 3a) ----
