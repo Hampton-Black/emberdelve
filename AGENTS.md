@@ -235,7 +235,7 @@ log written at an older `Event.SCHEMA_VERSION` is **refused, never upgraded** �
 log is free and an upgrader is a tax paid forever. No party splits (the whole party moves). No
 fleeing (exits are illegal in combat).
 
-## LLM tools — exactly these eleven
+## LLM tools — exactly these eleven, and the stance pass's one
 
 On the **mechanics** pass: `roll_check` (skill + difficulty enums), `reveal_prop` (per-room closed
 enum of hidden prop ids), `spawn_entity` (kind: `skeleton` only), `start_combat`, `use_exit`
@@ -254,6 +254,11 @@ information — walking to a pillar is; leaving the room, or taking the objectiv
 
 Every enum is closed and validated server-side. Invalid calls are rejected with a structured
 error; the model retries once, then the turn degrades to narration-only.
+
+On the **stance** pass (M5 phase 4, spec §8), before each enemy round: `set_stances` only, one
+closed stance per living hostile (`press`, `hold`, `protect`, `fall_back`, `flee`) and a ward from
+the hostiles here. It has a 1.5s deadline and no retry: a miss leaves every monster on its role,
+and `StanceSet` records what was played either way. `DM_STANCES=off` turns the pass off.
 
 **`assert_fact` and `place_marker` are the tools that carry free-form model text**, and that is
 not a hole in invariant #7. The rule, stated so it does not erode: *free-form model text may
