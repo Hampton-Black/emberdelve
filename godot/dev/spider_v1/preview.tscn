@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dev/spider_v1/preview.gd" id="script"]
+[ext_resource type="PackedScene" path="res://dev/spider_v1/stage.tscn" id="stage"]
+[ext_resource type="PackedScene" path="res://dev/spider_v1/Widow_v1.glb" id="widow"]
+[ext_resource type="PackedScene" path="res://dev/spider_v1/Hunter_v1.glb" id="hunter"]
+[ext_resource type="PackedScene" path="res://world/kits/characters/kaykit_adventurers/Knight.glb" id="knight"]
+
+[node name="Spiders" type="Node3D"]
+script = ExtResource("script")
+
+[node name="Stage" parent="." instance=ExtResource("stage")]
+
+[node name="Knight" parent="." instance=ExtResource("knight")]
+rotation_degrees = Vector3(0, 32, 0)
+
+[node name="Widow" parent="." instance=ExtResource("widow")]
+rotation_degrees = Vector3(0, 50, 0)
+scale = Vector3(1.24, 1.24, 1.24)
+
+[node name="Hunter" parent="." instance=ExtResource("hunter")]
+rotation_degrees = Vector3(0, 40, 0)
+scale = Vector3(1.30816, 1.30816, 1.30816)
+
+[node name="HUD" type="CanvasLayer" parent="."]

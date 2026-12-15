@@ -1,0 +1,29 @@
+{
+  "source": "concept.png",
+  "sha256": "6dc20c572961bc293501f617eea5dacf77489e34c13680c99fdcbca8a0a38c77",
+  "operation": "image_to_model",
+  "settings": {
+    "family": "hd",
+    "model_version": "v3.1-20260211",
+    "geometry_quality": "standard",
+    "face_limit": 16000,
+    "texture": true,
+    "texture_quality": "standard",
+    "pbr": false,
+    "delight": true,
+    "quad": false,
+    "idempotency_key": "emberdelve-spider-hunter-v1-6dc20c572961-hd31-01"
+  },
+  "task_id": "01a27bc3-ef29-70ef-b88f-07247fdc5cfb",
+  "model_id": "01a27bc5-0c03-75f7-bf18-0c225de0b967",
+  "export_settings": {
+    "format": "glb",
+    "texture_size": 1024,
+    "name": "CaveHunter_v1",
+    "source_model_id": "01a27bc5-0c03-75f7-bf18-0c225de0b967",
+    "idempotency_key": "emberdelve-spider-hunter-v1-6dc20c572961-hd31-glb1k-01"
+  },
+  "export_task_id": "01a27bc5-2ad9-788b-a107-ff2e909c3364",
+  "export_id": "01a27bc5-3be6-742c-b91b-9503268a5032",
+  "raw_sha256": "d6aa0f04ade73215bebd4e46b9f02ce3306ef34ebcc7da618441f3e12a375f8d"
+}

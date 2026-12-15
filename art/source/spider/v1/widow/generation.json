@@ -1,0 +1,29 @@
+{
+  "source": "concept.png",
+  "sha256": "7467c84bc702153a8ac254870e99840126355d6564a27871dcb05b94856231fb",
+  "operation": "image_to_model",
+  "settings": {
+    "family": "hd",
+    "model_version": "v3.1-20260211",
+    "geometry_quality": "standard",
+    "face_limit": 16000,
+    "texture": true,
+    "texture_quality": "standard",
+    "pbr": false,
+    "delight": true,
+    "quad": false,
+    "idempotency_key": "emberdelve-spider-widow-v1-7467c84bc702-hd31-01"
+  },
+  "task_id": "01a27bc3-b945-7ef7-b0b2-e763c5c3f262",
+  "model_id": "01a27bc4-a921-7cd8-934b-8fbd391d23be",
+  "export_settings": {
+    "format": "glb",
+    "texture_size": 1024,
+    "name": "RedKneedWidow_v1",
+    "source_model_id": "01a27bc4-a921-7cd8-934b-8fbd391d23be",
+    "idempotency_key": "emberdelve-spider-widow-v1-7467c84bc702-hd31-glb1k-01"
+  },
+  "export_task_id": "01a27bc4-b7a7-76f4-aa24-83b778d940f0",
+  "export_id": "01a27bc4-c277-72be-a499-50f90ad69f5f",
+  "raw_sha256": "3a4f036bc7eb6ff59646030dfb8bc867a7caa896da1278370246ae8abe07b9a5"
+}
