@@ -1,0 +1,32 @@
+{
+  "original": "source.webp",
+  "original_filename": "ooze_image_2.png",
+  "original_sha256": "e0972e100bac9f2a3e8a214e893682c9d0f98b719d76ab860f6ab74d57d3904f",
+  "source": "concept.png",
+  "sha256": "ddddd98d89e5c4a0c5143ec579b145bb6f1035e173192efdebac437601511faf",
+  "operation": "image_to_model",
+  "settings": {
+    "family": "hd",
+    "model_version": "v3.1-20260211",
+    "geometry_quality": "standard",
+    "face_limit": 16000,
+    "texture": true,
+    "texture_quality": "standard",
+    "pbr": false,
+    "delight": true,
+    "quad": false,
+    "idempotency_key": "emberdelve-ooze-v1-ddddd98d89e5-hd31-01"
+  },
+  "task_id": "01a27bab-5329-7b34-bcb0-7ddc1a5dc83a",
+  "model_id": "01a27bac-ab68-7504-bbf6-bf413a846112",
+  "export_settings": {
+    "format": "glb",
+    "texture_size": 1024,
+    "name": "GrayOoze_v1",
+    "source_model_id": "01a27bac-ab68-7504-bbf6-bf413a846112",
+    "idempotency_key": "emberdelve-ooze-v1-ddddd98d89e5-hd31-glb1k-01"
+  },
+  "export_task_id": "01a27bac-cfbb-7530-bdc0-3d8bf25325a6",
+  "export_id": "01a27bac-dc04-7b93-9ef6-774890333336",
+  "raw_sha256": "87fb7ff68b667a10acbd915ea2a9e17c45545262934be60996bc595b0cd8e747"
+}
