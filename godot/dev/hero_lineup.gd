@@ -13,6 +13,7 @@ const CAST := [
 	"res://world/kits/characters/tripo_goblin/Goblin.glb",
 	"res://world/kits/characters/tripo_zombie/Zombie.glb",
 	"res://world/kits/characters/tripo_ghoul/Ghoul.glb",
+	"res://world/kits/characters/tripo_owlbear/Owlbear.glb",
 ]
 @export var clip := "walk"
 @export var seek := 0.3
@@ -57,7 +58,7 @@ func _ready() -> void:
 		var player := AnimationPlayer.new()
 		model.add_child(player)
 		player.root_node = NodePath("..")
-		player.add_animation_library("", Token._clip_library())
+		player.add_animation_library("", Token._clip_library(model.find_child("Rig_Large", true, false) != null))
 		player.play(clip)
 		player.seek(seek, true)
 		_hang_weapon(model, CAST[i])

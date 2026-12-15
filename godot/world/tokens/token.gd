@@ -36,7 +36,7 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
 	},
-	# Tripo meshes skinned to KayKit Rig_Medium (art/tools/fit_to_rig_medium.py), so CLIPS
+	# Tripo meshes skinned to KayKit Rig_Medium (art/tools/fit_to_kaykit_rig.py), so CLIPS
 	# play on them unchanged. A weapon comes from WEAPONS, not the mesh.
 	"goblin": {
 		"path": "res://world/kits/characters/tripo_goblin/Goblin.glb",
@@ -71,6 +71,28 @@ const CLIPS := {
 	},
 }
 
+## The same game clips for a figure on KayKit's Rig_Large (broad bodies: the owlbear). Rig_Large
+## has the bone names of Rig_Medium at other proportions, so its clips are its own; a figure
+## is on it when its armature node is named Rig_Large.
+const LARGE_CLIPS := {
+	"idle": {
+		"path": "res://world/kits/characters/kaykit_animations/Rig_Large_General.glb",
+		"clip": "Idle_A", "loop": true,
+	},
+	"walk": {
+		"path": "res://world/kits/characters/kaykit_animations/Rig_Large_MovementBasic.glb",
+		"clip": "Walking_A", "loop": true,
+	},
+	"attack-melee-right": {
+		"path": "res://world/kits/characters/kaykit_animations/Rig_Large_CombatMelee.glb",
+		"clip": "Melee_1H_Slash", "loop": false,
+	},
+	"die": {
+		"path": "res://world/kits/characters/kaykit_animations/Rig_Large_General.glb",
+		"clip": "Death_A", "loop": false,
+	},
+}
+
 ## What a kind holds in its weapon hand, hung on handslot.r. KayKit weapons share the
 ## characters' scale, so they hang at 1:1 and the figure's height fit carries them.
 ## A kind not listed is bare-handed.
@@ -89,6 +111,7 @@ const ALLY := Color(0.498039, 0.682353, 0.337255)
 const FOE := Color(0.721569, 0.227451, 0.188235)
 
 static var _library: AnimationLibrary
+static var _large_library: AnimationLibrary
 
 var hp := 0
 var max_hp := 1
@@ -317,24 +340,32 @@ func _bind_clips(model: Node3D) -> AnimationPlayer:
 	player.name = "AnimationPlayer"
 	model.add_child(player)
 	player.root_node = NodePath("..")
-	player.add_animation_library("", _clip_library())
+	player.add_animation_library("", _clip_library(model.find_child("Rig_Large", true, false) != null))
 	if not player.animation_finished.is_connected(_on_animation_finished):
 		player.animation_finished.connect(_on_animation_finished)
 	return player
 
 
-static func _clip_library() -> AnimationLibrary:
-	if _library != null:
-		return _library
-	_library = AnimationLibrary.new()
-	for game_name in CLIPS:
-		var spec: Dictionary = CLIPS[game_name]
+static func _clip_library(large := false) -> AnimationLibrary:
+	if large:
+		if _large_library == null:
+			_large_library = _build_library(LARGE_CLIPS)
+		return _large_library
+	if _library == null:
+		_library = _build_library(CLIPS)
+	return _library
+
+
+static func _build_library(clips: Dictionary) -> AnimationLibrary:
+	var library := AnimationLibrary.new()
+	for game_name in clips:
+		var spec: Dictionary = clips[game_name]
 		var anim := _steal(String(spec["path"]), String(spec["clip"]))
 		if anim == null:
 			continue
 		anim.loop_mode = Animation.LOOP_LINEAR if bool(spec["loop"]) else Animation.LOOP_NONE
-		_library.add_animation(String(game_name), anim)
-	return _library
+		library.add_animation(String(game_name), anim)
+	return library
 
 
 static func _steal(from_path: String, clip: String) -> Animation:

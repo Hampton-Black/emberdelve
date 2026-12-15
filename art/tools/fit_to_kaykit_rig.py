@@ -1,4 +1,4 @@
-# Fit a Tripo humanoid onto KayKit's Rig_Medium and export it for Godot.
+# Fit a Tripo humanoid onto a KayKit rig (Rig_Medium or Rig_Large) and export it for Godot.
 #
 # Run inside Blender (Blender Lab MCP execute_blender_code). Set the four names at the top.
 # Needs an object named Rig_Medium_KnightRef in the open file: the KayKit Rig_Medium armature,
@@ -25,13 +25,25 @@ DROP_WEAPON = globals().get("DROP_WEAPON", False)
 # Rotate drooping (A-pose) arms up to the rig's level arms. Opt-in: a weapon held low
 # reads as a drooped arm, and the goblin and zombie fit better without it.
 ARM_RAISE = globals().get("ARM_RAISE", False)
+# Heights, as fractions of the rig's shoulder, between which anything past the torso is arm.
+# Widen for thick-limbed creatures, whose arms otherwise split into warped and unwarped halves.
+ARM_BAND = globals().get("ARM_BAND", (0.72, 1.28))
 
-# Rig_Medium rest pose, armature space, unscaled.
-SHOULDER_Z = 1.108
-HIP_JOINT_Z = 0.521
-SHOULDER_X = 0.213
-HAND_TIP_X = 0.92
-LEG_X = 0.171
+# Which KayKit rig: "Medium" (heroes, goblin, zombie, ghoul) or "Large" (broad bodies such as
+# the owlbear, whose torso is wider than Rig_Medium's shoulders). Each needs a reference
+# armature in rest pose in the open file: Rig_Medium_KnightRef, Rig_Large_Ref.
+RIG = globals().get("RIG", "Medium")
+RIG_NAME = "Rig_" + RIG
+REF = {"Medium": "Rig_Medium_KnightRef", "Large": "Rig_Large_Ref"}[RIG]
+
+# Rest-pose landmarks, armature space, read off the reference rig.
+_b = bpy.data.objects[REF].data.bones
+SHOULDER_Z = _b["upperarm.l"].head_local.z
+HIP_JOINT_Z = _b["upperleg.l"].head_local.z
+SHOULDER_X = _b["upperarm.l"].head_local.x
+HAND_TIP_X = _b["hand.l"].tail_local.x * 1.023
+LEG_X = _b["upperleg.l"].head_local.x
+U = SHOULDER_Z / 1.108   # rig size against Rig_Medium, for the few absolute distances below
 
 
 def islands(me):
@@ -167,7 +179,7 @@ def run():
         if not weapon:  # weapon welded to the hand: find it by position on the hand's island
             k = max(range(len(me.vertices)), key=lambda j: sign * me.vertices[j].co.x)
             hand_island = seen[k]
-    arm_band = (SHOULDER_Z * 0.72, SHOULDER_Z * 1.28)
+    arm_band = (SHOULDER_Z * ARM_BAND[0], SHOULDER_Z * ARM_BAND[1])
 
     for v in me.vertices:
         x, y, z = v.co * s
@@ -179,9 +191,11 @@ def run():
             z = z * (HIP_JOINT_Z / hip)
         elif z < SHOULDER_Z:
             z = HIP_JOINT_Z + (z - hip) * ((SHOULDER_Z - HIP_JOINT_Z) / (SHOULDER_Z - hip))
-        if z < 0.75:
-            t = 1.0 if z < 0.5 else (0.75 - z) / 0.25
-            x = x * (1 - t * (1 - k_leg))
+        if z < 0.75 * U:
+            # Slide the legs to the rig's hip spacing rather than scaling x: scaling thinned a
+            # wide-stanced owlbear's legs to sticks. Fades to nothing at the midline.
+            t = 1.0 if z < 0.5 * U else (0.75 * U - z) / (0.25 * U)
+            x = x + math.copysign((LEG_X - lx) * t * min(1.0, abs(x) / max(lx, 1e-6)), x)
         v.co = mathutils.Vector((x, y, z))
     me.update()
 
@@ -193,11 +207,11 @@ def run():
         seen, isl = islands(me)
         weapon = set()
 
-    ref = bpy.data.objects['Rig_Medium_KnightRef']
-    old = bpy.data.objects.get('Rig_Medium')
+    ref = bpy.data.objects[REF]
+    old = bpy.data.objects.get(RIG_NAME)
     if old is not None:
         bpy.data.objects.remove(old)
-    rig = ref.copy(); rig.data = ref.data.copy(); rig.name = 'Rig_Medium'
+    rig = ref.copy(); rig.data = ref.data.copy(); rig.name = RIG_NAME
     rig.animation_data_clear(); rig.parent = None
     rig.location = (0, 0, 0); rig.rotation_euler = (0, 0, 0); rig.scale = (1, 1, 1)
     for pb in rig.pose.bones:
@@ -229,14 +243,14 @@ def run():
                 bd, best = d, n
         return best
 
-    neck = bones['head'][0].z + 0.06
-    fist_top = SHOULDER_Z + 0.10
+    neck = bones['head'][0].z + 0.06 * U
+    fist_top = SHOULDER_Z + 0.10 * U
     for v in me.vertices:
         i = seen[v.index]
         blade = (i == hand_island and sign * v.co.x > 0.75 * HAND_TIP_X and v.co.z > fist_top)
         if i in weapon or blade:
             W[v.index] = {'hand.' + WEAPON_SIDE: 1.0}
-        elif v.co.z > neck and not (i == hand_island and sign * v.co.x > 0.6):
+        elif v.co.z > neck and not (i == hand_island and sign * v.co.x > 0.6 * U):
             W[v.index] = {'head': 1.0}
         elif not W[v.index]:
             W[v.index] = {nearest_bone(v.co): 1.0}
