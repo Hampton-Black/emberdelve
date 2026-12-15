@@ -327,7 +327,20 @@ func _mount_figure(kind: String) -> void:
 	_mount_weapon(model, kind)
 
 
+## The game clips a figure brings itself, named as the game names them. A creature off the
+## KayKit rigs (the wolf) ships its clips in its own GLB; these two loop, the rest play once.
+const OWN_LOOPING := ["idle", "walk"]
+
+
 func _bind_clips(model: Node3D) -> AnimationPlayer:
+	var own := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if own and own.has_animation("idle"):
+		for clip in own.get_animation_list():
+			own.get_animation(clip).loop_mode = (
+					Animation.LOOP_LINEAR if clip in OWN_LOOPING else Animation.LOOP_NONE)
+		if not own.animation_finished.is_connected(_on_animation_finished):
+			own.animation_finished.connect(_on_animation_finished)
+		return own
 	var player := AnimationPlayer.new()
 	player.name = "AnimationPlayer"
 	model.add_child(player)

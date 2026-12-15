@@ -16,6 +16,7 @@ const CAST := [
 	"res://world/kits/characters/tripo_owlbear/Owlbear.glb",
 	"res://world/kits/characters/kaykit_orc_raider/OrcRaider.glb",
 	"res://world/kits/characters/kaykit_orc_brute/OrcBrute.glb",
+	"res://world/kits/characters/tripo_wolf/Wolf.glb",
 ]
 
 ## The kind each monster mesh is drawn for, so the lineup hangs that kind's WEAPONS entry
@@ -65,10 +66,12 @@ func _ready() -> void:
 		var s := 0.8 / maxf(box.size.y, 1e-6)
 		model.scale = Vector3.ONE * s
 		model.position = Vector3(0.0 if solo >= 0 else (i - (CAST.size() - 1) / 2.0) * 0.75, -box.position.y * s, 0)
-		var player := AnimationPlayer.new()
-		model.add_child(player)
-		player.root_node = NodePath("..")
-		player.add_animation_library("", Token._clip_library(model.find_child("Rig_Large", true, false) != null))
+		var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if player == null or not player.has_animation("idle"):
+			player = AnimationPlayer.new()
+			model.add_child(player)
+			player.root_node = NodePath("..")
+			player.add_animation_library("", Token._clip_library(model.find_child("Rig_Large", true, false) != null))
 		player.play(clip)
 		player.seek(seek, true)
 		_hang_weapon(model, CAST[i])
