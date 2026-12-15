@@ -1,10 +1,11 @@
 extends Node3D
-## Play the same KayKit clips on both zombies and the Knight for scale.
+## Both zombies swipe on 3. The Knight keeps the shared weapon attack for comparison.
 const CLIPS := ["idle", "walk", "attack-melee-right", "die"]
-const NAMES := ["Idle", "Walk", "Attack", "Death"]
+const NAMES := ["Idle", "Walk", "Claw swipe", "Death"]
 const DURATIONS := [3.0, 3.0, 1.4, 2.4]
 var players: Array[AnimationPlayer]
 var status: Label
+var swipes := Token.SwipeOrder.new()
 var clip := 0
 var elapsed := 0.0
 var cycle := true
@@ -29,7 +30,8 @@ func _ready() -> void:
 		var player := AnimationPlayer.new()
 		model.add_child(player)
 		player.root_node = NodePath("..")
-		player.add_animation_library("", Token._clip_library())
+		var kind := "fighter" if model == $Knight else "zombie"
+		player.add_animation_library("", Token._clip_library(false, kind))
 		players.append(player)
 		var box := MeshProp.aabb_of(model)
 		var height := 0.8 if model == $Knight else 0.68
@@ -40,7 +42,7 @@ func _ready() -> void:
 	_label("Original   ·   7,515 tris", 0.19, 0.803, 23)
 	_label("Knight   ·   0.8 units", 0.5, 0.803, 23)
 	_label("V2   ·   6,000 tris", 0.81, 0.803, 23, Color("ffce87"))
-	_label("1  Idle      2  Walk      3  Attack      4  Death          A  Cycle       Space  Pause       Q / E  Turn", 0.5, 0.93, 21)
+	_label("1  Idle      2  Walk      3  Swipe      4  Death          A  Cycle       Space  Pause       Q / E  Turn", 0.5, 0.93, 21)
 	_play(0)
 
 
@@ -72,8 +74,9 @@ func _play(index: int) -> void:
 	elapsed = 0
 	frozen = false
 	status.text = NAMES[index]
+	var attack := swipes.next() if index == 2 else ""
 	for player in players:
-		var key: String = CLIPS[index]
+		var key: String = attack if index == 2 and player.has_animation(attack) else CLIPS[index]
 		player.speed_scale = 1
 		player.stop()
 		player.play(key)

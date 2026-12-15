@@ -1,0 +1,28 @@
+{
+  "source": "concept.png",
+  "sha256": "061bfc5339eabff11931e1767a1609209c6ca2f93090485e69952fdb4c91013b",
+  "operation": "image_to_model",
+  "settings": {
+    "family": "hd",
+    "model_version": "v3.1-20260211",
+    "geometry_quality": "standard",
+    "face_limit": 16000,
+    "texture": true,
+    "texture_quality": "standard",
+    "pbr": false,
+    "delight": true,
+    "quad": false,
+    "idempotency_key": "emberdelve-ghoul-v2-061bfc5339ea-hd31-01"
+  },
+  "task_id": "01a27af2-6fae-7bbb-9be6-45c441b01d7b",
+  "model_id": "01a27af4-5495-7f23-9ac8-c4d3570730c1",
+  "export_settings": {
+    "format": "glb",
+    "texture_size": 1024,
+    "name": "Ghoul_v2",
+    "idempotency_key": "emberdelve-ghoul-v2-061bfc5339ea-hd31-glb1k-01"
+  },
+  "export_task_id": "01a27af4-615a-7d78-9786-424d3b58d0bd",
+  "export_id": "01a27af5-7743-7193-b44e-282c1b95dfca",
+  "raw_sha256": "8f11773ed9cb741986af5ec361cf46e57c62bc247bc339a64e228ef17adf90d4"
+}

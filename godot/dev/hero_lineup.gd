@@ -20,9 +20,11 @@ const CAST := [
 	"res://world/kits/characters/tripo_rat/Rat.glb",
 ]
 
-## The kind each monster mesh is drawn for, so the lineup hangs that kind's WEAPONS entry
+## The lineup selects each monster’s attack and equipment by kind
 ## without waiting on its MODELS entry (which the M5 branch owns).
 const KIND := {
+	"res://world/kits/characters/tripo_ghoul/Ghoul.glb": "ghoul",
+	"res://world/kits/characters/tripo_zombie/Zombie.glb": "zombie",
 	"res://world/kits/characters/tripo_goblin/Goblin.glb": "goblin",
 	"res://world/kits/characters/kaykit_orc_raider/OrcRaider.glb": "hobgoblin",
 	"res://world/kits/characters/kaykit_orc_brute/OrcBrute.glb": "ogre",
@@ -73,7 +75,8 @@ func _ready() -> void:
 			player = AnimationPlayer.new()
 			model.add_child(player)
 			player.root_node = NodePath("..")
-			player.add_animation_library("", Token._clip_library(model.find_child("Rig_Large", true, false) != null))
+			var large := model.find_child("Rig_Large", true, false) != null
+			player.add_animation_library("", Token._clip_library(large, KIND.get(CAST[i], "")))
 		player.play(clip)
 		player.seek(seek, true)
 		_hang_weapon(model, CAST[i])

@@ -84,9 +84,17 @@ func _check() -> void:
 	var skeleton := model.find_child("Skeleton3D", true, false) as Skeleton3D
 	_expect(skeleton.get_bone_count() == 23, "Unexpected skeleton")
 	_check_skin(model, skeleton)
-	for i in 4:
+	var first_swipe := ""
+	for i in [0, 1, 2, 2, 3]:
 		_key(KEY_1 + i)
 		var key: String = study.CLIPS[i]
+		if i == 2:
+			key = player.current_animation
+			_expect(key in ["attack-melee-right", "attack-melee-left"], "Expected a swipe")
+			_expect(key != first_swipe, "Both hands should play in each pair")
+			_expect(study.players[0].current_animation == key, "Mismatched monster poses")
+			_expect(study.players[2].current_animation == "attack-melee-right", "Knight chop")
+			first_swipe = key
 		_expect(player.current_animation == key, "Could not play " + key)
 		var anim := player.get_animation(key)
 		for j in anim.get_track_count():

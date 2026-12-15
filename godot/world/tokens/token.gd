@@ -61,6 +61,27 @@ const CLIPS := {
 	},
 }
 
+## Opt in by kind. A bare handslot alone does not distinguish claws from a built-in sword.
+const CLAW_KINDS := ["ghoul", "zombie"]
+const SWIPE_PATH := "res://world/animations/Claw_Swipe.glb"
+const RIGHT_ATTACK := "attack-melee-right"
+const LEFT_ATTACK := "attack-melee-left"
+
+
+## Each figure shuffles its own pairs. At most two consecutive swipes use the same hand.
+class SwipeOrder:
+	var _remaining := ""
+
+	func next() -> String:
+		if not _remaining.is_empty():
+			var second := _remaining
+			_remaining = ""
+			return second
+		var left_first := randf() < 0.5
+		_remaining = RIGHT_ATTACK if left_first else LEFT_ATTACK
+		return LEFT_ATTACK if left_first else RIGHT_ATTACK
+
+
 ## The same game clips for a figure on KayKit's Rig_Large (broad bodies: the owlbear). Rig_Large
 ## has the bone names of Rig_Medium at other proportions, so its clips are its own; a figure
 ## is on it when its armature node is named Rig_Large.
@@ -103,6 +124,7 @@ const ALLY := Color(0.498039, 0.682353, 0.337255)
 const FOE := Color(0.721569, 0.227451, 0.188235)
 
 static var _library: AnimationLibrary
+static var _claw_library: AnimationLibrary
 static var _large_library: AnimationLibrary
 
 var hp := 0
@@ -118,6 +140,7 @@ var dead := false
 var prone := false
 var _player: AnimationPlayer
 var _current := ""
+var _swipes := SwipeOrder.new()
 var _tween: Tween
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
@@ -172,11 +195,12 @@ func slide_to(square: Vector2i) -> void:
 
 
 func swing() -> void:
-	if _player == null or not _player.has_animation("attack-melee-right"):
+	if _player == null or not _player.has_animation(RIGHT_ATTACK):
 		return
+	var attack := _swipes.next() if _player.has_animation(LEFT_ATTACK) else RIGHT_ATTACK
 	_player.stop()
-	_player.play("attack-melee-right", CROSSFADE_SECONDS * 0.25)
-	_current = "attack-melee-right"
+	_player.play(attack, CROSSFADE_SECONDS * 0.25)
+	_current = attack
 
 
 func set_hp(next_hp: int, next_max: int) -> void:
@@ -266,7 +290,7 @@ func _process(delta: float) -> void:
 
 
 func _on_animation_finished(anim_name: StringName) -> void:
-	if String(anim_name).ends_with("attack-melee-right") and not dead:
+	if not dead and String(anim_name).get_file() in [RIGHT_ATTACK, LEFT_ATTACK]:
 		_current = ""
 		_play("idle")
 
@@ -323,7 +347,7 @@ func _mount_figure(kind: String) -> void:
 		_mark_party_layer(self)
 	elif _carries_light:
 		_mount_hostile_torch(model)
-	_player = _bind_clips(model)
+	_player = _bind_clips(model, kind)
 	_mount_weapon(model, kind)
 
 
@@ -332,7 +356,7 @@ func _mount_figure(kind: String) -> void:
 const OWN_LOOPING := ["idle", "walk"]
 
 
-func _bind_clips(model: Node3D) -> AnimationPlayer:
+func _bind_clips(model: Node3D, kind: String) -> AnimationPlayer:
 	var own := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if own and own.has_animation("idle"):
 		for clip in own.get_animation_list():
@@ -345,17 +369,25 @@ func _bind_clips(model: Node3D) -> AnimationPlayer:
 	player.name = "AnimationPlayer"
 	model.add_child(player)
 	player.root_node = NodePath("..")
-	player.add_animation_library("", _clip_library(model.find_child("Rig_Large", true, false) != null))
+	var large := model.find_child("Rig_Large", true, false) != null
+	player.add_animation_library("", _clip_library(large, kind))
 	if not player.animation_finished.is_connected(_on_animation_finished):
 		player.animation_finished.connect(_on_animation_finished)
 	return player
 
 
-static func _clip_library(large := false) -> AnimationLibrary:
+static func _clip_library(large := false, kind := "") -> AnimationLibrary:
 	if large:
 		if _large_library == null:
 			_large_library = _build_library(LARGE_CLIPS)
 		return _large_library
+	if kind in CLAW_KINDS:
+		if _claw_library == null:
+			var clips := CLIPS.duplicate()
+			clips[RIGHT_ATTACK] = {"path": SWIPE_PATH, "clip": "Claw_Swipe", "loop": false}
+			clips[LEFT_ATTACK] = {"path": SWIPE_PATH, "clip": "Claw_Swipe_Left", "loop": false}
+			_claw_library = _build_library(clips)
+		return _claw_library
 	if _library == null:
 		_library = _build_library(CLIPS)
 	return _library

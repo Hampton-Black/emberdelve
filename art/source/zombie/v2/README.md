@@ -26,6 +26,8 @@ V2 has 2,996 welded vertices and 8,053 exported entries after UV and normal spli
 
 ## Godot 4.7.2
 
+**Animation update.** Key 3 now plays the same [left or right claw swipe](../../claw_swipe/README.md) on both monsters while the Knight keeps the original chop. The earlier recording, attack still and track counts below document the original study.
+
 Run [preview.tscn](../../../../godot/dev/zombie_v2/preview.tscn) with F6. Keys 1–4 select the clips in order. A restarts cycling, Space pauses or resumes and Q/E turn the lineup. The Knight stands 0.8 units high. The eight-second recording uses 192 engine frames at 24 fps with a repeated attack and a hold on death.
 
 | Pose | Resolved tracks | Bones with changed global transforms |
