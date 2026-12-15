@@ -77,6 +77,14 @@ spec when it is next.
    the persistent antagonist (design §10).
 4. **Encounter depth.** Terrain in the scene schema, encounter templates, composition rules,
    objective-based encounters (design §10). M5 phase 5 is its seam.
+5. **An open map for each site.** Decided by Hampton on 2026-12-15, planned as M7 or M8. A site
+   becomes one continuous space under fog of war, explored without clicking from room to room.
+   It comes after M5, whose line of sight and cover it builds on, and after the art and chrome
+   work and the start of the overworld. It replaces the room as the unit of play: where the
+   server files the party, creatures, facts and props; what ticks the clocks, wakes occupants
+   and starts narration (today a crossing); combat bounds and fleeing; the DM's room-shaped
+   prompt and per-room tool enums; and the client's per-room camera, picking and lighting
+   (ADR-0009 to ADR-0011). An event schema bump. Needs a spec before it starts.
 
 Not yet placed in that order: **new settings and the look**, a village and a mine sketched in
 Blender on the `week88` branch. It needs a spec before it gets a place here.
