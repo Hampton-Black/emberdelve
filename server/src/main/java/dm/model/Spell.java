@@ -7,9 +7,9 @@ import java.util.Optional;
  * the numbers a level 3 caster casts it with. Closed, like every enum the engine reads: what a
  * spell does lives in {@code CombatEngine}, and here is only what it is.
  *
- * <p>Ranges are in squares of 5 feet; a touch is 1. Single-target only until area templates
- * (phase 3b, {@code m5c.23}): Magic Missile's darts and Scorching Ray's rays all go at the one
- * creature named.
+ * <p>Ranges are in squares of 5 feet; a touch is 1. Magic Missile's darts and Scorching Ray's
+ * rays all go at the one creature named. An area spell ({@link #area()}) is aimed at a square,
+ * and hits every creature in the footprint the server computes ({@code m5c.23}).
  */
 public enum Spell {
     /** Cantrip. Ranged spell attack, 120 ft, 1d10 fire. */
@@ -31,7 +31,26 @@ public enum Spell {
     /** Level 1. Bonus action, 60 ft, concentration up to 10 minutes: +2 AC. */
     SHIELD_OF_FAITH(1, Casting.BONUS_ACTION, Shape.WARD, 12, null, null, null, 1, true),
     /** Level 2. Three rays, a ranged spell attack each, 120 ft, 2d6 fire a hit. */
-    SCORCHING_RAY(2, Casting.ACTION, Shape.ATTACK, 24, "2d6", DamageType.FIRE, null, 3, false);
+    SCORCHING_RAY(2, Casting.ACTION, Shape.ATTACK, 24, "2d6", DamageType.FIRE, null, 3, false),
+    /** Level 1. A 15-foot cone from the caster: DEX save, 3d6 fire, half on a success. */
+    BURNING_HANDS(1, Casting.ACTION, Shape.SAVE, 0, "3d6", DamageType.FIRE, Ability.DEX, 1,
+            false, Area.CONE, 3),
+    /** Level 2. A 10-foot-radius sphere within 60 ft: CON save, 3d8 thunder, half on a success. */
+    SHATTER(2, Casting.ACTION, Shape.SAVE, 12, "3d8", DamageType.THUNDER, Ability.CON, 1, false,
+            Area.SPHERE, 2);
+
+    /**
+     * The template an area spell fills (SRD 5.2.1 "Area of Effect"), on squares. A line and a cube
+     * arrive with the first spell that uses one.
+     */
+    public enum Area {
+        /** One creature, named. */
+        NONE,
+        /** From the caster, toward one of eight neighbouring squares; as wide as it is far. */
+        CONE,
+        /** Around a point in range: every square within the radius. */
+        SPHERE
+    }
 
     /** What casting it spends. */
     public enum Casting { ACTION, BONUS_ACTION }
@@ -59,9 +78,20 @@ public enum Spell {
     private final Ability save;
     private final int count;
     private final boolean concentration;
+    private final Area area;
+    private final int areaSquares;
 
     Spell(int level, Casting casting, Shape shape, int rangeSquares, String dice,
           DamageType damageType, Ability save, int count, boolean concentration) {
+        this(level, casting, shape, rangeSquares, dice, damageType, save, count, concentration,
+                Area.NONE, 0);
+    }
+
+    Spell(int level, Casting casting, Shape shape, int rangeSquares, String dice,
+          DamageType damageType, Ability save, int count, boolean concentration, Area area,
+          int areaSquares) {
+        this.area = area;
+        this.areaSquares = areaSquares;
         this.level = level;
         this.casting = casting;
         this.shape = shape;
@@ -110,6 +140,15 @@ public enum Spell {
 
     public boolean concentration() {
         return concentration;
+    }
+
+    public Area area() {
+        return area;
+    }
+
+    /** A cone's length, a sphere's radius, in squares. */
+    public int areaSquares() {
+        return areaSquares;
     }
 
     /** On allies (heals and wards) or on foes. */

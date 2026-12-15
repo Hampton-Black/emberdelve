@@ -1406,6 +1406,9 @@ public final class CombatEngine {
         var option = spellOptions(actor).stream().filter(o -> o.spell() == spell).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
                         actor.name() + " cannot cast " + spell.label() + " now"));
+        if (option.area()) {
+            throw new IllegalArgumentException(spell.label() + " is aimed at a square");
+        }
         var target = state().find(targetId).orElseThrow(
                 () -> new IllegalArgumentException("No such entity: " + targetId));
         if (!option.targets().contains(targetId)) {
@@ -1528,6 +1531,139 @@ public final class CombatEngine {
     }
 
     /**
+     * Where {@code actorId} can aim {@code spell} now, and what each aim covers: the read-only
+     * answer to picking an area spell (M5 spec §10a, §14 Q9). Emits nothing.
+     */
+    public List<dm.model.Footprint> footprints(String actorId, Spell spell) {
+        var actor = activeEntity().filter(a -> a.id().equals(actorId)).orElse(null);
+        if (actor == null || actor.stats().spellcasting()
+                .filter(c -> c.spells().contains(spell)).isEmpty()) {
+            return List.of();
+        }
+        return footprints(actor, spell);
+    }
+
+    private List<dm.model.Footprint> footprints(Entity caster, Spell spell) {
+        if (spell.area() == Spell.Area.NONE) {
+            return List.of();
+        }
+        var room = terrain();
+        var from = new Square(caster.x(), caster.y());
+        var aims = new ArrayList<Square>();
+        if (spell.area() == Spell.Area.CONE) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    if (dx != 0 || dy != 0) {
+                        aims.add(new Square(from.x() + dx, from.y() + dy));
+                    }
+                }
+            }
+        } else {
+            for (int y = 0; y < room.height(); y++) {
+                for (int x = 0; x < room.width(); x++) {
+                    var aim = new Square(x, y);
+                    if (chebyshev(from, aim) <= spell.rangeSquares() && !room.isObstructed(x, y)
+                            && LineOfSight.clear(from, aim, room::blocksSight)) {
+                        aims.add(aim);
+                    }
+                }
+            }
+        }
+        var footprints = new ArrayList<dm.model.Footprint>();
+        for (var aim : aims) {
+            // A cone spreads from the caster; a sphere from its centre. Walls and anything that
+            // blocks sight stop it: a square the origin cannot see is not in the area.
+            var origin = spell.area() == Spell.Area.CONE ? from : aim;
+            var squares = Areas.template(spell, from, aim).stream()
+                    .filter(s -> s.x() >= 0 && s.y() >= 0 && s.x() < room.width()
+                            && s.y() < room.height())
+                    .filter(s -> !room.isObstructed(s.x(), s.y()))
+                    .filter(s -> LineOfSight.clear(origin, s, room::blocksSight))
+                    .toList();
+            if (!squares.isEmpty()) {
+                footprints.add(new dm.model.Footprint(aim, squares));
+            }
+        }
+        return List.copyOf(footprints);
+    }
+
+    /**
+     * Casts an area spell aimed at {@code (x, y)}: every creature in the footprint saves, one
+     * damage roll is shared (SRD 5.2.1), and a creature that saved takes half. The caster is not
+     * spared if it stands in its own sphere.
+     */
+    public void castArea(String actorId, Spell spell, int x, int y, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        requireCapable(actor);
+        var option = spellOptions(actor).stream().filter(o -> o.spell() == spell && o.area())
+                .findFirst().orElseThrow(() -> new IllegalArgumentException(
+                        actor.name() + " cannot cast " + spell.label() + " now"));
+        var aim = new Square(x, y);
+        var footprint = footprints(actor, spell).stream().filter(f -> f.aim().equals(aim))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException(
+                        spell.label() + " cannot be aimed there"));
+        var caught = livingEntities().stream()
+                .filter(e -> footprint.squares().contains(new Square(e.x(), e.y())))
+                .sorted(Comparator.comparing(Entity::id))
+                .toList();
+        var stats = actor.stats();
+        int dc = stats.spellSaveDc();
+        var type = spell.damageType().orElse(DamageType.FORCE);
+        var rolls = new ArrayList<RollResult>();
+        var saves = new ArrayList<Boolean>();
+        for (var creature : caught) {
+            var save = savingThrow(creature, spell.save().orElseThrow(), dc, actor.id(), sink);
+            save.ifPresent(rolls::add);
+            saves.add(saved(save));
+        }
+        var hits = new ArrayList<Event.AreaHit>();
+        if (!caught.isEmpty()) {
+            var damage = dice.roll(RollRequest.damage(actor.id(), spell.dice().orElseThrow(), 0));
+            sink.roll(damage);
+            rolls.add(damage);
+            for (int i = 0; i < caught.size(); i++) {
+                var creature = caught.get(i);
+                int rolled = Math.max(0, damage.total());
+                int taken = creature.stats().damageTaken(type, saves.get(i) ? rolled / 2 : rolled);
+                int dealt = Math.min(taken, creature.hp());
+                if (dealt >= creature.hp() && creature.stats().has(Feature.UNDEAD_FORTITUDE)
+                        && type != DamageType.RADIANT && taken > 0) {
+                    var fortitude = savingThrow(creature, Ability.CON, 5 + taken, actor.id(),
+                            sink);
+                    fortitude.ifPresent(rolls::add);
+                    if (saved(fortitude)) {
+                        dealt = creature.hp() - 1;
+                    }
+                }
+                hits.add(new Event.AreaHit(creature.id(), saves.get(i), dealt,
+                        dealt >= creature.hp()));
+            }
+        }
+        log.append(new Event.AreaSpellCast(Instant.now(), actor.id(), spell, option.slotLevel(),
+                x, y, rolls, hits));
+        for (var hit : hits) {
+            if (hit.dealt() > 0) {
+                int before = caught.stream().filter(c -> c.id().equals(hit.targetId()))
+                        .findFirst().orElseThrow().hp();
+                sink.diffs(List.of(new Diff.StatChanged(hit.targetId(), "hp", before,
+                        before - hit.dealt())));
+            }
+        }
+        sink.beat(BeatRenderer.renderArea(state(), lastEvent(Event.AreaSpellCast.class)));
+        if (option.slotLevel() > 0) {
+            sink.slotSpent();
+        }
+        for (var hit : hits) {
+            afterDamage(hit.targetId(), List.of(hit.dealt()), actor.id(), sink);
+        }
+        loosenGrapples(sink);
+        if (!settle(sink)) {
+            sink.diffs(List.of(new Diff.CombatChanged(view())));
+        }
+    }
+
+    /**
      * The spells {@code actor} can cast now: the action or bonus action it needs is open, a slot
      * holds it, no slot has been spent this turn already (SRD 5.2.1: one spell slot a turn), and
      * someone is in range and in sight. A heal is offered only at someone hurt, a ward only at
@@ -1557,9 +1693,15 @@ public final class CombatEngine {
                     continue;
                 }
             }
+            if (spell.area() != Spell.Area.NONE) {
+                if (!footprints(actor, spell).isEmpty()) {
+                    options.add(new SpellOption(spell, slot, List.of(), true));
+                }
+                continue;
+            }
             var targets = spellTargets(actor, spell);
             if (!targets.isEmpty()) {
-                options.add(new SpellOption(spell, slot, targets));
+                options.add(new SpellOption(spell, slot, targets, false));
             }
         }
         return List.copyOf(options);
@@ -2016,6 +2158,10 @@ public final class CombatEngine {
         }
 
         return new Search(start, cost, parent);
+    }
+
+    private static int chebyshev(Square a, Square b) {
+        return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.y() - b.y()));
     }
 
     private static int chebyshev(Square square, Entity entity) {

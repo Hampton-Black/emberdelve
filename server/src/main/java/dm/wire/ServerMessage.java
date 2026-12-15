@@ -25,6 +25,7 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.NarrationEnd.class, name = "narrationEnd"),
         @JsonSubTypes.Type(value = ServerMessage.Roll.class, name = "roll"),
         @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error"),
+        @JsonSubTypes.Type(value = ServerMessage.Footprints.class, name = "footprints"),
 })
 public sealed interface ServerMessage {
 
@@ -48,4 +49,8 @@ public sealed interface ServerMessage {
     record Roll(RollResult result) implements ServerMessage {}
 
     record Error(String message) implements ServerMessage {}
+
+    /** Where a picked area spell can be aimed, and what each aim covers (M5 spec §10a). */
+    record Footprints(String spell, List<dm.model.Footprint> footprints)
+            implements ServerMessage {}
 }

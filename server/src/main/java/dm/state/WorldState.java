@@ -162,6 +162,7 @@ public record WorldState(
             case Event.EntitySpawned e -> withEntity(e.entity()).withFeaturesOf(List.of(e.entity()))
                     .withSlotsOf(List.of(e.entity()));
             case Event.SpellCast e -> spellCast(e);
+            case Event.AreaSpellCast e -> areaSpellCast(e);
             case Event.FeatureUsed e -> featureUsed(e);
             case Event.EntityMoved e -> moved(e);
             case Event.PartyMoved e -> partyMoved(e);
@@ -395,6 +396,27 @@ public record WorldState(
                 dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
                 consumables, holdingObjective, takenProps, ending, markers, featureUses,
                 nextSlots);
+    }
+
+    /** An area spell: the slot and the action, then each creature caught takes what it took. */
+    private WorldState areaSpellCast(Event.AreaSpellCast e) {
+        var nextSlots = new LinkedHashMap<>(spellSlots);
+        if (e.slotLevel() > 0) {
+            var left = new LinkedHashMap<>(spellSlots.getOrDefault(e.actorId(), Map.of()));
+            left.put(e.slotLevel(), Math.max(0, left.getOrDefault(e.slotLevel(), 0) - 1));
+            nextSlots.put(e.actorId(), left);
+        }
+        var nextEntities = new LinkedHashMap<>(entities);
+        for (var hit : e.hits()) {
+            var target = nextEntities.get(hit.targetId());
+            if (target != null && hit.dealt() > 0) {
+                nextEntities.put(hit.targetId(), target.damaged(hit.dealt()));
+            }
+        }
+        return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
+                dressings, combat.map(CombatRecord::spendAction), facts, consecutiveFailedChecks,
+                clocks, lighting, consumables, holdingObjective, takenProps, ending, markers,
+                featureUses, nextSlots);
     }
 
     private WorldState withFeatureUses(Map<String, Map<Feature, Integer>> nextUses) {

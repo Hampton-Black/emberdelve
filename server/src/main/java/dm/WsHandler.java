@@ -234,6 +234,18 @@ public final class WsHandler {
                     Spell.valueOf(message.path("spell").asText()),
                     message.path("targetId").asText(), sink));
 
+            // An area spell, aimed at a square from a footprint the server sent.
+            case "castArea" -> act(ctx, sink -> engine.combat().castArea(
+                    message.path("actorId").asText(),
+                    Spell.valueOf(message.path("spell").asText()),
+                    message.path("x").asInt(), message.path("y").asInt(), sink));
+
+            // Picking an area spell asks where it can go. Read-only: no event, no log (§10a).
+            case "footprints" -> send(ctx, new ServerMessage.Footprints(
+                    message.path("spell").asText(),
+                    engine.combat().footprints(message.path("actorId").asText(),
+                            Spell.valueOf(message.path("spell").asText()))));
+
             // M5 phase 3a: class features.
             case "secondWind" -> act(ctx, sink ->
                     engine.combat().secondWind(message.path("actorId").asText(), sink));

@@ -1165,3 +1165,18 @@ the milestone gate (§11).
     on a kill or a crit, like a swing.
   - **Out of combat, nothing is cast yet.** Healing between fights is the Cleric's biggest job;
     how a player asks for it outside initiative (a DM tool, or a button) is open for `m5c.24`.
+- **Area templates (`m5c.23`).** `Spell.Area` is `CONE` and `SPHERE`, the two the level 3 lists
+  use: Burning Hands (15 ft cone, DEX, 3d6 fire) and Shatter (10 ft sphere within 60 ft, CON, 3d8
+  thunder). A line and a cube arrive with the first spell that uses one. `Areas` is the pure
+  geometry, Chebyshev like everything else: a sphere is a square block of its radius; a cone is
+  as wide as it is far (1, 3, 3 squares for 15 ft straight ahead) and the square block of its
+  length toward a corner. The engine takes off squares outside the room, solid squares, and any
+  square the origin cannot see (the caster for a cone, the centre for a sphere), so a pillar
+  shelters what stands behind it. **Footprints on selection** (§14 Q9): an area spell is offered
+  in `CombatView.spells` with `area` set and no targets; picking it sends `footprints`, and the
+  server answers with every legal aim (a cone's eight neighbouring squares, a sphere's squares
+  in range and in sight) and the squares each covers. Read-only, never logged. Casting is
+  `castArea` at one of those aims: every creature caught saves in id order, one damage roll is
+  shared, half on a success, the caster included if it stands in its own sphere. One
+  `area_spell_cast` event carries the saves, the damage and each creature's result. The client's
+  highlight lands with the Cast button in `m5c.24`.

@@ -56,6 +56,7 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.FeatureUsed.class, name = "feature_used"),
         @JsonSubTypes.Type(value = Event.SaveMade.class, name = "save_made"),
         @JsonSubTypes.Type(value = Event.SpellCast.class, name = "spell_cast"),
+        @JsonSubTypes.Type(value = Event.AreaSpellCast.class, name = "area_spell_cast"),
 })
 public sealed interface Event {
 
@@ -275,6 +276,25 @@ public sealed interface Event {
             rolls = rolls == null ? List.of() : List.copyOf(rolls);
         }
     }
+
+    /**
+     * An area spell, whole (M5 phase 3b): aimed at a square, every creature in its footprint
+     * saved, one damage roll shared by all of them (SRD 5.2.1), half to those who saved.
+     *
+     * @param rolls each creature's save in the order {@code hits} lists them, then the damage,
+     *              then any save against dropping
+     */
+    record AreaSpellCast(Instant at, String actorId, Spell spell, int slotLevel, int aimX,
+                         int aimY, List<RollResult> rolls, List<AreaHit> hits)
+            implements Event {
+        public AreaSpellCast {
+            rolls = rolls == null ? List.of() : List.copyOf(rolls);
+            hits = hits == null ? List.of() : List.copyOf(hits);
+        }
+    }
+
+    /** One creature an area spell caught. */
+    record AreaHit(String targetId, boolean saved, int dealt, boolean killed) {}
 
     /** Off the ground, for half the creature's speed. Its {@link EffectEnded} follows. */
     record StoodUp(Instant at, String entityId, int movementSpent) implements Event {}

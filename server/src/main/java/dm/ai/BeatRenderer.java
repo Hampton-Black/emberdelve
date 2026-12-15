@@ -132,6 +132,35 @@ public final class BeatRenderer {
         return opening + landed + (-cast.hpChange()) + " damage. " + outcome;
     }
 
+    /**
+     * An area spell, whole: who cast it, then each creature caught and how it came out, a wound
+     * described and never counted.
+     */
+    public static String renderArea(WorldState state, Event.AreaSpellCast cast) {
+        boolean actorIsPlayer = isParty(state, cast.actorId());
+        String actor = actorIsPlayer ? "You" : nameOf(state, cast.actorId());
+        var out = new StringBuilder(actor + (actorIsPlayer ? " cast " : " casts ")
+                + cast.spell().label() + ".");
+        if (cast.hits().isEmpty()) {
+            return out.append(" It catches nobody.").toString();
+        }
+        for (var hit : cast.hits()) {
+            boolean player = isParty(state, hit.targetId());
+            String who = player ? "You" : capitalise(nameOf(state, hit.targetId()));
+            out.append(' ');
+            if (hit.dealt() == 0) {
+                out.append(who).append(player ? " are untouched." : " is untouched.");
+                continue;
+            }
+            out.append(who).append(player ? " take " : " takes ").append(hit.dealt())
+                    .append(" damage").append(hit.saved() ? ", half of it" : "").append(". ");
+            out.append(hit.killed()
+                    ? (player ? "You are killed by it." : who + " is killed by it.")
+                    : condition(state, hit.targetId(), player));
+        }
+        return out.toString().trim();
+    }
+
     /** Concentration broken: what the caster was holding ends with it. */
     public static String renderConcentrationLost(WorldState state, String casterId,
                                                  dm.model.Spell spell) {
