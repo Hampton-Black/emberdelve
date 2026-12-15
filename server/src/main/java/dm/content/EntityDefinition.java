@@ -84,6 +84,21 @@ public record EntityDefinition(
                 conditionImmunities, Set.of(), null, ranged);
     }
 
+    /**
+     * The skeleton as M4 and phases 1 and 2 had it: AC 12, 6 hp, +3 for 1d4+1, no bow. Only
+     * {@link ContentLoader#phaseTwo()} asks for it.
+     */
+    EntityDefinition atM4Numbers() {
+        return new EntityDefinition(id, kind, name, 12, 6, 3, "1d4", 1, speedFeet,
+                Map.of(Ability.STR, -1, Ability.DEX, 2, Ability.CON, 0, Ability.INT, 0,
+                        Ability.WIS, -1, Ability.CHA, -1),
+                Map.of(Skill.ATHLETICS, 1, Skill.PERCEPTION, 1, Skill.INVESTIGATION, 0,
+                        Skill.STEALTH, 6, Skill.PERSUASION, -1),
+                isPlayerControlled, description, voice, names, proficiency, attackAbility,
+                saveProficiencies, damageType, defenses, onHit, Set.of(), features, mastery,
+                null);
+    }
+
     /** Instantiate at full health at the given square. */
     public Entity spawn(String entityId, String roomId, int x, int y) {
         return spawn(entityId, name, roomId, x, y);

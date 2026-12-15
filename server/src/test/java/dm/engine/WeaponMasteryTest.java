@@ -67,9 +67,9 @@ class WeaponMasteryTest {
     @Test
     @DisplayName("Vex: a hit gives advantage on the next attack at that creature, into next turn")
     void vexCarriesToTheNextTurn() {
-        // Initiative 20, 1; attack 15, damage 1 (skeleton on 2). Next turn: advantage 15/15,
-        // damage 1, and the advantage brings Sneak Attack, 1 and 1.
-        var engine = fight("rogue", 20, 1, 15, 1, 15, 15, 1, 1, 1);
+        // Initiative 20, 1; attack 15, damage 1. Next turn the vexed attack is rolled with
+        // advantage, 2 and 2, and misses AC 14: a miss spends Vex without earning it back.
+        var engine = fight("rogue", 20, 1, 15, 1, 2, 2);
         engine.combat().attack("rogue", "skeleton", new CombatSink.Buffer());
         assertTrue(engine.combat().has("rogue", EffectKind.VEXING));
         var rogue = engine.state().find("rogue").orElseThrow();
@@ -83,7 +83,7 @@ class WeaponMasteryTest {
         engine.combat().attack("rogue", "skeleton", new CombatSink.Buffer());
         var attack = last(engine, Event.AttackResolved.class);
         assertEquals(Advantage.ADVANTAGE, attack.attack().request().advantage());
-        assertTrue(attack.sneakAttack().isPresent(), "advantage is what Sneak Attack wants");
+        assertFalse(attack.hit());
         assertFalse(engine.combat().has("rogue", EffectKind.VEXING), "spent by the attack");
     }
 

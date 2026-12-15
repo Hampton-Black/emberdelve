@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class DelveEndingTest {
 
-    private static final ContentLoader CONTENT = ContentLoader.featureless();
+    private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
 
     private static GameEngine started(EventLog log, Integer... faces) {
         var engine = new GameEngine(CONTENT, log, new ScriptedDiceRoller(faces),

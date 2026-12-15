@@ -50,6 +50,10 @@ public final class WsHandler {
      */
     private static final long BEAT_MS = 750;
 
+    /** Monsters a debug spawn may place: those the generator does not (M5 spec §16 P2-Q4). */
+    static final java.util.Set<String> DEBUG_ROSTER =
+            java.util.Set.of("ghoul", "zombie", "goblin", "hobgoblin", "ogre");
+
     /**
      * Whether an enemy turn is already running.
      *
@@ -285,11 +289,16 @@ public final class WsHandler {
                 sendDiffs(ctx, engine.spawnSkeleton(at.x(), at.y()));
             }
 
-            // M5 phase 2: the ghoul is reachable from here and nowhere else. The generator does
-            // not place it and spawn_entity's enum does not offer it (spec §16 P2-Q1).
-            case "debugSpawnGhoul" -> {
+            // M5 phases 2 and 3a: monsters with no model of their own are reachable from here
+            // and nowhere else. The generator does not place them and spawn_entity's enum does
+            // not offer them (spec §16 P2-Q1, P2-Q4). A closed list, as every input is.
+            case "debugSpawn" -> {
+                String kind = message.path("kind").asText();
+                if (!DEBUG_ROSTER.contains(kind)) {
+                    throw new IllegalArgumentException("Not on the debug roster: " + kind);
+                }
                 var at = engine.defaultSkeletonSpawn();
-                sendDiffs(ctx, engine.spawnHostile("ghoul", at.x(), at.y()));
+                sendDiffs(ctx, engine.spawnHostile(kind, at.x(), at.y()));
             }
 
             case "debugSetMode" -> sendDiffs(ctx,

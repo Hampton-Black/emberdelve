@@ -211,9 +211,10 @@ a multi-tenant provider measure a moment, not a steady state.
 | Party | `List<PartyMember>` containing one member |
 | Fighter | Level 3 Champion (M5 phase 3a): AC 17, HP 28, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
 | Rogue | Level 3 Thief, picked on the title screen: AC 14, HP 24, speed 30ft, DEX 16 (+3); +5 to hit and 1d6+3 piercing, finesse. Features arrive with `m5c.17` |
-| Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
+| Skeleton | SRD 5.2.1 (M5 phase 3a): AC 14, HP 13, +5 to hit, 1d6+3, speed 30ft, a shortbow it does not yet use |
 | Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
 | Ghoul | AC 12, HP 22, +4 to hit, 1d4+2 claw, DC 10 CON or paralyzed; debug bar only (M5 phase 2) |
+| Zombie, goblin, hobgoblin, ogre | SRD 5.2.1 stat blocks and traits (Undead Fortitude, Nimble Escape, Pack Tactics); debug bar only until each has a model (M5 phase 3a) |
 | Attack resolution | `d20 + bonus >= AC`; nat 20 doubles dice. No crit tables, no resistances. |
 | Skill check DCs | A 5-value enum only: 5 / 10 / 15 / 20 / 25 |
 | Voices | Two voice IDs in config, chosen by entity **kind** |

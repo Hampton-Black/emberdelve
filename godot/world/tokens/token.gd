@@ -52,6 +52,28 @@ const MODELS := {
 		"height": 0.68,
 		"tint": Color(0.62, 0.78, 0.55),
 	},
+	# The phase 3a roster, each on the tinted skeleton until the art thread delivers its model.
+	# Debug spawn only until then (P2-Q4). The ogre is Large and still takes one square.
+	"zombie": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.68,
+		"tint": Color(0.62, 0.58, 0.5),
+	},
+	"goblin": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.52,
+		"tint": Color(0.5, 0.7, 0.4),
+	},
+	"hobgoblin": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.72,
+		"tint": Color(0.82, 0.52, 0.4),
+	},
+	"ogre": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 1.0,
+		"tint": Color(0.7, 0.6, 0.45),
+	},
 }
 
 const CLIPS := {
@@ -79,6 +101,10 @@ const BASE_COLOR := {
 	"skeleton": Color(0.560784, 0.290196, 0.239216),
 	"brute": Color(0.560784, 0.290196, 0.239216),
 	"ghoul": Color(0.560784, 0.290196, 0.239216),
+	"zombie": Color(0.560784, 0.290196, 0.239216),
+	"goblin": Color(0.560784, 0.290196, 0.239216),
+	"hobgoblin": Color(0.560784, 0.290196, 0.239216),
+	"ogre": Color(0.560784, 0.290196, 0.239216),
 }
 
 const FALLBACK := Color(0.8, 0.8, 0.8)

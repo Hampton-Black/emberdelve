@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class AppearanceTest {
 
-    private static final ContentLoader CONTENT = ContentLoader.featureless();
+    private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
 
     @Test
     @DisplayName("barrel and chest are both CONTAINER appearances, and both block")

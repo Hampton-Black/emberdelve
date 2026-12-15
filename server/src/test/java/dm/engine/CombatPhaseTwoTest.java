@@ -33,7 +33,7 @@ class CombatPhaseTwoTest {
 
     private static GameEngine fight(Integer... faces) {
         var log = new EventLog();
-        var engine = new GameEngine(ContentLoader.featureless(), log, new ScriptedDiceRoller(faces));
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log, new ScriptedDiceRoller(faces));
         engine.start();
         engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
@@ -154,7 +154,7 @@ class CombatPhaseTwoTest {
 
     /** The skeleton, with a rider on its attack: a failed STR save knocks the target down. */
     private static GameEngine riderFight(EventLog log, Integer... faces) {
-        var content = ContentLoader.featureless();
+        var content = ContentLoader.phaseTwo();
         var engine = new GameEngine(content, log, new ScriptedDiceRoller(faces));
         engine.start();
         var base = content.entity("skeleton").spawn("skeleton", "crypt", 6, 6);
@@ -201,7 +201,7 @@ class CombatPhaseTwoTest {
         engine.combat().endTurn("fighter", new CombatSink.Buffer());
         writer.close();
 
-        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 
@@ -323,7 +323,7 @@ class CombatPhaseTwoTest {
     @Test
     @DisplayName("an immune creature never takes the condition")
     void immunity() {
-        var content = ContentLoader.featureless();
+        var content = ContentLoader.phaseTwo();
         var engine = new GameEngine(content, new EventLog(), new ScriptedDiceRoller(20, 1));
         engine.start();
         var base = content.entity("skeleton").spawn("skeleton", "crypt", 6, 6);
@@ -468,7 +468,7 @@ class CombatPhaseTwoTest {
         var log = new EventLog(writer);
         log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L,
                 "none", "none"));
-        var engine = new GameEngine(ContentLoader.featureless(), log, new ScriptedDiceRoller(20, 1, 5));
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log, new ScriptedDiceRoller(20, 1, 5));
         engine.start();
         engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
@@ -480,7 +480,7 @@ class CombatPhaseTwoTest {
         engine.combat().release("fighter", new CombatSink.Buffer());
         writer.close();
 
-        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 
@@ -489,7 +489,7 @@ class CombatPhaseTwoTest {
     @Test
     @DisplayName("the ghoul is SRD 5.2.1's: AC 12, 22 hp, claws +4 for 1d4+2, immune to poison")
     void ghoulStatBlock() {
-        var ghoul = ContentLoader.featureless().entity("ghoul").spawn("ghoul", "crypt", 6, 6);
+        var ghoul = ContentLoader.phaseTwo().entity("ghoul").spawn("ghoul", "crypt", 6, 6);
         assertEquals(12, ghoul.ac());
         assertEquals(22, ghoul.maxHp());
         assertEquals(4, ghoul.toHit());
@@ -508,7 +508,7 @@ class CombatPhaseTwoTest {
                 "none", "none"));
         // Initiative 1 for the fighter and 20 for the ghoul: the ghoul goes first. Its claw: 15
         // to hit, 2 damage; the fighter's CON save: 1.
-        var engine = new GameEngine(ContentLoader.featureless(), log,
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log,
                 new ScriptedDiceRoller(1, 20, 15, 2, 1, 1, 1, 1, 1, 1));
         engine.start();
         engine.spawnHostile("ghoul", 6, 6);
@@ -532,7 +532,7 @@ class CombatPhaseTwoTest {
         assertTrue(sink.collectedBeats().contains("You are no longer paralyzed."));
         writer.close();
 
-        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 }

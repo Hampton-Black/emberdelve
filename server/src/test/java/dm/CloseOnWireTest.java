@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class CloseOnWireTest {
 
-    private static final ContentLoader CONTENT = ContentLoader.featureless();
+    private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
 
     @Test
     @DisplayName("no-key extract still sends NarrationEnd so the hold lifts")

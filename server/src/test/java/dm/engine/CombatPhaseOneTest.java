@@ -53,7 +53,7 @@ class CombatPhaseOneTest {
 
     /** Fighter at {@code (fx, fy)}, skeleton on the lid square, fight started, fighter's turn. */
     private static Fixture fight(EventLog log, int fx, int fy, Integer... faces) {
-        var engine = new GameEngine(ContentLoader.featureless(), log, new ScriptedDiceRoller(faces));
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log, new ScriptedDiceRoller(faces));
         engine.start();
         engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
@@ -375,7 +375,7 @@ class CombatPhaseOneTest {
         // fails). Skeleton stands and swings (4 misses). Round 2: Dodge. Skeleton swings with
         // disadvantage (17 and 2 keep 2). Round 3: walk away, provoking (15 hits, 2 damage);
         // Dash. Skeleton closes and swings (3 misses). Round 4: Disengage and walk away.
-        var engine = new GameEngine(ContentLoader.featureless(), log,
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log,
                 new ScriptedDiceRoller(20, 1, 5, 4, 17, 2, 15, 2, 3));
         engine.start();
         engine.spawnSkeleton(6, 6);
@@ -410,7 +410,7 @@ class CombatPhaseOneTest {
 
         assertFalse(log.events().stream().noneMatch(e -> e instanceof Event.AttackResolved a
                 && a.economy() == Economy.REACTION), "the run includes an opportunity attack");
-        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 }

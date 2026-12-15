@@ -27,7 +27,7 @@ class PartyLightEngineTest {
     @BeforeEach
     void setUp() {
         log = new EventLog();
-        engine = new GameEngine(ContentLoader.featureless(), log, new RandomDiceRoller());
+        engine = new GameEngine(ContentLoader.phaseTwo(), log, new RandomDiceRoller());
         engine.start();
     }
 

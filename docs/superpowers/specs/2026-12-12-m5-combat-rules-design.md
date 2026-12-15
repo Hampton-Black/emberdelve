@@ -1097,3 +1097,22 @@ the milestone gate (§11).
   Grapple: one foe in range sends at once, more arm the board, which marks the foes in range.
   **Clip mapping (§10b):** a shot plays the melee swing until the art thread imports KayKit's
   ranged rig clips; the token faces the target either way.
+- **The SRD skeleton and the humanoid roster (`m5c.20`).** Transcribed from SRD 5.2.1, not from
+  memory: the skeleton is now AC 14, 13 hp, +5 for 1d6+3, with a shortbow, poisoned-immune
+  (§8's assumption checked and right). New: the **zombie** (AC 8, 15 hp, speed 20, Slam +3 1d8+1,
+  **Undead Fortitude**: the first drop-to-zero trigger, a CON save at DC 5 + the damage taken,
+  not against radiant or a crit, which rides on the attack's own event as `fortitude` so replay
+  asks for the dice in order); the **goblin** warrior (AC 15, 10 hp, scimitar +4 1d6+2 and 1d4
+  more on a hit with advantage, shortbow, **Nimble Escape** as a bonus Disengage through the same
+  path as Cunning Action); the **hobgoblin** warrior (AC 18, 11 hp, longsword +3 2d10+1, longbow).
+  5.2.1 gives it **Pack Tactics**, not 2014's Martial Advantage, so that is what it has; the
+  longbow's 3d4 poison rider waits for a second damage type on one hit. The **ogre** (AC 11, 68
+  hp, speed 40, greatclub +6 2d8+4, javelins) is Large and still takes one square: size waits on
+  the generator's rooms. Traits are `Feature` values beside the class features. Extra dice on a
+  hit are one field, `bonusDice` (Sneak Attack or the goblin's d4). **What did not move:** the
+  generator still places only the skeleton and Brakk, the two with a model (P2-Q4), so the ogre
+  takes Brakk's slot when its model lands; `spawn_entity` still offers the skeleton alone; the
+  rest are on the debug bar (`debugSpawn` with a closed `kind`). Monsters still close and swing:
+  shooting, Nimble Escape and Pack Tactics positioning are the roles of phase 4. Rules tests
+  written before this fight the M4 skeleton through `ContentLoader.phaseTwo()` (which also
+  strips class features), because they count its hit points.

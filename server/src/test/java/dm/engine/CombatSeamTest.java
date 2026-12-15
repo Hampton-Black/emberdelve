@@ -31,7 +31,7 @@ class CombatSeamTest {
 
     private static Fixture fighterBesideSkeleton(Integer... faces) {
         var log = new EventLog();
-        var engine = new GameEngine(ContentLoader.featureless(), log, new ScriptedDiceRoller(faces));
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log, new ScriptedDiceRoller(faces));
         engine.start();
         engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();
@@ -140,7 +140,7 @@ class CombatSeamTest {
     void skeletonTurnUsesTheSeam() {
         // Skeleton first (1 / 20). It starts adjacent, so it swings without moving: attack 2 misses.
         var log = new EventLog();
-        var engine = new GameEngine(ContentLoader.featureless(), log, new ScriptedDiceRoller(1, 20, 2));
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log, new ScriptedDiceRoller(1, 20, 2));
         engine.start();
         engine.spawnSkeleton(6, 6);
         var fighter = engine.state().find("fighter").orElseThrow();

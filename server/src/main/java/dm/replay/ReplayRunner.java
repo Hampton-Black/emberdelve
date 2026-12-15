@@ -280,7 +280,7 @@ public final class ReplayRunner {
         return switch (event) {
             case Event.AttackResolved e -> java.util.stream.Stream.of(
                     java.util.stream.Stream.of(e.attack()), e.damage().stream(),
-                    e.sneakAttack().stream()).flatMap(x -> x);
+                    e.bonusDice().stream(), e.fortitude().stream()).flatMap(x -> x);
             case Event.FeatureUsed e -> e.roll().stream();
             case Event.CheckResolved e -> java.util.stream.Stream.of(e.roll());
             case Event.Shoved e -> e.save().stream();

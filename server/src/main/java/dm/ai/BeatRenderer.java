@@ -75,15 +75,22 @@ public final class BeatRenderer {
                                   : capitalise(target) + " is killed by the blow.")
                 : condition(state, attack.targetId(), targetIsPlayer);
 
-        // Sneak Attack is said, not counted: the damage figure already includes it.
-        String sneak = attack.sneakAttack().isPresent()
+        // Sneak Attack (or a goblin's advantage die) is said, not counted: the damage figure
+        // already includes it.
+        String sneak = attack.bonusDice().isPresent()
                 ? (actorIsPlayer ? (attack.ranged() ? "Your arrow" : "Your blade")
                                    + " finds the gap in " + possessive(state, attack.targetId())
                                    + " guard. "
                                  : capitalise(nameOf(state, attack.actorId()))
                                    + " strikes where the guard is open. ")
                 : "";
-        return actor + " " + hit.formatted(target, attack.damageDealt()) + " " + sneak + outcome;
+        // Undead Fortitude held: the blow was enough, and it is still standing.
+        String fortitude = attack.fortitude()
+                .filter(r -> r.outcome() == Outcome.SUCCESS).isPresent()
+                ? capitalise(target) + " should have fallen, and does not. "
+                : "";
+        return actor + " " + hit.formatted(target, attack.damageDealt()) + " " + sneak
+                + fortitude + outcome;
     }
 
     private static String possessive(WorldState state, String entityId) {

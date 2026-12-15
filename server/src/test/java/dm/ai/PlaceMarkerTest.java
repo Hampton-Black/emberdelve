@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class PlaceMarkerTest {
 
-    private static final ContentLoader CONTENT = ContentLoader.featureless();
+    private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
     private static final Pattern COORD = Pattern.compile("\\(\\d+,\\d+\\)");
     private static final String SCORCH_TEXT = "The flagstones here are blackened, as if a fire sat too long.";
 

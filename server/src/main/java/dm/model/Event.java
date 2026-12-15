@@ -176,18 +176,26 @@ public sealed interface Event {
                            */
                           DamageType damageType,
                           /**
-                           * Sneak Attack's extra dice (M5 phase 3a), rolled after the weapon's.
+                           * Extra dice on a hit, rolled after the weapon's (M5 phase 3a): Sneak
+                           * Attack's, or a goblin's die for an attack with advantage.
                            * {@code damageDealt} already includes them.
                            */
-                          Optional<RollResult> sneakAttack,
+                          Optional<RollResult> bonusDice,
                           /** Made with the ranged weapon (M5 phase 3a). */
-                          boolean ranged) implements Event {
+                          boolean ranged,
+                          /** The target's save against dropping to 0: Undead Fortitude. */
+                          Optional<RollResult> fortitude) implements Event {
+
+        public AttackResolved {
+            bonusDice = bonusDice == null ? Optional.empty() : bonusDice;
+            fortitude = fortitude == null ? Optional.empty() : fortitude;
+        }
 
         public AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
                               Optional<RollResult> damage, int damageDealt, boolean hit,
                               boolean killed, Economy economy, DamageType damageType) {
             this(at, actorId, targetId, attack, damage, damageDealt, hit, killed, economy,
-                    damageType, Optional.empty(), false);
+                    damageType, Optional.empty(), false, Optional.empty());
         }
 
         /** An action, in the attacker's own turn. Most callers, and every test written before M5. */

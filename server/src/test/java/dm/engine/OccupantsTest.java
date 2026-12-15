@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class OccupantsTest {
 
-    private static final ContentLoader CONTENT = ContentLoader.featureless();
+    private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
 
     private static GameEngine site(ClockDraw draw) {
         var engine = new GameEngine(CONTENT, new EventLog(),
@@ -219,7 +219,7 @@ class OccupantsTest {
         toUndercroft(engine);
         writer.close();
 
-        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 
@@ -239,7 +239,7 @@ class OccupantsTest {
         writer.close();
 
         assertTrue(engine.combat().isActive());
-        var result = ReplayRunner.replay(writer.path(), ContentLoader.featureless());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 }

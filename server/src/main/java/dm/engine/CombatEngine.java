@@ -535,7 +535,7 @@ public final class CombatEngine {
         if (missed) {
             log.append(new Event.AttackResolved(Instant.now(), actor.id(), target.id(),
                     attack, Optional.empty(), 0, false, false, economy, damageType,
-                    Optional.empty(), ranged));
+                    Optional.empty(), ranged, Optional.empty()));
             sink.beat(BeatRenderer.render(log.state(), lastAttack()));
             return;
         }
@@ -547,10 +547,15 @@ public final class CombatEngine {
         sink.roll(damage);
         open(new Window.DamageLanding(actor.id(), target.id(), damage));
 
+        // Extra dice on the hit: Sneak Attack, or a goblin's die for an attack with advantage.
+        // A creature has one or the other, never both.
         Optional<RollResult> sneak = Optional.empty();
-        if (sneakAttackApplies(actor, target, advantage)) {
+        String extra = sneakAttackApplies(actor, target, advantage) ? SNEAK_ATTACK_DICE
+                : actor.stats().has(Feature.ADVANTAGE_DIE) && advantage == Advantage.ADVANTAGE
+                ? ADVANTAGE_DIE : null;
+        if (extra != null) {
             var rolled = dice.roll(RollRequest.damage(actor.id(),
-                    crit ? doubled(SNEAK_ATTACK_DICE) : SNEAK_ATTACK_DICE, 0));
+                    crit ? doubled(extra) : extra, 0));
             sink.roll(rolled);
             sneak = Optional.of(rolled);
         }
@@ -559,9 +564,21 @@ public final class CombatEngine {
         int dealt = target.stats().damageTaken(damageType, Math.max(0, rolledDamage));
         var hurt = target.damaged(dealt);
 
+        // Undead Fortitude: the first trigger on dropping to 0 (spec §4). The save rides on the
+        // attack's own event, after its damage, so a replay asks for the dice in the same order.
+        Optional<RollResult> fortitude = Optional.empty();
+        if (!hurt.isAlive() && target.stats().has(Feature.UNDEAD_FORTITUDE)
+                && damageType != DamageType.RADIANT && !crit) {
+            fortitude = savingThrow(target, Ability.CON, 5 + dealt, actor.id(), sink);
+            if (saved(fortitude)) {
+                dealt = target.hp() - 1;
+                hurt = target.damaged(dealt);
+            }
+        }
+
         log.append(new Event.AttackResolved(Instant.now(), actor.id(), target.id(),
                 attack, Optional.of(damage), dealt, true, !hurt.isAlive(), economy, damageType,
-                sneak, ranged));
+                sneak, ranged, fortitude));
 
         sink.diffs(List.of(new Diff.StatChanged(target.id(), "hp", target.hp(), hurt.hp())));
         sink.beat(BeatRenderer.render(log.state(), lastAttack()));
@@ -603,6 +620,7 @@ public final class CombatEngine {
         var by = conditionsOn(attacker.id());
         boolean beside = attacker.isAdjacentTo(target);
         boolean advantage = has(attacker.id(), EffectKind.AIMING)
+                || (attacker.stats().has(Feature.PACK_TACTICS) && allyBeside(attacker, target))
                 || vexing(attacker.id(), target.id())
                 || (against.contains(EffectKind.PRONE) && beside)
                 || against.contains(EffectKind.BLINDED)
@@ -798,6 +816,7 @@ public final class CombatEngine {
 
     /** Sneak Attack at level 3. */
     static final String SNEAK_ATTACK_DICE = "2d6";
+    static final String ADVANTAGE_DIE = "1d4";
 
     /** Second Wind's healing die; the fighter's level is added to it. */
     static final String SECOND_WIND_DICE = "1d10";
@@ -826,12 +845,16 @@ public final class CombatEngine {
         if (advantage == Advantage.ADVANTAGE) {
             return true;
         }
-        boolean allyBeside = livingEntities().stream()
+        return allyBeside(actor, target) && advantage != Advantage.DISADVANTAGE;
+    }
+
+    /** An ally of the attacker, able to act, beside the target: Sneak Attack and Pack Tactics. */
+    private boolean allyBeside(Entity actor, Entity target) {
+        return livingEntities().stream()
                 .filter(e -> !e.id().equals(actor.id()))
                 .filter(e -> e.isPlayerControlled() == actor.isPlayerControlled())
                 .filter(e -> !incapacitated(e.id()))
                 .anyMatch(e -> e.isAdjacentTo(target));
-        return allyBeside && advantage != Advantage.DISADVANTAGE;
     }
 
     /** The events of the turn in progress: everything since the last turn began. */
@@ -847,7 +870,7 @@ public final class CombatEngine {
 
     private boolean sneakAttackedThisTurn(String actorId) {
         return thisTurn().stream().anyMatch(e -> e instanceof Event.AttackResolved a
-                && a.actorId().equals(actorId) && a.sneakAttack().isPresent());
+                && a.actorId().equals(actorId) && a.bonusDice().isPresent());
     }
 
     private boolean movedThisTurn(String actorId) {
@@ -920,10 +943,17 @@ public final class CombatEngine {
 
     /** Cunning Action: Dash or Disengage as the bonus action. */
     public void cunningAction(String actorId, TurnAction action, CombatSink sink) {
-        var actor = requireFeature(actorId, Feature.CUNNING_ACTION);
+        var actor = requireActive(actorId);
+        boolean cunning = actor.stats().has(Feature.CUNNING_ACTION);
+        if (!cunning && !actor.stats().has(Feature.NIMBLE_ESCAPE)) {
+            throw new IllegalArgumentException(actor.name() + " has no bonus-action Dash or Disengage");
+        }
         requireBonusAction(actor);
         if (action == TurnAction.DODGE) {
             throw new IllegalArgumentException("Cunning Action is Dash or Disengage");
+        }
+        if (!cunning && action != TurnAction.DISENGAGE) {
+            throw new IllegalArgumentException("Nimble Escape is Disengage");
         }
         int gained = action == TurnAction.DASH && !speedZero(actor.id())
                 ? actor.speedSquares() : 0;

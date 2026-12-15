@@ -1,0 +1,38 @@
+{
+  "id": "zombie",
+  "kind": "zombie",
+  "name": "Mother Grell",
+  "ac": 8,
+  "maxHp": 15,
+  "toHit": 3,
+  "damageDice": "1d8",
+  "damageModifier": 1,
+  "speedFeet": 20,
+  "proficiency": 2,
+  "damageType": "BLUDGEONING",
+  "saveProficiencies": ["WIS"],
+  "defenses": {
+    "POISON": "IMMUNE"
+  },
+  "conditionImmunities": ["POISONED"],
+  "features": ["UNDEAD_FORTITUDE"],
+  "abilityModifiers": {
+    "STR": 1,
+    "DEX": -2,
+    "CON": 3,
+    "INT": -4,
+    "WIS": -2,
+    "CHA": -3
+  },
+  "skillModifiers": {
+    "ATHLETICS": 1,
+    "PERCEPTION": -2,
+    "INVESTIGATION": -4,
+    "STEALTH": -2,
+    "PERSUASION": -3
+  },
+  "isPlayerControlled": false,
+  "description": "A shambling corpse in a burial shroud gone brown, slow and heavy-handed, that does not stay down when it should.",
+  "voice": "skeleton",
+  "names": ["Mother Grell", "Old Tamsin", "Brother Ash", "Coffin-Jack", "Widow Pell"]
+}

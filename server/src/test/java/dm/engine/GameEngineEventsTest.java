@@ -93,7 +93,7 @@ class GameEngineEventsTest {
     @DisplayName("the momentum counter is folded from the log, not held beside it")
     void momentumComesFromTheFold() {
         // A 1 on the die fails any DC, and a 20 passes any of them.
-        var failing = new GameEngine(ContentLoader.featureless(), log,
+        var failing = new GameEngine(ContentLoader.phaseTwo(), log,
                 new ScriptedDiceRoller(List.of(1, 1, 20)));
         failing.start();
         var fighter = failing.state().party().getFirst().entityId();

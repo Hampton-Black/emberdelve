@@ -58,7 +58,8 @@ class ClassFeaturesTest {
     @Test
     @DisplayName("Remarkable Athlete: the fighter's initiative is rolled with advantage")
     void initiativeWithAdvantage() {
-        var engine = fight("fighter", 3, 17, 15);
+        // The SRD skeleton's 12 is 15 with its DEX.
+        var engine = fight("fighter", 3, 17, 12);
         var started = engine.log().events().stream()
                 .filter(Event.CombatStarted.class::isInstance)
                 .map(Event.CombatStarted.class::cast).findFirst().orElseThrow();
@@ -163,7 +164,7 @@ class ClassFeaturesTest {
         engine.combat().attack("rogue", "skeleton", sink);
         var attack = lastAttack(engine);
         assertEquals(Advantage.ADVANTAGE, attack.attack().request().advantage());
-        assertEquals("2d6", attack.sneakAttack().orElseThrow().request().dice());
+        assertEquals("2d6", attack.bonusDice().orElseThrow().request().dice());
         assertEquals(13, attack.damageDealt(), "4 + DEX 3, and 6 of Sneak Attack");
         assertFalse(engine.combat().has("rogue", EffectKind.AIMING), "spent by the attack");
         assertTrue(sink.collectedBeats().getFirst().contains("finds the gap"),
@@ -177,7 +178,7 @@ class ClassFeaturesTest {
         engine.combat().attack("rogue", "skeleton", new CombatSink.Buffer());
         var attack = lastAttack(engine);
         assertTrue(attack.hit());
-        assertTrue(attack.sneakAttack().isEmpty());
+        assertTrue(attack.bonusDice().isEmpty());
         assertEquals(4, attack.damageDealt());
     }
 

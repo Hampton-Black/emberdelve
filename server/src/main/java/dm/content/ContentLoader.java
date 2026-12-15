@@ -26,12 +26,16 @@ public final class ContentLoader {
     }
 
     /**
-     * The same content with every class feature stripped. For the rules tests written against a
-     * hero with none (phases 1 and 2): Remarkable Athlete's initiative advantage spends a second
-     * die, which shifts every scripted fight. Features are tested on their own.
+     * The content the phase 1 and 2 rules tests were written against: every class feature
+     * stripped, and the skeleton at its M4 numbers rather than the SRD's. Remarkable Athlete's
+     * initiative advantage spends a second die, which shifts every scripted fight, and those
+     * tests count the skeleton's hit points. Features and the SRD roster are tested on their own.
      */
-    public static ContentLoader featureless() {
-        return new ContentLoader(EntityDefinition::withoutFeatures);
+    public static ContentLoader phaseTwo() {
+        return new ContentLoader(d -> {
+            var stripped = d.withoutFeatures();
+            return stripped.kind().equals("skeleton") ? stripped.atM4Numbers() : stripped;
+        });
     }
 
     public RoomDefinition room(String roomId) {

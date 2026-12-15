@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class SiteTest {
 
-    private static final ContentLoader CONTENT = ContentLoader.featureless();
+    private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
     private static final String[] SITE = {
             "crypt", "gallery", "chapel", "undercroft", "vault"};
 

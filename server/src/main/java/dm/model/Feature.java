@@ -1,7 +1,8 @@
 package dm.model;
 
 /**
- * A class feature a pregen's stat block carries (M5 phase 3a, spec §3 items 13 and 16). Closed,
+ * A class feature a pregen's stat block carries, or a monster's trait (M5 phase 3a, spec §3 items
+ * 13 and 16, §8). Closed,
  * like every enum the engine reads: a feature is a rule in the engine, never a string in content.
  * Transcribed from SRD 5.2.1 at level 3.
  */
@@ -22,7 +23,21 @@ public enum Feature {
     /** Rogue. Dash or Disengage as a bonus action. Hide waits on stealth rules. */
     CUNNING_ACTION(0, 0),
     /** Rogue. Bonus action, before moving: advantage on the next attack this turn; speed 0. */
-    STEADY_AIM(0, 0);
+    STEADY_AIM(0, 0),
+
+    // ---- Monster traits (SRD 5.2.1) ----
+
+    /**
+     * Zombie. Dropped to 0 by damage that is neither radiant nor from a critical hit, it makes a
+     * CON save (DC 5 + the damage taken) and drops to 1 instead on a success.
+     */
+    UNDEAD_FORTITUDE(0, 0),
+    /** Goblin. Disengage as a bonus action. Hide waits on stealth rules, as Cunning Action's does. */
+    NIMBLE_ESCAPE(0, 0),
+    /** Hobgoblin. Advantage on an attack while an ally that can act stands beside the target. */
+    PACK_TACTICS(0, 0),
+    /** Goblin. 1d4 more damage on a hit whose attack roll had advantage. */
+    ADVANTAGE_DIE(0, 0);
 
     private final int uses;
     private final int restRegains;
