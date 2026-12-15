@@ -1,0 +1,24 @@
+{
+  "source": "concept.png",
+  "sha256": "b4f6f8c2cd48cae83938ce1836279de8d942cd03bfd8b9d30f60880740df2da3",
+  "operation": "image_to_model",
+  "task_id": "01a27a64-d331-7f05-8543-6531f946f5b6",
+  "settings": {
+    "family": "hd",
+    "model_version": "v3.1-20260211",
+    "geometry_quality": "standard",
+    "face_limit": 16000,
+    "texture": true,
+    "texture_quality": "standard",
+    "pbr": false,
+    "delight": true,
+    "quad": false,
+    "idempotency_key": "emberdelve-goblin-v2-b4f6f8c2cd48cae-hd31-01"
+  },
+  "model_id": "01a27a66-2c80-754c-929f-d09044b2e8ae",
+  "first_export_task_id": "01a27a66-30fc-7ed6-ad3b-1e98d181d441",
+  "export_id": "01a27a6b-5914-7743-a337-ad371994b710",
+  "export_task_id": "01a27a6a-ea0d-77bf-b71e-e65999533fed",
+  "texture_size": 1024,
+  "raw_sha256": "6604a1fa6e189f117bccfe9ac9d4f8c47d95342b8895b884eb07d648dc59c952"
+}

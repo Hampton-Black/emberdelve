@@ -1,0 +1,22 @@
+{
+  "source": "concept.png",
+  "sha256": "78b96b2f90cc6cadff575e2f88c38c8979faa12ca0a12db7a3e64d99459ea8d1",
+  "operation": "image_to_model",
+  "task_id": "01a277b7-8e48-742d-945a-58d4302de6b7",
+  "settings": {
+    "family": "hd",
+    "model_version": "v3.1-20260211",
+    "geometry_quality": "standard",
+    "quad": false,
+    "face_limit": 18000,
+    "texture": true,
+    "pbr": false,
+    "delight": true,
+    "texture_quality": "standard",
+    "idempotency_key": "emberdelve-owlbear-v2-78b96b2f90cc-h31-t18k-01"
+  },
+  "model_id": "01a277b8-ca65-7eac-8af9-db88f6b0d0c3",
+  "export_id": "01a277b9-2594-7303-acac-ae9f6a6eafd2",
+  "export_task_id": "01a277b9-1512-70f9-8079-8c12dff1b8fa",
+  "raw_sha256": "7a26efa6d90601685ce2ed8528e003caa1107bf51534fba3910fb9813a6bd0d9"
+}
