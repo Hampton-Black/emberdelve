@@ -1,8 +1,8 @@
 extends Node3D
 
-## Dev-only: the hero cast side by side on the real Rig_Medium clips, to check a new
+## Dev-only: the cast side by side on the real Rig_Medium clips, to check a new
 ## KayKit figure binds before it gets a MODELS entry. Run this scene; with
-## `-- --shot=<path>` it saves one frame there and quits.
+## `-- --shot=<path>` it saves one frame there and quits; `--clip=` and `--seek=` pick the pose.
 
 const CAST := [
 	"res://world/kits/characters/kaykit_adventurers/Knight.glb",
@@ -10,11 +10,18 @@ const CAST := [
 	"res://world/kits/characters/kaykit_adventurers/Rogue_Hooded.glb",
 	"res://world/kits/characters/kaykit_adventurers/Mage.glb",
 	"res://world/kits/characters/kaykit_cleric/Cleric.glb",
+	"res://world/kits/characters/tripo_goblin/Goblin.glb",
 ]
 @export var clip := "walk"
+@export var seek := 0.3
 
 
 func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--clip="):
+			clip = arg.trim_prefix("--clip=")
+		if arg.begins_with("--seek="):
+			seek = float(arg.trim_prefix("--seek="))
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -35,13 +42,13 @@ func _ready() -> void:
 		var box := MeshProp.aabb_of(model)
 		var s := 0.8 / maxf(box.size.y, 1e-6)
 		model.scale = Vector3.ONE * s
-		model.position = Vector3((i - (CAST.size() - 1) / 2.0) * 0.7, -box.position.y * s, 0)
+		model.position = Vector3((i - (CAST.size() - 1) / 2.0) * 0.75, -box.position.y * s, 0)
 		var player := AnimationPlayer.new()
 		model.add_child(player)
 		player.root_node = NodePath("..")
 		player.add_animation_library("", Token._clip_library())
 		player.play(clip)
-		player.seek(0.3, true)
+		player.seek(seek, true)
 	var shot := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
