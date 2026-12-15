@@ -17,6 +17,7 @@ const CAST := [
 	"res://world/kits/characters/kaykit_orc_raider/OrcRaider.glb",
 	"res://world/kits/characters/kaykit_orc_brute/OrcBrute.glb",
 	"res://world/kits/characters/tripo_wolf/Wolf.glb",
+	"res://world/kits/characters/tripo_rat/Rat.glb",
 ]
 
 ## The kind each monster mesh is drawn for, so the lineup hangs that kind's WEAPONS entry
@@ -63,7 +64,8 @@ func _ready() -> void:
 		var model: Node3D = (load(CAST[i]) as PackedScene).instantiate()
 		add_child(model)
 		var box := MeshProp.aabb_of(model)
-		var s := 0.8 / maxf(box.size.y, 1e-6)
+		# Long, low bodies (the four-legged ones) fit by length, so they stay in frame.
+		var s := 0.8 / maxf(maxf(box.size.y, box.size.z * 0.6), 1e-6)
 		model.scale = Vector3.ONE * s
 		model.position = Vector3(0.0 if solo >= 0 else (i - (CAST.size() - 1) / 2.0) * 0.75, -box.position.y * s, 0)
 		var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -75,6 +77,9 @@ func _ready() -> void:
 		player.play(clip)
 		player.seek(seek, true)
 		_hang_weapon(model, CAST[i])
+		# A four-legged body turned three-quarters, so its legs read in a close-up.
+		if solo >= 0 and box.size.z > box.size.y * 1.4:
+			model.rotation_degrees.y = 55.0
 	var shot := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
