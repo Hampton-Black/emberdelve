@@ -144,6 +144,10 @@ public final class ReplayRunner {
                         case DODGE -> engine.combat().dodge(e.actorId(), SILENT);
                     }
                 }
+                // The stances the model chose, or the defaults it missed: read back, never asked.
+                case Event.StanceSet e ->
+                        engine.combat().setStances(e.choices(), e.fromModel());
+                case Event.Fled e -> engine.combat().flee(e.entityId(), e.exitId(), SILENT);
                 // Shield is cast inside the attack it answers, which has already replayed it.
                 case Event.SpellCast e when e.spell() == dm.model.Spell.SHIELD -> { }
                 case Event.SpellCast e ->

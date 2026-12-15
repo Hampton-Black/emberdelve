@@ -6,6 +6,7 @@ import dm.model.Entity;
 import dm.model.Feature;
 import dm.model.Role;
 import dm.model.Square;
+import dm.model.Stance;
 import dm.model.TurnAction;
 
 import java.util.Comparator;
@@ -34,7 +35,7 @@ final class MonsterAi {
         // Turned: it can do nothing but run, as far from its turner as its legs will take it.
         var turner = combat.turnedBy(actor.id()).flatMap(id -> combat.state().find(id));
         if (turner.isPresent()) {
-            flee(combat, actor, turner.get(), sink, beat);
+            runFrom(combat, actor, turner.get(), sink, beat);
             return;
         }
         // Paralyzed, unconscious or otherwise incapacitated: its turn passes with nothing done.
@@ -47,9 +48,11 @@ final class MonsterAi {
         beat.run();
 
         var role = Role.of(actor.kind());
+        var stance = combat.stanceOf(actor.id());
+        boolean leaving = stance == Stance.FALL_BACK || stance == Stance.FLEE;
         Entity self = actor;
         // A controller holds before it hurts: a spider webs from wherever it stands.
-        if (role == Role.CONTROLLER && combat.canWeb(self, foe)) {
+        if (role == Role.CONTROLLER && !leaving && combat.canWeb(self, foe)) {
             combat.web(self.id(), foe.id(), sink);
             if (!combat.isActive()) {
                 return;
@@ -62,10 +65,150 @@ final class MonsterAi {
             combat.stand(self.id(), sink);
         }
 
+        switch (stance) {
+            case HOLD -> strikeFromHere(combat, self, foe, sink);
+            case PROTECT -> protect(combat, self, foe, role, sink, beat);
+            case FALL_BACK -> fallBack(combat, self, foe, sink, beat);
+            case FLEE -> flee(combat, self, foe, sink, beat);
+            case PRESS -> press(combat, self, foe, role, sink, beat);
+        }
+    }
+
+    /** The role's own turn: what every monster does when nobody has said otherwise. */
+    private static void press(CombatEngine combat, Entity self, Entity foe, Role role,
+                              CombatSink sink, Runnable beat) {
         switch (role) {
             case RANGED -> ranged(combat, self, foe, sink, beat);
             case SKIRMISHER -> skirmish(combat, self, foe, sink, beat);
             case BRUTE, CONTROLLER, SWARM -> closeAndSwing(combat, self, foe, role, sink, beat);
+        }
+    }
+
+    /** HOLD, and the end of PROTECT: swing at what is in reach, else shoot, without moving. */
+    private static void strikeFromHere(CombatEngine combat, Entity self, Entity foe,
+                                       CombatSink sink) {
+        if (!combat.isActive() || !combat.actionAvailable()) {
+            return;
+        }
+        if (self.isAdjacentTo(foe)) {
+            combat.swing(self, foe, sink);
+        } else if (combat.rangedTargets(self).contains(foe.id())) {
+            combat.shoot(self.id(), foe.id(), sink);
+        }
+    }
+
+    /**
+     * PROTECT: stand beside the ward, on the side nearest the foe, and fight from there. A ward
+     * that has fallen or gone leaves the monster pressing.
+     */
+    private static void protect(CombatEngine combat, Entity self, Entity foe, Role role,
+                                CombatSink sink, Runnable beat) {
+        var ward = combat.wardOf(self.id());
+        if (ward.isEmpty()) {
+            press(combat, self, foe, role, sink, beat);
+            return;
+        }
+        if (!self.isAdjacentTo(foe) && canMove(combat, self)) {
+            var at = self;
+            var reach = combat.reachable(self);
+            var guard = combat.legalMoves(self).stream()
+                    .filter(s -> chebyshev(s, ward.get()) <= 1)
+                    .min(Comparator.<Square>comparingInt(s -> chebyshev(s, foe))
+                            .thenComparingInt(s -> reach.getOrDefault(s, 0))
+                            .thenComparingInt(Square::y)
+                            .thenComparingInt(Square::x))
+                    .filter(s -> chebyshev(s, foe) < at.distanceTo(foe)
+                            || at.distanceTo(ward.get()) > 1);
+            if (guard.isPresent()) {
+                self = combat.step(self, guard.get(), sink);
+                if (!self.isAlive() || !combat.isActive()) {
+                    return;
+                }
+                beat.run();
+            }
+        }
+        strikeFromHere(combat, self, foe, sink);
+    }
+
+    /**
+     * FALL_BACK: out of reach, as far as the move allows. Beside the foe it Disengages first, as
+     * a bonus action with Nimble Escape and otherwise with its action. Then a bow still shoots.
+     */
+    private static void fallBack(CombatEngine combat, Entity self, Entity foe, CombatSink sink,
+                                 Runnable beat) {
+        if (!canMove(combat, self)) {
+            strikeFromHere(combat, self, foe, sink);
+            return;
+        }
+        if (self.isAdjacentTo(foe)) {
+            disengage(combat, self, sink);
+        }
+        self = combat.state().find(self.id()).orElse(self);
+        var provoking = new HashSet<>(combat.provokingMoves(self));
+        var safe = combat.legalMoves(self).stream().filter(s -> !provoking.contains(s)).toList();
+        var away = farthestFrom(combat, self, foe, safe);
+        if (away.isPresent()) {
+            self = combat.step(self, away.get(), sink);
+            if (!self.isAlive() || !combat.isActive()) {
+                return;
+            }
+            sink.beat(BeatRenderer.renderWithdraw(combat.state(), self.id(), foe.id()));
+            beat.run();
+        }
+        if (combat.actionAvailable() && combat.rangedTargets(self).contains(foe.id())) {
+            combat.shoot(self.id(), foe.id(), sink);
+        }
+    }
+
+    /**
+     * FLEE: make for the nearest door that leads somewhere, Disengaging if the foe is beside it
+     * and Dashing if not, and leave through it once it stands on or beside it. With no such door
+     * it falls back instead.
+     */
+    private static void flee(CombatEngine combat, Entity self, Entity foe, CombatSink sink,
+                             Runnable beat) {
+        var from = self;
+        var door = combat.fleeExits().stream()
+                .min(Comparator.<dm.model.Exit>comparingInt(e -> chebyshev(e.square(), from))
+                        .thenComparing(dm.model.Exit::id));
+        if (door.isEmpty()) {
+            fallBack(combat, self, foe, sink, beat);
+            return;
+        }
+        var exit = door.get();
+        if (chebyshev(exit.square(), self) > 1 && canMove(combat, self)) {
+            if (self.isAdjacentTo(foe)) {
+                disengage(combat, self, sink);
+            } else if (combat.actionAvailable()) {
+                combat.dash(self.id(), sink);
+            }
+            var me = combat.state().find(self.id()).orElse(self);
+            var reach = combat.reachable(me);
+            var toward = combat.legalMoves(me).stream()
+                    .min(Comparator.<Square>comparingInt(s -> chebyshev(s, exit.square()))
+                            .thenComparingInt(s -> reach.getOrDefault(s, 0))
+                            .thenComparingInt(Square::y)
+                            .thenComparingInt(Square::x))
+                    .filter(s -> chebyshev(s, exit.square()) < chebyshev(exit.square(), me));
+            if (toward.isPresent()) {
+                self = combat.step(me, toward.get(), sink);
+                if (!self.isAlive() || !combat.isActive()) {
+                    return;
+                }
+                beat.run();
+            }
+        }
+        if (chebyshev(exit.square(), self) <= 1) {
+            combat.flee(self.id(), exit.id(), sink);
+        }
+    }
+
+    /** Disengage: the bonus action with Nimble Escape, else the action, if either is left. */
+    private static void disengage(CombatEngine combat, Entity self, CombatSink sink) {
+        if (self.stats().has(Feature.NIMBLE_ESCAPE) && combat.bonusActionAvailable()) {
+            combat.cunningAction(self.id(), TurnAction.DISENGAGE, sink);
+        } else if (combat.actionAvailable()) {
+            combat.disengage(self.id(), sink);
         }
     }
 
@@ -172,8 +315,8 @@ final class MonsterAi {
     }
 
     /** Turned: the square farthest from its turner it can reach, ties to the top-left. */
-    private static void flee(CombatEngine combat, Entity actor, Entity from, CombatSink sink,
-                             Runnable beat) {
+    private static void runFrom(CombatEngine combat, Entity actor, Entity from, CombatSink sink,
+                                Runnable beat) {
         if (!canMove(combat, actor)) {
             return;
         }
@@ -233,6 +376,10 @@ final class MonsterAi {
                 .min(order)
                 .map(Map.Entry::getKey)
                 .filter(square -> chebyshev(square, foe) < actor.distanceTo(foe));
+    }
+
+    private static int chebyshev(Square a, Square b) {
+        return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.y() - b.y()));
     }
 
     private static int chebyshev(Square square, Entity entity) {

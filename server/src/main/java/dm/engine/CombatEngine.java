@@ -19,6 +19,7 @@ import dm.model.Mastery;
 import dm.model.EffectView;
 import dm.model.Economy;
 import dm.model.Diff;
+import dm.model.Exit;
 import dm.model.Ending;
 import dm.model.Entity;
 import dm.model.Event;
@@ -82,6 +83,91 @@ public final class CombatEngine {
     /** Who answers a reaction that costs something: the socket, a test, or a replay's log. */
     public void reactions(ReactionPrompt prompt) {
         this.reactions = prompt == null ? ReactionPrompt.DECLINE : prompt;
+    }
+
+    private FleeHook fleeHook = FleeHook.NONE;
+
+    /** What lies past this room's doors, for a monster that flees through one. */
+    public void fleeHook(FleeHook hook) {
+        this.fleeHook = hook == null ? FleeHook.NONE : hook;
+    }
+
+    // ---- Stances (M5 spec §8) ----
+
+    /**
+     * The enemy side's stances for the round, as the tools model chose them or as the defaults
+     * played when it did not answer ({@code fromModel} false). A choice that names no living
+     * hostile here, or a PROTECT whose ward is not one, is dropped and that monster presses.
+     */
+    public void setStances(List<dm.model.StanceChoice> choices, boolean fromModel) {
+        requireOpen();
+        var hostiles = livingEntities().stream().filter(e -> !e.isPlayerControlled())
+                .map(Entity::id).collect(java.util.stream.Collectors.toSet());
+        var seen = new HashSet<String>();
+        var kept = choices.stream()
+                .filter(c -> c.stance() != null && hostiles.contains(c.entityId()))
+                .filter(c -> seen.add(c.entityId()))
+                .filter(c -> c.stance() != dm.model.Stance.PROTECT
+                        || (!c.protectId().equals(c.entityId()) && hostiles.contains(c.protectId())))
+                .map(c -> c.stance() == dm.model.Stance.PROTECT ? c
+                        : new dm.model.StanceChoice(c.entityId(), c.stance(), ""))
+                .toList();
+        int round = state().combat().map(CombatRecord::round).orElse(0);
+        log.append(new Event.StanceSet(Instant.now(), round, kept, fromModel));
+    }
+
+    /** This round's stance for {@code entityId}; pressing when none was set. */
+    public dm.model.Stance stanceOf(String entityId) {
+        return state().combat().map(c -> c.stanceOf(entityId)).orElse(dm.model.Stance.PRESS);
+    }
+
+    /** Whom a monster under PROTECT stands by, if that ally is still up and here. */
+    Optional<Entity> wardOf(String entityId) {
+        return state().combat()
+                .map(c -> c.stances().get(entityId))
+                .filter(c -> c.stance() == dm.model.Stance.PROTECT)
+                .flatMap(c -> state().find(c.protectId()))
+                .filter(Entity::isAlive)
+                .filter(e -> e.roomId().equals(state().roomId()));
+    }
+
+    /** The doors of this room that a monster could flee through. */
+    List<Exit> fleeExits() {
+        return terrain().exits().stream()
+                .filter(exit -> !exit.wayOut() && fleeHook.leadsSomewhere(exit))
+                .toList();
+    }
+
+    /**
+     * A monster on or beside a door leaves the fight through it (M5 spec §14 Q8). Monsters only:
+     * the party's exits stay closed until the fight is over. Whatever it held or was held by ends
+     * with it, and ALERT ticks as it raises the alarm.
+     */
+    public void flee(String actorId, String exitId, CombatSink sink) {
+        requireOpen();
+        var actor = requireActive(actorId);
+        if (actor.isPlayerControlled()) {
+            throw new IllegalArgumentException("The party cannot leave mid-fight");
+        }
+        var exit = fleeExits().stream().filter(e -> e.id().equals(exitId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        actor.name() + " cannot flee through " + exitId));
+        if (chebyshev(exit.square(), actor) > 1) {
+            throw new IllegalArgumentException(actor.name() + " is not at " + exitId);
+        }
+        var combat = state().combat().orElseThrow();
+        for (var effect : combat.effects()) {
+            if (effect.sourceId().equals(actorId) || effect.holderId().equals(actorId)) {
+                log.append(new Event.EffectEnded(Instant.now(), effect.instanceId(),
+                        effect.holderId(), effect.kind()));
+            }
+        }
+        sink.beat(BeatRenderer.renderFlee(state(), actorId));
+        fleeHook.fled(actorId, exit, sink);
+        sink.diffs(List.of(new Diff.EntityRemoved(actorId)));
+        if (!settle(sink)) {
+            sink.diffs(List.of(new Diff.CombatChanged(view())));
+        }
     }
 
     public CombatEngine(EventLog log, DiceRoller dice, Supplier<RoomDefinition> currentRoom) {
@@ -2265,7 +2351,9 @@ public final class CombatEngine {
                 round++;
             }
             String nextId = order.get(turnIndex).entityId();
-            if (state().find(nextId).filter(Entity::isAlive).isPresent()) {
+            // Alive and still here: a monster that fled is in another room, out of the fight.
+            if (state().find(nextId).filter(Entity::isAlive)
+                    .filter(e -> e.roomId().equals(state().roomId())).isPresent()) {
                 log.append(new Event.TurnAdvanced(Instant.now(), nextId, round));
                 // Dodge lasts until the start of its holder's next turn, which is now.
                 endEffectsLasting(nextId, EffectDuration.UNTIL_HOLDER_TURN_START);

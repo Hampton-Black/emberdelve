@@ -97,6 +97,11 @@ public record WorldState(
         spellSlots = Map.copyOf(slots);
     }
 
+    /** Every slot level {@code entityId} has, and how many are left at each. */
+    public Map<Integer, Integer> spellSlotsOf(String entityId) {
+        return spellSlots.getOrDefault(entityId, Map.of());
+    }
+
     /** Slots of {@code level} {@code entityId} has left. */
     public int spellSlots(String entityId, int level) {
         return spellSlots.getOrDefault(entityId, Map.of()).getOrDefault(level, 0);
@@ -189,6 +194,9 @@ public record WorldState(
             }
             case Event.FeatureUsed e -> featureUsed(e);
             case Event.EntityMoved e -> moved(e);
+            case Event.StanceSet e -> copy(entities, party, mode, revealedProps, visitedRoomIds,
+                    combat.map(c -> c.withStances(e.choices())), facts, consecutiveFailedChecks);
+            case Event.Fled e -> fled(e);
             case Event.PartyMoved e -> partyMoved(e);
             case Event.AttackResolved e -> attacked(e);
             case Event.CheckResolved e -> checked(e);
@@ -279,6 +287,18 @@ public record WorldState(
         return copy(next, party, mode, revealedProps, visitedRoomIds,
                 combat.map(c -> c.spendMovement(e.movementSpent())),
                 facts, consecutiveFailedChecks);
+    }
+
+    /** Out through a door and into the room beyond it: no longer here, so no longer fighting. */
+    private WorldState fled(Event.Fled e) {
+        var entity = entities.get(e.entityId());
+        if (entity == null) {
+            return this;
+        }
+        var next = new LinkedHashMap<>(entities);
+        next.put(e.entityId(), entity.movedToRoom(e.toRoomId(), e.x(), e.y()));
+        return copy(next, party, mode, revealedProps, visitedRoomIds, combat, facts,
+                consecutiveFailedChecks);
     }
 
     private WorldState partyMoved(Event.PartyMoved e) {

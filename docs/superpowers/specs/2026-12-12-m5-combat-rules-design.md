@@ -1235,3 +1235,24 @@ the milestone gate (§11).
 
   The wolf is in both rows of §8's table; it is a swarm, for Pack Tactics. The bat and the ooze
   have no row there, and are brutes.
+- **Stance (`m5c.28`).** Before each enemy round, `WsHandler` asks the tools model, with
+  `prompts/dm-stance.md`, the world state and the transcript window, for one `set_stances` call:
+  every living hostile here once, `press` / `hold` / `protect` / `fall_back` / `flee`, and a ward
+  for `protect`, all closed enums. The call has a 1.5 s deadline (`emberdelve.stanceDeadlineMs`);
+  a miss, a failure or an unreadable answer leaves every monster on its role. Either way a
+  `StanceSet` records what was played (`fromModel` says which), the fold keeps it on the
+  `CombatRecord` until the next, and a replay reads it back. `DM_STANCES=off` drops the call, and
+  with no key there is none: the fight is the same fight on role defaults.
+  - `HOLD`: no step; swing at what is beside it, else shoot.
+  - `PROTECT`: a step to the ward's side nearest the foe, then as `HOLD`. A ward down or gone, and
+    it presses.
+  - `FALL_BACK`: beside its foe it Disengages (Nimble Escape's bonus action if it has one, else
+    its action), then the farthest square it can reach without provoking; a bow still shoots.
+  - `FLEE`: the nearest door that leads to a room in the session, never the way out. Disengage if
+    beside its foe, else Dash, then toward the door, and on or beside it, `flee`: whatever it held
+    or was held by ends, `Fled` puts it in the room beyond where a party coming back would land,
+    ALERT ticks, and the client drops its token. A monster in another room takes no more turns,
+    so the last foe fleeing ends the fight. With no such door, `FLEE` falls back.
+
+  Two calls on the enemy round now: the stance call before it and the narration after. The
+  narration is still one call per round (§10d), as it already was.

@@ -61,6 +61,8 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.SlotsRecovered.class, name = "slots_recovered"),
         @JsonSubTypes.Type(value = Event.EffectDamage.class, name = "effect_damage"),
         @JsonSubTypes.Type(value = Event.Recharged.class, name = "recharged"),
+        @JsonSubTypes.Type(value = Event.StanceSet.class, name = "stance_set"),
+        @JsonSubTypes.Type(value = Event.Fled.class, name = "fled"),
 })
 public sealed interface Event {
 
@@ -303,6 +305,25 @@ public sealed interface Event {
      * asked". A Shield taken follows as its own {@link SpellCast}.
      */
     record ReactionAnswered(Instant at, String reactorId, Spell spell, boolean taken)
+            implements Event {}
+
+    /**
+     * The stances the enemy side plays this round (M5 spec §8, §5d): a decision the tools model
+     * made, or the defaults played when it did not answer in time ({@code fromModel} false). A
+     * replay reads it back and never asks a model. Replaces the round before's.
+     */
+    record StanceSet(Instant at, int round, java.util.List<StanceChoice> choices,
+                     boolean fromModel) implements Event {
+        public StanceSet {
+            choices = choices == null ? java.util.List.of() : java.util.List.copyOf(choices);
+        }
+    }
+
+    /**
+     * A monster under {@link Stance#FLEE} leaves the fight through a door (M5 spec §14 Q8): it is
+     * in {@code toRoomId} now, at {@code (x, y)}, and the ALERT tick that follows is its own event.
+     */
+    record Fled(Instant at, String entityId, String exitId, String toRoomId, int x, int y)
             implements Event {}
 
     /** Arcane Recovery on a rest: slots back, by level, and the feature's one use spent. */

@@ -95,7 +95,38 @@ public final class GameEngine {
         this.draw = draw;
         this.combat = new CombatEngine(log, dice, this::room, this::onFightStart,
                 this::canRest, this::withCanRestIfChanged, this::endingReport);
+        this.combat.fleeHook(new FleeHook() {
+            @Override
+            public boolean leadsSomewhere(dm.model.Exit exit) {
+                return GameEngine.this.rooms.has(exit.toRoomId());
+            }
+
+            @Override
+            public void fled(String entityId, dm.model.Exit exit, CombatSink sink) {
+                monsterFled(entityId, exit, sink);
+            }
+        });
         this.directives = new DirectiveRail(() -> this.combat.isActive());
+    }
+
+    /**
+     * A monster out through a door (M5 spec §14 Q8): it lands where a party coming the other way
+     * would, and ALERT ticks as it raises the alarm. Chasing it is a later question.
+     */
+    private void monsterFled(String entityId, dm.model.Exit exit, CombatSink sink) {
+        var here = room();
+        var destination = rooms.structure(exit.toRoomId());
+        var arrival = destination.exits().stream()
+                .filter(e -> e.toRoomId().equals(here.roomId()))
+                .findFirst()
+                .map(back -> back.inward(destination.width(), destination.height()))
+                .orElseGet(() -> {
+                    var at = destination.startPositions().party().getFirst();
+                    return new Square(at.x(), at.y());
+                });
+        log.append(new Event.Fled(Instant.now(), entityId, exit.id(), exit.toRoomId(),
+                arrival.x(), arrival.y()));
+        sink.diffs(tickClock(ClockId.ALERT));
     }
 
     public DirectiveRail directives() {

@@ -557,6 +557,7 @@ public final class WsHandler {
             theirs.dramatic = !carried.isEmpty();
             try {
                 PROMPTING.set(ctx);
+                setStances();
                 engine.combat().runAutomaticTurns(theirs, this::pause);
             } catch (Exception e) {
                 log.error("enemy turn failed", e);
@@ -581,6 +582,23 @@ public final class WsHandler {
             }
         });
     }
+
+    /**
+     * The stance call for the enemy round about to run (M5 spec §8), against a deadline. What is
+     * played is recorded either way, the model's choice or the role defaults it missed, so a replay
+     * never waits on a model. With no DM there is no call, and every monster plays its role.
+     */
+    private void setStances() {
+        if (dm == null || !engine.combat().isActive()) {
+            return;
+        }
+        var chosen = dm.chooseStances(STANCE_DEADLINE);
+        engine.combat().setStances(chosen.orElse(List.of()), chosen.isPresent());
+    }
+
+    /** About 1.5 s (M5 spec §14 Q11): long enough for the tools model's median, tuned in play. */
+    static final java.time.Duration STANCE_DEADLINE = java.time.Duration.ofMillis(
+            Long.getLong("emberdelve.stanceDeadlineMs", 1500));
 
     private void restartOn(WsContext ctx, dm.engine.Site next) {
         generation.incrementAndGet();

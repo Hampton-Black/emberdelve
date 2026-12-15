@@ -356,6 +356,11 @@ public final class BeatRenderer {
         return nameOf(state, actorId) + " advances toward " + address(state, targetId) + ".";
     }
 
+    /** A monster leaving the fight through a door. */
+    public static String renderFlee(WorldState state, String actorId) {
+        return nameOf(state, actorId) + " breaks and flees through the door.";
+    }
+
     /** A monster stepping back out of reach, or to where its bow is best. */
     public static String renderWithdraw(WorldState state, String actorId, String fromId) {
         return nameOf(state, actorId) + " falls back from " + address(state, fromId) + ".";

@@ -196,6 +196,92 @@ public final class DmService {
         return toolClient.modelId() + " + " + proseClient.modelId();
     }
 
+    private String stancePrompt;
+
+    /** A call that misses its deadline runs on and is ignored; it must not hold a turn thread. */
+    private static final java.util.concurrent.ExecutorService STANCE_CALLS =
+            java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+
+    /** The stance call's instructions. Unset, there is no stance call and monsters press. */
+    public void stances(String prompt) {
+        this.stancePrompt = prompt;
+    }
+
+    /**
+     * One tools-model call for the enemy round about to run (M5 spec §8): a stance per monster,
+     * from closed enums. Empty on a miss — no prompt, the deadline passed, the call failed or
+     * asked for nothing usable — and the caller plays every monster's role default. Each call is
+     * logged; what was played is the caller's {@code StanceSet}.
+     */
+    public Optional<List<dm.model.StanceChoice>> chooseStances(java.time.Duration deadline) {
+        if (stancePrompt == null) {
+            return Optional.empty();
+        }
+        var tools = ToolSchema.forStances(engine);
+        if (tools.isEmpty()) {
+            return Optional.empty();
+        }
+        var conversation = new ArrayList<DmClient.ChatMessage>();
+        conversation.add(DmClient.ChatMessage.system(stancePrompt + "\n\n" + worldState(false)));
+        conversation.addAll(window(history, WINDOW_TURNS));
+        conversation.add(DmClient.ChatMessage.user("The enemy's round begins. Set their stances."));
+        var discard = new DmClient.DmListener() {
+            @Override
+            public void onTextDelta(String delta) {
+            }
+
+            @Override
+            public void onError(Throwable error) {
+            }
+        };
+        long began = System.nanoTime();
+        DmClient.TurnResult result;
+        try {
+            result = java.util.concurrent.CompletableFuture
+                    .supplyAsync(() -> toolClient.streamTurn(conversation, tools, discard),
+                            STANCE_CALLS)
+                    .get(deadline.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            log.info("STANCE missed the {}ms deadline; role defaults", deadline.toMillis());
+            return Optional.empty();
+        } catch (Exception e) {
+            log.warn("STANCE call failed; role defaults: {}", e.getMessage());
+            return Optional.empty();
+        }
+        log.info("STANCE answered in {}ms", (System.nanoTime() - began) / 1_000_000);
+        for (var call : result.toolCalls()) {
+            var parsed = parseStances(call);
+            engine.log().append(new Event.ToolCallIssued(Instant.now(), Phase.STANCE,
+                    call.name(), call.argumentsJson(), parsed.isPresent(),
+                    parsed.isPresent() ? "stances set" : "unreadable stances"));
+            if (parsed.isPresent()) {
+                return parsed;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** A {@code set_stances} call's entries, each read against the closed enums; empty if none. */
+    static Optional<List<dm.model.StanceChoice>> parseStances(DmClient.ToolCall call) {
+        if (!"set_stances".equals(call.name())) {
+            return Optional.empty();
+        }
+        try {
+            var node = dm.wire.Json.MAPPER.readTree(call.argumentsJson()).path("stances");
+            var choices = new ArrayList<dm.model.StanceChoice>();
+            for (var entry : node) {
+                var stance = dm.model.Stance.valueOf(
+                        entry.path("stance").asText().toUpperCase(java.util.Locale.ROOT));
+                String ward = entry.path("protect").asText("none");
+                choices.add(new dm.model.StanceChoice(entry.path("monster").asText(), stance,
+                        "none".equals(ward) ? "" : ward));
+            }
+            return choices.isEmpty() ? Optional.empty() : Optional.of(List.copyOf(choices));
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
     /** Ping both endpoints in the background and shout if either is unhealthy. */
     public void warmCheck() {
         Thread.ofVirtual().name("warm-check").start(() -> {
