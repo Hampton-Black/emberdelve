@@ -85,4 +85,5 @@ spec when it is next.
 Not yet placed in that order: **new settings and the look**, a village and a mine sketched in
 Blender on the `week88` branch. It needs a spec before it gets a place here.
 
-Deferred work and the condition that brings each back: `docs/ai-dm-system-design.md` §16.
+Deferred work and the condition that brings each back: `docs/ai-dm-system-design.md` §16. Smaller ideas parked outside a
+milestone: `docs/game/graveyard.md`.

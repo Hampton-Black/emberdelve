@@ -13,13 +13,15 @@ lives in `docs/notes/`, decisions and their reasons in `docs/adr/`, and the voca
 1. `bd ready`, then `bd show <id>` and `bd update <id> --claim`. The bead holds the acceptance
    criteria and names the spec section that decides it.
 2. Read that spec in `docs/specs/`, the ADRs for the area, and the note for anything you will touch
-   (`docs/notes/README.md` has the table). Use the words `CONTEXT.md` defines.
+   (`docs/notes/README.md` has the table). Use the words `CONTEXT.md` defines. New to the game:
+   `docs/game/brief.md` first; `docs/game/README.md` says which game doc a task needs.
 3. If what you are about to do contradicts an invariant, a locked decision or an ADR, stop and say
    so. Do not route around it.
 
 | Where | What it holds |
 |---|---|
 | `docs/roadmap.md` | Current milestone, phases, done and ahead, which document wins |
+| `docs/game/` | The game itself: brief, rulebook (every number), look, tone, assets, world, idea graveyard |
 | `docs/specs/` | One spec per milestone: the decisions, settled questions, phases (`README.md` says how) |
 | `docs/adr/` | Decisions that outlive a spec |
 | `docs/notes/` | How a subsystem works and the numbers behind it |
@@ -57,8 +59,9 @@ Each one is expensive to unwind. They are not style preferences.
    no second write path. If a change did not emit an event, it did not happen (ADR-0002).
 9. **Modern Java only:** records, sealed interfaces, pattern matching, virtual threads. No Spring,
    no `AbstractXFactory`, no mutable POJOs with getters and setters.
-10. **Do not add tools, entity types, props, or rules** beyond what this file lists, unless an
-    approved spec says so and its changes to this file have been applied.
+10. **Do not add tools, entity types, props, or rules** beyond what this file and
+    `docs/game/rulebook.md` list, unless an approved spec says so and its changes to both have
+    been applied.
 
 ## Locked decisions
 
@@ -104,21 +107,13 @@ Reasoning, disqualifications and the numbers: `docs/notes/models.md`.
 | Shortcut | Value |
 |---|---|
 | Rooms | A generated five-room site per delve. The authored five (`content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, `vault.json`) behind `--site authored` |
-| Occupants | One theme a generated site (`Theme`, M5): undead (skeletons, zombies), goblins (goblins, a hobgoblin for two slots) or beasts (one kind a room: wolves, giant bats, giant rats), within the skeleton budget. The hoard's brute is the skeleton golem. Ghoul, ooze, spider, ogre and owlbear are debug bar only |
 | Party | `List<PartyMember>` containing one member |
-| Fighter | Level 3 Champion (M5 phase 3a): AC 17, HP 28, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
-| Rogue | Level 3 Thief, picked on the title screen: AC 14, HP 24, speed 30ft, DEX 16 (+3); +5 to hit and 1d6+3 piercing, finesse. Features arrive with `m5c.17` |
-| Skeleton | SRD 5.2.1 (M5 phase 3a): AC 14, HP 13, +5 to hit, 1d6+3, speed 30ft, a shortbow it does not yet use |
-| Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
-| Ghoul | AC 12, HP 22, +4 to hit, 1d4+2 claw, DC 10 CON or paralyzed; debug bar only (M5 phase 2) |
-| Zombie, goblin, hobgoblin, ogre | SRD 5.2.1 stat blocks and traits (Undead Fortitude, Nimble Escape, Pack Tactics); debug bar only until each has a model (M5 phase 3a) |
-| Attack resolution | `d20 + bonus >= AC`; nat 20 doubles dice. No crit tables, no resistances |
-| Skill check DCs | A 5-value enum only: 5 / 10 / 15 / 20 / 25 |
+| Numbers | Every stat block, theme, clock tick, DC and combat rule is in `docs/game/rulebook.md`, the source of truth. A figure there and its content file change in the same commit |
 | Voices | Voice IDs in config, chosen by entity **kind** |
 | System prompt | `prompts/dm.md`, loaded at boot |
 | Errors | No recovery: log, and surface a visible error toast |
 
-M5 changed the cast rows as its phases landed (its spec §13); the table stands as of its gate. Retired at the M2 gate and **not to be restored:** `GameRepository`, in-memory event lists,
+Retired at the M2 gate and **not to be restored:** `GameRepository`, in-memory event lists,
 an uncompacted transcript (the window is `WINDOW_TURNS = 6` plus an engine-owned projection).
 **Still deliberately absent:** Postgres, resume from a log, snapshotting, schema migrations, party
 splits, and fleeing (exits are illegal in combat).
@@ -178,8 +173,9 @@ These are the things most likely to eat a week.
 - **A fault found in play becomes a test.** Every session writes itself to `server/sessions/`. Copy
   the one that shows the fault into `server/src/test/resources/sessions/` or `docs/evidence/` and
   make it replay before you fix it.
-- **Keep the docs true as you go.** Changed how a subsystem works: update its note. Settled a spec
-  question: write the answer into the spec. Passed a gate or merged a phase: update
+- **Keep the docs true as you go.** Changed how a subsystem works: update its note. Changed a
+  number: `docs/game/rulebook.md` in the same commit. Settled a spec question: write the answer
+  into the spec. Passed a gate or merged a phase: update
   `docs/roadmap.md`. Found something in play: `docs/playtest-findings.md`, and a bead if it needs
   work. Only a new *rule* comes here.
 - **Commits** say what changed in plain words and name the bead: `Dress pass: seeded premise
