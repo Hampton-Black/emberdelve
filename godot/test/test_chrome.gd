@@ -2120,3 +2120,71 @@ func test_a_die_within_600_ms_means_the_beat_never_shows() -> void:
 	Table.roll_thrown.emit(_skill_check())
 	await wait_seconds(0.7)
 	assert_false(beat.visible, "the die is the cover")
+
+
+# ---- chr.7: the door tag ----
+
+func _two_rooms(visited_gallery: bool) -> Dictionary:
+	var flat := CRYPT.duplicate(true)
+	flat["exits"] = [
+		{"id": "door-north", "x": 6, "y": 0, "direction": "NORTH", "toRoomId": "gallery",
+			"wayOut": false},
+		{"id": "stair-south", "x": 6, "y": 11, "direction": "SOUTH", "toRoomId": "",
+			"wayOut": true},
+	]
+	var scene := SceneFixtures.scene(flat)
+	scene["rooms"].append({"roomId": "gallery", "name": "The Long Gallery", "width": 8,
+		"height": 6, "props": [], "exits": [], "visited": visited_gallery, "coveredWalls": [],
+		"originX": 0.0, "originZ": -10.0})
+	return scene
+
+
+func test_a_door_tag_names_the_room_beyond_once_it_is_known() -> void:
+	Table.set_scene(_two_rooms(true))
+	var tag: GDScript = load("res://chrome/door_tag.gd")
+	var said: Dictionary = tag.words(Table.exit_by_id("door-north"))
+	assert_eq(said["title"], "NORTH DOOR")
+	assert_eq(said["caption"], "to The Long Gallery · click to cross")
+	Table.set_scene(_two_rooms(false))
+	said = tag.words(Table.exit_by_id("door-north"))
+	assert_eq(said["caption"], "to somewhere unseen · click to cross",
+		"a room never stood in keeps its name")
+
+
+func test_the_way_out_tag_says_leaving_ends_the_delve() -> void:
+	Table.set_scene(_two_rooms(true))
+	var tag: GDScript = load("res://chrome/door_tag.gd")
+	var said: Dictionary = tag.words(Table.exit_by_id("stair-south"))
+	assert_eq(said["title"], "THE WAY OUT")
+	assert_eq(said["caption"], "leaving ends the delve")
+
+
+func test_the_door_tag_shows_on_hover_and_leaves_with_it() -> void:
+	Table.set_scene(_two_rooms(true))
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var world: Node = chrome.get_node("%WorldView/SubViewport/World")
+	var tag: Control = chrome.get_node("%DoorTag")
+	world.door_hovered.emit("door-north", Vector2(900, 300))
+	await wait_process_frames(1)
+	assert_true(tag.visible)
+	assert_eq(tag.get_node("Column/Title").text, "NORTH DOOR")
+	world.door_hovered.emit("", Vector2.ZERO)
+	assert_false(tag.visible)
+	world.door_hovered.emit("door-north", Vector2(900, 300))
+	_open_our_turn()
+	assert_false(tag.visible, "no door tag in a fight")
+
+
+func test_hovering_a_door_reports_it_without_sending_anything() -> void:
+	Table.set_scene(_two_rooms(true))
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var world: Node = chrome.get_node("%WorldView/SubViewport/World")
+	var seen: Array = []
+	world.door_hovered.connect(func(id: String, _at: Vector2) -> void: seen.append(id))
+	world._report_door({"kind": "exit", "exit_id": "door-north", "square": Vector2i(6, 0)})
+	world._report_door({"kind": "exit", "exit_id": "door-north", "square": Vector2i(6, 0)})
+	world._report_door({"kind": "move", "square": Vector2i(3, 3)})
+	assert_eq(seen, ["door-north", ""], "once on, once off")
+	assert_true(Net.outbound.is_empty(), "a hover is not a crossing")

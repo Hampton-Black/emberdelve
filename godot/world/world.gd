@@ -776,6 +776,31 @@ func _route_pointer(mouse: InputEventMouse, clicked: bool) -> void:
 ## Viewport-local pointer. Chrome forwards WorldView.gui_input here because
 ## World._unhandled_input never sees a click that a Control already consumed —
 ## the same SubViewport isolation that made Q/E a Chrome concern.
+## The doorway under the pointer, for the chrome's door tag (spec §6.2): the exit's id and where
+## its lintel sits on screen, or "" when the pointer leaves it. Reported from the intent picking
+## already made, so the tag changes nothing about what a click does (ADR-0011).
+signal door_hovered(exit_id: String, at: Vector2)
+
+var _hovered_exit := ""
+
+
+## Where a doorway's top sits in this viewport's pixels: the square, raised to about the lintel.
+func door_screen_point(exit_id: String) -> Vector2:
+	var exit := Table.exit_by_id(exit_id)
+	if exit.is_empty() or rig == null:
+		return Vector2.ZERO
+	var base: Vector3 = grid_to_world(current_room_id(), int(exit.get("x", 0)), int(exit.get("y", 0)))
+	return (rig as Camera3D).unproject_position(base + Vector3(0, 1.5, 0))
+
+
+func _report_door(action: Dictionary) -> void:
+	var id := String(action.get("exit_id", "")) if String(action.get("kind", "")) == "exit" else ""
+	if id == _hovered_exit:
+		return
+	_hovered_exit = id
+	door_hovered.emit(id, door_screen_point(id) if not id.is_empty() else Vector2.ZERO)
+
+
 func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
 	var overlay := get_node_or_null("Overlay")
 	if overlay == null or not overlay.has_method("intent") or not overlay.has_method("commit"):
@@ -788,6 +813,7 @@ func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
 	)
 	var hover_square: Variant = action.get("square", null) if not action.is_empty() else null
 	var hover_kind := String(action.get("kind", "")) if not action.is_empty() else ""
+	_report_door(action)
 	if clicked:
 		overlay.commit(action)
 		overlay.set_hover(hover_square, hover_kind)

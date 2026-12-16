@@ -38,6 +38,9 @@ func _ready() -> void:
 	# already made `event.position` local to WorldView — which is SubViewport
 	# pixels while stretch is on, whether or not the playfield fills the window.
 	%WorldView.gui_input.connect(_on_world_gui_input)
+	var world := get_node_or_null("%WorldView/SubViewport/World")
+	if world != null and world.has_signal("door_hovered"):
+		world.door_hovered.connect(func(id: String, at: Vector2) -> void: %DoorTag.show_for(id, at))
 	# The quiet bar's camera buttons are the same turn Q and E make; the journal button is L.
 	%QuietBar.rotate_requested.connect(_rotate_view)
 	%QuietBar.journal_requested.connect(func() -> void: %JournalPanel.toggle())
