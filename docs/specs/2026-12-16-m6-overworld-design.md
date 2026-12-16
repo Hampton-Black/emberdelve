@@ -1,13 +1,13 @@
 # M6 — The overworld: is where you go next a decision?
 
-**Gate question (proposed, §8 Q1): is where you go next a decision?** Today a session is one
+**Gate question: is where you go next a decision?** (§8 Q1, settled 2026-12-16) Today a session is one
 delve: the title screen, one generated site, an ending, and DESCEND AGAIN throws the hero away and
 lays out a fresh site. This milestone asks whether a small hex region with several sites in it, and
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. Every
-open question in §8 is open; nothing here is settled until it says so.
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 is
+settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
 loop since the first draft and deferred it in §16 *"until enough sites exist that travelling
@@ -30,7 +30,7 @@ also what the campaign layer, fronts and the synthesis agent (roadmap items 4 an
 on: a cleared site has to be a fact in a world before a front can react to it (design §9 *Bounded
 sites*).
 
-### The success criterion (proposed)
+### The success criterion
 
 > **In a played session, the player chooses between at least two known sites or routes for a reason
 > the map gave them, the journey costs something they carry into the next delve, and the session
@@ -91,6 +91,9 @@ Reviewed one at a time: the question, a recommendation, the pushback, then the s
 its date, kept in place.
 
 1. **The gate question.** Is it *"is where you go next a decision?"* with the criterion in §1?
+   *Recommendation:* yes. It has the shape of M5's question and puts the decision before the door.
+   *Pushback:* it does not ask whether travel is fun; a dull road could still pass it.
+   **Settled 2026-12-16:** yes, that question and the criterion in §1.
 2. **One sitting or several.** Does a region live for one session (no resume), or does M6 need
    resume first?
 3. **What carries between sites.** Hit points, consumables, spell slots, loot, light; and where the
@@ -108,7 +111,7 @@ its date, kept in place.
 
 ## 9. Settled answers
 
-None yet.
+- **Q1 (2026-12-16):** the gate question is *is where you go next a decision?*, with §1's criterion.
 
 ## 10. What approving this changes in `AGENTS.md`
 
