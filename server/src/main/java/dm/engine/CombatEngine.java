@@ -263,7 +263,17 @@ public final class CombatEngine {
                 actor.map(a -> featureUsesOf(a)).orElse(java.util.Map.of()),
                 actor.map(this::rangedTargets).orElse(List.of()),
                 actor.map(this::spellOptions).orElse(List.of()),
-                actor.map(a -> slotsOf(a)).orElse(java.util.Map.of()));
+                actor.map(a -> slotsOf(a)).orElse(java.util.Map.of()),
+                armour(combat.order()));
+    }
+
+    /** Each living combatant's armour class now, for the client to draw rather than derive. */
+    private java.util.Map<String, Integer> armour(List<Combatant> order) {
+        var out = new java.util.LinkedHashMap<String, Integer>();
+        for (var c : order) {
+            state().find(c.entityId()).ifPresent(e -> out.put(e.id(), acOf(e)));
+        }
+        return java.util.Collections.unmodifiableMap(out);
     }
 
     public String activeId() {

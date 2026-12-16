@@ -1,20 +1,9 @@
 extends Control
 
 ## Circular party plate over the playfield. Reads Table; holds no facts (invariant #3).
-## AC is a local kind table — EntityView does not ship it.
+## The armour class is the server's, through Table.ac_of: Shield and corrosion move it.
 
 const YOURS := Palette.YOURS
-const AC := {
-	"fighter": 17,
-	"rogue": 14,
-	"cleric": 16,
-	"wizard": 14,
-	"skeleton": 15,
-}
-
-
-func ac_for(kind: String) -> int:
-	return int(AC.get(kind, 0))
 
 
 func hp_fraction(hp: int, max_hp: int) -> float:
@@ -25,6 +14,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_build()
 	Table.scene_changed.connect(_refresh)
+	Table.combat_changed.connect(_refresh)
 	_refresh()
 
 
@@ -108,7 +98,7 @@ func _refresh() -> void:
 	var hp_l: Label = $Col/Hp
 	hp_l.text = "%d/%d" % [hp, max_hp]
 	var ac_l: Label = $Col/Ac
-	ac_l.text = "AC %d" % ac_for(String(member.get("kind", "")))
+	ac_l.text = "AC %d" % Table.ac_of(String(member.get("id", "")))
 	var fill: ColorRect = $Col/HpBack/HpFill
 	fill.color = YOURS
 	fill.anchor_right = hp_fraction(hp, max_hp)

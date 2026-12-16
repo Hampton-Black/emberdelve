@@ -584,6 +584,11 @@ earlier section of this document says otherwise, this section wins.
 
 `EntityView.ac` is the creature's armour class as the server computes it, read wherever this spec
 prints an AC: the party frame's shield, the target plate, the action bar header and "vs AC" in
-the readout. `party_badge.gd`'s local AC table is deleted. **Conditions are not a new field:**
+the readout. `party_badge.gd`'s local AC table is deleted.
+
+*Built 2026-12-16:* the scene's `EntityView.ac` is `CombatEngine.acOf`, and the fight also ships
+`CombatView.armour`, every combatant's armour class by id. The scene is not resent when Shield
+lands mid-round, and the combat view is, so in a fight the client reads `armour` and outside one
+`ac` (`Table.ac_of`). Both come from the one method, so they cannot disagree. **Conditions are not a new field:**
 M5 already ships them in `CombatView.effects`, so the chips read that list in combat and nothing
 outside it. `Entity.conditions` outside combat waits for a condition that can outlast a fight.

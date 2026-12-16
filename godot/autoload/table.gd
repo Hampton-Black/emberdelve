@@ -121,6 +121,16 @@ func entity(id: String) -> Dictionary:
 	return {}
 
 
+## Its armour class now, as the server says it is (emberdelve-chr.3). In a fight the combat
+## view's `armour` is the live number, because Shield and corrosion move it between scenes;
+## outside one the entity's own `ac` is. 0 when the server has said neither.
+func ac_of(id: String) -> int:
+	var view = scene.get("combat", null)
+	if view is Dictionary and view.get("armour", {}).has(id):
+		return int(view["armour"][id])
+	return int(entity(id).get("ac", 0))
+
+
 ## The room the party is standing in, in the RoomView shape — width, height, floorType,
 ## wallType, lighting, props, exits, origin, visited. {} before the first scene arrives.
 func room() -> Dictionary:

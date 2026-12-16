@@ -11,7 +11,7 @@ const CRYPT := {
 	"mode": "EXPLORATION", "combat": null,
 	"props": [],
 	"entities": [{"id": "fighter", "kind": "fighter", "name": "Roderick", "x": 2, "y": 2,
-		"hp": 12, "maxHp": 12, "isPlayerControlled": true}],
+		"hp": 12, "maxHp": 12, "isPlayerControlled": true, "ac": 17}],
 }
 
 
@@ -433,10 +433,19 @@ func test_the_party_badge_names_the_player_and_their_armour() -> void:
 		return
 	assert_eq(name_l.text, "Roderick")
 	assert_eq(hp_l.text, "12/12")
-	assert_eq(ac_l.text, "AC 17")
-	assert_eq(badge.ac_for("fighter"), 17)
-	assert_eq(badge.ac_for("rogue"), 14)
-	assert_eq(badge.ac_for("skeleton"), 15)
+	assert_eq(ac_l.text, "AC 17", "the armour class the server sent, not a table of kinds")
+
+
+## Shield moves the number mid-fight, and the combat view carries it (emberdelve-chr.3).
+func test_the_party_badge_shows_the_armour_class_the_fight_says() -> void:
+	var badge := _badge()
+	var ac_l: Label = badge.find_child("Ac", true, false)
+	var shielded: Dictionary = SceneFixtures.scene(CRYPT).duplicate(true)
+	shielded["mode"] = "COMBAT"
+	shielded["combat"] = {"order": [], "activeId": "skeleton", "round": 1, "armour": {"fighter": 22}}
+	Table.set_scene(shielded)
+	assert_eq(Table.ac_of("fighter"), 22)
+	assert_eq(ac_l.text, "AC 22")
 
 
 func test_the_hp_bar_shortens_without_changing_colour() -> void:

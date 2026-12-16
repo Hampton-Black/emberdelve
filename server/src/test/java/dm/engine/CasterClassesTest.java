@@ -3,6 +3,7 @@ package dm.engine;
 import dm.content.ContentLoader;
 import dm.model.Ability;
 import dm.model.CombatVerb;
+import dm.model.Diff;
 import dm.model.EffectKind;
 import dm.model.Event;
 import dm.model.Feature;
@@ -206,6 +207,30 @@ class CasterClassesTest {
         // It lasts until the start of the wizard's next turn.
         assertEquals("wizard", engine.combat().activeId());
         assertFalse(engine.combat().has("wizard", EffectKind.SHIELDED));
+    }
+
+    @Test
+    @DisplayName("Shield on the wire: the armour class the client draws is the one it hit against")
+    void shieldedArmourClassReachesTheClient() {
+        var engine = fight("wizard", 6, 5, 6, 6, 1, 20, 10);
+        var wizard = engine.scene().entities().stream()
+                .filter(e -> e.id().equals("wizard")).findFirst().orElseThrow();
+        assertEquals(14, wizard.ac(), "the scene carries the armour class now");
+        assertEquals(14, engine.combat().view().armour().get("wizard"));
+        assertEquals(engine.combat().view().order().size(), engine.combat().view().armour().size());
+
+        engine.combat().reactions((reactor, attacker, attack) -> true);
+        engine.combat().endTurn("wizard", new CombatSink.Buffer());
+        var enemyRound = new CombatSink.Buffer();
+        engine.combat().runAutomaticTurns(enemyRound, () -> { });
+        var shielded = enemyRound.collectedDiffs().stream()
+                .filter(Diff.CombatChanged.class::isInstance)
+                .map(d -> ((Diff.CombatChanged) d).combat())
+                .filter(java.util.Objects::nonNull)
+                .map(v -> v.armour().get("wizard"))
+                .toList();
+        assertTrue(shielded.contains(19), "Shield's +5 is drawn while it lasts: " + shielded);
+        assertEquals(14, engine.combat().view().armour().get("wizard"), "and gone on its turn");
     }
 
     @Test

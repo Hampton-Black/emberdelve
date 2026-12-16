@@ -548,7 +548,7 @@ public final class GameEngine {
 
         var entities = state().entitiesHere().stream()
                 .sorted(java.util.Comparator.comparing(Entity::id))
-                .map(Entity::toView)
+                .map(e -> e.toView(combat.acOf(e)))
                 .toList();
 
         // Off the visible list, not off here.isObstructed(): that consults hidden props too, and
