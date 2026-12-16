@@ -6,8 +6,8 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q8, Q10 and Q11 are
-settled; the rest are open, and nothing else here is settled until it says so.
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q11 are settled and
+Q12 is open. §3 to §6 and §10 are written from the settled answers.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
 loop since the first draft and deferred it in §16 *"until enough sites exist that travelling
@@ -54,37 +54,102 @@ next step.
 | Hex art | None in the repo. KayKit hex tile shape is the settled kit (design §14); hex mood-board sketches are on `claude/project-thread-week88` |
 | Log | `Event.SCHEMA_VERSION = 10`. Nothing resumes from a log (ADR-0002) |
 
-## 3. The shape of the change (sketch, to be settled by §8)
+## 3. The shape of the change
 
-- **A region:** a small generated hex map, terrain from a closed enum the tileset defines (design
-  §9), with a few sites on it and a place the party starts from.
-- **The watch loop:** design §9's per-watch procedure, or the part of it §8 Q5 keeps: declare a
-  direction, move, an encounter check, a reaction roll, reveal what the hex holds, spend supplies.
-  The engine owns every roll and table; the DM narrates what they produced.
-- **One hero across sites:** what the party has at the end of one delve is what it walks into the
-  next with.
+- **A region** (§8 Q4, Q11): a generated hex map of 37 hexes, the start and three rings, terrain
+  from a closed enum the tileset defines (design §9). Three sites: two known at the start, one
+  found on the road. The start hex is safe and has no services. A hardcoded lore file names one of
+  the known sites as required and the other two as optional, each holding something that helps
+  at the required one. `RegionRules` checks every generated region, as `SiteRules` checks a site.
+- **The watch loop** (§8 Q5, Q8): declare a direction, terrain-costed movement, an encounter check,
+  a reaction roll before a meeting, signs a watch ahead of an encounter, and revealing what a hex
+  holds. No getting lost, no supplies. The engine owns every roll and table; the DM narrates only
+  a watch where something happened, and a quiet watch gets an engine-written line.
 - **A `WATCH` clock**, the second use of the clock primitive (design §9 *One primitive, three
-  scales*).
+  scales*). It is the lore's deadline: filling it makes the required site harder and ends nothing.
+- **One hero across sites** (§8 Q3): hit points, consumables, spell slots, loot and light carry.
+  M4's rest is the short rest. A long rest is a camp in any hex: a night's watches and an encounter
+  check, safe at the start.
+- **Road fights** (§8 Q6): a hostile meeting becomes a one-room outdoor clearing made by the room
+  generator. M5's combat runs in it unchanged, and the party returns to the map when it ends.
+- **Two worlds** (§8 Q7, Q10): the region map is a 3D world of its own, beside the dungeon world,
+  each created once; one is shown at a time with a fade between. Hex tiles, the clearing's ground
+  and its solid edge are KayKit pieces first.
+- **Two endings** (§8 Q9): the hero dies, or leaves the required site with its objective.
 
 ## 4. Recorded and measured
 
-To be written once §8 settles: the events a journey adds (a schema bump), what the harness measures
-about a region (delves lost across a run, not per site), and what the gate session records.
+**Events.** A region is a fold over the log like a site (invariant 8, ADR-0002), so `Event.SCHEMA_VERSION`
+goes from 10 to 11 and the fixture is re-recorded. Names are proposals, settled in each phase's
+bead:
+
+- `RegionLaidOut`: the seed, the hexes and their terrain, the three sites with their seeds and
+  hexes, which are known, and the lore id. Like `SiteLaidOut`, the generated layout is recorded so
+  replay never regenerates it.
+- `WatchSpent`: from hex, to hex and the movement cost, with the `WATCH` clock tick as today's
+  `ClockTicked`.
+- `EncounterChecked`, `ReactionRolled` (the 2d6 faces, invariant 5), `SignShown`, `HexRevealed`.
+- `Camped`: the long rest, with its encounter check.
+- `SiteEntered` and `SiteLeft`: a site's own events sit between them, so one log holds several
+  delves. `DelveEnded` keeps its meaning for one site.
+- `RegionEnded`: won (left the required site with its objective) or lost (the party died).
+
+**Harness.** `./gradlew sim` gains a region run: a scripted route across a generated region, every
+delve and road fight in it. It reports runs lost, runs that reach the required site before the
+`WATCH` clock fills, delves per run, and fights started by a camp. The camp encounter rate and the
+clock's size are tuned here (Q3, Q11), against a target written into the phase bead before the run.
+
+**The gate session** is a played region in the real client, kept in `docs/evidence/m6/` as M5's
+are, and it replays identically.
 
 ## 5. Order of work
 
-To be written once §8 settles. Each phase gets a child bead when it starts.
+Each phase ends on the suite passing, every replay identical and a harness report, plus a manual
+play check, and leaves the game shippable, as M5's phases did. Each gets a child bead when it
+starts.
+
+**Phase 0 — One hero across delves.** A session holds several delves: leaving a site no longer ends
+the session, and the hero's hit points, consumables, spell slots, loot and light carry into the
+next site. `SiteEntered`, `SiteLeft` and the schema bump. Without a map yet, the next site follows
+the last. *Check:* two delves in one session, the second started hurt.
+
+**Phase 1 — The region, on the server.** The hex model, the terrain enum, `RegionGenerator` and
+`RegionRules`, the lore file and its prompt block, `RegionLaidOut`, and `--dump-region <seed>` beside
+`--dump`. *Check:* twenty seeds dumped and read; every one passes `RegionRules`.
+
+**Phase 2 — The watch loop.** Moves, the `WATCH` clock and its consequence at the required site,
+encounter checks, reaction rolls, signs, reveals and camping; quiet-watch lines; the DM narrating
+eventful watches; the two endings. The harness's region run. *Check:* a scripted region run from
+the start to each ending, replayed identically, and its log read for narration with no event behind
+it.
+
+**Phase 3 — Road fights.** The clearing from the room generator, outdoor KayKit ground and a solid
+edge, M5's combat in it, and the return to the map. *Check:* a road fight that never reads as a
+crypt room, and no edge the player tries to walk through.
+
+**Phase 4 — The region world in the client.** The second world: KayKit hex tiles, its own camera
+and light, hex picking for a direction, the fade into and out of a site, and the region's ending
+page. *Check:* a region played in the client.
+
+**The milestone gate** is played after phase 4, in the real client:
+
+1. §1's criterion: a choice between two known sites or routes for a reason the map gave, a cost
+   carried into the next delve, and an identical replay.
+2. §1's second check, answered by Hampton after the session.
+3. No narrated sign, meeting or reveal without the engine having produced it.
 
 ## 6. What this spec does not build
 
-Proposed, each to be confirmed in §8: resume from a log (roadmap item 3); the campaign layer, fronts
-and the synthesis agent (items 4 and 5); a town with shops or an economy; the open map for each site
-(item 7); new monster art beyond what `emberdelve-2dk` delivers.
+Resume from a log (§8 Q2, roadmap item 3). The campaign layer, fronts and the synthesis agent
+(items 4 and 5); the lore is hardcoded (Q11). A town, shops or an economy (Q4). Navigation, getting
+lost and supplies (Q5). New DM tools (Q8). A walk home after the win (Q9). The project's own hex
+look, which replaces KayKit under the art pipeline (Q10). The open map for each site (item 7). New
+monster art beyond what `emberdelve-2dk` delivers. Passive perception, unless §8 Q12 takes it in.
 
 ## 7. Risks
 
 - **The overworld makes one sitting longer.** Several delves in one session means a crash or a
-  restart loses more, and nothing resumes. §8 Q2 decides whether that is accepted for M6.
+  restart loses more, and nothing resumes. Accepted for M6 (§8 Q2).
 - **Two worlds drift apart.** The region map and the dungeon are lit and framed separately (§8
   Q7), so the fade between them can read as two games stitched together.
 - **Travel can be dead time.** Design §9 borrows OSR procedure because every step is a roll and a
@@ -178,6 +243,18 @@ its date, kept in place.
    **Settled 2026-12-16:** only eventful watches. No new DM tools on the road, so `AGENTS.md`'s
    tool list is unchanged by M6 unless a later phase finds a need.
 9. **How a session ends.** The party dies, every site is done, or the player goes home.
+   *Recommendation:* two endings. The hero dies and the region is lost; or the hero takes the
+   required site's objective and the region is won, at once, with no walk back to the start. The
+   `WATCH` clock filling ends nothing (Q11). The ending page shows the sites done, the loot and
+   the watches spent, and offers a fresh region. An optional site helps only if it comes first, so
+   every detour is weighed against the deadline.
+   *Pushback:* with no walk home, a wounded hero never has to plan the way back, and once the win
+   lands the player cannot keep exploring the map, which is the feeling §1's second check looks
+   for.
+   **Settled 2026-12-16:** end on the objective. *My call, to confirm when phase 2 is written:* the
+   region is won when the party leaves the required site with its objective, as M4's
+   `EXTRACTED_WITH_OBJECTIVE` is today, so the walk out of the site stays and only the walk across
+   the map is dropped. Leaving any site without its objective returns the party to the map.
 10. **Art.** Whether hex tiles are KayKit's for M6, with the look work replacing them later.
     *Recommendation:* KayKit first. `docs/art-pipeline.md` (on the art branch) calls KayKit
     scaffolding that the project's own look replaces a whole biome at a time, and keeps KayKit's tile
@@ -203,6 +280,15 @@ its date, kept in place.
     **Settled 2026-12-16:** required site and deadline, as recommended. *My call, to confirm when
     the region's rules are written:* the required site is one of the two known at the start, and
     each site keeps M4's one objective.
+12. **Passive perception.** Added by Hampton on 2026-12-16 as a backlog item, bead
+    `emberdelve-pp4`: a standing passive Perception score the engine compares against what is
+    hidden or coming, so the DM may hint at a secret or foreshadow without the player asking for a
+    roll, in a site and on the road. Open: whether M6 takes it in.
+    *Recommendation:* not in M6. Q5's signs show whenever the engine rolls one, so the gate's "a
+    reason the map gave them" never depends on a hidden check; `pp4` is its own small spec after
+    M6, and the road's signs are its first consumer.
+    *Pushback:* a sign that always shows is not something the hero noticed, and building the score
+    once in M6 would serve both the road and the dungeon's hidden props.
 
 ## 9. Settled answers
 
@@ -220,6 +306,8 @@ its date, kept in place.
   alive, one shown at a time with a fade between; invariant 4 is amended to match.
 - **Q8 (2026-12-16):** the server runs the watch; the DM gains no road tools and narrates only
   eventful watches, with an engine-written line for a quiet one.
+- **Q9 (2026-12-16):** two endings, the hero dies or leaves the required site with its objective;
+  the win ends the session at once, with no walk across the map.
 - **Q10 (2026-12-16):** hex tiles and the clearing use KayKit pieces first; the project's own look
   replaces them biome by biome, outside M6.
 - **Q6 (2026-12-16):** a road fight is a one-room generated clearing with outdoor art (ground and a
@@ -227,6 +315,15 @@ its date, kept in place.
 
 ## 10. What approving this changes in `AGENTS.md`
 
-To be written once §8 settles. Likely: the current milestone line, the hardcoded-shortcuts table
-(rooms, party, sessions), and invariant 4, which becomes "each world is created
-once" (§8 Q7).
+Nothing here changes until the spec is approved.
+
+- **Invariant 4** becomes *"Each 3D world is created once: the region map and the dungeon"* (§8 Q7).
+- **Hardcoded shortcuts:** the Rooms row becomes a generated region per session, 37 hexes with three
+  generated five-room sites; a Region row names the lore file and `RegionRules`; a Road fight row
+  names the one-room clearing. Party, cast and attack rows stand.
+- **Anti-goal** *do not generate past the authored site's shape* stands for a site; a region's shape
+  is §3's and `RegionRules`.
+- **Still deliberately absent** gains getting lost, supplies and towns; resume and save/load stay.
+- **Assets:** KayKit hex and nature pieces join the kits, each in its own folder.
+- **LLM tools:** unchanged (§8 Q8).
+- **Where the project stands** is `docs/roadmap.md`, updated when the epic opens.
