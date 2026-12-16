@@ -51,6 +51,12 @@ var leave_confirm: Dictionary = {}
 ## the player was aiming at may have moved, fallen or gone.
 var shove_mode := ""
 signal shove_changed()
+## The aims an armed area spell (`shove_mode` "AREA:<SPELL>") can take, as the server sent them.
+var footprints: Array = []
+## A reaction prompt waiting on the player (M5 phase 3b: Shield), or `{}`.
+var reaction: Dictionary = {}
+var _pending_attack_id := ""
+signal reaction_changed()
 
 ## Set while a restart is in flight, so the fresh scene the server sends back is recognised as
 ## the end of this session rather than the middle of one.
@@ -70,7 +76,11 @@ func _ready() -> void:
 	Net.narration.connect(append_narration)
 	Net.narration_end.connect(end_narration)
 	Net.roll.connect(add_roll)
+	Net.save_group.connect(_on_save_group)
+	Net.reaction_result.connect(_on_reaction_result)
 	Net.error.connect(set_error)
+	Net.footprints.connect(_on_footprints)
+	Net.reaction_prompt.connect(_on_reaction_prompt)
 	Net.connected.connect(func() -> void: connected = true)
 	Net.disconnected.connect(func(_reason: String) -> void: connected = false)
 
@@ -83,6 +93,9 @@ func reset() -> void:
 	leave_confirm = {}
 	leave_confirm_changed.emit()
 	shove_mode = ""
+	footprints = []
+	reaction = {}
+	_pending_attack_id = ""
 	_reset_talk()   # the transcript half, added in Task 8
 
 
@@ -110,6 +123,16 @@ func entity(id: String) -> Dictionary:
 		if e["id"] == id:
 			return e
 	return {}
+
+
+## Its armour class now, as the server says it is (emberdelve-chr.3). In a fight the combat
+## view's `armour` is the live number, because Shield and corrosion move it between scenes;
+## outside one the entity's own `ac` is. 0 when the server has said neither.
+func ac_of(id: String) -> int:
+	var view = scene.get("combat", null)
+	if view is Dictionary and view.get("armour", {}).has(id):
+		return int(view["armour"][id])
+	return int(entity(id).get("ac", 0))
 
 
 ## The room the party is standing in, in the RoomView shape — width, height, floorType,
@@ -339,11 +362,16 @@ const COMBAT_CLOSE_MS := 400
 
 signal transcript_changed()
 signal roll_thrown(result: Dictionary)
+signal roll_cleared()
 signal strike(actor_id: String, target_id: String, connected: bool, at: int)
 signal combat_changed()
 signal combat_opened(order_size: int)
 signal errored(message: String)
 signal started_changed()
+## One line as it reaches the record: { "speakerId", "text", "spoken", "dropped" }. The
+## transcript joins a speaker's sentences into a paragraph; the subtitles want the sentence.
+## "spoken" says the voice is about to say it; "dropped" that a new turn cut it from the voice.
+signal line_said(line: Dictionary)
 
 ## Prose and rolls in one list, so the log preserves the order things actually happened in —
 ## the dice, then the narration that commits to them. Each entry is either
@@ -428,7 +456,10 @@ func append_narration(segment: Dictionary) -> void:
 				"text": text})
 			_paragraph_open = true
 		awaiting_dm = true
-		transcript_changed.emit())
+		transcript_changed.emit()
+		line_said.emit({"speakerId": String(segment["speakerId"]), "text": text,
+			"spoken": Clock.is_enabled() and not Clock.dropping(),
+			"dropped": Clock.dropping()}))
 
 
 ## Behind the queue: clearing this early would end the thinking indicator while lines were still
@@ -447,6 +478,7 @@ func say_as_player(text: String) -> void:
 	transcript.append({"kind": "prose", "speakerId": "player", "text": text})
 	awaiting_dm = true
 	transcript_changed.emit()
+	line_said.emit({"speakerId": "player", "text": text, "spoken": false, "dropped": false})
 
 
 ## Every exit commit goes through here. The arrival holds the exploration bar dead while doors
@@ -522,35 +554,58 @@ func add_roll(result: Dictionary) -> void:
 	var beat := Tumble.IMPACT_BEAT_MS if request["purpose"] == "ATTACK" else 0
 	var airtime := (Tumble.reveal_at(result["faces"].size()) + beat) if dramatic else 0
 
-	var throw_it := func() -> void:
-		rolls.append(result)
-		if dramatic:
-			active_roll = {"result": result, "started_at": Time.get_ticks_msec()}
-			dice_dismiss_at = null
-			roll_thrown.emit(result)
-
-	# The log is a record, and records lag. Appending it as the die is thrown would print the
-	# total in the sidebar while it was still in the air, which spoils the throw.
-	var settle := func() -> void:
-		transcript.append({"kind": "roll", "result": result})
-		transcript_changed.emit()
-		# Released here rather than on arrival so the swing plays when the die answers, not when
-		# the server decided.
-		if request["purpose"] == "ATTACK" and request["targetId"] != null:
-			var hit: bool = result["outcome"] == "HIT" or result["outcome"] == "CRIT"
-			strike.emit(String(request["actorId"]), String(request["targetId"]), hit,
-				Time.get_ticks_msec())
-			# The blow is the tray's cue to leave, exactly as narration is out of combat.
-			if dice_dismiss_at == null:
-				dismiss_dice()
-
 	if dramatic:
-		Clock.hold(airtime, throw_it)
-		Clock.mark(settle)
+		Clock.hold(airtime, func() -> void:
+			rolls.append(result)
+			_throw(result))
+		Clock.mark(_settle_roll.bind(result))
 	else:
 		Clock.mark(func() -> void:
-			throw_it.call()
-			settle.call())
+			rolls.append(result)
+			_settle_roll(result))
+
+
+func _throw(result: Dictionary, group: Array = []) -> void:
+	active_roll = {"result": result, "started_at": Time.get_ticks_msec(), "group": group}
+	dice_dismiss_at = null
+	roll_thrown.emit(result)
+
+
+## A group shares one animation and one gate. The log still has each saver's full roll.
+func _on_save_group(results: Array) -> void:
+	if results.is_empty():
+		return
+	# A save with advantage has a second die. Use the last landing for the shared reveal.
+	var longest: Dictionary = results[0]
+	for result in results:
+		if result.faces.size() > longest.faces.size():
+			longest = result
+	Clock.hold(Tumble.reveal_at(longest.faces.size()), func() -> void:
+		rolls.append_array(results)
+		_throw(longest, results))
+	# Leave the verdicts up for a beat before any follow-up save takes the tray.
+	Clock.hold(Tumble.IMPACT_BEAT_MS, func() -> void:
+		for result in results:
+			transcript.append({"kind": "roll", "result": result})
+		transcript_changed.emit())
+
+
+## Only a final verdict reaches the log, strike animation and sound.
+func _settle_roll(result: Dictionary) -> void:
+	transcript.append({"kind": "roll", "result": result})
+	transcript_changed.emit()
+	var request: Dictionary = result["request"]
+	if request["purpose"] == "ATTACK" and request["targetId"] != null:
+		var hit: bool = result["outcome"] == "HIT" or result["outcome"] == "CRIT"
+		strike.emit(String(request["actorId"]), String(request["targetId"]), hit,
+			Time.get_ticks_msec())
+		if dice_dismiss_at == null:
+			dismiss_dice()
+
+
+func clear_dice() -> void:
+	active_roll = null
+	roll_cleared.emit()
 
 
 func dismiss_dice() -> void:
@@ -624,7 +679,63 @@ func arm_shove(way: String) -> void:
 	if shove_mode == way:
 		return
 	shove_mode = way
+	footprints = []
 	shove_changed.emit()
+
+
+## Footprints answer the spell that is armed; a late answer for one since disarmed is dropped.
+func _on_footprints(spell: String, list: Array) -> void:
+	if shove_mode != "AREA:" + spell:
+		return
+	footprints = list
+	shove_changed.emit()
+
+
+## Throw the incoming die once. The player sees the offer after the die lands, and
+## only the server's matching result releases the strike. The deadline includes flight.
+func _on_reaction_prompt(prompt: Dictionary) -> void:
+	var attack: Dictionary = prompt["attack"]
+	var deadline := Time.get_ticks_msec() + int(prompt["timeoutMs"])
+	Clock.hold(Tumble.reveal_at(attack.faces.size()), func() -> void:
+		_pending_attack_id = prompt["promptId"]
+		_throw(attack))
+	Clock.mark(func() -> void:
+		var left := deadline - Time.get_ticks_msec()
+		if left > 0 and not Clock.dropping():
+			_show_reaction(prompt, left))
+
+
+func _show_reaction(prompt: Dictionary, remaining_ms: int) -> void:
+	reaction = prompt.duplicate()
+	reaction["timeoutMs"] = remaining_ms
+	reaction_changed.emit()
+	var id: String = prompt["promptId"]
+	get_tree().create_timer(remaining_ms / 1000.0, true, false, true).timeout.connect(
+		_close_reaction.bind(id))
+
+
+func _close_reaction(id: String) -> void:
+	if reaction.get("promptId") == id:
+		reaction = {}
+		reaction_changed.emit()
+
+
+func _on_reaction_result(id: String, result: Dictionary) -> void:
+	Clock.mark(func() -> void:
+		if _pending_attack_id != id:
+			return
+		_pending_attack_id = ""
+		_close_reaction(id)
+		rolls.append(result)
+		_settle_roll(result))
+
+
+func answer_reaction(take: bool) -> void:
+	if reaction.is_empty():
+		return
+	var id: String = reaction["promptId"]
+	Net.react(reaction["reactorId"], id, take)
+	_close_reaction(id)
 
 
 func disarm_shove() -> void:

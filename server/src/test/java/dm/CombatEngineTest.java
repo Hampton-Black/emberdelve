@@ -31,7 +31,7 @@ class CombatEngineTest {
     /** Fighter: AC 16, 20 hp, +5 to hit, 1d8+3, DEX +1. Skeleton: AC 12, 6 hp, +3, 1d4+1, DEX +2. */
     private static Fixture fight(Integer... faces) {
         var log = new EventLog();
-        var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(faces));
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log, new ScriptedDiceRoller(faces));
         engine.start();
         engine.spawnSkeleton(6, 6);
         return new Fixture(engine, log);
@@ -64,7 +64,7 @@ class CombatEngineTest {
     private CombatEngine engineWith(List<Integer> faces) {
         log = new dm.state.EventLog();
         sink = new CombatSink.Buffer();
-        var content = new ContentLoader();
+        var content = ContentLoader.phaseTwo();
         var game = new GameEngine(content, log, new ScriptedDiceRoller(faces));
         game.start();
         game.spawnSkeleton(game.defaultSkeletonSpawn().x(), game.defaultSkeletonSpawn().y());
@@ -347,7 +347,7 @@ class CombatEngineTest {
 
         assertTrue(fixture.get("skeleton").isAdjacentTo(fixture.get("fighter")),
                 "it should have moved into reach");
-        assertEquals(15, fixture.get("fighter").hp(), "20 hp less 4+1 damage");
+        assertEquals(23, fixture.get("fighter").hp(), "28 hp less 4+1 damage");
         assertEquals("fighter", fixture.engine.combat().activeId(), "and then ended its turn");
     }
 
@@ -375,12 +375,12 @@ class CombatEngineTest {
     @Test
     @DisplayName("a wound is described, never counted — the narrator must not read hit points out")
     void woundIsDescribedNotCounted() {
-        // One skeleton hit is 1d4+1; from 16 that lands in the bloodied band (11/20), never a count.
+        // One skeleton hit is 1d4+1; from 20 that lands in the bloodied band (15/28), never a count.
         var fixture = fight(1, 20, 14, 4);
         fixture.start();
         fixture.place("skeleton", 6, 5);
         fixture.place("fighter", 6, 4);
-        fixture.put(fixture.get("fighter").withHp(16));
+        fixture.put(fixture.get("fighter").withHp(20));
 
         var sink = new CombatSink.Buffer();
         fixture.engine.combat().attack("skeleton", "fighter", sink);

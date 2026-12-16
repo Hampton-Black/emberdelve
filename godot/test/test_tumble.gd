@@ -14,6 +14,7 @@ func _roll(purpose: String, faces: Array, opts: Dictionary = {}) -> Dictionary:
 			"targetId": opts.get("targetId", null),
 			"dc": opts.get("dc", null),
 			"skill": opts.get("skill", null),
+			"ability": opts.get("ability", null),
 		},
 		"faces": faces,
 		"total": opts.get("total", 0),
@@ -161,3 +162,44 @@ func test_sides_are_read_off_the_expression() -> void:
 
 func test_an_unreadable_expression_draws_a_d20() -> void:
 	assert_eq(Tumble.dice_sides("nonsense"), 20)
+
+
+# --- Saves name the ability (M5 phase 2), and tone is the player's side (emberdelve-e3i).
+
+func test_a_save_names_its_ability() -> void:
+	var result := _roll("SAVE", [12], {"ability": "DEX", "dc": 13, "total": 14})
+	assert_eq(Tumble.caption(result)["label"], "DEX SAVE")
+
+func test_an_ability_check_without_a_skill_names_the_ability() -> void:
+	var result := _roll("SKILL_CHECK", [12], {"ability": "DEX", "dc": 13})
+	assert_eq(Tumble.caption(result)["label"], "DEX CHECK")
+
+func test_a_save_without_an_ability_still_reads() -> void:
+	assert_eq(Tumble.caption(_roll("SAVE", [12], {"dc": 13}))["label"], "SAVING THROW")
+
+func test_a_foes_hit_on_the_player_reads_bad() -> void:
+	var result := _roll("ATTACK", [15], {"outcome": "HIT", "dc": 16})
+	assert_eq(Tumble.caption(result, false)["tone"], "bad")
+	assert_eq(Tumble.caption(result, false)["outcome"], "HIT", "the word stays the roller's")
+
+func test_a_foes_failed_save_reads_good() -> void:
+	var result := _roll("SAVE", [2], {"outcome": "FAILURE", "ability": "DEX", "dc": 13})
+	assert_eq(Tumble.caption(result, false)["tone"], "good")
+
+func test_a_foes_natural_twenty_is_bad_news() -> void:
+	var result := _roll("ATTACK", [20], {"outcome": "CRIT"})
+	assert_eq(Tumble.caption(result, false)["tone"], "fumble")
+
+func test_a_foes_natural_one_is_good_news() -> void:
+	var result := _roll("ATTACK", [1], {"outcome": "CRIT_FAIL"})
+	assert_eq(Tumble.caption(result, false)["tone"], "crit")
+
+func test_the_players_own_rolls_keep_their_tone() -> void:
+	var result := _roll("ATTACK", [15], {"outcome": "HIT"})
+	assert_eq(Tumble.caption(result)["tone"], "good")
+	assert_eq(Tumble.caption(result, true)["tone"], "good")
+
+func test_a_roller_the_scene_marks_as_a_foe_is_not_the_players_side() -> void:
+	assert_false(Tumble.players_side({"id": "skeleton", "isPlayerControlled": false}))
+	assert_true(Tumble.players_side({"id": "fighter", "isPlayerControlled": true}))
+	assert_true(Tumble.players_side({}), "unknown before the first scene: the player's")

@@ -17,7 +17,8 @@ The status line inside an older spec is what was true when it was written. This 
 | [2026-09-10 The delve](2026-09-10-m4-delve-design.md) | M4 | Built; gate passed 2026-09-13 |
 | [2026-09-13 M4 site as generator input](2026-09-13-m4-site-as-generator-input.md) | M4 → M1 | Folded into the generated-site spec |
 | [2026-09-16 The generated site](2026-09-16-m1-generated-site-design.md) | M1 | Built; gate passed 2026-12-13 |
-| [2026-12-12 The rules engine](2026-12-12-m5-combat-rules-design.md) | M5 | Draft; phases 0 and 1 merged (PRs 5 and 8) |
+| [2026-12-12 The rules engine](2026-12-12-m5-combat-rules-design.md) | M5 | Built through phase 4; gate passed 2026-12-16; phase 5 deferred (`emberdelve-m5c.30`) |
+| [2026-12-13 Chrome: Ember & Filigree](2026-12-13-chrome-ember-and-filigree-design.md) | Client chrome | Approved 2026-12-16; amends the 2026-08-22 chrome direction (`emberdelve-chr`) |
 | [2026-12-14 CI/CD](2026-12-14-ci-cd-design.md) | Tooling | CI built; no releases yet, by the owner's choice |
 
 Milestone order and what each gate handed forward: `docs/roadmap.md`.

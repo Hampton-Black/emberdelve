@@ -5,7 +5,7 @@ until one side stops: close the distance, swing, end turn. This milestone asks w
 5e ruleset, adjudicated by the engine, gives the player a reason to do something else.
 
 **Status:** Draft, 2026-12-12. All twelve open questions in §14 settled the same day; not yet
-marked approved. Phase 0 is built (§9a); nothing else is. Phase 1 is planned in §15,
+marked approved. Phases 0 and 1 are built (§9a, §15d, §15e); phases 2 to 5 are re-cut in §16 (2026-12-14). Phase 1 was planned in §15,
 with six open questions, 2026-12-14. The milestone number is a
 working name: its rules land after M1's generated site, and only phase 0 runs alongside M1
 (§14 Q1, settled).
@@ -891,3 +891,385 @@ What the build settled that the questions above did not. Each is my call; flag a
   and the target stands on its own turn. The tactical hero, carrying the potions into the fights
   and drinking them as the bonus action, cut the careful delve's losses from about 47% to about
   28% in a quick run. Report: `docs/evidence/m5-phase1-harness.md` (phase 0's stays as it was).
+
+---
+
+## 16. Phases 2 to 5: the order re-cut
+
+Planned 2026-12-14, after phase 1 merged (PR 8). Five questions were asked, each with a
+recommendation, and Hampton settled all five the same day. They re-cut §11's phases 2 and 3; §11
+is kept as the original plan and this section wins where they differ.
+
+**P2-Q1. Phase 2's roster against P1-Q1.** §11 grows the roster to twelve in phase 2, but P1-Q1
+holds the SRD stat blocks for phase 3, so they land with the level-3 pregens in one retune.
+**Settled:** split. Phase 2 is the effect engine on today's cast plus **one** SRD monster, the
+ghoul, reachable by debug spawn only (the generator does not place it). Concentration moves to
+phase 3b, where the first caster arrives.
+
+**P2-Q2. Playtest beads.** **Settled:** `emberdelve-ik6` (a late spawn misses initiative) is fixed
+first, on its own, because phase 2's hand check starts fights through those paths.
+`emberdelve-e3i` (the tray colours by the roller's success) folds into phase 2's dice work, since
+saves forced on foes are exactly where that reads backwards: every roll is coloured by whether it
+went the player's way. `emberdelve-qsh` stays open for later.
+
+**P2-Q3. Phase 3 split.** **Settled:** 3a martial, then 3b casters, each playable when it lands.
+
+**P2-Q4. Art.** **Settled:** the rules never wait on art (as Q12 did for the ghoul). A creature
+with no model stands on a placeholder: a recoloured Skeleton_Warrior for monsters, a recoloured
+Knight for heroes. **The generator places only monsters with their own model**, so a delve never
+shows a "wolf" that is a skeleton; the rest are reachable by debug spawn. Art runs in its own
+thread, in parallel; downloading or buying a kit waits on Hampton.
+
+**P2-Q5. Phase 5.** Its prerequisites are three: the effect interpreter and area templates (phases
+2 and 3b), a line-of-sight model, and rooms whose props carry terrain placed with intent by the
+generator. **Settled:** the first two are built inside M5 — line of sight in 3a, with the first
+ranged attacks. The third is a generator spec of its own and **out of M5's scope**; phase 5 is one
+deferred bead until that spec exists.
+
+### 16a. The phases as re-cut
+
+**Phase 2 — The effect engine.** Saving throws on all six abilities; the `Effect` and `Trigger`
+interpreter of §4 grown from phase 1's `ActiveEffect`; the nine conditions; durations (start or
+end of a turn, N rounds, save ends); Grapple; the ghoul (SRD numbers, paralysis) on a placeholder,
+debug spawn only; saves in the tray (§10c), coloured by the player's side (`e3i`); conditions on
+`EntityView` and a held pose; the §10d structural test grows by *a condition landing*. *Check:* a
+ghoul paralyzes the fighter, the narrator says so and nothing the engine did not do.
+
+**Phase 3a — Martial classes.** The SRD 5.2 transcription check (Q4: the four subclasses are in
+it); pregens as content at level 3 and the picker on the title screen; Fighter (Champion) and Rogue
+(Thief) with their features; weapon mastery (§3 item 17); short-rest recharge on M4's rest; ranged
+attacks (normal and long range, disadvantage with a hostile adjacent) and line of sight; the SRD
+skeleton and the humanoid monsters (zombie, goblin, hobgoblin, ogre) with their traits; the retune
+for two classes. *Check:* a delve as each martial class; Topple makes prone worth taking alone.
+
+**Phase 3b — Casters.** Spell slots, spell attacks and save spells; concentration; area templates
+with footprints sent on selection (Q9); the Shield prompt in the tray (Q5); Cleric (Life, Turn
+Undead) and Wizard (Evocation); the rest of the roster, as its art lands; the retune for all four.
+*Check:* a delve as each caster.
+
+**Phase 4 — Roles and stance.** Unchanged from §11: the role table, the stance call with a
+deadline and role defaults, `StanceSet`, `FLEE` through a door, one narration per enemy round. Then
+the milestone gate (§11).
+
+**Phase 5 — Terrain.** Deferred until the generator spec exists (P2-Q5).
+
+### 16b. Phase 2 as built
+
+- **`emberdelve-ik6`** (before phase 2): a room's occupants spawn before the entry's clocks tick, so
+  a fight an ALERT fill starts on entry has them in initiative. Replay spawns the recorded
+  occupants at the same point (`GameEngine.crossExitReplaying`).
+- **Saves (`m5c.9`).** `RollRequest` gains `ability`, set on a save, so the tray reads `DEX SAVE`
+  and the log records what was tested: **schema 7**, `crypt-fight.jsonl` re-recorded.
+  `CombatEngine.savingThrow` is the one path every save takes (Shove's moved onto it); Dodge gives
+  advantage on DEX saves. *My call:* the tray of several d20s for one save forced on several
+  creatures (§10c) waits for 3b, the first time anything forces a save on more than one.
+- **Tone is the player's side (`e3i`).** The tray and the roll log keep the roller's words (HIT,
+  FAILURE) and colour by the player's seat: a skeleton's hit is red, a foe failing a save against
+  the hero's shove is green, a foe's natural 20 is the fumble red. A roller the scene does not
+  hold reads as the player's.
+- **The interpreter (`m5c.10`).** `Effect` is a sealed, closed vocabulary of two: `ApplyCondition`
+  (kind, duration, a round limit, an optional `SaveEnds`) and `Save` (ability, DC, `onFail`,
+  `onSuccess`). The rest of §4's list arrives with the first content that needs it. Every save an
+  effect asks for is one `SaveMade` event (inert in the fold, its roll replayed in order), and
+  what it decided follows as `EffectApplied` or `EffectEnded`. At the end of a holder's turn each
+  save-ends effect gets its repeat save, then anything at its last round runs out. *My calls:*
+  the first trigger is **on hit**, as `CombatStats.onHit` on the creature's one attack (the
+  ghoul's paralysis rides there); a `Trigger` type waits for a second kind (Undead Fortitude's
+  on-drop-to-zero, 3a). **Effects still end with the fight**: at a party of one a fight ends only
+  when one side is down, so nothing in phase 2 can outlast one; the question returns with `FLEE`
+  (phase 4) and with spells that last past a fight (3b).
+- **The nine conditions (`m5c.11`)**, read from SRD 5.2.1's rules glossary rather than memory.
+  Each is an `EffectKind`; paralyzed and unconscious *bring* incapacitated, and unconscious brings
+  prone, derived when asked rather than stored, so ending the one ends the other — except that
+  unconscious also lays a prone effect of its own, since a creature wakes still prone.
+  Incapacitated empties `actions` and `legalTargets`, refuses every verb but End Turn, closes the
+  reaction, and passes a monster's turn. Speed 0 (grappled, paralyzed, restrained, unconscious)
+  empties `legalMoves` and refuses standing. A paralyzed or unconscious creature fails STR and DEX
+  saves **without a die thrown**, so `SaveMade.save` and `Shoved.save` are optional. A hit from
+  beside a paralyzed or unconscious creature doubles the dice. Frightened closes every square
+  nearer its source. Dodge gives nothing to a creature that is incapacitated or at speed 0.
+  Conditions reach the narrator as a beat ("You are paralyzed.") and as tags on the creature in
+  the world state (`[paralyzed]`), never with a duration; a condition landing makes the moment
+  dramatic, so the player's own action narrates (§10d). A stat block may list
+  `conditionImmunities`. `UNTIL_HOLDER_NEXT_TURN_END` is content's way of saying the ghoul's
+  "until the end of its next turn"; the engine turns it into a round when the effect lands.
+  *My calls:* a frightened attacker always has its fear in sight (no line of sight until 3a);
+  Blinded's failed sight checks and Poisoned's disadvantage on checks wait for checks in combat,
+  since effects end with the fight.
+- **Grapple (`m5c.12`)**, from SRD 5.2.1's Unarmed Strike. The target saves with STR or DEX,
+  whichever is better, against 8 + STR + proficiency; a failed save puts a `GRAPPLED` effect on
+  it whose source is the grappler. A creature holds one grapple at a time, and the free hand and
+  the size limit are assumed, since every creature so far is Medium and nothing tracks hands. The
+  grappler drags its catch at double cost into the square it just left (`Event.Dragged`, which
+  replay re-derives from the move). A dragged creature provokes nothing and is never counted as
+  left behind. Escape is the held creature's action: Athletics, or a DEX check standing for
+  Acrobatics, whichever is better, against the grapple's DC. *My call:* Acrobatics is not added to
+  `Skill`, because that enum is also `roll_check`'s closed list. Release is free. A grapple ends
+  when the grappler is incapacitated, dead or out of reach, checked after every move, push,
+  attack and condition. Monsters do not grapple yet and do not try to escape; nothing in the cast
+  needs either.
+- **The ghoul (`m5c.13`)**, from SRD 5.2.1 p. 288: AC 12, 22 hp, speed 30 ft, STR +1, DEX +2,
+  CON +0, initiative +2, immune to Poison damage and to the Poisoned condition (Charmed and
+  Exhaustion are not conditions the engine has). It attacks with its **claw** (+4, 1d4+2
+  slashing): on a hit the target makes a DC 10 CON save or is Paralyzed until the end of its
+  next turn. *My calls:* the stat block's Multiattack (two bites) and its bite (+4, 1d6+2
+  piercing plus 1d6 necrotic) wait for 3a, which brings a creature more than one attack and
+  more than one damage type a swing; the claw is the attack that makes a ghoul a ghoul. The
+  "not an Undead or elf" exception waits for creature types. The ghoul is placed by the debug
+  bar's "spawn ghoul" and nothing else; it draws as a tinted Skeleton_Warrior until the art
+  thread delivers its own. A hero who is incapacitated on their own turn keeps the turn and
+  ends it by hand: every verb is greyed but End Turn, and the narrator is told ("It is your
+  turn, and you cannot move a muscle") with the foe's turn that caused it. *Playtest
+  2026-12-15:* the first cut passed the turn automatically, which ran the ghoul's two swings
+  together (a paralysis, a lost turn, then a natural 20 that paralyzed again) and read as a
+  double attack. Hampton asked for the lost turn to be seen and clicked through.
+- **The client (`m5c.14`).** Conditions are read from `CombatView.effects`, not added to
+  `EntityView`: every condition today is a combat effect and ends with the fight, so the fight's
+  picture is where they already are. A token captions its bar with what it holds ("paralyzed ·
+  prone") and freezes its clip while paralyzed, restrained or unconscious; prone still tilts it.
+  Grapple sits on the combat bar beside Shove and is aimed the same way (one foe in reach sends
+  it, two arm the board); Escape and LET GO appear only when the server offers them. An ability
+  check with no skill (a DEX escape) reads "DEX CHECK" in the tray. *Not built:* the multi-die
+  save tray waits for 3b, where an area spell first asks several creatures to save at once.
+- **A condition wearing off is narrated (playtest 2026-12-15).** Paralysis ends as the hero
+  ends the lost turn, and End Turn is not a dramatic action, so the beat "You are no longer
+  paralyzed" was collected and thrown away. The ghoul then paralyzed again, and the narrator
+  told three paralyses as one. A condition that ends at a turn's end now raises
+  `CombatSink.conditionEnded`; `WsHandler` carries the player's beats to the head of the foe's
+  turn and narrates that turn, so the order reads: free, struck, held again. Carried rather than
+  narrated alone, because a second call would lose the lock to the foe's turn and be dropped.
+
+### 16c. Phase 3a as built
+
+- **SRD check and pregens (`m5c.16`).** Q4's assumption holds: SRD 5.2.1 carries Fighter
+  (Champion), Rogue (Thief), Cleric (Life Domain) and Wizard (Evoker), all four. Attribution is the
+  SRD's own statement, in `CREDITS.md`, with no other naming of the publisher. Two pregens at level
+  3, as content: **Roderick, Fighter (Champion)**, chain mail and the Defense fighting style for AC
+  17, 28 hp (10 + CON 2 at level 1, 6 + 2 a level after), longsword 1d8 + STR 3; **Wren, Rogue
+  (Thief)**, leather for AC 14, 24 hp (8 + 2, then 5 + 2), shortsword 1d6 + DEX 3 with finesse,
+  DEX and INT saves, Expertise in Stealth. Their features (Second Wind, Action Surge, Improved
+  Critical, Sneak Attack, Cunning Action, Fast Hands) are `m5c.17`; the shortbow waits on ranged
+  attacks (`m5c.19`). The title screen shows a button per pregen; the pick rides on `begin`, and
+  the server lays the same site out again around that hero before the opening is narrated, so the
+  log's `PartySpawned` names the hero and replay spawns the same one. A click off the buttons is
+  the fighter, as before. The rogue is the Knight tinted blue until its own model lands (P2-Q4).
+  The harness cross-check against the Python sim pins the M4 hero (AC 16, 20 hp), so a
+  disagreement there is the engine's, not the new stat block's.
+- **Class features (`m5c.17`).** A stat block carries `features`, a closed enum (`Feature`), read
+  by the engine; counted ones are folded per creature (`WorldState.featureUses`) and shipped as
+  counts on `CombatView.featureUses`. **Fighter:** Second Wind (bonus action, 1d10 + 3, two uses),
+  Action Surge (one use, offered once the action is spent, so it is never wasted), Improved
+  Critical (a natural 19 is re-read as a crit before the tray sees it, so it says CRIT and hits),
+  Remarkable Athlete (advantage on initiative and on Athletics, the escape contest included).
+  Defense is already in the AC. **Rogue:** Sneak Attack (2d6, once a turn, rolled as its own die
+  and recorded on the attack; advantage or an ally beside the target, so solo it is advantage),
+  Cunning Action (Dash or Disengage as the bonus action), Steady Aim (bonus action before moving:
+  `AIMING` for the next attack, `STEADIED` for speed 0, neither a condition). **Schema 8.** M4's
+  rest regains one Second Wind and the Action Surge (spec §7). Left out, and why: the Champion's
+  half-speed move after a crit (a free move without opportunity attacks wants a move grant the
+  engine does not have yet), Hide (no stealth rules), and Fast Hands (the potion is already
+  everyone's bonus action, so it changes nothing in combat). The rules tests written against a
+  featureless hero run on `ContentLoader.featureless()`: Remarkable Athlete's second initiative
+  die shifts every scripted fight, and the features have tests of their own.
+- **Weapon mastery (`m5c.18`).** A stat block carries the wielded weapon's `mastery`, a closed
+  `Mastery` enum grown as the kits need it: **Topple** and **Vex**. The fighter now carries a
+  **battleaxe** (1d8 slashing, the longsword's numbers) because the longsword's mastery is Sap, and
+  Topple is what makes prone worth taking alone (phase 1 playtest). Topple: on a hit, a CON save
+  against 8 + STR + proficiency (13), or prone, through the effect interpreter, so it is a save
+  with a narrated condition like any other; not rolled at a creature already down. Vex (the
+  rogue's shortsword, and its shortbow when ranged lands): a hit that deals damage leaves
+  `VEXING` on the rogue, sourced on the target, for advantage on the next attack at it before the
+  end of the rogue's next turn, which is also what Sneak Attack wants. Every mastery here is always
+  worth using, so none is asked. Monsters have none.
+- **Ranged attacks and line of sight (`m5c.19`).** A stat block may carry a `ranged` weapon,
+  resolved to numbers at load (`RangedAttack`: dice, type, to-hit, damage bonus, normal and long
+  range in squares, mastery). The rogue's shortbow is 1d6 piercing, 80/320 ft, Vex. **Shoot** is
+  an action at anyone in `CombatView.rangedTargets`: hostile, alive, within long range and in line
+  of sight; adjacent foes included. Disadvantage beyond normal range, and with a hostile beside the
+  shooter who can act; prone is now range-aware for every attack (advantage within 5 ft,
+  disadvantage beyond); frightened imposes disadvantage only while a source of the fear is in
+  sight. The attack records `ranged`, so replay drives `shoot` (**schema 9**). Opportunity attacks
+  and every monster stay melee. **Line of sight**, recorded here as the algorithm cover and Hide
+  will stand on (`LineOfSight`): a segment from the centre of one square to the centre of the
+  other, walked square by square as a supercover line (Amanatides and Woo, in integers); every
+  square it enters, ends excluded, must not block sight; where it passes exactly through a corner
+  it is blocked only if both squares beside the corner block. Only pillars and statues block sight
+  (`PropType.blocksSight`); low furniture is cover at most, and cover is phase 5. Creatures never
+  block. Everything is in one room, so walls never come into it. The client arms SHOOT as it arms
+  Grapple: one foe in range sends at once, more arm the board, which marks the foes in range.
+  **Clip mapping (§10b):** a shot plays the melee swing until the art thread imports KayKit's
+  ranged rig clips; the token faces the target either way.
+- **The SRD skeleton and the humanoid roster (`m5c.20`).** Transcribed from SRD 5.2.1, not from
+  memory: the skeleton is now AC 14, 13 hp, +5 for 1d6+3, with a shortbow, poisoned-immune
+  (§8's assumption checked and right). New: the **zombie** (AC 8, 15 hp, speed 20, Slam +3 1d8+1,
+  **Undead Fortitude**: the first drop-to-zero trigger, a CON save at DC 5 + the damage taken,
+  not against radiant or a crit, which rides on the attack's own event as `fortitude` so replay
+  asks for the dice in order); the **goblin** warrior (AC 15, 10 hp, scimitar +4 1d6+2 and 1d4
+  more on a hit with advantage, shortbow, **Nimble Escape** as a bonus Disengage through the same
+  path as Cunning Action); the **hobgoblin** warrior (AC 18, 11 hp, longsword +3 2d10+1, longbow).
+  5.2.1 gives it **Pack Tactics**, not 2014's Martial Advantage, so that is what it has; the
+  longbow's 3d4 poison rider waits for a second damage type on one hit. The **ogre** (AC 11, 68
+  hp, speed 40, greatclub +6 2d8+4, javelins) is Large and still takes one square: size waits on
+  the generator's rooms. Traits are `Feature` values beside the class features. Extra dice on a
+  hit are one field, `bonusDice` (Sneak Attack or the goblin's d4). **What did not move:** the
+  generator still places only the skeleton and Brakk, the two with a model (P2-Q4), so the ogre
+  takes Brakk's slot when its model lands; `spawn_entity` still offers the skeleton alone; the
+  rest are on the debug bar (`debugSpawn` with a closed `kind`). Monsters still close and swing:
+  shooting, Nimble Escape and Pack Tactics positioning are the roles of phase 4. Rules tests
+  written before this fight the M4 skeleton through `ContentLoader.phaseTwo()` (which also
+  strips class features), because they count its hit points.
+- **Phase 3a close, measured (`m5c.21`, `docs/evidence/m5-phase3a-harness.md`).** The harness
+  plays either pregen (`Harness(content, kind)`) with a class policy (`HeroPolicy.FIGHTER`: Second
+  Wind at threat or half, Action Surge for a second swing; `ROGUE`: Steady Aim and a shot with
+  nobody in reach, else stab and Cunning Disengage away), over the rooms 20 generated sites stage
+  and over a full clear of each site with potions, Second Wind and Action Surge carried and M4's
+  rest between fights. §1's cross-check still runs the M4 hero and skeleton (`phaseTwo()`) and is
+  within the bar. **The one retune:** three SRD skeletons in one room dropped the fighter from full
+  in half its fights and the rogue in three of four, so a generated room now holds two at most
+  (`SiteFurnisher.MAX_PER_ROOM`, the draw kept so a seed's other choices are unchanged). After it,
+  a full clear is lost 4.9% of the time as the fighter and 16.5% as the rogue, against M4's 25%
+  target; the fighter's features are most of that (weakest-first with none of them loses two
+  skeletons 49% of the time, against 10%). Two readings to carry: **the rogue's kiting is worth
+  nothing on open ground** against speed-30 foes, which close and swing anyway, so its numbers
+  equal plain stabbing, and Sneak Attack alone fires only through Vex or Steady Aim; and the
+  rogue's doubt window against two skeletons is gone (it is dropped from full 67% of the time on
+  open ground; the staged rooms, with distance to shoot across, are what keep its delve at 16.5%).
+  The debug roster says the hobgoblin pair and the ogre are beyond a lone level 3 hero; neither is
+  placed.
+
+### 16d. Phase 3b as built
+
+- **Spellcasting, slots and concentration (`m5c.22`, schema 10).** A stat block may carry
+  `spellcasting`: the ability it casts with, its spells, and its slots by level. `Spell` is a
+  closed enum of nine, transcribed from SRD 5.2.1 at level 3's numbers, each with its level,
+  casting time, shape (spell attack, save, never-misses, heal, ward), range, dice and whether it
+  concentrates: Fire Bolt, Ray of Frost, Sacred Flame, Magic Missile, Guiding Bolt, Cure Wounds,
+  Healing Word, Shield of Faith, Scorching Ray. `CombatEngine.cast` is the only path; one
+  `spell_cast` event carries the slot, the economy and every die in the order thrown, and what
+  the spell leaves behind is an effect (`LIT` for Guiding Bolt, `CHILLED` for Ray of Frost,
+  `WARDED` for Shield of Faith). Decisions made in building it, each reversible:
+  - **The lowest slot that holds the spell is spent; no upcasting.** A slot level is a choice the
+    combat bar has no room for yet. Slots are never regained inside a delve (§7); Arcane Recovery
+    arrives with the Wizard (`m5c.24`).
+  - **One slot a turn** (SRD 5.2.1): once a slot is spent, no other levelled spell is offered that
+    turn; cantrips still are.
+  - **Single target until area templates.** Magic Missile's three darts and Scorching Ray's three
+    rays all go at the one creature named; the rays stop once it drops.
+  - **A spell attack is a ranged attack:** disadvantage with an able foe beside the caster.
+  - **Concentration is a duration** (`EffectDuration.CONCENTRATION`), held by the caster as the
+    effect's source, with the spell named on the effect. It ends on a second concentration spell,
+    on a failed CON save for each blow (DC 10 or half the damage, at most 30), when the caster is
+    incapacitated or drops, and with the fight. The save is a `save_made` against the effect.
+  - **What the server offers:** `CombatView.spells` lists each castable spell with its slot and
+    targets (in range, in sight; a heal only at someone hurt, a ward only where there is none),
+    and `spellSlots` the counts. `CAST` lights when any is open.
+  - **Narration:** a spell that spends a slot is narrated, like a kill; a cantrip is narrated only
+    on a kill or a crit, like a swing.
+  - **Out of combat, nothing is cast yet.** Healing between fights is the Cleric's biggest job;
+    how a player asks for it outside initiative (a DM tool, or a button) is open for `m5c.24`.
+- **Area templates (`m5c.23`).** `Spell.Area` is `CONE` and `SPHERE`, the two the level 3 lists
+  use: Burning Hands (15 ft cone, DEX, 3d6 fire) and Shatter (10 ft sphere within 60 ft, CON, 3d8
+  thunder). A line and a cube arrive with the first spell that uses one. `Areas` is the pure
+  geometry, Chebyshev like everything else: a sphere is a square block of its radius; a cone is
+  as wide as it is far (1, 3, 3 squares for 15 ft straight ahead) and the square block of its
+  length toward a corner. The engine takes off squares outside the room, solid squares, and any
+  square the origin cannot see (the caster for a cone, the centre for a sphere), so a pillar
+  shelters what stands behind it. **Footprints on selection** (§14 Q9): an area spell is offered
+  in `CombatView.spells` with `area` set and no targets; picking it sends `footprints`, and the
+  server answers with every legal aim (a cone's eight neighbouring squares, a sphere's squares
+  in range and in sight) and the squares each covers. Read-only, never logged. Casting is
+  `castArea` at one of those aims: every creature caught saves in id order, one damage roll is
+  shared, half on a success, the caster included if it stands in its own sphere. One
+  `area_spell_cast` event carries the saves, the damage and each creature's result. The client's
+  highlight lands with the Cast button in `m5c.24`.
+- **The casters (`m5c.24`, server).** Cleric (Life) Isolde and Wizard (Evoker) Corwin join the
+  title picker, transcribed from SRD 5.2.1 at level 3. Corwin's AC 14 is Mage Armor cast at dawn,
+  so he starts with three 1st-level slots, not four. Cleric: Channel Divinity is two uses, a rest
+  gives one back, spent by **Turn Undead** (each Undead within 30 ft, WIS save against the spell
+  save DC, or `TURNED` with frightened and incapacitated for ten rounds; any damage ends all three,
+  and so does the cleric dropping or being incapacitated; a turned creature runs from its turner
+  and does nothing else) and **Preserve Life** (an action; the party is one hero, so the bloodied
+  creatures within 30 ft are the cleric: up to half its maximum, 15 at most). **Disciple of Life**
+  adds 2 + the slot's level to a slot's healing. Divine Spark is left out: Sacred Flame and Guiding
+  Bolt already cover what it would do here. Wizard: **Potent Cantrip** (a missed or saved damaging
+  cantrip still deals half) and **Arcane Recovery** (once a delve, on a rest, slots whose levels add
+  to 2, highest first, as a `slots_recovered` event). Sculpt Spells is SRD level 6, not 3, and is
+  not built. **Shield** is the first reaction a player decides (§14 Q5): it is asked only when +5
+  would turn a hit that is not a crit into a miss and a slot and the reaction are free. The engine
+  asks through `ReactionPrompt`; the socket holds the enemy turn and sends `reactionPrompt`, and
+  declines after 8 seconds or if asked anywhere but the enemy turn's own thread. The answer is
+  logged as `reaction_answered`, declines too, so a replay answers from the log; a Shield taken is
+  a `spell_cast` with no rolls, and the attack is recorded as the miss it became. No upcasting:
+  every spell takes the lowest free slot.
+- **The rest of the roster (`m5c.25`).** Six SRD 5.2.1 beasts, debug spawn only until the art
+  thread delivers each one's model (P2-Q4); until then each is the skeleton, tinted and sized.
+  Giant **rat** (Pack Tactics) and **wolf** (Pack Tactics; its bite knocks prone, no save) are
+  content. The giant **bat** `FLIES`: its path crosses furniture, and it lands only on open floor.
+  The **gray ooze** has its resistances and immunities; its pseudopod leaves `CORRODED` (-1 AC
+  each, never below 10) and `CORROSIVE_FORM` leaves `DULLED` on a melee weapon that damages it
+  (-1 to hit each, to -4; SRD's -5 destroys the weapon, and the hero has one). Both last the fight,
+  since effects live on the fight. The giant **spider**'s bite carries 2d6 poison through a new
+  effect, `damage`, recorded as `effect_damage`; its `WEB` is one use, recharged on a 5 or 6 at
+  the start of its turn (`recharged`), and leaves `RESTRAINED` with a `WEBBED` mark. SRD 5.2.1
+  breaks the web as an object; here Escape tears free with Athletics against DC 13, as SRD 5.1's
+  Strength check did, so Escape is the one way out of anything that holds. The **owlbear** has
+  `MULTIATTACK`: its Attack is two Rends, the second only on a target still up and beside it, and
+  a replay drives both from the first. Large creatures still take one square. The ghoul joins
+  the generator when its model is merged from the art branch.
+
+### 16e. Phase 4 as built
+
+- **Roles (`m5c.27`).** `SkeletonAi` is now `MonsterAi`, and a closed `Role` table keyed by kind
+  decides each monster's turn. A kind the table does not name is a `BRUTE`, as every monster was
+  before. Every role shares the front of the turn (a turned creature runs, an incapacitated one
+  passes, a prone one stands), and every choice ties by position or id with no dice of its own, so
+  replay re-drives the events and never re-runs the AI.
+  - `BRUTE` (skeleton, zombie, ogre, brute, bat, ooze, owlbear): close on the nearest foe, swing.
+  - `SKIRMISHER` (goblin): swing, then Nimble Escape (a bonus-action Disengage) and walk back out
+    of reach with what movement is left. If it cannot reach its foe this turn, it shoots instead.
+  - `CONTROLLER` (ghoul, giant spider): web first where it can, then as a brute. With one hero,
+    "spread conditions before damage" has nobody to spread them to.
+  - `RANGED` (hobgoblin): beside its foe, the sword, since walking off draws a free swing.
+    Otherwise the square, among those it can reach without provoking, that keeps the foe in sight
+    and is as far off as the bow's normal range allows, then the shot.
+  - `SWARM` (giant rat, wolf): as a brute, but of the squares as near its foe, the one farthest
+    from the rest of its side, so a pack takes the hero's sides rather than queueing.
+
+  The wolf is in both rows of §8's table; it is a swarm, for Pack Tactics. The bat and the ooze
+  have no row there, and are brutes.
+- **Stance (`m5c.28`).** Before each enemy round, `WsHandler` asks the tools model, with
+  `prompts/dm-stance.md`, the world state and the transcript window, for one `set_stances` call:
+  every living hostile here once, `press` / `hold` / `protect` / `fall_back` / `flee`, and a ward
+  for `protect`, all closed enums. The call has a 1.5 s deadline (`emberdelve.stanceDeadlineMs`);
+  a miss, a failure or an unreadable answer leaves every monster on its role. Either way a
+  `StanceSet` records what was played (`fromModel` says which), the fold keeps it on the
+  `CombatRecord` until the next, and a replay reads it back. `DM_STANCES=off` drops the call, and
+  with no key there is none: the fight is the same fight on role defaults.
+  - `HOLD`: no step; swing at what is beside it, else shoot.
+  - `PROTECT`: a step to the ward's side nearest the foe, then as `HOLD`. A ward down or gone, and
+    it presses.
+  - `FALL_BACK`: beside its foe it Disengages (Nimble Escape's bonus action if it has one, else
+    its action), then the farthest square it can reach without provoking; a bow still shoots.
+  - `FLEE`: the nearest door that leads to a room in the session, never the way out. Disengage if
+    beside its foe, else Dash, then toward the door, and on or beside it, `flee`: whatever it held
+    or was held by ends, `Fled` puts it in the room beyond where a party coming back would land,
+    ALERT ticks, and the client drops its token. A monster in another room takes no more turns,
+    so the last foe fleeing ends the fight. With no such door, `FLEE` falls back.
+
+  Two calls on the enemy round now: the stance call before it and the narration after. The
+  narration is still one call per round (§10d), as it already was.
+- **The 3b retune (`m5c.26`).** `docs/evidence/m5-phase3b-harness.md`, 20 generated sites, each
+  class on its own harness policy. Delves lost, full clears with two potions and two rests:
+  fighter 4.9%, rogue 16.5%, cleric 5.0%, wizard 6.4%. No content changed. The quick run had the
+  cleric at 37.6%, and the fault was the policy, not her stat block: Shield of Faith cast every
+  fight spent the slots Healing Word needed by the third, and Sacred Flame is a DEX save a
+  skeleton passes about half the time while her mace does double to it. A cleric who maces
+  skeletons and keeps her slots for healing loses 5%. The rogue is still the outlier, as in 3a,
+  and on the same rooms: two skeletons at once, which a Thief alone does not out-trade.
+- **Themed sites (playtest 2026-12-16).** A generated site draws a theme from its seed on a
+  stream of its own (`Theme`): undead (skeletons, zombies), goblins (goblins, a hobgoblin for two
+  slots) or beasts (one kind a room: wolves, giant bats or giant rats). The budget stays in
+  skeletons. A giant rat takes a whole slot: four to a room took the cleric in 96% of delves on
+  the one site that drew them. The hoard keeps the brute, now KayKit's skeleton golem. ALERT
+  sends a goblin where nothing undead walks. The ghoul, ooze, spider, ogre and owlbear stay
+  debug-only. Quick harness: `docs/evidence/m5-themed-sites-harness-quick.md`.

@@ -8,15 +8,19 @@ the rules, and every fact about the world, and the model reaches that world only
 tool calls with closed enums. When the DM says a goblin climbs out of the sarcophagus, a goblin
 climbs out of the sarcophagus — or the call is rejected and nothing happens. Nothing in between.
 
-**Status: a playable delve.** Each delve is a generated site of connected rooms, with one fighter,
-skeletons, clocks and a way to lose, on about forty lines of combat rules that the M5 rules engine is
-replacing. It is played from a terminal and a Godot window, it is not packaged, and it is a solo
+**Status: a playable delve.** Each delve is a generated site of connected rooms with a monster theme,
+a level 3 hero picked on the title screen, clocks and a way to lose, and a condensed SRD-shaped rules
+engine for the fights. It is played from a terminal and a Godot window, it is not packaged, and it is a solo
 evenings project. Where it stands right now is in [docs/roadmap.md](docs/roadmap.md). What it is *not* short of is foundations: state is an append-only event
 log, sessions record themselves, and a session that went wrong can be replayed offline as a test.
 
 ---
 
 ## Quick start
+
+A plain clone includes the public artwork and needs no submodule credentials.
+For the complete character lineup and editable sources, see
+[public and full checkouts](art/ASSET_PIPELINE.md#public-and-full-checkouts).
 
 **You need:** JDK 25 (the Gradle toolchain will fetch one if it can), [Godot 4.7](https://godotengine.org),
 and a [Venice.ai](https://venice.ai) API key. The Gradle wrapper handles Gradle itself.
@@ -156,8 +160,7 @@ Read in this order.
 | [docs/ai-dm-system-design.md](docs/ai-dm-system-design.md) | The long-range design. Superseded more than once on ordering; history, not a plan |
 
 Each milestone is a question, not a feature list, and each one ends with a signed answer. M0, M2,
-M3, M4 and M1 have passed, in that order. The current one is M5, the rules engine: *is a fight a
-decision, or a dice race?* The table of gates is in [docs/roadmap.md](docs/roadmap.md).
+M3, M4, M1 and M5 have passed, in that order; M5 asked *is a fight a decision?* The table of gates is in [docs/roadmap.md](docs/roadmap.md).
 
 ---
 

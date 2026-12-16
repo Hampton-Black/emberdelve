@@ -18,6 +18,11 @@ public interface CombatSink {
 
     void roll(RollResult result);
 
+    /** One save per creature against the same effect. Non-visual sinks keep the roll order. */
+    default void saves(List<RollResult> results) {
+        results.forEach(this::roll);
+    }
+
     /**
      * One plain sentence of what just happened, for whoever is going to narrate it.
      *
@@ -27,6 +32,28 @@ public interface CombatSink {
      * be doing the other's job. Default no-op: most callers only want the diffs.
      */
     default void beat(String fact) {
+    }
+
+    /**
+     * A condition landed on a creature. The player's own action narrates when one does (M5 spec
+     * §10d), and that is decided structurally, never by reading the beat text.
+     */
+    default void conditionLanded() {
+    }
+
+    /**
+     * A condition ran out or was saved off at a turn's end, which the player did not choose and
+     * has to be told about: otherwise "paralyzed, lost a turn, paralyzed again" narrates as one
+     * long paralysis (playtest 2026-12-15).
+     */
+    default void conditionEnded() {
+    }
+
+    /**
+     * A spell that spent a slot was cast (M5 phase 3b). A slot is a delve's worth of something,
+     * so the narrator stops for it as it does for a kill; a cantrip is narrated like a swing.
+     */
+    default void slotSpent() {
     }
 
     /** Collects instead of sending, for callers that need the consequences as values. */
@@ -60,6 +87,28 @@ public interface CombatSink {
 
         public List<String> collectedBeats() {
             return List.copyOf(beats);
+        }
+
+        private int conditionsLanded;
+
+        @Override
+        public void conditionLanded() {
+            conditionsLanded++;
+        }
+
+        public int conditionsLanded() {
+            return conditionsLanded;
+        }
+
+        private int conditionsEnded;
+
+        @Override
+        public void conditionEnded() {
+            conditionsEnded++;
+        }
+
+        public int conditionsEnded() {
+            return conditionsEnded;
         }
     }
 }

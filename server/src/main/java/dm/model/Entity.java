@@ -112,8 +112,15 @@ public record Entity(
         return withHp(hp - amount);
     }
 
+    /** Its view at its own armour class: right outside a fight, where no effect moves it. */
     public EntityView toView() {
-        return new EntityView(id, kind, name, x, y, hp, maxHp, isPlayerControlled, carriesLight);
+        return toView(ac);
+    }
+
+    /** Its view at the armour class the fight says it has now. */
+    public EntityView toView(int acNow) {
+        return new EntityView(id, kind, name, x, y, hp, maxHp, isPlayerControlled, carriesLight,
+                acNow);
     }
 
     /** Chebyshev distance — diagonals cost one square, as in 5e's simplified grid rules. */

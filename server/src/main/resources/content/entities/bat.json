@@ -1,0 +1,41 @@
+{
+  "id": "bat",
+  "kind": "bat",
+  "name": "Skreel",
+  "ac": 13,
+  "maxHp": 22,
+  "toHit": 5,
+  "damageDice": "1d6",
+  "damageModifier": 3,
+  "speedFeet": 60,
+  "proficiency": 2,
+  "damageType": "PIERCING",
+  "abilityModifiers": {
+    "STR": 2,
+    "DEX": 3,
+    "CON": 0,
+    "INT": -4,
+    "WIS": 1,
+    "CHA": -2
+  },
+  "skillModifiers": {
+    "ATHLETICS": 2,
+    "PERCEPTION": 1,
+    "INVESTIGATION": -4,
+    "STEALTH": 3,
+    "PERSUASION": -2
+  },
+  "features": [
+    "FLIES"
+  ],
+  "isPlayerControlled": false,
+  "description": "A giant bat with a wingspan wider than a man is tall, hanging from the dark until it drops.",
+  "voice": "skeleton",
+  "names": [
+    "Skreel",
+    "Vesper",
+    "Flit",
+    "Hush",
+    "Leatherwing"
+  ]
+}

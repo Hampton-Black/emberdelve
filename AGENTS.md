@@ -104,23 +104,26 @@ Reasoning, disqualifications and the numbers: `docs/notes/models.md`.
 | Shortcut | Value |
 |---|---|
 | Rooms | A generated five-room site per delve. The authored five (`content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, `vault.json`) behind `--site authored` |
+| Occupants | One theme a generated site (`Theme`, M5): undead (skeletons, zombies), goblins (goblins, a hobgoblin for two slots) or beasts (one kind a room: wolves, giant bats, giant rats), within the skeleton budget. The hoard's brute is the skeleton golem. Ghoul, ooze, spider, ogre and owlbear are debug bar only |
 | Party | `List<PartyMember>` containing one member |
-| Fighter | AC 16, HP 20, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
-| Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
+| Fighter | Level 3 Champion (M5 phase 3a): AC 17, HP 28, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
+| Rogue | Level 3 Thief, picked on the title screen: AC 14, HP 24, speed 30ft, DEX 16 (+3); +5 to hit and 1d6+3 piercing, finesse. Features arrive with `m5c.17` |
+| Skeleton | SRD 5.2.1 (M5 phase 3a): AC 14, HP 13, +5 to hit, 1d6+3, speed 30ft, a shortbow it does not yet use |
 | Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
+| Ghoul | AC 12, HP 22, +4 to hit, 1d4+2 claw, DC 10 CON or paralyzed; debug bar only (M5 phase 2) |
+| Zombie, goblin, hobgoblin, ogre | SRD 5.2.1 stat blocks and traits (Undead Fortitude, Nimble Escape, Pack Tactics); debug bar only until each has a model (M5 phase 3a) |
 | Attack resolution | `d20 + bonus >= AC`; nat 20 doubles dice. No crit tables, no resistances |
 | Skill check DCs | A 5-value enum only: 5 / 10 / 15 / 20 / 25 |
 | Voices | Voice IDs in config, chosen by entity **kind** |
 | System prompt | `prompts/dm.md`, loaded at boot |
 | Errors | No recovery: log, and surface a visible error toast |
 
-M5 replaces the Fighter, Skeleton, Brute and attack-resolution rows as its phases land (its spec
-§13). Retired at the M2 gate and **not to be restored:** `GameRepository`, in-memory event lists,
+M5 changed the cast rows as its phases landed (its spec §13); the table stands as of its gate. Retired at the M2 gate and **not to be restored:** `GameRepository`, in-memory event lists,
 an uncompacted transcript (the window is `WINDOW_TURNS = 6` plus an engine-owned projection).
 **Still deliberately absent:** Postgres, resume from a log, snapshotting, schema migrations, party
 splits, and fleeing (exits are illegal in combat).
 
-## LLM tools — exactly these eleven
+## LLM tools — exactly these eleven, and the stance pass's one
 
 On the **mechanics** pass: `roll_check` (skill and difficulty enums), `reveal_prop` (this room's
 hidden prop ids), `spawn_entity` (kind `skeleton` only), `start_combat`, `use_exit` (this room's
@@ -139,13 +142,18 @@ Invalid calls are rejected with a structured error; the model retries once, then
 to narration only. `assert_fact`'s `anchor` and `place_marker`'s `tag` are closed enums like every
 other argument.
 
+On the **stance** pass (M5 phase 4, spec §8), before each enemy round: `set_stances` only, one
+closed stance per living hostile (`press`, `hold`, `protect`, `fall_back`, `flee`) and a ward from
+the hostiles here. It has a 1.5s deadline and no retry: a miss leaves every monster on its role,
+and `StanceSet` records what was played either way. `DM_STANCES=off` turns the pass off.
+
 ## Anti-goals
 
 These are the things most likely to eat a week.
 
-- **Do not build a rules engine** ahead of its phase. M5 builds a condensed, SRD-shaped one in
-  phases (phase 1 brought the action economy, opportunity attacks and three effects). A condition,
-  a reaction or a rule that no phase has reached does not arrive early; build the phase in front of
+- **Do not build a rules engine** ahead of its phase. M5 built a condensed, SRD-shaped one in
+  phases, and its phase 5 (terrain) is deferred. A condition, a reaction or a rule that no spec has
+  reached does not arrive early; build the phase in front of
   you, not the long tail (design §17 risk 7).
 - **Do not tune lighting and post-processing for more than one evening.** Timebox it.
 - **Do not generate past the authored site's shape.** Five rooms, a tree, one objective,

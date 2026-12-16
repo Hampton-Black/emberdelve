@@ -4,27 +4,23 @@ Where Emberdelve stands, what each milestone settled, and what comes next. **Upd
 gate passes, a milestone starts, or a phase merges.** Work items live in beads (`bd ready`); this
 file names the epics, not the tasks.
 
-*Last updated 2026-12-14.*
+*Last updated 2026-12-16.*
 
 ## Now
 
-**Current milestone: M5, the rules engine.** Gate question: *is a fight a decision, or a dice race?*
-Spec: `docs/specs/2026-12-12-m5-combat-rules-design.md` (draft; its review questions are settled).
-Epic: `emberdelve-m5c`.
+**No milestone is current.** M5 passed on 2026-12-16 and the next one has not been chosen; the
+candidates are under Ahead. M5's spec is `docs/specs/2026-12-12-m5-combat-rules-design.md`, its
+evaluation `docs/milestones/m5-evaluation.md`, its epic `emberdelve-m5c`.
 
-| Phase | What | State |
-|---|---|---|
-| 0 | The declare → windows → resolve seam, and the Java tuning harness (`./gradlew sim`) | Merged (PR 5). Close `emberdelve-m5c.1` |
-| 1 | The 5e core on the existing cast: economy, Dash, Disengage, Dodge, Shove, opportunity attacks, advantage | Merged (PR 8). Harness figures in `docs/evidence/m5-phase1-harness.md` |
-| 2 | Saves, conditions, effects, concentration; the roster grows to twelve | Not started |
-| 3 | The four classes as pregens; spells and areas; pregen choice on the title screen | Not started |
-| 4 | Roles and the stance layer; `FLEE` through a door | Not started |
-| 5 | Terrain as a seam for the generator | Only if the generator's room templates are ready |
+**Carried out of M5** (evaluation §6):
 
-The M5 gate is played after phase 4, in the real client: two sessions, two classes (spec §11).
-Until the spec is approved and its §13 is applied, `AGENTS.md` still holds the M0 combat rules.
+- `emberdelve-m5c.30`: terrain from the generator's room templates (phase 5), deferred. It needs
+  its own spec.
+- `emberdelve-m5c.31`: healing spells out of combat.
+- Whether DeepSeek takes the prose slot: one clean session, not enough to sign.
+- The spider figure: Widow is in use, Hunter is the alternative, and the choice is the player's.
 
-**Also open, outside M5:**
+**Also open:**
 
 - **A reason to search** (`emberdelve-0sg`): a takeable cache in a generated alcove. In PR 7 (branch
   `claude/project-thread-npim1a`).
@@ -46,12 +42,13 @@ The numbers are names, not order: M1's second half landed after M4.
 | **M3** | Is a room a place you can leave and come back to? | PASS 2026-09-06 | `milestones/m3-evaluation.md` §8 | Rooms in one world frame; visible is not addressable |
 | **M4** | Can you lose a delve, and does losing it sting? | PASS 2026-09-13 | `milestones/m4-evaluation.md` §8 | Clocks, attrition, endings; the doubt window still unreached |
 | **M1** | Can the world be made rather than authored? | PASS 2026-12-13 | `milestones/m1-evaluation.md` §7 | Generated sites are the default; nothing hidden was found and no door was faced hurt |
+| **M5** | Is a fight a decision? | PASS 2026-12-16 | `milestones/m5-evaluation.md` §6 | An SRD-shaped rules engine, level 3 pregens, the stance pass, themed sites; terrain deferred |
 
 M1 passed with two rows unmet, by the player's call: nothing hidden was found (`emberdelve-0sg`) and
 no door was faced hurt (`emberdelve-8xh`). A plain `./gradlew run` now draws a generated site per
 delve; `--site authored` boots the authored five, which the fixtures replay in.
 
-**When documents disagree,** the later gate wins: M0 < M2 < M3 < M4 < M1. `AGENTS.md` beats every
+**When documents disagree,** the later gate wins: M0 < M2 < M3 < M4 < M1 < M5. `AGENTS.md` beats every
 spec until a spec is approved and its "what this changes in AGENTS.md" section has been applied, and
 beats `docs/ai-dm-system-design.md` always.
 
@@ -61,8 +58,7 @@ M0 was a **gate, not a foundation.** Everything that contributed to *feel* was i
 that contributed to *correctness, scale or persistence* was hardcoded on purpose, and much of it has
 been thrown away as intended. M2 built the foundation M0 deliberately skipped: state is a fold, the
 log is durable, the context is bounded. M3 retired the one-room shortcut and M1 the authored site.
-The rest of M0's shortcuts (one skeleton stat block, forty lines of attack resolution) stand until
-M5 replaces them. If you are generalising the *rules* or the *content* outside a milestone that asks
+M5 replaced the rest of M0's combat shortcuts with a rules engine. If you are generalising the *rules* or the *content* outside a milestone that asks
 for it, stop.
 
 ## Ahead
@@ -70,7 +66,7 @@ for it, stop.
 In the order `docs/ai-dm-system-design.md` §15 lists them. The order is not settled; each becomes a
 spec when it is next.
 
-1. **M5: content, the rules engine and the stance layer, together.** In progress, above.
+1. ~~**M5: content, the rules engine and the stance layer, together.**~~ Passed 2026-12-16.
 2. **Persistence and resume.** Snapshotting and schema migration arrive with it; until then an old
    log is refused (ADR-0002).
 3. **Campaign layer.** Session-zero intake, arc skeletons, the quest graph, the synthesis worker,

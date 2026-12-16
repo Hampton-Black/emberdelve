@@ -98,9 +98,9 @@ public record RoomDefinition(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Occupant(String kind, int x, int y, Disposition disposition) {
         public Occupant {
-            if (kind == null || !(kind.equals("skeleton") || kind.equals("brute"))) {
+            if (kind == null || !(kind.equals("brute") || dm.generate.Theme.KINDS.contains(kind))) {
                 throw new IllegalArgumentException(
-                        "occupant kind must be skeleton or brute, got '" + kind + "'");
+                        "occupant kind must be the brute or a theme's kind, got '" + kind + "'");
             }
             if (disposition == null) {
                 throw new IllegalArgumentException("occupant needs a disposition");
@@ -204,6 +204,12 @@ public record RoomDefinition(
      * whether or not anyone has rolled initiative, and a rule that only existed inside
      * {@code CombatEngine} would let the player stroll through it between fights.
      */
+    /** Whether a prop on (x, y) stops a line of sight through it. */
+    public boolean blocksSight(int x, int y) {
+        return props.stream()
+                .anyMatch(p -> p.x() == x && p.y() == y && p.type().blocksSight());
+    }
+
     public boolean isObstructed(int x, int y) {
         return props.stream()
                 .anyMatch(p -> p.x() == x && p.y() == y && p.type().blocksMovement());

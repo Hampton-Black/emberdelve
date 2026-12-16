@@ -71,3 +71,9 @@ func test_unparseable_json_is_ignored_not_fatal() -> void:
 	# The parse error and push_error are intentional (M0: log and surface); do not "fix" them away.
 	assert_engine_error("error != Error::OK")
 	assert_push_error("unparseable server message")
+
+
+## Shatter's footprints in a big room run past WebSocketPeer's 64 KiB default; a smaller
+## buffer closes the socket with 1009 and the spell silently does nothing (2026-12-16).
+func test_the_socket_takes_a_message_larger_than_the_engine_default() -> void:
+	assert_gte(Net.INBOUND_BUFFER_BYTES, 1024 * 1024)

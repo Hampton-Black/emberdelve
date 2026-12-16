@@ -73,7 +73,7 @@ public final class TtsClient {
     String voiceFor(String speakerId) {
         String kind = kindOf.apply(speakerId);
         return "skeleton".equalsIgnoreCase(kind) || "brute".equalsIgnoreCase(kind)
-                ? skeletonVoice : narratorVoice;
+                || "ghoul".equalsIgnoreCase(kind) ? skeletonVoice : narratorVoice;
     }
 
     /**

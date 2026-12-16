@@ -20,6 +20,15 @@ public enum PropType {
      * feature of a wall, and a per-prop flag would only be a chance to disagree with the mesh.
      * Appearance never changes this — a barrel and a chest are both {@link #CONTAINER}.
      */
+    /**
+     * Whether this prop stops a line of sight across its square (M5 phase 3a). Only what stands
+     * taller than a person: a pillar or a statue. A sarcophagus, a brazier or a heap of rubble is
+     * cover at most, and cover is phase 5.
+     */
+    public boolean blocksSight() {
+        return this == PILLAR || this == STATUE;
+    }
+
     public boolean blocksMovement() {
         return switch (this) {
             case SARCOPHAGUS, BRAZIER, PILLAR, RUBBLE, CONTAINER, STATUE, FURNITURE, REMAINS -> true;

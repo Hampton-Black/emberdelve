@@ -1,0 +1,41 @@
+{
+  "id": "ogre",
+  "kind": "ogre",
+  "name": "Grumm",
+  "ac": 11,
+  "maxHp": 68,
+  "toHit": 6,
+  "damageDice": "2d8",
+  "damageModifier": 4,
+  "speedFeet": 40,
+  "proficiency": 2,
+  "damageType": "BLUDGEONING",
+  "ranged": {
+    "weapon": "javelin",
+    "damageDice": "2d6",
+    "damageType": "PIERCING",
+    "toHit": 6,
+    "damageModifier": 4,
+    "normalFeet": 30,
+    "longFeet": 120
+  },
+  "abilityModifiers": {
+    "STR": 4,
+    "DEX": -1,
+    "CON": 3,
+    "INT": -3,
+    "WIS": -2,
+    "CHA": -2
+  },
+  "skillModifiers": {
+    "ATHLETICS": 4,
+    "PERCEPTION": -2,
+    "INVESTIGATION": -3,
+    "STEALTH": -1,
+    "PERSUASION": -2
+  },
+  "isPlayerControlled": false,
+  "description": "A hulking ogre in stinking hides, twice a man's height, dragging a greatclub knotted with iron.",
+  "voice": "skeleton",
+  "names": ["Grumm", "Bolg", "Hrunt", "Mawl"]
+}

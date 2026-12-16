@@ -1,0 +1,3 @@
+[submodule "godot/premium"]
+	path = godot/premium
+	url = git@github.com:Hampton-Black/emberdelve-assets.git

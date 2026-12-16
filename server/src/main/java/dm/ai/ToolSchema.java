@@ -270,6 +270,46 @@ public final class ToolSchema {
         return items;
     }
 
+    /**
+     * The stance call (M5 spec §8): one tool, every living hostile here named once, each stance
+     * and each ward from closed enums. Empty when there is nobody to choose for.
+     */
+    public static ArrayNode forStances(GameEngine engine) {
+        var hostiles = engine.state().entitiesHere().stream()
+                .filter(e -> e.isAlive() && !e.isPlayerControlled())
+                .map(dm.model.Entity::id)
+                .sorted()
+                .toList();
+        ArrayNode tools = Json.MAPPER.createArrayNode();
+        if (hostiles.isEmpty()) {
+            return tools;
+        }
+        var wards = new ArrayList<String>(hostiles);
+        wards.add(0, "none");
+        tools.add(tool("set_stances",
+                "Choose every monster's stance for this round, one entry per monster.",
+                properties -> {
+                    ObjectNode stances = properties.putObject("stances");
+                    stances.put("type", "array");
+                    stances.put("minItems", hostiles.size());
+                    stances.put("maxItems", hostiles.size());
+                    ObjectNode item = stances.putObject("items");
+                    item.put("type", "object");
+                    ObjectNode fields = item.putObject("properties");
+                    enumProp(fields, "monster", hostiles, "The monster's id.");
+                    enumProp(fields, "stance", lowerNames(dm.model.Stance.values()),
+                            "What it means to do this round.");
+                    enumProp(fields, "protect", wards,
+                            "The ally a protect stands by; none for every other stance.");
+                    ArrayNode required = item.putArray("required");
+                    required.add("monster");
+                    required.add("stance");
+                    required.add("protect");
+                    item.put("additionalProperties", false);
+                }, "stances"));
+        return tools;
+    }
+
     private static ObjectNode tool(
             String name, String description, java.util.function.Consumer<ObjectNode> build,
             String... required) {

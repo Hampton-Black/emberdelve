@@ -5,7 +5,11 @@ import dm.ai.DmService;
 import dm.engine.CombatSink;
 import dm.engine.GameEngine;
 import dm.model.Difficulty;
+import dm.model.TurnAction;
+import dm.model.Spell;
 import dm.model.Entity;
+import dm.model.Event;
+import dm.model.RollPurpose;
 import dm.model.Consumable;
 import dm.model.ShoveMode;
 import dm.model.Diff;
@@ -48,6 +52,11 @@ public final class WsHandler {
      * the longest a slide can take.
      */
     private static final long BEAT_MS = 750;
+
+    /** Monsters a debug spawn may place: those the generator does not (M5 spec §16 P2-Q4). */
+    static final java.util.Set<String> DEBUG_ROSTER =
+            java.util.Set.of("ghoul", "zombie", "goblin", "hobgoblin", "ogre",
+                    "rat", "wolf", "bat", "ooze", "spider", "owlbear");
 
     /**
      * Whether an enemy turn is already running.
@@ -92,6 +101,48 @@ public final class WsHandler {
         this.demoMode = demoMode;
         this.voice = voice;
         this.testOutbound = testOutbound;
+        engine.combat().reactions(this::askShield);
+    }
+
+    /** How long the enemy turn waits on a reaction prompt before it declines (spec §14 Q5). */
+    static final long REACTION_TIMEOUT_MS = 8_000;
+
+    /** Only the enemy turn's thread can wait for the socket to answer. */
+    private final ThreadLocal<Beats> prompting = new ThreadLocal<>();
+
+    private record PendingReaction(String id, String actorId,
+                                   java.util.concurrent.CompletableFuture<Boolean> answer) {}
+
+    private final java.util.concurrent.atomic.AtomicReference<PendingReaction> pendingReaction =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    /**
+     * Shield, asked in the dice tray. Held only on the enemy turn's own thread; anywhere else (an
+     * opportunity attack on the player's own move, which runs on the socket that would carry the
+     * answer) it declines rather than wait on itself.
+     */
+    private boolean askShield(String reactorId, String attackerId, dm.model.RollResult attack) {
+        var beats = prompting.get();
+        if (beats == null) {
+            return false;
+        }
+        var offer = new PendingReaction(java.util.UUID.randomUUID().toString(), reactorId,
+                new java.util.concurrent.CompletableFuture<>());
+        pendingReaction.set(offer);
+        beats.promptId = offer.id();
+        try {
+            send(beats.ctx, new ServerMessage.ReactionPrompt(offer.id(), reactorId, attackerId,
+                    Spell.SHIELD.name(), attack, REACTION_TIMEOUT_MS));
+            return offer.answer().get(testOutbound != null ? 0 : REACTION_TIMEOUT_MS,
+                    java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+            return false;
+        } finally {
+            pendingReaction.compareAndSet(offer, null);
+        }
     }
 
     /** Test seam: one inbound message, captured outbound frames. */
@@ -210,20 +261,91 @@ public final class WsHandler {
             case "stand" -> act(ctx, sink ->
                     engine.combat().stand(message.path("actorId").asText(), sink));
 
+            case "grapple" -> act(ctx, sink -> engine.combat().grapple(
+                    message.path("actorId").asText(), message.path("targetId").asText(), sink));
+
+            case "escape" -> act(ctx, sink ->
+                    engine.combat().escape(message.path("actorId").asText(), sink));
+
+            case "release" -> act(ctx, sink ->
+                    engine.combat().release(message.path("actorId").asText(), sink));
+
+            case "shoot" -> act(ctx, sink -> engine.combat().shoot(
+                    message.path("actorId").asText(), message.path("targetId").asText(), sink));
+
+            // M5 phase 3b: a spell, at one creature; the server picks the slot.
+            case "cast" -> act(ctx, sink -> engine.combat().cast(
+                    message.path("actorId").asText(),
+                    Spell.valueOf(message.path("spell").asText()),
+                    message.path("targetId").asText(), sink));
+
+            // An area spell, aimed at a square from a footprint the server sent.
+            case "castArea" -> act(ctx, sink -> engine.combat().castArea(
+                    message.path("actorId").asText(),
+                    Spell.valueOf(message.path("spell").asText()),
+                    message.path("x").asInt(), message.path("y").asInt(), sink));
+
+            // Picking an area spell asks where it can go. Read-only: no event, no log (§10a).
+            case "footprints" -> send(ctx, new ServerMessage.Footprints(
+                    message.path("spell").asText(),
+                    engine.combat().footprints(message.path("actorId").asText(),
+                            Spell.valueOf(message.path("spell").asText()))));
+
+            // M5 phase 3b: the cleric's Channel Divinity.
+            case "turnUndead" -> act(ctx, sink ->
+                    engine.combat().turnUndead(message.path("actorId").asText(), sink));
+
+            case "preserveLife" -> act(ctx, sink ->
+                    engine.combat().preserveLife(message.path("actorId").asText(), sink));
+
+            // The answer to a reaction prompt; the held enemy turn picks it up.
+            case "react" -> {
+                var waiting = pendingReaction.get();
+                if (waiting != null && waiting.id().equals(message.path("promptId").asText())
+                        && waiting.actorId().equals(message.path("actorId").asText())
+                        && message.path("take").isBoolean()) {
+                    waiting.answer().complete(message.path("take").booleanValue());
+                }
+            }
+
+            // M5 phase 3a: class features.
+            case "secondWind" -> act(ctx, sink ->
+                    engine.combat().secondWind(message.path("actorId").asText(), sink));
+
+            case "actionSurge" -> act(ctx, sink ->
+                    engine.combat().actionSurge(message.path("actorId").asText(), sink));
+
+            case "steadyAim" -> act(ctx, sink ->
+                    engine.combat().steadyAim(message.path("actorId").asText(), sink));
+
+            case "cunningAction" -> act(ctx, sink -> engine.combat().cunningAction(
+                    message.path("actorId").asText(),
+                    TurnAction.valueOf(message.path("action").asText()), sink));
+
             case "useItem" -> {
                 var item = Consumable.valueOf(message.path("item").asText("").toUpperCase());
-                sendDiffs(ctx, engine.useItem(message.path("actorId").asText("fighter"), item));
+                sendDiffs(ctx, engine.useItem(message.path("actorId").asText(hero()), item));
                 if (dm != null) {
                     turns.submit(() -> dm.narrateItem(item, turnSink(ctx)));
                 }
             }
 
             case "rest" -> {
-                String actorId = message.path("actorId").asText("fighter");
+                String actorId = message.path("actorId").asText(hero());
                 try {
+                    int before = engine.log().events().size();
                     sendDiffs(ctx, engine.rest(actorId));
+                    // Arcane Recovery happens on the rest by itself; said aloud, or it goes unseen
+                    // (playtest 2026-12-16: the wizard never knew a slot had come back).
+                    var recovered = engine.log().events().subList(before, engine.log().events().size())
+                            .stream().filter(Event.SlotsRecovered.class::isInstance)
+                            .map(Event.SlotsRecovered.class::cast).findFirst();
+                    String beat = recovered.map(e -> "The party rests. "
+                            + engine.state().find(e.actorId()).map(Entity::name).orElse("The wizard")
+                            + " studies their spellbook and recovers "
+                            + DmService.slotWords(e.slots()) + ".").orElse("The party rests.");
                     if (dm != null) {
-                        turns.submit(() -> dm.narrateRest(turnSink(ctx)));
+                        turns.submit(() -> dm.narrateRest(beat, turnSink(ctx)));
                     }
                 } catch (IllegalArgumentException e) {
                     send(ctx, new ServerMessage.Error(e.getMessage()));
@@ -258,6 +380,18 @@ public final class WsHandler {
                 sendDiffs(ctx, engine.spawnSkeleton(at.x(), at.y()));
             }
 
+            // M5 phases 2 and 3a: monsters with no model of their own are reachable from here
+            // and nowhere else. The generator does not place them and spawn_entity's enum does
+            // not offer them (spec §16 P2-Q1, P2-Q4). A closed list, as every input is.
+            case "debugSpawn" -> {
+                String kind = message.path("kind").asText();
+                if (!DEBUG_ROSTER.contains(kind)) {
+                    throw new IllegalArgumentException("Not on the debug roster: " + kind);
+                }
+                var at = engine.defaultSkeletonSpawn();
+                sendDiffs(ctx, engine.spawnHostile(kind, at.x(), at.y()));
+            }
+
             case "debugSetMode" -> sendDiffs(ctx,
                     engine.setMode(Mode.valueOf(message.path("mode").asText())));
 
@@ -269,6 +403,22 @@ public final class WsHandler {
             // a sound, and the transcript — which is paced by the voice — desynchronised from it.
             // The client sends this from inside the click that starts the game.
             case "begin" -> {
+                // The hero picked on the title screen. The site stays; the session is laid out
+                // again around the new hero before a word is said, so the scene is resent first.
+                var pregen = message.path("pregen").asText("");
+                if (!pregen.isEmpty() && !pregen.equals(engine.pregen())) {
+                    try {
+                        engine.choosePregen(pregen);
+                    } catch (IllegalArgumentException e) {
+                        send(ctx, new ServerMessage.Error(e.getMessage()));
+                        return;
+                    }
+                    generation.incrementAndGet();
+                    if (dm != null) {
+                        dm.reset();
+                    }
+                    send(ctx, new ServerMessage.Scene(engine.scene()));
+                }
                 if (dm != null) {
                     turns.submit(() -> dm.openScene(turnSink(ctx), false));
                 } else {
@@ -320,7 +470,7 @@ public final class WsHandler {
             // A real roll down the real path, with no model in it. Exists so the dice tray's
             // feel can be tuned in a tight loop, and so the client works without an API key.
             case "debugRoll" -> send(ctx, new ServerMessage.Roll(engine.rollCheck(
-                    message.path("actorId").asText("fighter"),
+                    hero(),
                     Skill.valueOf(message.path("skill").asText("PERCEPTION")),
                     Difficulty.valueOf(message.path("difficulty").asText("MEDIUM")))));
 
@@ -376,9 +526,24 @@ public final class WsHandler {
         // beats only" exists precisely to stop that.
         if (mine.dramatic) {
             narrate(ctx, mine.facts);
+            handOff(ctx, List.of());
+            return;
         }
 
-        handOff(ctx);
+        // A condition that wore off as the player ended their turn is told at the head of the
+        // foe's turn, in order, rather than narrated alone: a second call would lose the lock to
+        // the foe's and be dropped, and without the line "paralyzed, attack, paralyzed again"
+        // reads as one paralysis (playtest 2026-12-15).
+        var carried = mine.ended ? List.copyOf(mine.facts) : List.<String>of();
+        if (!carried.isEmpty() && (!engine.combat().isActive() || engine.combat().isPlayerTurn())) {
+            narrate(ctx, carried);
+            return;
+        }
+        handOff(ctx, carried);
+    }
+
+    private void handOff(WsContext ctx) {
+        handOff(ctx, List.of());
     }
 
     /**
@@ -393,7 +558,7 @@ public final class WsHandler {
      * <p>The turn goes to a virtual thread because it spends real seconds on pacing and must not
      * hold the socket while it does.
      */
-    private void handOff(WsContext ctx) {
+    private void handOff(WsContext ctx, List<String> carried) {
         if (!engine.combat().isActive() || engine.combat().isPlayerTurn()) {
             return;
         }
@@ -408,13 +573,18 @@ public final class WsHandler {
 
         turns.submit(() -> {
             var theirs = new Beats(ctx);
+            theirs.facts.addAll(carried);
+            theirs.dramatic = !carried.isEmpty();
             try {
+                prompting.set(theirs);
+                setStances();
                 engine.combat().runAutomaticTurns(theirs, this::pause);
             } catch (Exception e) {
                 log.error("enemy turn failed", e);
                 send(ctx, new ServerMessage.Error("The skeleton froze: " + e.getMessage()));
                 return;
             } finally {
+                prompting.remove();
                 automatic.set(false);
             }
 
@@ -427,11 +597,28 @@ public final class WsHandler {
             // worth stopping for. Narrating every turn meant 226 characters of prose for a
             // swing that missed, every time — six straight misses became six paragraphs about
             // nothing happening, and a narrator filling silence is worse than the silence.
-            if (round == 1 || theirs.dramatic) {
+            if (round == 1 || theirs.dramatic || theirs.ended) {
                 narrate(ctx, theirs.facts);
             }
         });
     }
+
+    /**
+     * The stance call for the enemy round about to run (M5 spec §8), against a deadline. What is
+     * played is recorded either way, the model's choice or the role defaults it missed, so a replay
+     * never waits on a model. With no DM there is no call, and every monster plays its role.
+     */
+    private void setStances() {
+        if (dm == null || !engine.combat().isActive()) {
+            return;
+        }
+        var chosen = dm.chooseStances(STANCE_DEADLINE);
+        engine.combat().setStances(chosen.orElse(List.of()), chosen.isPresent());
+    }
+
+    /** About 1.5 s (M5 spec §14 Q11): long enough for the tools model's median, tuned in play. */
+    static final java.time.Duration STANCE_DEADLINE = java.time.Duration.ofMillis(
+            Long.getLong("emberdelve.stanceDeadlineMs", 1500));
 
     private void restartOn(WsContext ctx, dm.engine.Site next) {
         generation.incrementAndGet();
@@ -484,6 +671,7 @@ public final class WsHandler {
         private final WsContext ctx;
         private final List<String> facts = new java.util.ArrayList<>();
         private boolean dramatic;
+        private String promptId;
 
         Beats(WsContext ctx) {
             this.ctx = ctx;
@@ -505,12 +693,43 @@ public final class WsHandler {
             if (result.outcome() == Outcome.CRIT || result.outcome() == Outcome.CRIT_FAIL) {
                 dramatic = true;
             }
-            send(ctx, new ServerMessage.Roll(result));
+            if (promptId != null && result.request().purpose() == RollPurpose.ATTACK) {
+                send(ctx, new ServerMessage.ReactionResult(promptId, result));
+                promptId = null;
+            } else {
+                send(ctx, new ServerMessage.Roll(result));
+            }
+        }
+
+        @Override
+        public void saves(List<dm.model.RollResult> results) {
+            if (results.size() > 1) {
+                send(ctx, new ServerMessage.SaveGroup(results));
+            } else {
+                CombatSink.super.saves(results);
+            }
         }
 
         @Override
         public void beat(String fact) {
             facts.add(fact);
+        }
+
+        @Override
+        public void conditionLanded() {
+            dramatic = true;
+        }
+
+        @Override
+        public void slotSpent() {
+            dramatic = true;
+        }
+
+        private boolean ended;
+
+        @Override
+        public void conditionEnded() {
+            ended = true;
         }
     }
 
@@ -525,12 +744,17 @@ public final class WsHandler {
         if (dm == null) {
             return;
         }
-        String actorId = engine.state().party().stream()
+        String actorId = hero();
+        // Recall, not a turn: emberdelve-5md.
+        turns.submit(() -> dm.narrateMarker(actorId, marker, turnSink(ctx)));
+    }
+
+    /** The hero's id: the first of the party, whichever pregen was picked (M5 phase 3a). */
+    private String hero() {
+        return engine.state().party().stream()
                 .map(PartyMember::entityId)
                 .findFirst()
                 .orElse("fighter");
-        // Recall, not a turn: emberdelve-5md.
-        turns.submit(() -> dm.narrateMarker(actorId, marker, turnSink(ctx)));
     }
 
     private void pause() {

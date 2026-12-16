@@ -36,3 +36,27 @@ server/dress-samples/
 
 # Python bytecode (Blender tool scripts)
 __pycache__/
+
+# Private art belongs in the godot/premium submodule. Existing tracked
+# models are unaffected. Stage a reviewed public model explicitly with -f.
+/art/source/
+/godot/premium/
+/godot/world/kits/**/kaykit_*/
+/godot/world/kits/kaykit_*/
+[Kk]ay[Kk]it*/
+The Complete KayKit*/
+*.blend
+*.blend[0-9]*
+*.fbx
+*.obj
+*.mtl
+*.gltf
+*.glb
+*.bin
+*.glb.import
+*.gltf.import
+*.fbx.import
+*.obj.import
+*.zip
+*.7z
+*.rar
