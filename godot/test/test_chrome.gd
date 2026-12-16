@@ -6,12 +6,12 @@ const SceneFixtures := preload("res://test/scene_fixtures.gd")
 ## before it asks the server to begin.
 
 const CRYPT := {
-	"roomId": "crypt", "width": 12, "height": 12,
+	"roomId": "crypt", "name": "The Crypt", "width": 12, "height": 12,
 	"floorType": "STONE", "wallType": "CARVED", "lighting": "TORCHLIT",
 	"mode": "EXPLORATION", "combat": null,
 	"props": [],
 	"entities": [{"id": "fighter", "kind": "fighter", "name": "Roderick", "x": 2, "y": 2,
-		"hp": 12, "maxHp": 12, "isPlayerControlled": true}],
+		"hp": 12, "maxHp": 12, "isPlayerControlled": true, "ac": 17}],
 }
 
 
@@ -76,7 +76,7 @@ func test_a_prose_line_is_coloured_by_who_spoke() -> void:
 	Table.transcript.append({"kind": "prose", "speakerId": "narrator",
 		"text": "The lid is stone."})
 	var record := _transcript()
-	assert_eq(record.text, "[color=#cfc4ae]The lid is stone.[/color]")
+	assert_eq(record.text, "[color=#d8cbb2]The lid is stone.[/color]")
 
 
 func test_the_players_line_is_a_different_blue() -> void:
@@ -96,7 +96,7 @@ func test_a_second_skeletons_line_uses_the_hostile_green_not_narrator_tan() -> v
 	Table.transcript.append({"kind": "prose", "speakerId": "skeleton-2",
 		"text": "Skrix hisses."})
 	var record := _transcript()
-	assert_eq(record.text, "[color=#8fae72]Skrix hisses.[/color]")
+	assert_eq(record.text, "[color=#c3b1dc]Skrix hisses.[/color]")
 
 
 func test_a_brutes_line_uses_the_hostile_green_not_narrator_tan() -> void:
@@ -109,7 +109,7 @@ func test_a_brutes_line_uses_the_hostile_green_not_narrator_tan() -> void:
 	Table.transcript.append({"kind": "prose", "speakerId": "brute",
 		"text": "Brakk growls."})
 	var record := _transcript()
-	assert_eq(record.text, "[color=#8fae72]Brakk growls.[/color]")
+	assert_eq(record.text, "[color=#c3b1dc]Brakk growls.[/color]")
 
 
 func test_a_roll_line_names_who_rolled_and_takes_its_tone_from_tumble() -> void:
@@ -142,9 +142,9 @@ func test_a_parley_renders_without_empty_lines_between_speakers() -> void:
 	Table.append_narration({"speakerId": "narrator", "text": "\nIt waits.\n"})
 	await wait_frames(6)
 	assert_eq(record.text,
-		"[color=#cfc4ae]The skeleton spits.[/color]\n\n"
-		+ "[color=#8fae72]None of your business.[/color]\n\n"
-		+ "[color=#cfc4ae]It waits.[/color]")
+		"[color=#d8cbb2]The skeleton spits.[/color]\n\n"
+		+ "[color=#c3b1dc]None of your business.[/color]\n\n"
+		+ "[color=#d8cbb2]It waits.[/color]")
 
 
 func test_the_log_rebuilds_when_table_changes_and_nothing_else_writes_it() -> void:
@@ -160,7 +160,7 @@ func test_the_box_is_locked_while_the_dm_has_the_floor() -> void:
 	var box := _input_box()
 	Table.set_started()
 	assert_false(box.editable)
-	assert_eq(box.placeholder_text, "The DM is speaking.")
+	assert_eq(box.placeholder_text, "Wait for the DM…")
 	box.text_submitted.emit("sneak a turn in")
 	assert_eq(Table.transcript.size(), 0)
 	assert_eq(Net.outbound.size(), 0)
@@ -223,7 +223,8 @@ func test_a_title_click_is_refused_while_disconnected() -> void:
 	Table.connected = false
 	var title := _title()
 	assert_true(title.visible)
-	assert_lt(title.modulate.a, 1.0)
+	var card: Control = title.get_node("Plate/Pregens").get_child(0)
+	assert_lt(card.modulate.a, 1.0, "the cards dim until the socket is up")
 
 	var click := InputEventMouseButton.new()
 	click.pressed = true
@@ -299,8 +300,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	var sub: SubViewport = view.get_node("SubViewport")
 	assert_false(sub.snap_2d_transforms_to_pixel)
 	var win := chrome.get_viewport().get_visible_rect().size
-	assert_lt(view.size.x, win.x, "the crypt sits in the bezel hole, not the whole window")
-	assert_lt(view.size.y, win.y, "the chin is below the crypt, not over it")
+	assert_eq(view.size, win, "the veil: the room fills the window, the chrome floats over it")
 	assert_eq(sub.size.x, int(view.size.x), "the SubViewport is the playfield, not the window")
 	assert_eq(sub.size.y, int(view.size.y), "height follows the playfield Control")
 
@@ -315,40 +315,53 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 
 	assert_eq(chrome.get_node_or_null("Overlay/Log"), null,
 		"the log left the overlay; it lives in the chin")
+	assert_eq(chrome.get_node_or_null("Frame/Stone"), null, "no stone bezel around the room")
 	var chin: Control = chrome.get_node_or_null("%Chin")
-	assert_not_null(chin, "Chin holds the log below the crypt")
+	assert_not_null(chin, "Chin holds the log while fighting")
 	if chin == null:
 		return
+	assert_false(chin.visible, "exploring wears the veil; the chin is the combat dress")
 	var record: RichTextLabel = chrome.get_node("%Chin/Row/Log/VBox/Transcript")
 	assert_true(record.bbcode_enabled)
 	assert_true(record.scroll_following)
 	assert_true(record.selection_enabled)
-	var input: LineEdit = chrome.get_node("%Chin/Row/Log/VBox/InputBox")
+	var input: LineEdit = chrome.get_node("%InputBox")
 	assert_eq(input.placeholder_text, "What do you do?")
-	assert_gt(chin.global_position.y + 1.0, view.global_position.y + view.size.y,
-		"the chin sits below the playfield")
-	assert_gt(chin.size.x, win.x * 0.7, "the chin spans the bezel, not a corner veil")
-	var chat: Control = chrome.get_node("%Chin/Row/Log")
-	var stage: Control = chrome.get_node_or_null("%ChinStage")
-	assert_not_null(stage, "the right half of the chin holds the die and the verbs")
-	if stage != null:
-		assert_almost_eq(chat.size.x, stage.size.x, 80.0,
-			"chat takes the left half; dice and buttons share the right")
-		assert_gt(stage.global_position.x, chat.global_position.x + chat.size.x * 0.5)
-	var chin_panel := (chin as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
-	assert_not_null(chin_panel, "Chin wears a StyleBoxFlat")
-	if chin_panel != null:
-		assert_gte(chin_panel.bg_color.a, 0.85, "the chin is a wall, not a veil over the room")
+	assert_eq(input.get_parent(), chrome.get_node("%InputRow"), "the input floats in the veil")
+	chin.visible = true
+	await wait_process_frames(2)
+	assert_true(chin is FiligreePanel, "artboard 7: the chin is a filigree box")
+	assert_lt(chin.size.x, win.x * 0.3, "the chin is the bottom-right corner, not a wall")
+	assert_almost_eq(chin.global_position.x + chin.size.x, win.x - 18.0, 2.0)
+	assert_almost_eq(chin.global_position.y + chin.size.y, win.y - 18.0, 2.0)
+	var row: Control = chrome.get_node("%Chin/Row")
+	assert_eq(row.get_child(0), chrome.get_node("%Readout").get_parent(), "the readout sits on top")
+	assert_eq(chrome.get_node("%ChinDice").get_parent(), chrome.get_node("%Readout").get_parent(),
+		"the attack's die sits beside its line")
+	assert_eq(row.get_child(1), chrome.get_node("%Chin/Row/Log"), "then the log")
+	assert_eq((chrome.get_node("%ChinPrompt") as Label).text, "SAY SOMETHING, OR CLICK TO ACT")
+	assert_null(chrome.get_node_or_null("%ChinStage"), "the verbs left the chin")
+	var bar: Control = chrome.get_node_or_null("%ActionBar")
+	assert_not_null(bar, "the action bar, bottom centre")
+	if bar != null:
+		assert_true(bar is FiligreePanel)
+		assert_false(bar.visible, "no action bar while exploring")
+		assert_eq(chrome.get_node("%CombatVerbs").get_parent(), bar.get_node("Col/Row"))
+	chin.visible = false
 
-	var lintel: Label = chrome.get_node_or_null("%Lintel")
+	var lintel: Control = chrome.get_node_or_null("%Lintel")
 	assert_not_null(lintel, "the room name sits on the lintel")
 	if lintel == null:
 		return
-	assert_eq(lintel.text, "THE CRYPT")
+	assert_eq(lintel.location_text(), "THE CRYPT", "the server's name for the room")
 	assert_true(lintel.visible)
+	assert_not_null(chrome.get_node_or_null("%QuietBar"), "the quiet bar, top right")
+	assert_not_null(chrome.get_node_or_null("%JournalPanel"), "the journal, behind L")
+	assert_false(FileAccess.file_exists("res://chrome/exploration_bar.gd"),
+		"the quiet bar replaced the exploration bar")
 
 	assert_not_null(chrome.get_node_or_null("%DiceTray"),
-		"the tray lives in the chin's right half, not over the crypt")
+		"the tray lives in the check overlay")
 	assert_eq(chrome.get_node_or_null("Overlay/DiceTray"), null,
 		"the tray left the overlay")
 	assert_eq(world.get_node_or_null("DiceTray"), null,
@@ -362,7 +375,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	assert_not_null(chrome.get_node_or_null("%CombatChips"),
 		"initiative lives over the playfield")
 	assert_not_null(chrome.get_node_or_null("%CombatVerbs"),
-		"verbs live in the chin")
+		"verbs live in the action bar")
 	assert_false(FileAccess.file_exists("res://chrome/defeat.gd"),
 		"defeat.gd is gone; the ending page replaced it")
 	assert_false(FileAccess.file_exists("res://chrome/defeat.gd.uid"))
@@ -388,14 +401,13 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	assert_eq(record_size, 13, "chrome type matches the browser log, not the engine default")
 
 	var tray: Control = chrome.get_node("%DiceTray")
-	assert_eq(tray.get_parent().name, "ChinStage")
-	assert_true(chin.get_global_rect().has_point(tray.global_position + Vector2(8, 8)),
-		"the tray sits in the chin")
+	assert_eq(tray.get_parent().name, "CheckOverlay", "the tray is thrown over the room")
 
 	var gallery := CRYPT.duplicate(true)
 	gallery["roomId"] = "gallery"
+	gallery["name"] = "The Long Gallery"
 	Table.set_scene(SceneFixtures.scene(gallery))
-	assert_eq(lintel.text, "THE LONG GALLERY")
+	assert_eq(lintel.location_text(), "THE LONG GALLERY")
 
 	var playfield: Control = chrome.get_node_or_null("Frame/Playfield")
 	assert_not_null(playfield, "Playfield")
@@ -433,10 +445,19 @@ func test_the_party_badge_names_the_player_and_their_armour() -> void:
 		return
 	assert_eq(name_l.text, "Roderick")
 	assert_eq(hp_l.text, "12/12")
-	assert_eq(ac_l.text, "AC 17")
-	assert_eq(badge.ac_for("fighter"), 17)
-	assert_eq(badge.ac_for("rogue"), 14)
-	assert_eq(badge.ac_for("skeleton"), 15)
+	assert_eq(ac_l.text, "17", "the armour class the server sent, not a table of kinds")
+
+
+## Shield moves the number mid-fight, and the combat view carries it (emberdelve-chr.3).
+func test_the_party_badge_shows_the_armour_class_the_fight_says() -> void:
+	var badge := _badge()
+	var ac_l: Label = badge.find_child("Ac", true, false)
+	var shielded: Dictionary = SceneFixtures.scene(CRYPT).duplicate(true)
+	shielded["mode"] = "COMBAT"
+	shielded["combat"] = {"order": [], "activeId": "skeleton", "round": 1, "armour": {"fighter": 22}}
+	Table.set_scene(shielded)
+	assert_eq(Table.ac_of("fighter"), 22)
+	assert_eq(ac_l.text, "22")
 
 
 func test_the_hp_bar_shortens_without_changing_colour() -> void:
@@ -627,6 +648,59 @@ func test_descend_again_is_live_while_the_dm_speaks() -> void:
 	assert_eq(Table.transcript, [])
 
 
+func test_the_ledger_is_rows_of_the_reports_figures() -> void:
+	var script: GDScript = load("res://chrome/ending.gd")
+	var rows: Array = script.ledger(_ending_report("EXTRACTED_WITH_OBJECTIVE", {
+		"roomsEntered": 3, "roomsInSite": 5, "potionsUsed": 1, "fights": 2,
+		"objective": "CARRIED_OUT"}))
+	assert_eq(rows, [
+		["ROOMS", "3 / 5"], ["POTIONS", "1 / 2"], ["TORCHES", "0 / 2"], ["FIGHTS", "2"],
+		["THE RELIQUARY", "carried out"]])
+	assert_eq(script.hurt_line("barely marked"), "Barely marked.")
+	assert_eq(script.hurt_line(""), "")
+
+
+func test_a_loss_greys_the_diamond_and_an_extraction_lights_it() -> void:
+	Table.set_started()
+	var page := _ending_page()
+	Table.scene["ending"] = _ending_report("EXTRACTED_WITHOUT", {"hurt": "bloodied"})
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	var diamond: ChromeDiamond = page.find_child("Line", true, false).get_children().filter(
+		func(n: Node) -> bool: return n is ChromeDiamond)[0]
+	assert_eq(diamond.color, Palette.EMBER)
+	assert_eq((page.find_child("Hurt", true, false) as Label).text, "Bloodied.")
+	assert_eq(page.find_child("Ledger", true, false).get_child_count(), 5)
+	Table.scene["ending"] = _ending_report("PARTY_LOST")
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	assert_eq(diamond.color, Palette.DISABLED)
+	assert_false((page.find_child("Hurt", true, false) as Label).visible)
+
+
+func test_enter_descends_again_and_the_button_waits_for_the_site() -> void:
+	Table.set_started()
+	var page := _ending_page()
+	Table.scene["ending"] = _ending_report("EXTRACTED_WITHOUT")
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	page._unhandled_key_input(key)
+	assert_eq(Net.outbound.size(), 1)
+	assert_eq(Net.outbound[0]["type"], "restart")
+	var restart: Button = page.find_child("Restart", true, false)
+	var working: Control = page.find_child("Working", true, false)
+	assert_false(restart.visible)
+	assert_true(working.visible, "Laying out the site… while the server works")
+	page._unhandled_key_input(key)
+	assert_eq(Net.outbound.size(), 1, "a second Enter sends nothing")
+	Table.errored.emit("dress pass failed")
+	assert_true(restart.visible, "an error offers the button again")
+	assert_false(working.visible)
+
+
 func test_ending_page_delay_matches_the_token_impact() -> void:
 	var page := _ending_page()
 	var token_script: GDScript = load("res://world/tokens/token.gd")
@@ -659,13 +733,14 @@ func test_ending_hides_input_and_bars_and_dismisses_leave_confirm() -> void:
 	next["ending"] = _ending_report("EXTRACTED_WITHOUT", {"hurt": "barely marked"})
 	Table.set_scene(next)
 	await wait_frames(2)
-	var input: LineEdit = chrome.get_node_or_null("%Chin/Row/Log/VBox/InputBox")
+	var input: LineEdit = chrome.get_node_or_null("%InputBox")
 	assert_not_null(input, "InputBox")
 	if input != null:
 		assert_false(input.visible)
-	var explore: Control = chrome.get_node_or_null("%ExplorationBar")
-	if explore != null:
-		assert_false(explore.visible)
+	var quiet: Control = chrome.get_node_or_null("%QuietBar")
+	assert_not_null(quiet, "QuietBar")
+	if quiet != null:
+		assert_false(quiet.visible)
 	var debug_bar: Control = chrome.get_node_or_null("Overlay/DebugBar")
 	if debug_bar != null:
 		assert_false(debug_bar.visible)
@@ -682,12 +757,18 @@ func test_ending_hides_input_and_bars_and_dismisses_leave_confirm() -> void:
 		assert_true(ending.visible)
 		var chin: Control = chrome.get_node_or_null("%Chin")
 		var view: Control = chrome.get_node_or_null("%WorldView")
+		var panel: Control = ending.get_node("Field/Panel")
+		var dim: Control = ending.get_node("Dim")
 		if chin != null:
-			assert_lt(ending.global_position.y + ending.size.y, chin.global_position.y + 1.0,
+			assert_lt(panel.global_position.y + panel.size.y, chin.global_position.y + 1.0,
 				"the page never reaches the chin")
+			var close: Control = chin if chin.visible else chrome.get_node("%Subtitles").get_parent()
+			assert_almost_eq(dim.global_position.y + dim.size.y, close.global_position.y, 1.0,
+				"the dim stops where the DM's last lines are, so they stay readable")
 		if view != null and view.size.x > 0.0:
-			assert_gt(ending.global_position.x, view.global_position.x + view.size.x * 0.4,
-				"the page sits at the top right")
+			var middle := panel.global_position.x + panel.size.x * 0.5
+			assert_almost_eq(middle, ending.global_position.x + ending.size.x * 0.5, 2.0,
+				"the page sits in the middle (emberdelve-vq3)")
 	assert_true(Table.leave_confirm.is_empty())
 
 
@@ -712,14 +793,15 @@ func test_ending_page_is_sized_to_its_content() -> void:
 	if ending == null:
 		return
 	assert_true(ending.visible)
-	var content_h: float = ending.get_combined_minimum_size().y
+	var panel: Control = ending.get_node("Field/Panel")
+	var content_h: float = panel.get_combined_minimum_size().y
 	assert_gt(content_h, 40.0, "the page has a sentence, a ledger and a button")
-	assert_lt(ending.size.y, 280.0, "not a ~312px empty plate")
-	assert_almost_eq(ending.size.y, content_h, 8.0,
-		"the control's height is its content, not a tall empty hit-target")
+	assert_almost_eq(panel.size.y, content_h, 8.0,
+		"the panel's height is its content, not a tall empty plate")
+	assert_almost_eq(panel.size.x, float(Palette.px(520)), 2.0, "520 wide at the board width")
 	var chin: Control = chrome.get_node_or_null("%Chin")
 	if chin != null:
-		assert_lt(ending.global_position.y + ending.size.y, chin.global_position.y + 1.0,
+		assert_lt(panel.global_position.y + panel.size.y, chin.global_position.y + 1.0,
 			"the page never reaches the chin")
 
 
@@ -894,6 +976,10 @@ func _open_with(actions: Array, targets: Array = [], push_targets: Array = []) -
 	Table.combat_beat["view"]["legalTargets"] = targets
 	Table.combat_beat["view"]["pushTargets"] = push_targets
 	Table.combat_changed.emit()
+
+
+func _bar_script() -> GDScript:
+	return preload("res://chrome/combat_bar.gd")
 
 
 func _button(bar: Node, node_name: String) -> Button:
@@ -1087,7 +1173,8 @@ func test_class_features_show_for_the_hero_who_has_them_with_their_counts() -> v
 	Table.combat_beat["view"]["featureUses"] = {"SECOND_WIND": 2, "ACTION_SURGE": 0}
 	Table.combat_changed.emit()
 	assert_true(wind.visible)
-	assert_eq(wind.text, "SECOND WIND ×2")
+	assert_eq(_bar_script().slot_uses(wind), "2", "the uses left sit on the slot")
+	assert_true(wind.tooltip_text.begins_with("SECOND WIND ×2"))
 	assert_false(wind.disabled)
 	assert_true(surge.visible, "shown at 0, dimmed, so the player knows it is spent")
 	assert_true(surge.disabled)
@@ -1144,7 +1231,8 @@ func test_cast_opens_the_spells_and_sends_each_the_way_it_aims() -> void:
 	]
 	Table.combat_changed.emit()
 	assert_true(cast.visible)
-	assert_eq(cast.text, "CAST · 1st ×3 2nd ×2")
+	assert_eq(_bar_script().slot_uses(cast), "5", "every slot left, on the slot")
+	assert_true(cast.tooltip_text.begins_with("CAST · 1st ×3 2nd ×2"), "by level, on hover")
 	cast.pressed.emit()
 	var bolt := _button(bar, "Spell_FIRE_BOLT")
 	var missile := _button(bar, "Spell_MAGIC_MISSILE")
@@ -1178,7 +1266,8 @@ func test_channel_divinity_shows_its_pool_and_sends_each_option() -> void:
 	if turn == null or preserve == null:
 		return
 	assert_true(turn.visible)
-	assert_eq(turn.text, "TURN UNDEAD ×2")
+	assert_eq(_bar_script().slot_uses(turn), "2")
+	assert_true(turn.tooltip_text.begins_with("TURN UNDEAD ×2"))
 	assert_true(preserve.visible, "shown with the pool, dimmed until bloodied")
 	assert_true(preserve.disabled)
 	turn.pressed.emit()
@@ -1186,25 +1275,26 @@ func test_channel_divinity_shows_its_pool_and_sends_each_option() -> void:
 
 
 func test_a_shield_prompt_shows_on_their_turn_and_sends_the_answer() -> void:
-	var bar := _combat_bar()
-	_open_our_turn()
-	Table.combat_beat["view"]["activeId"] = "skeleton"
-	Table.combat_changed.emit()
-	await wait_frames(1)
-	var prompt: Control = bar.find_child("ReactionPrompt", true, false)
-	assert_not_null(prompt, "ReactionPrompt")
-	if prompt == null:
-		return
-	assert_false(prompt.visible)
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var panel: Control = chrome.get_node("%ReactionPanel")
+	assert_false(panel.visible)
+	assert_null(chrome.find_child("ReactionPrompt", true, false), "the chip-row prompt is gone")
 	Net.dispatch({"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
 		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 8000})
-	assert_true(prompt.visible)
-	var take := _button(bar, "TakeShield")
-	if take == null:
-		return
+	assert_true(panel.visible)
+	assert_eq((panel.get_node("Panel/Col/Label") as Label).text, "REACTION")
+	assert_eq((panel.get_node("Panel/Col/Trigger") as Label).text,
+		"Vessk's blow lands · 15 against your AC 17.")
+	assert_eq((panel.get_node("Panel/Col/Offer") as Label).text,
+		"Shield · +5 AC until your next turn")
+	var take: Button = panel.get_node("Panel/Col/Answers/Take")
+	assert_eq(take.text, "CAST SHIELD · R")
 	take.pressed.emit()
 	assert_eq(Net.outbound.back(), {"type": "react", "take": true})
-	assert_false(prompt.visible, "answered once, gone")
+	assert_false(panel.visible, "answered once, gone")
 	var sent := Net.outbound.size()
 	Table.answer_reaction(false)
 	assert_eq(Net.outbound.size(), sent, "nothing on offer, nothing sent")
@@ -1247,12 +1337,15 @@ func test_an_exploration_check_shows_the_die_without_combat_verbs() -> void:
 	if verbs == null or tray == null or chin == null:
 		return
 	assert_false(verbs.visible, "a check is not a fight")
-	assert_true(chin.get_global_rect().has_point(tray.global_position + Vector2(8, 8)),
-		"the die sits in the chin")
+	assert_false(chin.visible, "a check does not bring the chin up")
+	var overlay: Control = chrome.get_node("%CheckOverlay")
+	assert_eq(tray.get_parent(), overlay, "the die is thrown over the room, centred")
+	var win := chrome.get_viewport().get_visible_rect().size
+	assert_almost_eq(tray.global_position.x + tray.size.x * 0.5, win.x * 0.5, 4.0)
 	assert_not_null(Table.active_roll, "the throw is in the air")
 
 
-func test_a_combat_attack_shows_the_die_beside_the_verbs() -> void:
+func test_a_combat_attack_shows_the_verbs_in_the_bar_and_the_die_in_the_chin() -> void:
 	Table.set_started()
 	_open_our_turn()
 	var packed: PackedScene = load("res://chrome/chrome.tscn")
@@ -1272,22 +1365,26 @@ func test_a_combat_attack_shows_the_die_beside_the_verbs() -> void:
 	Table.roll_thrown.emit(attack)
 	var verbs: Control = chrome.get_node_or_null("%CombatVerbs")
 	var tray: Control = chrome.get_node_or_null("%DiceTray")
-	var stage: Control = chrome.get_node_or_null("%ChinStage")
+	var bar: Control = chrome.get_node_or_null("%ActionBar")
 	assert_not_null(verbs, "CombatVerbs")
 	assert_not_null(tray, "DiceTray")
-	assert_not_null(stage, "ChinStage")
-	if verbs == null or tray == null or stage == null:
+	assert_not_null(bar, "ActionBar")
+	if verbs == null or tray == null or bar == null:
 		return
 	assert_true(verbs.visible)
-	assert_eq(tray.get_parent(), stage)
-	assert_eq(verbs.get_parent(), stage)
-	assert_true(stage.get_global_rect().has_point(tray.global_position + Vector2(8, 8)))
-	assert_true(stage.get_global_rect().has_point(verbs.global_position + Vector2(8, 8)))
-	assert_lt(verbs.global_position.x, tray.global_position.x,
-		"verbs sit left of the die, next to the log")
-	var chat: Control = chrome.get_node("%Chin/Row/Log")
-	assert_lt(verbs.global_position.x - (chat.global_position.x + chat.size.x), 40.0,
-		"verbs sit just to the right of the log, not the far edge")
+	assert_true(bar.visible)
+	# An attack does not take the screen (chrome spec §8.1): its die is the chin's.
+	assert_false(chrome.get_node("%CheckOverlay").visible, "the check overlay stays down")
+	assert_true(chrome.get_node("%ChinDice").throws(attack))
+	assert_false(tray.throws(attack))
+	assert_true(bar.get_global_rect().has_point(verbs.global_position + Vector2(8, 8)),
+		"the verbs sit in the action bar")
+	assert_eq(chrome.get_node("%InputBox").get_parent(), chrome.get_node("%Chin/Row/Log/VBox"),
+		"in a fight the input is the chin's boxed line")
+	Table.awaiting_dm = false
+	Table.transcript_changed.emit()
+	assert_eq((chrome.get_node("%InputBox") as LineEdit).placeholder_text,
+		"Talk, taunt, try something odd…", "open on your turn")
 
 
 func test_an_enemy_turn_does_not_write_acting_in_the_chin() -> void:
@@ -1356,24 +1453,24 @@ func test_combat_puts_chips_over_the_playfield_and_verbs_in_the_chin() -> void:
 	if chip != null and view.size.x > 0.0:
 		assert_true(view.get_global_rect().has_point(chip.global_position + chip.size * 0.5),
 			"chips sit over the crypt")
+	var bar: Control = chrome.get_node("%ActionBar")
 	if verbs.size.x > 0.0:
-		assert_true(chin.get_global_rect().has_point(verbs.global_position + Vector2(8, 8)),
-			"verbs sit in the chin")
-		var stage: Control = chrome.get_node_or_null("%ChinStage")
-		if stage != null:
-			assert_true(stage.get_global_rect().has_point(verbs.global_position + Vector2(8, 8)),
-				"verbs share the right half with the die")
+		assert_true(bar.get_global_rect().has_point(verbs.global_position + Vector2(8, 8)),
+			"verbs sit in the action bar")
+		assert_false(chin.get_global_rect().intersects(bar.get_global_rect()),
+			"the action bar and the chin do not overlap")
 	assert_not_null(verbs.find_child("Attack", true, false))
 	assert_not_null(verbs.find_child("Move", true, false))
-	assert_not_null(verbs.find_child("EndTurn", true, false))
+	assert_not_null(chrome.get_node("%EndTurnHost").find_child("EndTurn", true, false),
+		"End Turn is the action bar's round button")
 	assert_eq(chips.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 
-# ---- Exploration bar: potion and torch, locked while the DM has the floor
+# ---- Quiet bar: potion, torch, rest, journal and the camera, top right in every mode
 
-func _exploration_bar() -> Control:
-	var script: GDScript = load("res://chrome/exploration_bar.gd")
-	assert_not_null(script, "exploration_bar.gd")
+func _quiet_bar() -> Control:
+	var script: GDScript = load("res://chrome/quiet_bar.gd")
+	assert_not_null(script, "quiet_bar.gd")
 	if script == null:
 		return Control.new()
 	var node: Control = script.new()
@@ -1393,9 +1490,9 @@ func _exploration_scene(extra: Dictionary = {}) -> Dictionary:
 	return SceneFixtures.scene(flat)
 
 
-func test_exploration_bar_shows_counts_and_hides_in_combat() -> void:
+func test_the_quiet_bar_shows_counts_and_closes_its_verbs_in_combat() -> void:
 	Table.set_scene(_exploration_scene({"canSpendTorch": true}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	var torch: Button = bar.find_child("Torch", true, false)
@@ -1403,42 +1500,48 @@ func test_exploration_bar_shows_counts_and_hides_in_combat() -> void:
 	assert_not_null(torch, "Torch")
 	if potion == null or torch == null:
 		return
-	assert_eq(potion.text, "POTION 2")
-	assert_eq(torch.text, "TORCH 2")
+	assert_eq(bar.count_text("Potion"), "2")
+	assert_eq(bar.count_text("Torch"), "2")
+	assert_eq(potion.tooltip_text, "Potion (2)")
 	assert_false(potion.disabled)
 	assert_false(torch.disabled)
 
-	Table.mode = "COMBAT"
-	Table.scene_changed.emit()
+	# The beat by hand: real diffs would leave the ceremony's hold on the Clock for the next test.
+	Table.combat_beat = {"view": _combat_view(), "opened_at": 0, "closing_at": null}
+	Table.combat_changed.emit()
 	await wait_frames(1)
-	assert_false(bar.visible)
+	assert_true(bar.visible, "the bar stands in combat (§4)")
+	assert_true(potion.disabled, "the potion is the bonus action in a fight")
+	assert_true(torch.disabled)
+	assert_string_contains(potion.tooltip_text, "Not during combat")
 
 
-func test_exploration_bar_comes_back_after_a_fight_without_a_crossing() -> void:
+func test_the_quiet_bar_opens_again_after_a_fight_without_a_crossing() -> void:
 	# emberdelve-0v6: the bar stayed gone until the next room entry.
 	Table.set_scene(_exploration_scene({"canSpendTorch": true}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
+	var rest_btn: Button = bar.find_child("Rest", true, false)
 	Table.apply_diffs([
 		{"kind": "ModeChanged", "mode": "COMBAT"},
 		{"kind": "CombatChanged", "combat": _combat_view()},
 	])
 	await wait_seconds(1.4)
-	assert_false(bar.visible, "hidden while fighting")
+	assert_true(rest_btn.disabled, "closed while fighting")
 	Table.apply_diffs([
 		{"kind": "ModeChanged", "mode": "EXPLORATION"},
 		{"kind": "CombatChanged", "combat": null},
 	])
 	await wait_frames(2)
-	assert_false(bar.visible, "still hidden while the combat chrome dissolves")
-	await wait_seconds(Table.COMBAT_CLOSE_MS / 1000.0 + 0.15)
-	assert_true(bar.visible, "back once the dissolve is over, in the same room")
+	assert_true(rest_btn.disabled, "still closed while the combat chrome dissolves")
+	await wait_seconds(Table.COMBAT_CLOSE_MS / 1000.0 + 0.3)
+	assert_false(rest_btn.disabled, "open once the dissolve is over, in the same room")
 
 
-func test_exploration_buttons_grey_when_the_server_says_so() -> void:
+func test_quiet_buttons_grey_when_the_server_says_so() -> void:
 	Table.set_scene(_exploration_scene({
 		"potions": 0, "torches": 1, "canSpendTorch": false,
 	}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	var torch: Button = bar.find_child("Torch", true, false)
@@ -1448,12 +1551,13 @@ func test_exploration_buttons_grey_when_the_server_says_so() -> void:
 		return
 	assert_true(potion.disabled)
 	assert_true(torch.disabled)
+	assert_string_contains(potion.tooltip_text, "None left")
 
 
-func test_exploration_buttons_lock_while_the_dm_has_the_floor() -> void:
+func test_quiet_buttons_lock_while_the_dm_has_the_floor() -> void:
 	Table.set_scene(_exploration_scene({"canSpendTorch": true}))
 	Table.awaiting_dm = true
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	assert_not_null(potion, "Potion")
@@ -1462,11 +1566,13 @@ func test_exploration_buttons_lock_while_the_dm_has_the_floor() -> void:
 	assert_true(potion.disabled)
 	potion.pressed.emit()
 	assert_eq(Net.outbound.size(), 0)
+	var left: Button = bar.find_child("RotateLeft", true, false)
+	assert_false(left.disabled, "the camera stays live while the DM speaks")
 
 
-func test_exploration_buttons_redraw_on_awaiting_dm_transition() -> void:
+func test_quiet_buttons_redraw_on_awaiting_dm_transition() -> void:
 	Table.set_scene(_exploration_scene({"canSpendTorch": true}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	assert_not_null(potion, "Potion")
@@ -1488,7 +1594,7 @@ func test_exploration_buttons_redraw_on_awaiting_dm_transition() -> void:
 func test_a_potion_click_sends_use_item_with_no_model() -> void:
 	Table.set_scene(_exploration_scene())
 	Table.awaiting_dm = false
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	assert_not_null(potion, "Potion")
@@ -1503,19 +1609,20 @@ func test_a_potion_click_sends_use_item_with_no_model() -> void:
 
 func test_rest_button_greys_when_can_rest_is_false() -> void:
 	Table.set_scene(_exploration_scene({"canRest": false}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var rest_btn: Button = bar.find_child("Rest", true, false)
 	assert_not_null(rest_btn, "Rest")
 	if rest_btn == null:
 		return
 	assert_true(rest_btn.disabled)
+	assert_string_contains(rest_btn.tooltip_text, "Not while a hostile is in the room")
 
 
 func test_rest_button_locks_while_the_dm_has_the_floor() -> void:
 	Table.set_scene(_exploration_scene())
 	Table.awaiting_dm = true
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var rest_btn: Button = bar.find_child("Rest", true, false)
 	assert_not_null(rest_btn, "Rest")
@@ -1529,7 +1636,7 @@ func test_rest_button_locks_while_the_dm_has_the_floor() -> void:
 func test_a_rest_click_sends_rest_with_no_model() -> void:
 	Table.set_scene(_exploration_scene())
 	Table.awaiting_dm = false
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var rest_btn: Button = bar.find_child("Rest", true, false)
 	assert_not_null(rest_btn, "Rest")
@@ -1539,6 +1646,109 @@ func test_a_rest_click_sends_rest_with_no_model() -> void:
 	assert_eq(Net.outbound.size(), 1)
 	assert_eq(Net.outbound[0]["type"], "rest")
 	assert_eq(Net.outbound[0]["actorId"], "fighter")
+
+
+func test_the_quiet_bar_rests_at_55_percent_until_hovered_or_focused() -> void:
+	Table.set_scene(_exploration_scene())
+	var bar := _quiet_bar()
+	await wait_frames(1)
+	assert_almost_eq(bar.modulate.a, 0.55, 0.001)
+	var rest_btn: Button = bar.find_child("Rest", true, false)
+	rest_btn.grab_focus()
+	await wait_frames(1)
+	assert_true(bar.is_lifted(), "focus lifts it")
+	rest_btn.release_focus()
+	await wait_frames(1)
+	assert_almost_eq(bar.modulate.a, 0.55, 0.001)
+
+
+func test_inspect_inventory_and_map_ship_hidden() -> void:
+	Table.set_scene(_exploration_scene())
+	var bar := _quiet_bar()
+	await wait_frames(1)
+	for verb in ["Inspect", "Inventory", "Map"]:
+		var btn: Button = bar.find_child(verb, true, false)
+		assert_not_null(btn, verb)
+		if btn != null:
+			assert_false(btn.visible, verb + " has nothing behind it yet")
+
+
+func test_the_camera_buttons_ask_for_the_same_turn_as_q_and_e() -> void:
+	Table.set_scene(_exploration_scene())
+	var bar := _quiet_bar()
+	await wait_frames(1)
+	var steps: Array[int] = []
+	bar.rotate_requested.connect(func(n: int) -> void: steps.append(n))
+	(bar.find_child("RotateLeft", true, false) as Button).pressed.emit()
+	(bar.find_child("RotateRight", true, false) as Button).pressed.emit()
+	assert_eq(steps, [-1, 1] as Array[int])
+
+
+func test_the_quiet_bar_hides_over_the_check_overlay() -> void:
+	Table.set_scene(_exploration_scene())
+	var bar := _quiet_bar()
+	await wait_frames(1)
+	assert_true(bar.visible)
+	Table.active_roll = {"placeholder": true}
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	assert_false(bar.visible)
+	Table.active_roll = null
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	assert_true(bar.visible)
+
+
+# ---- Light meter and journal
+
+func _light_meter(level: String) -> Control:
+	Table.set_scene(_exploration_scene({"partyLight": level}))
+	var node: Control = load("res://chrome/light_meter.gd").new()
+	add_child_autofree(node)
+	return node
+
+
+func test_the_light_meter_lights_segments_from_party_light() -> void:
+	for pair in [["FULL", 4], ["LOW", 2], ["GUTTERING", 1], ["FAILING", 1], ["OUT", 0]]:
+		var meter := _light_meter(pair[0])
+		await wait_frames(1)
+		assert_eq(meter.lit(), pair[1], pair[0])
+		assert_eq(meter.label_text(), "LIGHT · " + pair[0])
+		assert_eq(meter.is_pulsing(), pair[0] == "FAILING", pair[0] + " pulse")
+
+
+func test_the_light_meter_label_goes_red_at_out() -> void:
+	var meter := _light_meter("OUT")
+	await wait_frames(1)
+	var label: Label = meter.find_child("Label", true, false)
+	assert_eq(label.get_theme_color("font_color"), Palette.THEIRS_TEXT)
+
+
+func test_the_light_meter_follows_a_party_light_diff() -> void:
+	var meter := _light_meter("FULL")
+	await wait_frames(1)
+	Table.apply_diffs([{"kind": "PartyLightChanged", "partyLight": "GUTTERING"}])
+	await wait_frames(1)
+	assert_eq(meter.lit(), 1)
+
+
+func test_the_journal_holds_the_whole_transcript_and_toggles_on_l() -> void:
+	Table.set_scene(_exploration_scene())
+	var journal: Control = load("res://chrome/journal_panel.gd").new()
+	add_child_autofree(journal)
+	await wait_frames(1)
+	assert_false(journal.visible, "closed until asked for")
+	Table.say_as_player("I lift the lid.")
+	Table.awaiting_dm = false
+	await wait_frames(1)
+	assert_string_contains(journal.transcript().get_parsed_text(), "I lift the lid.")
+	var press := InputEventKey.new()
+	press.keycode = KEY_L
+	press.pressed = true
+	journal._unhandled_input(press)
+	assert_true(journal.visible)
+	journal._unhandled_input(press)
+	assert_false(journal.visible)
 
 
 # ---- Debug bar: eight buttons, exact wire dictionaries, locked while the DM has the floor
@@ -1803,7 +2013,8 @@ func test_the_title_offers_each_pregen_and_a_pick_begins_as_that_hero() -> void:
 	var row := title.get_node("Plate/Pregens")
 	assert_eq(row.get_child_count(), 4)
 	var rogue: Button = row.get_node("Pregen_rogue")
-	assert_true(rogue.text.begins_with("ROGUE"))
+	assert_eq((rogue.get_node("Frame/Col/Name") as Label).text, "ROGUE")
+	assert_eq((rogue.get_node("Key") as Label).text, "2")
 	Net.outbound.clear()
 	rogue.pressed.emit()
 	assert_true(Table.started)
@@ -1820,3 +2031,859 @@ func test_a_click_off_the_buttons_begins_with_no_pregen_named() -> void:
 	title.gui_input.emit(click)
 	assert_eq(Net.outbound.size(), 1)
 	assert_false(Net.outbound[0].has("pregen"))
+
+
+func test_a_number_key_begins_as_the_pregen_on_that_card() -> void:
+	Table.connected = true
+	var title := _title()
+	var key := InputEventKey.new()
+	key.keycode = KEY_4
+	key.pressed = true
+	title._unhandled_key_input(key)
+	assert_true(Table.started)
+	assert_eq(Net.outbound.size(), 1)
+	assert_eq(Net.outbound[0].get("pregen"), "wizard")
+
+
+func test_the_cards_wait_for_the_table_while_the_socket_is_down() -> void:
+	Table.connected = false
+	var title := _title()
+	var row := title.get_node("Plate/Pregens")
+	for card in row.get_children():
+		assert_true((card as Button).disabled, "%s waits for the socket" % card.name)
+	assert_true((title.get_node("Plate/Waiting") as Control).visible)
+	assert_false((title.get_node("Plate/Sound") as Control).visible)
+	var key := InputEventKey.new()
+	key.keycode = KEY_1
+	key.pressed = true
+	title._unhandled_key_input(key)
+	assert_false(Table.started)
+	assert_true(Net.outbound.is_empty())
+	Table.connected = true
+	title._refresh()
+	assert_false((row.get_child(0) as Button).disabled)
+	assert_true((title.get_node("Plate/Sound") as Control).visible)
+
+
+func test_a_pregen_card_carries_no_numbers() -> void:
+	# AC and hit points are the server's, and arrive with the hero; a card is a choice of kit.
+	var title := _title()
+	var digits := RegEx.create_from_string("[0-9]")
+	for card in title.get_node("Plate/Pregens").get_children():
+		for part in ["Frame/Col/Name", "Frame/Col/Kit"]:
+			var text: String = (card.get_node(part) as Label).text
+			assert_null(digits.search(text), "%s says %s" % [card.name, text])
+
+
+# ---- Lintel line
+
+func _lintel() -> Control:
+	var node: Control = load("res://chrome/lintel.gd").new()
+	add_child_autofree(node)
+	return node
+
+
+func test_the_lintel_names_the_room_and_what_you_came_for() -> void:
+	var lintel := _lintel()
+	await wait_frames(1)
+	assert_eq(lintel.location_text(), "THE CRYPT")
+	assert_eq(lintel.objective_text(), "The reliquary lies somewhere below.")
+	var holding := CRYPT.duplicate(true)
+	holding["holdingObjective"] = true
+	Table.set_scene(SceneFixtures.scene(holding))
+	await wait_frames(1)
+	assert_eq(lintel.objective_text(), "You carry the reliquary. The way out is behind you.")
+
+
+func test_the_lintel_drops_the_objective_line_in_combat() -> void:
+	var lintel := _lintel()
+	await wait_frames(1)
+	var line: Control = lintel.find_child("ObjectiveLine", true, false)
+	assert_true(line.visible)
+	Table.combat_beat = {"view": _combat_view(), "opened_at": 0, "closing_at": null}
+	Table.combat_changed.emit()
+	await wait_frames(1)
+	assert_false(line.visible, "location and meter stay; the objective line drops")
+	assert_not_null(lintel.find_child("LightMeter", true, false))
+
+
+# ---- chr.5: the veil ----
+
+func _veil_chrome() -> Node:
+	var chrome: Node = load("res://chrome/chrome.tscn").instantiate()
+	add_child_autofree(chrome)
+	return chrome
+
+
+func _prose(speaker: String, text: String) -> Dictionary:
+	return {"kind": "prose", "speakerId": speaker, "text": text}
+
+
+func test_subtitles_show_the_last_two_spoken_lines() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	Table.transcript = [
+		_prose("narrator", "Cold air spills from the crypt."),
+		{"kind": "roll", "result": _skill_check()},
+		_prose("narrator", "A lid has been moved, and not by you."),
+	]
+	Table.transcript_changed.emit()
+	var subs: Control = chrome.get_node("%Subtitles")
+	assert_eq(subs.current_text(), "A lid has been moved, and not by you.")
+	assert_eq(subs.earlier_text(), "Cold air spills from the crypt.", "rolls are skipped")
+	assert_eq(subs.get_node("Speaker/Label").text, "THE DM")
+
+
+func test_the_current_subtitle_is_never_trimmed() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var long_line := "The torches gutter. ".repeat(12).strip_edges()
+	Table.transcript = [_prose("narrator", long_line)]
+	Table.transcript_changed.emit()
+	await wait_process_frames(2)
+	var current: Label = chrome.get_node("%Subtitles/Current")
+	assert_eq(current.text, long_line, "a line still being spoken stays whole")
+	assert_eq(current.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING)
+	assert_ne(current.autowrap_mode, TextServer.AUTOWRAP_OFF, "it wraps rather than cuts")
+
+
+func test_a_hostile_speaker_is_named_in_violet() -> void:
+	var subs: Control = _veil_chrome().get_node("%Subtitles")
+	var found := {}
+	for e in Table.scene.get("entities", []):
+		if not bool(e.get("isPlayerControlled", false)):
+			found = e
+			break
+	if found.is_empty():
+		pass_test("no hostile in the fixture scene")
+		return
+	var said: Dictionary = subs.speaker_of(_prose(String(found["id"]), "\"Go back.\""))
+	assert_eq(said["color"], Palette.HOSTILE_VOICE)
+
+
+func test_the_veil_is_the_dress_until_a_fight() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var veil: Control = chrome.get_node("%Veil")
+	var chin: Control = chrome.get_node("%Chin")
+	assert_true(veil.visible)
+	assert_false(chin.visible)
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_false(veil.visible, "a fight hands the floor to the chin")
+	assert_true(chin.visible)
+	var input: LineEdit = chrome.get_node("%InputBox")
+	assert_eq(input.get_parent(), chrome.get_node("%Chin/Row/Log/VBox"))
+	assert_true(input.get_theme_stylebox("normal") is StyleBoxFlat, "boxed in the chin")
+	Table.combat_beat = null
+	Table.combat_changed.emit()
+	await wait_process_frames(1)
+	assert_true(veil.visible)
+	assert_eq(input.get_parent(), chrome.get_node("%InputRow"))
+	assert_true(input.get_theme_stylebox("normal") is StyleBoxEmpty, "frameless over the room")
+
+
+func test_the_party_ring_is_the_hero_and_the_empty_seats_are_dashed() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var badge: Control = chrome.get_node("%PartyBadge")
+	var ring: PartyRing = badge.get_node("Plate/Member/Portrait")
+	assert_false(ring.empty)
+	assert_gt(ring.fraction, 0.0)
+	assert_true((badge.get_node("Empty0") as PartyRing).empty)
+	assert_true((badge.get_node("Empty1") as PartyRing).empty)
+	assert_false(badge.get_node("Plate/Member/Col/Stats").visible, "numbers are for a fight")
+	assert_false(badge.is_framed())
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_true(badge.get_node("Plate/Member/Col/Stats").visible)
+	assert_true(badge.is_framed(), "a fight puts the party on its filigree plate")
+	assert_eq(badge.get_node("Plate/Member/Col/Head/Class").text, "Fighter")
+
+
+# ---- chr.6: the DM considers ----
+
+func test_the_considering_rule_waits_600_ms_and_yields_to_any_answer() -> void:
+	var rule: GDScript = load("res://chrome/considering.gd")
+	assert_false(rule.shows(-1, 5000, false), "the player has the floor")
+	assert_false(rule.shows(1000, 1599, false), "inside the grace")
+	assert_true(rule.shows(1000, 1600, false), "a tool-free turn, unanswered")
+	assert_false(rule.shows(1000, 9000, true), "a die or a line answered it")
+
+
+func test_a_tool_free_turn_shows_the_dm_considering_until_the_first_line() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	Table.set_started()
+	Table.end_narration()
+	await wait_process_frames(2)
+	var beat: Control = chrome.get_node("%Considering")
+	Table.say_as_player("I wait and listen.")
+	await wait_process_frames(2)
+	assert_false(beat.visible, "not before 600 ms")
+	assert_true(chrome.get_node("%Veil").floor_held(), "the floor line is up at once")
+	assert_eq(chrome.get_node("%Veil/Column/InputRow/Prompt").text, "THE DM HAS THE FLOOR")
+	assert_eq(chrome.get_node("%Subtitles/Current").get_theme_color("font_color"),
+		Palette.PLAYER_VOICE, "the player's own line is in their voice")
+	await wait_seconds(0.7)
+	assert_true(beat.visible, "nothing answered in 600 ms")
+	Table.transcript.append(_prose("narrator", "Somewhere below, water drips."))
+	Table.transcript_changed.emit()
+	assert_false(beat.visible, "it leaves on the first committed line")
+
+
+func test_a_die_within_600_ms_means_the_beat_never_shows() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	Table.set_started()
+	Table.end_narration()
+	await wait_process_frames(2)
+	var beat: Control = chrome.get_node("%Considering")
+	Table.say_as_player("I search the niche.")
+	await wait_seconds(0.2)
+	Table.roll_thrown.emit(_skill_check())
+	await wait_seconds(0.7)
+	assert_false(beat.visible, "the die is the cover")
+
+
+# ---- chr.7: the door tag ----
+
+func _two_rooms(visited_gallery: bool) -> Dictionary:
+	var flat := CRYPT.duplicate(true)
+	flat["exits"] = [
+		{"id": "door-north", "x": 6, "y": 0, "direction": "NORTH", "toRoomId": "gallery",
+			"wayOut": false},
+		{"id": "stair-south", "x": 6, "y": 11, "direction": "SOUTH", "toRoomId": "",
+			"wayOut": true},
+	]
+	var scene := SceneFixtures.scene(flat)
+	scene["rooms"].append({"roomId": "gallery", "name": "The Long Gallery", "width": 8,
+		"height": 6, "props": [], "exits": [], "visited": visited_gallery, "coveredWalls": [],
+		"originX": 0.0, "originZ": -10.0})
+	return scene
+
+
+func test_a_door_tag_names_the_room_beyond_once_it_is_known() -> void:
+	Table.set_scene(_two_rooms(true))
+	var tag: GDScript = load("res://chrome/door_tag.gd")
+	var said: Dictionary = tag.words(Table.exit_by_id("door-north"))
+	assert_eq(said["title"], "NORTH DOOR")
+	assert_eq(said["caption"], "to The Long Gallery · click to cross")
+	Table.set_scene(_two_rooms(false))
+	said = tag.words(Table.exit_by_id("door-north"))
+	assert_eq(said["caption"], "to somewhere unseen · click to cross",
+		"a room never stood in keeps its name")
+
+
+func test_the_way_out_tag_says_leaving_ends_the_delve() -> void:
+	Table.set_scene(_two_rooms(true))
+	var tag: GDScript = load("res://chrome/door_tag.gd")
+	var said: Dictionary = tag.words(Table.exit_by_id("stair-south"))
+	assert_eq(said["title"], "THE WAY OUT")
+	assert_eq(said["caption"], "leaving ends the delve")
+
+
+func test_the_door_tag_shows_on_hover_and_leaves_with_it() -> void:
+	Table.set_scene(_two_rooms(true))
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var world: Node = chrome.get_node("%WorldView/SubViewport/World")
+	var tag: Control = chrome.get_node("%DoorTag")
+	world.door_hovered.emit("door-north", Vector2(900, 300))
+	await wait_process_frames(1)
+	assert_true(tag.visible)
+	assert_eq(tag.get_node("Column/Title").text, "NORTH DOOR")
+	world.door_hovered.emit("", Vector2.ZERO)
+	assert_false(tag.visible)
+	world.door_hovered.emit("door-north", Vector2(900, 300))
+	_open_our_turn()
+	assert_false(tag.visible, "no door tag in a fight")
+
+
+func test_hovering_a_door_reports_it_without_sending_anything() -> void:
+	Table.set_scene(_two_rooms(true))
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var world: Node = chrome.get_node("%WorldView/SubViewport/World")
+	var seen: Array = []
+	world.door_hovered.connect(func(id: String, _at: Vector2) -> void: seen.append(id))
+	world._report_door({"kind": "exit", "exit_id": "door-north", "square": Vector2i(6, 0)})
+	world._report_door({"kind": "exit", "exit_id": "door-north", "square": Vector2i(6, 0)})
+	world._report_door({"kind": "move", "square": Vector2i(3, 3)})
+	assert_eq(seen, ["door-north", ""], "once on, once off")
+	assert_true(Net.outbound.is_empty(), "a hover is not a crossing")
+
+
+# ---- chr.8: the flip and the combat layout ----
+
+func _attack_roll(actor: String, target: String, face: int, total: int, ac: int,
+		outcome: String) -> Dictionary:
+	return {
+		"request": {"dice": "1d20", "modifier": total - face, "advantage": "NORMAL",
+			"purpose": "ATTACK", "actorId": actor, "targetId": target, "dc": ac,
+			"skill": null},
+		"faces": [face], "total": total, "outcome": outcome,
+	}
+
+
+func test_the_move_line_counts_feet_over_the_most_seen_this_turn() -> void:
+	var bar: GDScript = load("res://chrome/action_bar.gd")
+	assert_eq(bar.move_line(3, 6), "Move · 15 / 30 ft")
+	assert_eq(bar.move_line(0, 6), "Move · 0 / 30 ft")
+	assert_eq(bar.move_line(12, 6), "Move · 60 / 60 ft", "a Dash raises the ceiling")
+
+
+func test_the_pips_are_the_servers_and_the_enemy_turn_spends_them() -> void:
+	var bar: GDScript = load("res://chrome/action_bar.gd")
+	var view := {"actionAvailable": true, "bonusActionAvailable": false,
+		"reactionAvailable": true}
+	assert_eq(bar.pips(view, true), {"action": true, "bonus": false, "reaction": true})
+	assert_eq(bar.pips(view, false), {"action": false, "bonus": false, "reaction": false})
+
+
+func test_the_action_bar_heads_with_the_hero_and_spends_what_the_view_says() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var view := _combat_view()
+	view["bonusActionAvailable"] = false
+	view["reactionAvailable"] = true
+	Table.combat_beat = {"view": view, "opened_at": Time.get_ticks_msec() - 2400,
+		"closing_at": null}
+	Table.combat_changed.emit()
+	await wait_process_frames(2)
+	var bar: Control = chrome.get_node("%ActionBar")
+	assert_true(bar.visible)
+	var hero := Table.entity("fighter")
+	assert_eq(bar.get_node("Col/Header/Name").text, String(hero["name"]))
+	assert_eq(bar.get_node("Col/Header/Hp").text,
+		"HP %d/%d" % [int(hero["hp"]), int(hero["maxHp"])])
+	assert_eq(bar.get_node("Col/Header/Ac").text, "AC %d" % Table.ac_of("fighter"))
+	assert_false((bar.get_node("Col/Row/Economy/Action/Pip") as EconomyPip).spent)
+	assert_true((bar.get_node("Col/Row/Economy/Bonus/Pip") as EconomyPip).spent)
+	assert_false((bar.get_node("Col/Row/Economy/Reaction/Pip") as EconomyPip).spent)
+	assert_eq(bar.get_node("Col/Row/Economy/Move").text, "Move · 30 / 30 ft")
+	assert_almost_eq(bar.modulate.a, 1.0, 0.001, "a backdated open has already risen")
+	Table.combat_beat = null
+	Table.combat_changed.emit()
+	assert_false(bar.visible)
+
+
+func test_the_turn_cards_sit_in_one_plate_and_mark_whose_turn_it_is() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	_open_our_turn()
+	await wait_process_frames(2)
+	var chips: Control = chrome.get_node("%CombatChips")
+	var plate: Control = chips.get_node("Plate")
+	assert_true(plate is FiligreePanel)
+	var win := chrome.get_viewport().get_visible_rect().size
+	assert_almost_eq(plate.global_position.x + plate.size.x * 0.5, win.x * 0.5, 2.0,
+		"the plate is centred")
+	assert_eq(chips.get_node("Plate/Row/RoundColumn/Round").text, "1")
+	var ours: Control = chips.find_child("Chip_fighter", true, false)
+	var theirs: Control = chips.find_child("Chip_skeleton", true, false)
+	assert_eq((ours.find_child("Initiative", true, false) as Label).text, "18")
+	var ours_style: StyleBoxFlat = (ours.get_node("Card") as PanelContainer) \
+		.get_theme_stylebox("panel")
+	assert_eq(ours_style.border_color, Palette.GOLD, "the hero's card is gold on their turn")
+	assert_eq(ours.get_node("Point").modulate.a, 1.0, "with the ember point under it")
+	assert_eq(theirs.get_node("Point").modulate.a, 0.0)
+	var view := _combat_view()
+	view["activeId"] = "skeleton"
+	Table.combat_beat["view"] = view
+	Table.combat_changed.emit()
+	await wait_process_frames(1)
+	var theirs_style: StyleBoxFlat = (theirs.get_node("Card") as PanelContainer) \
+		.get_theme_stylebox("panel")
+	assert_eq(theirs_style.border_color, Palette.THEIRS, "the foe's card is red on its turn")
+	assert_eq(ours.get_node("Point").modulate.a, 0.0)
+
+
+func test_the_combat_word_is_for_the_sting_and_a_reconnect_skips_it() -> void:
+	assert_true(ChromeFlip.COMBAT_WORD)
+	var bar := _combat_bar()
+	var opened := 10_000
+	assert_eq(bar.word_presence(opened, opened), 0.0, "not before the bar")
+	var risen: int = opened + bar.CHROME_DELAY_MS + bar.CHROME_IN_MS
+	assert_eq(bar.word_presence(risen, opened), 1.0, "up while the chrome rises")
+	var gone: int = risen + ChromeFlip.WORD_HOLD_MS + ChromeFlip.WORD_OUT_MS
+	assert_eq(bar.word_presence(gone, opened), 0.0, "gone once the sting is over")
+	assert_eq(bar.word_presence(Time.get_ticks_msec(), Time.get_ticks_msec() - 5000), 0.0,
+		"a backdated reconnect lands without it")
+
+
+func test_the_flip_constants_are_unchanged() -> void:
+	var bar := _combat_bar()
+	assert_eq(bar.BAR_IN_DELAY_MS, 120)
+	assert_eq(bar.BAR_IN_MS, 200)
+	assert_eq(bar.CHIP_IN_MS, 260)
+	assert_eq(bar.CHROME_DELAY_MS, 760)
+	assert_eq(bar.CHROME_IN_MS, 320)
+
+
+func test_the_readout_is_one_line_and_damage_leaves_it_alone() -> void:
+	var readout: GDScript = load("res://chrome/chin_readout.gd")
+	var hit := _attack_roll("fighter", "skeleton", 14, 19, 15, "HIT")
+	assert_eq(readout.line_for(hit), "%s 14 + 5 = 19 vs AC 15 · HIT"
+		% String(Table.entity("fighter").get("name", "fighter")))
+	var damage := {
+		"request": {"dice": "1d8", "modifier": 3, "advantage": "NORMAL", "purpose": "DAMAGE",
+			"actorId": "fighter", "targetId": "skeleton", "dc": null, "skill": null},
+		"faces": [5], "total": 8, "outcome": "SUCCESS",
+	}
+	assert_eq(readout.line_for(damage), "")
+
+
+func test_the_chin_reads_out_the_fights_last_decided_roll() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	Table.transcript.append({"kind": "roll", "result": _skill_check()})
+	Table.combat_opened.emit(2)
+	_open_our_turn()
+	var line: Label = chrome.get_node("%Readout")
+	assert_false(line.visible, "a check from the walk here is not the fight's")
+	Table.transcript.append({"kind": "roll",
+		"result": _attack_roll("fighter", "skeleton", 14, 19, 15, "HIT")})
+	Table.transcript.append({"kind": "roll", "result": {
+		"request": {"dice": "1d8", "modifier": 3, "advantage": "NORMAL", "purpose": "DAMAGE",
+			"actorId": "fighter", "targetId": "skeleton", "dc": null, "skill": null},
+		"faces": [5], "total": 8, "outcome": "SUCCESS"}})
+	Table.transcript_changed.emit()
+	assert_true(line.visible)
+	assert_string_ends_with(line.text, "14 + 5 = 19 vs AC 15 · HIT")
+
+
+func test_the_party_frame_tucks_under_the_lintel_in_a_fight() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var badge: Control = chrome.get_node("%PartyBadge")
+	assert_eq(badge.position, Vector2(38, 180))
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_eq(badge.position, Vector2(Palette.px(20), Palette.px(94)))
+	assert_true(badge.is_framed())
+
+
+func test_no_hit_chance_percentage_anywhere_in_a_fight() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	_open_our_turn()
+	Table.transcript.append({"kind": "roll",
+		"result": _attack_roll("fighter", "skeleton", 14, 19, 15, "HIT")})
+	Table.transcript_changed.emit()
+	await wait_process_frames(2)
+	var found: Array = []
+	var stack: Array = [chrome]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		if (node is Label or node is Button) and node.is_visible_in_tree() \
+				and String(node.text).contains("%"):
+			found.append("%s: %s" % [node.name, node.text])
+	assert_eq(found, [], "the chrome never prints a chance to hit")
+
+
+# ---- chr.9: the slot grid and its tabs (chrome spec §6.7, §12 answers 3 and 4)
+
+## The server's CombatVerb enum, read from its source so a new verb cannot slip past the table.
+func _server_verbs() -> Array[String]:
+	var path := ProjectSettings.globalize_path("res://").path_join(
+		"../server/src/main/java/dm/model/CombatVerb.java")
+	var text := FileAccess.get_file_as_string(path)
+	var out: Array[String] = []
+	if text == "":
+		return out
+	var comment := RegEx.create_from_string("/\\*[\\s\\S]*?\\*/")
+	text = comment.sub(text, "", true)
+	var body := text.substr(text.find("enum CombatVerb"))
+	body = body.substr(body.find("{") + 1)
+	body = body.substr(0, body.find("}"))
+	var name := RegEx.create_from_string("[A-Z][A-Z_]+")
+	for m in name.search_all(body):
+		out.append(m.get_string())
+	return out
+
+
+func test_every_combat_verb_has_a_tab_and_an_icon() -> void:
+	var verbs := _server_verbs()
+	assert_gt(verbs.size(), 15, "read the server's CombatVerb enum")
+	for verb in verbs:
+		assert_true(ActionTabs.TABS.has(verb), "%s has a tab in ActionTabs" % verb)
+		assert_true(ActionTabs.ICONS.has(verb), "%s has an icon" % verb)
+	var slotted: Array[String] = []
+	for pair in ActionTabs.SLOTS:
+		slotted.append(String(pair[1]))
+	for verb in verbs:
+		assert_true(slotted.has(verb), "%s has a slot" % verb)
+
+
+func test_an_unknown_verb_falls_into_common() -> void:
+	assert_eq(ActionTabs.tab_of("SOMETHING_NEW"), ActionTabs.Tab.COMMON)
+	assert_eq(ActionTabs.tab_of("POTION"), ActionTabs.Tab.ITEMS)
+	assert_eq(ActionTabs.tab_of("CAST"), ActionTabs.Tab.CLASS, "spells sit under the class tab")
+	assert_false(ActionTabs.SHOWN.has(ActionTabs.Tab.PASSIVES), "PASSIVES is hidden")
+
+
+func test_the_lucide_licence_ships_beside_the_icons() -> void:
+	assert_true(FileAccess.file_exists("res://chrome/icons/LICENSE-lucide.txt"))
+	assert_string_contains(FileAccess.get_file_as_string("res://chrome/icons/LICENSE-lucide.txt"),
+		"ISC")
+
+
+func test_hotkeys_run_one_to_zero_on_the_first_row_only() -> void:
+	assert_eq(ActionTabs.hotkey(0), "1")
+	assert_eq(ActionTabs.hotkey(8), "9")
+	assert_eq(ActionTabs.hotkey(9), "0")
+	assert_eq(ActionTabs.hotkey(10), "", "the second row has no hotkeys")
+
+
+func test_verbs_are_square_slots_with_icons_in_a_grid_of_twenty() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK", "DASH", "POTION"])
+	await wait_frames(1)
+	var attack := _button(bar, "Attack")
+	if attack == null:
+		return
+	assert_eq(attack.text, "", "a slot is an icon, not a word")
+	assert_not_null(attack.icon)
+	assert_eq(attack.custom_minimum_size, Vector2(Palette.px(42), Palette.px(42)))
+	assert_true(attack.tooltip_text.begins_with("ATTACK"), "the name is the hover line")
+	var grid := attack.get_parent() as GridContainer
+	assert_not_null(grid, "slots sit in a grid")
+	if grid == null:
+		return
+	assert_eq(grid.columns, 10)
+	var places := 0
+	for child in grid.get_children():
+		if child.visible:
+			places += 1
+	assert_eq(places, 20, "two rows of ten, empty wells included")
+	assert_eq((attack.get_node("Key") as Label).text, "1")
+
+
+func test_potion_is_a_bonus_slot_under_items() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK", "POTION"])
+	await wait_frames(1)
+	var potion := _button(bar, "Potion")
+	if potion == null:
+		return
+	assert_not_null(potion.get_node_or_null("Bonus"), "a bonus action wears the diamond")
+	assert_null(_button(bar, "Attack").get_node_or_null("Bonus"))
+	assert_false(potion.get_parent().visible, "COMMON shows first")
+	bar.select_tab(ActionTabs.Tab.ITEMS)
+	assert_true(potion.get_parent().visible)
+	assert_false(_button(bar, "Attack").get_parent().visible)
+	var strip: Button = bar.find_child("Tab_%d" % ActionTabs.Tab.ITEMS, true, false)
+	assert_eq(strip.text, "ITEMS")
+
+
+func test_the_class_tab_is_named_for_the_hero_and_shows_only_with_something_in_it() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK"])
+	await wait_frames(1)
+	var strip: Button = bar.find_child("Tab_%d" % ActionTabs.Tab.CLASS, true, false)
+	assert_not_null(strip)
+	if strip == null:
+		return
+	assert_false(strip.visible, "nothing of the class to show")
+	bar.select_tab(ActionTabs.Tab.CLASS)
+	assert_eq(bar.current_tab(), ActionTabs.Tab.COMMON, "an empty tab cannot be chosen")
+	_open_with(["ATTACK", "SECOND_WIND"])
+	Table.combat_beat["view"]["featureUses"] = {"SECOND_WIND": 1}
+	Table.combat_changed.emit()
+	assert_true(strip.visible)
+	assert_eq(strip.text, "FIGHTER")
+
+
+func test_a_hotkey_presses_its_slot_only_when_the_server_offers_it() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK", "DASH"])
+	await wait_frames(1)
+	assert_eq(bar.slot_for_key("1"), _button(bar, "Attack"))
+	var dash := _button(bar, "Dash")
+	var dash_key := (dash.get_node("Key") as Label).text
+	assert_eq(bar.slot_for_key(dash_key), dash)
+	Net.outbound.clear()
+	var press := InputEventKey.new()
+	press.pressed = true
+	press.unicode = dash_key.unicode_at(0)
+	bar._unhandled_key_input(press)
+	assert_eq(Net.outbound.size(), 1, "the hotkey sends Dash")
+	var dodge := _button(bar, "Dodge")
+	Net.outbound.clear()
+	press.unicode = (dodge.get_node("Key") as Label).text.unicode_at(0)
+	bar._unhandled_key_input(press)
+	assert_eq(Net.outbound.size(), 0, "an unlit slot ignores its hotkey")
+
+
+# ---- chr.10: the check overlay in filigree (artboards 3 and 4)
+
+func _overlay_script() -> GDScript:
+	return load("res://chrome/check_overlay.gd")
+
+
+func test_the_check_sum_is_the_die_then_the_bonus_then_the_total_against_the_dc() -> void:
+	var terms: Array = _overlay_script().terms(_skill_check())
+	assert_eq(terms.size(), 3)
+	assert_eq(terms[0]["value"], "17")
+	assert_eq(terms[0]["caption"], "the die")
+	assert_eq(terms[1]["sign"], "+")
+	assert_eq(terms[1]["value"], "5")
+	assert_eq(terms[1]["caption"], "athletics")
+	assert_eq(terms[2]["sign"], "=")
+	assert_eq(terms[2]["value"], "22")
+	assert_eq(terms[2]["caption"], "vs 20")
+
+
+func test_a_negative_bonus_is_a_minus_and_no_bonus_is_no_term() -> void:
+	var check := _skill_check()
+	check["request"]["modifier"] = -1
+	var terms: Array = _overlay_script().terms(check)
+	assert_eq(terms[1]["sign"], "−")
+	assert_eq(terms[1]["value"], "1")
+	check["request"]["modifier"] = 0
+	assert_eq(_overlay_script().terms(check).size(), 2, "die and total only")
+
+
+func test_a_save_names_its_ability_in_words() -> void:
+	var request := {"skill": null, "ability": "STR"}
+	assert_eq(_overlay_script().bonus_caption(request), "strength")
+	assert_eq(_overlay_script().bonus_caption({"skill": "SLEIGHT_OF_HAND"}), "sleight of hand")
+
+
+func test_the_lead_is_the_narrators_last_sentence() -> void:
+	var transcript := [
+		{"kind": "prose", "speakerId": "narrator", "text": "Dust lifts. The lid groans."},
+		{"kind": "prose", "speakerId": "player", "text": "I heave it."},
+	]
+	assert_eq(_overlay_script().lead_line(transcript), "The lid groans.")
+	assert_eq(_overlay_script().lead_line([]), "")
+
+
+func test_the_dc_is_drawn_the_moment_the_die_is_thrown() -> void:
+	var chrome: Node = (load("res://chrome/chrome.tscn") as PackedScene).instantiate()
+	add_child_autofree(chrome)
+	await wait_process_frames(4)
+	Table.active_roll = {"result": _skill_check(), "started_at": Time.get_ticks_msec()}
+	Table.roll_thrown.emit(_skill_check())
+	var overlay: Control = chrome.get_node("%CheckOverlay")
+	assert_true(overlay.visible, "a check takes the screen at once")
+	var col := overlay.get_node("Panel/Col")
+	assert_eq((col.get_node("Dc") as Label).text, "20", "the DC is up before the die moves")
+	assert_eq((col.get_node("Label") as Label).text, "ATHLETICS CHECK")
+	assert_false((col.get_node("Outcome") as Label).visible, "no verdict while it tumbles")
+
+
+func test_the_verdict_reads_once_the_die_lands_and_the_panel_leaves_with_the_narration() -> void:
+	var chrome: Node = (load("res://chrome/chrome.tscn") as PackedScene).instantiate()
+	add_child_autofree(chrome)
+	await wait_process_frames(4)
+	# Backdated past the landing, so the reveal has happened.
+	Table.active_roll = {"result": _skill_check(), "started_at": Time.get_ticks_msec() - 4000}
+	Table.roll_thrown.emit(_skill_check())
+	await wait_process_frames(2)
+	var overlay: Control = chrome.get_node("%CheckOverlay")
+	var outcome: Label = overlay.get_node("Panel/Col/Outcome")
+	assert_true(outcome.visible)
+	assert_eq(outcome.text, "SUCCESS")
+	Table.dice_dismiss_at = Time.get_ticks_msec() - 2000
+	await wait_process_frames(3)
+	assert_false(overlay.visible, "gone once the narration has taken over")
+
+
+func test_an_attack_hides_the_chin_line_until_its_own_entry_lands() -> void:
+	Table.set_started()
+	_open_our_turn()
+	var chrome: Node = (load("res://chrome/chrome.tscn") as PackedScene).instantiate()
+	add_child_autofree(chrome)
+	await wait_process_frames(4)
+	var attack := {
+		"request": {"dice": "1d20", "modifier": 5, "advantage": "NORMAL",
+			"purpose": "ATTACK", "actorId": "fighter", "targetId": "skeleton",
+			"dc": 15, "skill": null},
+		"faces": [14], "total": 19, "outcome": "HIT",
+	}
+	Table.active_roll = {"result": attack, "started_at": Time.get_ticks_msec()}
+	Table.roll_thrown.emit(attack)
+	var readout: Control = chrome.get_node("%Readout")
+	assert_eq(readout.modulate.a, 0.0, "the old line does not sit beside a new die")
+	Table.transcript.append({"kind": "roll", "result": attack})
+	Table.transcript_changed.emit()
+	await wait_process_frames(1)
+	assert_eq(readout.modulate.a, 1.0, "the landed swing reads")
+
+
+func test_the_overlay_adds_no_clock_of_its_own() -> void:
+	var source := (_overlay_script() as GDScript).source_code
+	for call in ["Clock.hold", "Clock.mark", "Clock.speak"]:
+		assert_false(source.contains(call), "timing is the tray's and Table's, not %s" % call)
+	assert_false(source.contains("create_timer"))
+
+
+# ---- chr.11: the enemy-round plate and the target plate (artboard 8, §6.7)
+
+func _crypt_with_vessk(armour := {}) -> void:
+	var crypt := CRYPT.duplicate(true)
+	crypt["entities"].append({"id": "skeleton", "kind": "skeleton", "name": "Vessk", "x": 3,
+		"y": 2, "hp": 9, "maxHp": 13, "isPlayerControlled": false, "ac": 14})
+	if not armour.is_empty():
+		crypt["mode"] = "COMBAT"
+		var view := _combat_view()
+		view["armour"] = armour
+		crypt["combat"] = view
+	Table.set_scene(SceneFixtures.scene(crypt))
+
+
+func _open_their_turn() -> void:
+	var view := _combat_view()
+	view["activeId"] = "skeleton"
+	view["actionAvailable"] = true
+	Table.combat_beat = {"view": view, "opened_at": Time.get_ticks_msec() - 1200,
+		"closing_at": null}
+	Table.combat_changed.emit()
+
+
+func test_the_enemy_round_turns_the_action_bar_into_one_plate() -> void:
+	Table.set_started()
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var plate: Control = chrome.get_node("%ActionBar/Col/Row/EnemyRound")
+	assert_true(plate.visible)
+	assert_eq((plate.get_node("Line/Title") as Label).text, "THE ENEMY ROUND")
+	assert_eq((plate.get_node("Sub") as Label).text, "Your actions return on your turn")
+	assert_false(chrome.get_node("%CombatVerbs").visible, "the verbs give way")
+	assert_eq((chrome.get_node("%ActionBar/Col/Row/Economy/Move") as Label).text,
+		"Move · new turn next")
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_false(plate.visible, "your turn brings the verbs back")
+	assert_true(chrome.get_node("%CombatVerbs").visible)
+
+
+func test_the_chin_input_is_locked_through_the_enemy_round() -> void:
+	Table.set_started()
+	Table.awaiting_dm = false
+	Table.connected = true
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var input: LineEdit = chrome.get_node("%InputBox")
+	assert_false(input.editable)
+	assert_eq(input.placeholder_text, "Wait for your turn…")
+	input.text_submitted.emit("I spit at it")
+	assert_true(Net.outbound.is_empty(), "nothing typed goes out on their turn")
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_true(input.editable, "open again on your turn")
+	Table.connected = false
+
+
+func test_the_target_plate_names_the_creature_and_prints_the_wires_armour() -> void:
+	Table.set_started()
+	_crypt_with_vessk({"fighter": 17, "skeleton": 12})
+	_open_our_turn()
+	Table.combat_beat["view"]["armour"] = {"fighter": 17, "skeleton": 12}
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var world: Node = chrome.get_node("%WorldView/SubViewport/World")
+	var plate: Control = chrome.get_node("%TargetPlate")
+	world.target_hovered.emit("skeleton", Vector2(900, 400))
+	await wait_process_frames(1)
+	assert_true(plate.visible)
+	assert_eq((plate.get_node("Column/Row/Name") as Label).text, "Vessk")
+	assert_eq((plate.get_node("Column/Row/Ac") as Label).text, "AC 12",
+		"the fight's armour, not the scene's 14")
+	var fill: ColorRect = plate.get_node("Column/HpBack/HpFill")
+	assert_eq(fill.color, Palette.THEIRS, "colour is allegiance")
+	assert_almost_eq(fill.anchor_right, 9.0 / 13.0, 0.01, "length is hit points")
+	world.target_hovered.emit("", Vector2.ZERO)
+	assert_false(plate.visible)
+
+
+func test_the_target_plate_leaves_when_the_turn_passes() -> void:
+	Table.set_started()
+	_crypt_with_vessk()
+	_open_our_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var plate: Control = chrome.get_node("%TargetPlate")
+	plate.show_for("skeleton", Vector2(900, 400))
+	assert_true(plate.visible)
+	_open_their_turn()
+	assert_false(plate.visible, "nothing to aim on their turn")
+
+
+func test_hovering_a_target_reports_it_once_and_sends_nothing() -> void:
+	Table.set_started()
+	_crypt_with_vessk()
+	_open_our_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var world: Node = chrome.get_node("%WorldView/SubViewport/World")
+	var seen: Array = []
+	world.target_hovered.connect(func(id: String, _at: Vector2) -> void: seen.append(id))
+	world._report_target({"kind": "attack", "target_id": "skeleton", "square": Vector2i(3, 2)})
+	world._report_target({"kind": "attack", "target_id": "skeleton", "square": Vector2i(3, 2)})
+	world._report_target({"kind": "move", "square": Vector2i(3, 3)})
+	assert_eq(seen, ["skeleton", ""], "once on, once off")
+	assert_true(Net.outbound.is_empty(), "a hover is not a swing")
+
+
+# ---- chr.12: the Shield prompt as the filigree reaction panel (artboard 8)
+
+func _panel_script() -> GDScript:
+	return load("res://chrome/reaction_panel.gd")
+
+
+func test_the_cap_drains_over_the_offers_timeout() -> void:
+	assert_eq(_panel_script().cap_left(1000, 1000, 8000), 1.0)
+	assert_almost_eq(_panel_script().cap_left(5000, 1000, 8000), 0.5, 0.001)
+	assert_eq(_panel_script().cap_left(10000, 1000, 8000), 0.0, "never below empty")
+
+
+func test_esc_lets_it_go_and_r_casts() -> void:
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var panel: Control = chrome.get_node("%ReactionPanel")
+	var prompt := {"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
+		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 8000}
+	Net.dispatch(prompt)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	panel._unhandled_key_input(esc)
+	assert_eq(Net.outbound.back(), {"type": "react", "take": false})
+	Net.dispatch(prompt)
+	var r := InputEventKey.new()
+	r.keycode = KEY_R
+	r.pressed = true
+	panel._unhandled_key_input(r)
+	assert_eq(Net.outbound.back(), {"type": "react", "take": true})
+
+
+func test_a_timed_out_offer_closes_the_panel_without_an_answer() -> void:
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var panel: Control = chrome.get_node("%ReactionPanel")
+	Net.dispatch({"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
+		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 100})
+	assert_true(panel.visible)
+	await wait_seconds(0.3)
+	assert_false(panel.visible, "the server declined on its clock; the panel goes with it")
+	assert_true(Net.outbound.is_empty(), "a timeout sends nothing: the server already declined")
+
+
+func test_an_unknown_spell_reads_plainly() -> void:
+	assert_eq(_panel_script().offer_of({"spell": "HELLISH_REBUKE"})["verb"], "CAST HELLISH REBUKE")

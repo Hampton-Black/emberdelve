@@ -9,13 +9,13 @@ extends RichTextLabel
 ## rolling, and the roll wording comes from Tumble.caption so the tray and the log cannot drift.
 
 const SPEAKER_COLOR := {
-	"narrator": Color("cfc4ae"),
-	"skeleton": Color("8fae72"),
-	"fighter": Color("c9b083"),
-	"rogue": Color("c9b083"),
-	"cleric": Color("c9b083"),
-	"wizard": Color("c9b083"),
-	"player": Color("7fa8d0"),
+	"narrator": Palette.INK,
+	"skeleton": Palette.HOSTILE_VOICE,
+	"fighter": Palette.GOLD,
+	"rogue": Palette.GOLD,
+	"cleric": Palette.GOLD,
+	"wizard": Palette.GOLD,
+	"player": Palette.PLAYER_VOICE,
 }
 
 

@@ -14,14 +14,14 @@ extends Control
 const BOTTOM_PAD := 22.0
 
 const INK := {
-	"text": Color("d8cfc2"),
-	"dim": Color("8d8375"),
-	"body": Color("e3d8c4"),
-	"body_edge": Color("26232e"),
-	"facet": Color("cbbea6"),
-	"number": Color("1a1820"),
-	"discard_body": Color("4f4a44"),
-	"discard_number": Color("2a2732"),
+	"text": Palette.DIE_TEXT,
+	"dim": Palette.DIE_DIM,
+	"body": Palette.DIE_BODY,
+	"body_edge": Palette.DIE_BODY_EDGE,
+	"facet": Palette.DIE_FACET,
+	"number": Palette.DIE_NUMBER,
+	"discard_body": Palette.DIE_DISCARD_BODY,
+	"discard_number": Palette.DIE_DISCARD_NUMBER,
 }
 
 ## d20s read as a hexagon with the top face cut into it; other dice get a plain polygon.
@@ -34,6 +34,14 @@ const OUTLINE := {
 	20: {"corners": 6, "tilt": 0.0},
 }
 
+## Off, the tray draws the die alone and the host writes the words: the check overlay names the
+## stakes in filigree, and the chin's readout writes the attack's line beside it (spec §6.4, §6.7).
+@export var captions := true
+## Which purposes this tray throws. Empty throws every one. The chrome hangs two trays: the check
+## overlay throws every purpose but ATTACK, the chin throws ATTACK alone (chrome spec §8.1).
+@export var only := PackedStringArray()
+@export var except := PackedStringArray()
+
 var _font: SystemFont
 var _font_bold: SystemFont
 var _cues := {}
@@ -42,7 +50,8 @@ var _showing_at := -1
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
-	clip_contents = true
+	# A die alone flies in from beyond its host, the way it flies across the old tray.
+	clip_contents = captions
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(["Menlo", "Monaco", "Courier New", "monospace"])
 	_font_bold = SystemFont.new()
@@ -56,7 +65,17 @@ func _ready() -> void:
 		parent_ctrl.resized.connect(_fit)
 
 
+## Whether this tray throws [param result].
+func throws(result: Dictionary) -> bool:
+	var purpose := String(result["request"]["purpose"])
+	if not only.is_empty() and not only.has(purpose):
+		return false
+	return not except.has(purpose)
+
+
 func _fit() -> void:
+	if not captions:
+		return
 	# A container child (the chin's right half) is sized by the row. Pinning
 	# bottom-right would fight that layout and throw on top of the log again.
 	if get_parent() is Container:
@@ -82,6 +101,8 @@ func stage_layout(host: Vector2, die_count: int) -> Dictionary:
 	var count := maxi(die_count, 1)
 	var rest_span := float(count - 1) * (Tumble.DIE_RADIUS * 2.0 + Tumble.DIE_GAP)
 	var rest_mid := Vector2(Tumble.FIRST_DIE_X + rest_span * 0.5, Tumble.REST_Y)
+	if not captions:
+		return _die_alone(host, rest_span, rest_mid)
 	var stakes_h := 24.0
 	var arith_h := 28.0
 	var outcome_h := 40.0
@@ -107,8 +128,24 @@ func stage_layout(host: Vector2, die_count: int) -> Dictionary:
 	}
 
 
+## The die, and its fellows on advantage, filling the host: no words above or below.
+func _die_alone(host: Vector2, rest_span: float, rest_mid: Vector2) -> Dictionary:
+	var s := minf(host.y / (Tumble.DIE_RADIUS * 2.0),
+		host.x / (rest_span + Tumble.DIE_RADIUS * 2.0))
+	var die := host * 0.5
+	return {
+		"well": false,
+		"scale": s,
+		"origin": die - rest_mid * s,
+		"die": die,
+		"stakes": die,
+		"arithmetic": die,
+		"outcome": die,
+	}
+
+
 func _process(_delta: float) -> void:
-	if Table.active_roll == null:
+	if Table.active_roll == null or not throws(Table.active_roll["result"]):
 		_idle()
 		return
 
@@ -158,7 +195,7 @@ func dismiss_ms(result: Dictionary, started_at: int) -> int:
 
 
 func _draw() -> void:
-	if Table.active_roll == null or _font == null:
+	if Table.active_roll == null or _font == null or not throws(Table.active_roll["result"]):
 		return
 
 	var result: Dictionary = Table.active_roll["result"]
@@ -182,6 +219,8 @@ func _paint(visual: Dictionary, text: Dictionary, layout: Dictionary) -> void:
 
 	for die in visual["dice"]:
 		_draw_die(die, opacity, s, origin)
+	if not captions:
+		return
 
 	var stakes := String(text["label"])
 	if text["target"] != "":

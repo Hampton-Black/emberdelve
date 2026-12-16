@@ -139,6 +139,15 @@ class SiteTest {
     }
 
     @Test
+    @DisplayName("every room on screen carries its own name, for the lintel and the door tag")
+    void roomsCarryTheirNames() {
+        var engine = started(new EventLog());
+        assertEquals("The Ashen Crypt", engine.scene().currentRoom().name());
+        assertTrue(engine.scene().rooms().stream().anyMatch(r -> r.name().equals("The Long Gallery")),
+                "the neighbour through the door is named before it is visited");
+    }
+
+    @Test
     @DisplayName("taking the reliquary holds it; taking the vault prize does not")
     void objectiveHoldsAndPrizeDoesNot() {
         var log = new EventLog();

@@ -40,6 +40,12 @@ public record CombatView(
         /** Spells the active combatant can cast now, each with its slot and targets (phase 3b). */
         List<SpellOption> spells,
         /** The active combatant's slots left, by slot level: counts only. */
-        java.util.Map<Integer, Integer> spellSlots
+        java.util.Map<Integer, Integer> spellSlots,
+        /**
+         * Every combatant's armour class now, by entity id. Shield and corrosion move it
+         * mid-fight, and this replaces the whole picture on every change, as the scene's
+         * {@code EntityView.ac} does not. emberdelve-chr.3.
+         */
+        java.util.Map<String, Integer> armour
 ) {
 }
