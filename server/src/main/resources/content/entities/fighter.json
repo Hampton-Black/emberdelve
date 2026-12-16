@@ -2,8 +2,8 @@
   "id": "fighter",
   "kind": "fighter",
   "name": "Roderick",
-  "ac": 16,
-  "maxHp": 20,
+  "ac": 17,
+  "maxHp": 28,
   "damageDice": "1d8",
   "speedFeet": 30,
   "proficiency": 2,
@@ -14,17 +14,19 @@
     "STR": 3,
     "DEX": 1,
     "CON": 2,
-    "INT": 0,
+    "INT": -1,
     "WIS": 1,
     "CHA": 0
   },
   "skillModifiers": {
     "ATHLETICS": 5,
     "PERCEPTION": 3,
-    "INVESTIGATION": 0,
+    "INVESTIGATION": -1,
     "STEALTH": 1,
-    "PERSUASION": 2
+    "PERSUASION": 0
   },
+  "mastery": "TOPPLE",
+  "features": ["SECOND_WIND", "ACTION_SURGE", "IMPROVED_CRITICAL", "REMARKABLE_ATHLETE"],
   "isPlayerControlled": true,
-  "description": "A level-1 fighter in scarred half-plate, carrying a longsword and a guttering lantern."
+  "description": "A level-3 fighter, a champion of the old wars, in chain mail and a scarred surcoat, carrying a battleaxe and a guttering lantern."
 }

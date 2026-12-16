@@ -1,0 +1,48 @@
+{
+  "id": "spider",
+  "kind": "spider",
+  "name": "Ithil",
+  "ac": 14,
+  "maxHp": 26,
+  "toHit": 5,
+  "damageDice": "1d8",
+  "damageModifier": 3,
+  "speedFeet": 30,
+  "proficiency": 2,
+  "damageType": "PIERCING",
+  "onHit": [
+    {
+      "effect": "damage",
+      "dice": "2d6",
+      "damageType": "POISON"
+    }
+  ],
+  "abilityModifiers": {
+    "STR": 2,
+    "DEX": 3,
+    "CON": 1,
+    "INT": -4,
+    "WIS": 0,
+    "CHA": -3
+  },
+  "skillModifiers": {
+    "ATHLETICS": 2,
+    "PERCEPTION": 4,
+    "INVESTIGATION": -4,
+    "STEALTH": 7,
+    "PERSUASION": -3
+  },
+  "features": [
+    "WEB"
+  ],
+  "isPlayerControlled": false,
+  "description": "A giant spider, black and bristled, its legs spanning a doorway. Webs hang wherever it has been.",
+  "voice": "skeleton",
+  "names": [
+    "Ithil",
+    "Silk",
+    "Weaver",
+    "Knot",
+    "Tangle"
+  ]
+}

@@ -2,11 +2,11 @@
   "id": "skeleton",
   "kind": "skeleton",
   "name": "Vessk",
-  "ac": 12,
-  "maxHp": 6,
-  "toHit": 3,
-  "damageDice": "1d4",
-  "damageModifier": 1,
+  "ac": 14,
+  "maxHp": 13,
+  "toHit": 5,
+  "damageDice": "1d6",
+  "damageModifier": 3,
   "speedFeet": 30,
   "proficiency": 2,
   "damageType": "PIERCING",
@@ -15,22 +15,44 @@
     "POISON": "IMMUNE"
   },
   "abilityModifiers": {
-    "STR": -1,
-    "DEX": 2,
-    "CON": 0,
-    "INT": 0,
+    "STR": 0,
+    "DEX": 3,
+    "CON": 2,
+    "INT": -2,
     "WIS": -1,
-    "CHA": -1
+    "CHA": -3
   },
   "skillModifiers": {
-    "ATHLETICS": 1,
-    "PERCEPTION": 1,
-    "INVESTIGATION": 0,
-    "STEALTH": 6,
-    "PERSUASION": -1
+    "ATHLETICS": 0,
+    "PERCEPTION": -1,
+    "INVESTIGATION": -2,
+    "STEALTH": 3,
+    "PERSUASION": -3
   },
+  "features": ["UNDEAD"],
   "isPlayerControlled": false,
   "description": "A risen skeleton in a grave-robber's rags, yellowed bone filthy with grave-dust, clutching a notched shortsword. Its id says skeleton; it is a skeleton, and is never called a skeleton.",
   "voice": "skeleton",
-  "names": ["Grisk", "Snarl", "Ruttle", "Nebbit", "Krell", "Mott", "Skarn", "Dribb"]
+  "names": [
+    "Grisk",
+    "Snarl",
+    "Ruttle",
+    "Nebbit",
+    "Krell",
+    "Mott",
+    "Skarn",
+    "Dribb"
+  ],
+  "conditionImmunities": [
+    "POISONED"
+  ],
+  "ranged": {
+    "weapon": "shortbow",
+    "damageDice": "1d6",
+    "damageType": "PIERCING",
+    "toHit": 5,
+    "damageModifier": 3,
+    "normalFeet": 80,
+    "longFeet": 320
+  }
 }

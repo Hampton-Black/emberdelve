@@ -15,11 +15,21 @@ signal diffs(list: Array)
 signal narration(segment: Dictionary)
 signal narration_end()
 signal roll(result: Dictionary)
+signal save_group(results: Array)
+signal reaction_result(prompt_id: String, result: Dictionary)
 signal error(message: String)
+## Where a picked area spell can be aimed (M5 phase 3b): `{aim: {x, y}, squares: [{x, y}]}` each.
+signal footprints(spell: String, list: Array)
+## A reaction the hero can spend now; the enemy turn is held until it is answered.
+signal reaction_prompt(prompt: Dictionary)
 signal connected()
 signal disconnected(reason: String)
 
 const RECONNECT_DELAY_SECONDS := 1.0
+## The largest message the client will take. WebSocketPeer's default is 64 KiB, and Shatter's
+## footprints (every square in 60 ft, each with its sphere) passed it in a big room: the socket
+## closed with 1009 and the client reconnected, which looked like the spell doing nothing.
+const INBOUND_BUFFER_BYTES := 4 * 1024 * 1024
 
 var _socket := WebSocketPeer.new()
 var _state := WebSocketPeer.STATE_CLOSED
@@ -62,6 +72,7 @@ func _process(_delta: float) -> void:
 		if now < _retry_at:
 			return
 		_retry_at = now + RECONNECT_DELAY_SECONDS
+		_socket.inbound_buffer_size = INBOUND_BUFFER_BYTES
 		var err := _socket.connect_to_url(Link.ws_url())
 		if err != OK:
 			return
@@ -114,6 +125,14 @@ func dispatch(message: Dictionary) -> void:
 			roll.emit(message["result"])
 		"error":
 			error.emit(String(message.get("message", "")))
+		"footprints":
+			footprints.emit(String(message.get("spell", "")), message.get("footprints", []))
+		"saveGroup":
+			save_group.emit(message["results"])
+		"reactionResult":
+			reaction_result.emit(message["promptId"], message["result"])
+		"reactionPrompt":
+			reaction_prompt.emit(message)
 		_:
 			# A message type this client does not know is not a crash. The server and the two
 			# clients drift by exactly one field at a time during the bridge.
@@ -136,8 +155,12 @@ func send(message: Dictionary) -> void:
 
 # ---- The client messages, named rather than spelled out at every call site.
 
-func begin() -> void:
-	send({"type": "begin"})
+## [param pregen] is the hero picked on the title screen, a content id; empty keeps the server's.
+func begin(pregen: String = "") -> void:
+	var message := {"type": "begin"}
+	if not pregen.is_empty():
+		message["pregen"] = pregen
+	send(message)
 
 func restart() -> void:
 	send({"type": "restart"})
@@ -173,6 +196,55 @@ func shove(actor_id: String, target_id: String, mode: String) -> void:
 
 func stand(actor_id: String) -> void:
 	send({"type": "stand", "actorId": actor_id})
+
+## M5 phase 2. Grapple is aimed like a shove; escape and release name only the actor.
+func grapple(actor_id: String, target_id: String) -> void:
+	send({"type": "grapple", "actorId": actor_id, "targetId": target_id})
+
+func escape(actor_id: String) -> void:
+	send({"type": "escape", "actorId": actor_id})
+
+func release(actor_id: String) -> void:
+	send({"type": "release", "actorId": actor_id})
+
+## A ranged attack at a creature in CombatView.rangedTargets (M5 phase 3a).
+func shoot(actor_id: String, target_id: String) -> void:
+	send({"type": "shoot", "actorId": actor_id, "targetId": target_id})
+
+## M5 phase 3a: class features. The server decides whether each is open (CombatView.actions).
+func second_wind(actor_id: String) -> void:
+	send({"type": "secondWind", "actorId": actor_id})
+
+func action_surge(actor_id: String) -> void:
+	send({"type": "actionSurge", "actorId": actor_id})
+
+func steady_aim(actor_id: String) -> void:
+	send({"type": "steadyAim", "actorId": actor_id})
+
+## [param action] is "DASH" or "DISENGAGE", taken as the bonus action.
+func cunning_action(actor_id: String, action: String) -> void:
+	send({"type": "cunningAction", "actorId": actor_id, "action": action})
+
+## M5 phase 3b: spells. The server lists what can be cast at whom in CombatView.spells.
+func cast(actor_id: String, spell: String, target_id: String) -> void:
+	send({"type": "cast", "actorId": actor_id, "spell": spell, "targetId": target_id})
+
+func cast_area(actor_id: String, spell: String, x: int, y: int) -> void:
+	send({"type": "castArea", "actorId": actor_id, "spell": spell, "x": x, "y": y})
+
+## Asks where an area spell can go; answered by [signal footprints]. Read-only on the server.
+func request_footprints(actor_id: String, spell: String) -> void:
+	send({"type": "footprints", "actorId": actor_id, "spell": spell})
+
+func turn_undead(actor_id: String) -> void:
+	send({"type": "turnUndead", "actorId": actor_id})
+
+func preserve_life(actor_id: String) -> void:
+	send({"type": "preserveLife", "actorId": actor_id})
+
+## The answer to a reaction prompt: [param take] casts it, false lets the blow land.
+func react(actor_id: String, prompt_id: String, take: bool) -> void:
+	send({"type": "react", "actorId": actor_id, "promptId": prompt_id, "take": take})
 
 func use_item(actor_id: String, item: String) -> void:
 	send({"type": "useItem", "actorId": actor_id, "item": item})

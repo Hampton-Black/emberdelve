@@ -54,7 +54,8 @@ final class SiteFurnisher {
     /** Every room furnished, or null when one cannot be: the caller reseeds. */
     static List<RoomDefinition> furnish(GenRandom random, ContentLoader content,
                                         SiteLayout layout,
-                                        List<SiteGenerator.PlacedRoom> placed) {
+                                        List<SiteGenerator.PlacedRoom> placed,
+                                        Theme theme, GenRandom themeRandom) {
         var mobs = budget(random, layout);
         var rooms = new ArrayList<RoomDefinition>();
         for (var room : placed) {
@@ -89,7 +90,8 @@ final class SiteFurnisher {
             if (spawn == null) {
                 return null;
             }
-            var occupants = occupants(room, props, spawn, mobs.getOrDefault(room.node().roomId(), 0));
+            var occupants = occupants(room, props, spawn,
+                    theme.fill(themeRandom, mobs.getOrDefault(room.node().roomId(), 0)));
             if (occupants == null) {
                 return null;
             }
@@ -200,9 +202,12 @@ final class SiteFurnisher {
 
     /**
      * How many mobs each room holds, inside the site budget: at most three skeletons in at most
-     * two rooms, beside the hoard's brute (§16 Q2). When the objective holds mobs, a depth room
+     * two rooms, two to a room, beside the hoard's brute (§16 Q2). When the objective holds mobs, a depth room
      * gets lighter.
      */
+    /** The most skeletons one room holds (M5 phase 3a retune). */
+    static final int MAX_PER_ROOM = 2;
+
     static Map<String, Integer> budget(GenRandom random, SiteLayout layout) {
         var mobs = new LinkedHashMap<String, Integer>();
         int skeletons = SiteRules.MAX_SKELETONS;
@@ -220,7 +225,10 @@ final class SiteFurnisher {
             if (rooms <= 0 || skeletons <= 0) {
                 break;
             }
-            int n = Math.min(random.between(2, 3), skeletons);
+            // Two at most since M5 phase 3a: three SRD skeletons dropped the fighter from full in
+            // half its fights and the rogue in three of four (m5-phase3a-harness.md §3). The
+            // draw stays, so every other choice a seed makes is unchanged.
+            int n = Math.min(Math.min(random.between(2, 3), MAX_PER_ROOM), skeletons);
             mobs.put(depth.roomId(), n);
             skeletons -= n;
             rooms--;
@@ -241,12 +249,12 @@ final class SiteFurnisher {
 
     private static List<RoomDefinition.Occupant> occupants(SiteGenerator.PlacedRoom room,
                                                            List<Prop> props, Square spawn,
-                                                           int skeletons) {
+                                                           List<String> kinds) {
         if (room.node().role() == RoomRole.HOARD) {
             return List.of(new RoomDefinition.Occupant("brute", spawn.x(), spawn.y(),
                     Disposition.HOSTILE));
         }
-        if (skeletons == 0) {
+        if (kinds.isEmpty()) {
             return List.of();
         }
         // Gathered round the spawn slot, far from the door the party comes through.
@@ -263,19 +271,19 @@ final class SiteFurnisher {
         }
         open.sort(Comparator.comparingInt((Square s) -> chebyshev(s, spawn))
                 .thenComparingInt(Square::x).thenComparingInt(Square::y));
-        if (open.size() < skeletons) {
+        if (open.size() < kinds.size()) {
             return null;
         }
-        // Risen dead outside the objective attack on sight. Only the reliquary's guard is wary,
+        // Occupants outside the objective attack on sight. Only the reliquary's guard is wary,
         // which keeps the authored crypt's one parley without leaving the party sharing rooms
         // with skeletons that never move (playtest 2026-12-13: five turns beside two wary ones,
         // and nothing happened).
         var disposition = room.node().role() == RoomRole.OBJECTIVE
                 ? Disposition.WARY : Disposition.HOSTILE;
         var out = new ArrayList<RoomDefinition.Occupant>();
-        for (int i = 0; i < skeletons; i++) {
+        for (int i = 0; i < kinds.size(); i++) {
             var at = open.get(i);
-            out.add(new RoomDefinition.Occupant("skeleton", at.x(), at.y(), disposition));
+            out.add(new RoomDefinition.Occupant(kinds.get(i), at.x(), at.y(), disposition));
         }
         return out;
     }

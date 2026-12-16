@@ -1,0 +1,44 @@
+{
+  "id": "rat",
+  "kind": "rat",
+  "name": "Gnaw",
+  "ac": 13,
+  "maxHp": 7,
+  "toHit": 5,
+  "damageDice": "1d4",
+  "damageModifier": 3,
+  "speedFeet": 30,
+  "proficiency": 2,
+  "damageType": "PIERCING",
+  "saveProficiencies": [
+    "DEX"
+  ],
+  "abilityModifiers": {
+    "STR": -2,
+    "DEX": 3,
+    "CON": 0,
+    "INT": -4,
+    "WIS": 0,
+    "CHA": -3
+  },
+  "skillModifiers": {
+    "ATHLETICS": -2,
+    "PERCEPTION": 2,
+    "INVESTIGATION": -4,
+    "STEALTH": 3,
+    "PERSUASION": -3
+  },
+  "features": [
+    "PACK_TACTICS"
+  ],
+  "isPlayerControlled": false,
+  "description": "A giant rat the size of a dog, slick-furred and yellow-toothed, never far from the rest of its pack.",
+  "voice": "skeleton",
+  "names": [
+    "Gnaw",
+    "Scritch",
+    "Tallow",
+    "Nib",
+    "Rive"
+  ]
+}

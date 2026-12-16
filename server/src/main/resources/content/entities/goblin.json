@@ -1,0 +1,42 @@
+{
+  "id": "goblin",
+  "kind": "goblin",
+  "name": "Snikkit",
+  "ac": 15,
+  "maxHp": 10,
+  "toHit": 4,
+  "damageDice": "1d6",
+  "damageModifier": 2,
+  "speedFeet": 30,
+  "proficiency": 2,
+  "damageType": "SLASHING",
+  "features": ["NIMBLE_ESCAPE", "ADVANTAGE_DIE"],
+  "ranged": {
+    "weapon": "shortbow",
+    "damageDice": "1d6",
+    "damageType": "PIERCING",
+    "toHit": 4,
+    "damageModifier": 2,
+    "normalFeet": 80,
+    "longFeet": 320
+  },
+  "abilityModifiers": {
+    "STR": -1,
+    "DEX": 2,
+    "CON": 0,
+    "INT": 0,
+    "WIS": -1,
+    "CHA": -1
+  },
+  "skillModifiers": {
+    "ATHLETICS": -1,
+    "PERCEPTION": -1,
+    "INVESTIGATION": 0,
+    "STEALTH": 6,
+    "PERSUASION": -1
+  },
+  "isPlayerControlled": false,
+  "description": "A small, quick goblin in boiled leather behind a battered shield, scimitar low, grinning at any opening.",
+  "voice": "skeleton",
+  "names": ["Snikkit", "Grub", "Nettle", "Pock", "Rizzle", "Tatter"]
+}

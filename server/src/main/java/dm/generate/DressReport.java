@@ -64,7 +64,7 @@ public final class DressReport {
         return switch (Danger.of(room)) {
             case NOTHING -> "nothing";
             case BRUTE -> "the brute";
-            case MOBS -> room.occupants().size() + " skeleton" + (room.occupants().size() == 1 ? "" : "s");
+            case MOBS -> Theme.describe(room.occupants());
         };
     }
 

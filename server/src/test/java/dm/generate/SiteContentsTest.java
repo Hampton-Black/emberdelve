@@ -37,6 +37,26 @@ class SiteContentsTest {
     }
 
     @Test
+    @DisplayName("each site keeps to one theme, and every theme turns up")
+    void themes() {
+        var seen = new java.util.HashSet<Theme>();
+        for (var site : SITES) {
+            var kinds = site.rooms().stream().flatMap(r -> r.occupants().stream())
+                    .map(RoomDefinition.Occupant::kind).filter(k -> !k.equals("brute"))
+                    .collect(java.util.stream.Collectors.toSet());
+            var theme = Theme.draw(site.seed());
+            seen.add(theme);
+            var allowed = switch (theme) {
+                case UNDEAD -> java.util.Set.of("skeleton", "zombie");
+                case GOBLINS -> java.util.Set.of("goblin", "hobgoblin");
+                case BEASTS -> java.util.Set.of("wolf", "bat", "rat");
+            };
+            assertTrue(allowed.containsAll(kinds), "seed " + site.seed() + ": " + kinds);
+        }
+        assertEquals(java.util.EnumSet.allOf(Theme.class), seen);
+    }
+
+    @Test
     @DisplayName("SiteRules passes on a thousand generated seeds")
     void thousandSeedsPass() {
         for (var site : SITES) {

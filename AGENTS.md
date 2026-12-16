@@ -2,11 +2,14 @@
 
 AI Dungeon Master. Java backend, Godot desktop client.
 
-**Current milestone: M1 — gate PASSED 2026-12-13.** The world can be made rather than authored.
-Four sites nobody had read were laid out, furnished and dressed before play, each played to an
-ending in Godot, and judged places rather than mush: `docs/milestones/m1-evaluation.md`. Two gate
-rows were not met and the player passed it over them: nothing hidden was found, and no door was
-faced hurt (its §4 and §7). **A plain `./gradlew run` now draws a generated site per delve;**
+**Current milestone: M5 — gate PASSED 2026-12-16.** A fight is a decision. Three delves in the
+Godot client, as cleric, wizard and rogue, each had turns that were not walking up and swinging,
+the narrator described nothing the engine did not produce, and the player doubted a fight in a run
+that ended in a win: `docs/milestones/m5-evaluation.md`. Phase 5 (terrain) was deferred, not built
+(`emberdelve-m5c.30`). Generated sites now draw a monster theme (undead, goblins or beasts).
+
+M1's gate (2026-12-13) is the one before it: the world can be made rather than authored
+(`docs/milestones/m1-evaluation.md`). **A plain `./gradlew run` draws a generated site per delve;**
 `--site authored` boots the authored five, the fixed point the fixtures replay in.
 
 The older plan at `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` is **stale in its
@@ -23,12 +26,15 @@ tasks are React/Three.js, and a `GameRepository` that no longer exists. Its `Lay
 | **M2** | Can a fault found in play be turned into a test? | PASS 2026-09-05 | `docs/milestones/m2-evaluation.md` |
 | **M3** | Is a room a place you can leave and come back to? | PASS 2026-09-06 | `docs/milestones/m3-evaluation.md` |
 | **M4** | Can you lose a delve, and does losing it sting? | PASS 2026-09-13 | `docs/milestones/m4-evaluation.md` |
+| **M5** | Is a fight a decision? | PASS 2026-12-16 | `docs/milestones/m5-evaluation.md` |
 
 Godot replaced the Vite/Three.js table on 2026-08-23 (parity gate, Task 22).
 
 ### Reading order
 
-`docs/milestones/m1-evaluation.md` first — it is the most recent gate and its §7 lists what M1 handed
+`docs/milestones/m5-evaluation.md` first — it is the most recent gate, and its §6 lists what M5
+handed forward; the rules were built against `docs/superpowers/specs/2026-12-12-m5-combat-rules-design.md`.
+`docs/milestones/m1-evaluation.md` next — the gate before it and its §7 lists what M1 handed
 forward; the generator was built against `docs/superpowers/specs/2026-09-16-m1-generated-site-design.md`.
 `docs/milestones/m4-evaluation.md` next — its §8 lists what M4 handed
 forward. `docs/superpowers/specs/2026-09-10-m4-delve-design.md` is the spec that gate was built
@@ -43,7 +49,7 @@ and this file disagree, this file wins — it is the operational one.
 `docs/milestones/m0-build-plan.md` and `docs/milestones/m0-evaluation.md` are history. They are still worth reading for
 *why* things are the way they are, and their shortcuts table no longer describes this codebase.
 Where M0 and M2 disagree, **M2 wins**. Where M2 and M3 disagree, **M3 wins**. Where M3 and M4
-disagree, **M4 wins**. M1's gate came last, so where M4 and M1 disagree, **M1 wins**.
+disagree, **M4 wins**. M1's gate came after M4, so where M4 and M1 disagree, **M1 wins**; M5's came last, and wins over all of them.
 
 ---
 
@@ -208,10 +214,14 @@ a multi-tenant provider measure a moment, not a steady state.
 | Shortcut | Value |
 |---|---|
 | Rooms | A generated five-room site per delve by default (M1 gate, spec §9). The authored five — `content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, and `vault.json` — behind `--site authored`. |
+| Occupants | One theme a generated site (`Theme`, M5): undead (skeletons, zombies), goblins (goblins, a hobgoblin for two slots) or beasts (one kind a room: wolves, giant bats, giant rats), within the skeleton budget. The hoard's brute is the skeleton golem. Ghoul, ooze, spider, ogre and owlbear are debug bar only |
 | Party | `List<PartyMember>` containing one member |
-| Fighter | AC 16, HP 20, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
-| Skeleton | AC 12, HP 6, +3 to hit, 1d4+1 damage, speed 30ft |
+| Fighter | Level 3 Champion (M5 phase 3a): AC 17, HP 28, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
+| Rogue | Level 3 Thief, picked on the title screen: AC 14, HP 24, speed 30ft, DEX 16 (+3); +5 to hit and 1d6+3 piercing, finesse. Features arrive with `m5c.17` |
+| Skeleton | SRD 5.2.1 (M5 phase 3a): AC 14, HP 13, +5 to hit, 1d6+3, speed 30ft, a shortbow it does not yet use |
 | Brute | AC 13, HP 16, +4 to hit, 1d8+2 damage, speed 30ft |
+| Ghoul | AC 12, HP 22, +4 to hit, 1d4+2 claw, DC 10 CON or paralyzed; debug bar only (M5 phase 2) |
+| Zombie, goblin, hobgoblin, ogre | SRD 5.2.1 stat blocks and traits (Undead Fortitude, Nimble Escape, Pack Tactics); debug bar only until each has a model (M5 phase 3a) |
 | Attack resolution | `d20 + bonus >= AC`; nat 20 doubles dice. No crit tables, no resistances. |
 | Skill check DCs | A 5-value enum only: 5 / 10 / 15 / 20 / 25 |
 | Voices | Two voice IDs in config, chosen by entity **kind** |
@@ -232,7 +242,7 @@ log written at an older `Event.SCHEMA_VERSION` is **refused, never upgraded** �
 log is free and an upgrader is a tax paid forever. No party splits (the whole party moves). No
 fleeing (exits are illegal in combat).
 
-## LLM tools — exactly these eleven
+## LLM tools — exactly these eleven, and the stance pass's one
 
 On the **mechanics** pass: `roll_check` (skill + difficulty enums), `reveal_prop` (per-room closed
 enum of hidden prop ids), `spawn_entity` (kind: `skeleton` only), `start_combat`, `use_exit`
@@ -251,6 +261,11 @@ information — walking to a pillar is; leaving the room, or taking the objectiv
 
 Every enum is closed and validated server-side. Invalid calls are rejected with a structured
 error; the model retries once, then the turn degrades to narration-only.
+
+On the **stance** pass (M5 phase 4, spec §8), before each enemy round: `set_stances` only, one
+closed stance per living hostile (`press`, `hold`, `protect`, `fall_back`, `flee`) and a ward from
+the hostiles here. It has a 1.5s deadline and no retry: a miss leaves every monster on its role,
+and `StanceSet` records what was played either way. `DM_STANCES=off` turns the pass off.
 
 **`assert_fact` and `place_marker` are the tools that carry free-form model text**, and that is
 not a hole in invariant #7. The rule, stated so it does not erode: *free-form model text may
@@ -736,11 +751,33 @@ an action economy: one action, one bonus action and one reaction a round. The ac
 Attack, Shove (SRD 5.2: the target's STR or DEX save against DC 8 + STR + proficiency; knock
 prone, or push 5 ft only where there is room), Dash, Disengage or Dodge; the bonus action is a
 potion, which heals 8. Leaving a foe's reach provokes an opportunity attack, taken automatically,
-one per foe per move. Three effects only — prone, dodging, disengaged — kept on `CombatRecord`
-and ended at turn boundaries or with the fight. A prone creature stands for half its speed
-before it can move. Stat blocks derive the hero's attack (`CombatStats`); damage carries a type
-and defenses apply. No reach weapons, no cover, no other conditions, no spells: those are later
-phases, each arriving with the content it adjudicates.
+one per foe per move. Effects are kept on `CombatRecord` and end at turn boundaries, at a round
+limit, on a repeat save, or with the fight. A prone creature stands for half its speed before it
+can move. Stat blocks derive the hero's attack (`CombatStats`); damage carries a type and
+defenses apply.
+
+**Since M5 phase 2** (spec §16b, beads `m5c.9`–`m5c.15`): saving throws name their ability (schema
+7) and go through one path, `CombatEngine.savingThrow`. A stat block may carry `onHit` effects,
+read by a small interpreter (`Effect`: apply a condition, or make a save that branches), and
+`conditionImmunities`. The nine SRD 5.2.1 conditions are effects: blinded, frightened, grappled,
+incapacitated, paralyzed, poisoned, prone, restrained, unconscious, each read from the rules
+glossary rather than memory; paralyzed and unconscious *bring* incapacitated, derived when asked.
+A paralyzed or unconscious creature fails STR and DEX saves with no die thrown, and a hit from
+beside it is a crit. A hero who cannot act still has the turn and ends it by hand, so the lost turn is seen. **Grapple** is an
+action beside Shove: same save, `GRAPPLED` sourced by the grappler, dragged at double cost,
+escaped with Athletics (or a DEX check standing for Acrobatics), released for free, ended when
+the grappler is out of reach or incapacitated. The **ghoul** (SRD 5.2.1 numbers, claw only, its
+paralysis until the end of the target's next turn) is on the debug bar and nowhere else: the
+generator does not place it and `spawn_entity` does not offer it. A condition reaches the
+narrator as a plain beat and as a tag in the world state, never with a duration. No reach
+weapons, no ranged attacks, no line of sight, no spells, no concentration: those are 3a and 3b,
+each arriving with the content it adjudicates.
+
+**Since M5 phase 3a** (spec §16c): the hero is a level 3 pregen picked on the title screen,
+Fighter (Champion) or Rogue (Thief), with class features read from a closed `Feature` enum on the
+stat block. Second Wind and Action Surge are counted and come back on M4's rest; Sneak Attack is
+its own die on the attack. Rules tests that predate the features build their engine with
+`ContentLoader.featureless()`.
 
 **The client lights what the server offers.** `CombatView.actions` lists the verbs open this
 turn; `provokingMoves` marks the squares that draw an opportunity attack; `pushTargets` the foes

@@ -305,7 +305,7 @@ public final class SiteDresser {
             return "nothing that moves";
         }
         var brute = room.occupants().stream().anyMatch(o -> o.kind().equals("brute"));
-        return brute ? "one large skeleton" : room.occupants().size() + " skeletons";
+        return brute ? "one large skeleton" : Theme.describe(room.occupants());
     }
 
     // ---- What comes back ------------------------------------------------------------------

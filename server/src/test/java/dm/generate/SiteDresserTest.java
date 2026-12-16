@@ -250,15 +250,17 @@ class SiteDresserTest {
             room.props().forEach(p -> assertTrue(said.contains(p.id()), p.id()));
             SiteDresser.dangers(site, room).keySet()
                     .forEach(id -> assertTrue(said.contains("- " + id + ": "), id));
-            assertFalse(said.contains(" goblin"), "the figures are skeletons");
+            if (room.occupants().stream().noneMatch(o -> o.kind().contains("goblin"))) {
+                assertFalse(said.contains(" goblin"), "only the figures the room holds");
+            }
         }
     }
 
     @Test
-    @DisplayName("the room prompt says every door is open and the figures are skeletons")
+    @DisplayName("the room prompt says every door is open and the figures are what the room holds")
     void roomPromptKeepsTheRules() {
         assertTrue(ROOM_PROMPT.contains("Every door here is open"));
-        assertTrue(ROOM_PROMPT.contains("skeletons"));
+        assertTrue(ROOM_PROMPT.contains("exactly what the room holds"));
         assertTrue(ROOM_PROMPT.contains("Never say a grid coordinate"));
         assertTrue(SITE_PROMPT.contains("skeletons"));
     }

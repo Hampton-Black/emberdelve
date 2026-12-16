@@ -22,6 +22,7 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.NarrationLogged.class, name = "narration_logged"),
         @JsonSubTypes.Type(value = Event.PartySpawned.class, name = "party_spawned"),
         @JsonSubTypes.Type(value = Event.EntitySpawned.class, name = "entity_spawned"),
+        @JsonSubTypes.Type(value = Event.MoveDeclared.class, name = "move_declared"),
         @JsonSubTypes.Type(value = Event.EntityMoved.class, name = "entity_moved"),
         @JsonSubTypes.Type(value = Event.PartyMoved.class, name = "party_moved"),
         @JsonSubTypes.Type(value = Event.AttackResolved.class, name = "attack_resolved"),
@@ -49,6 +50,21 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.EffectEnded.class, name = "effect_ended"),
         @JsonSubTypes.Type(value = Event.Shoved.class, name = "shoved"),
         @JsonSubTypes.Type(value = Event.StoodUp.class, name = "stood_up"),
+        @JsonSubTypes.Type(value = Event.Grappled.class, name = "grappled"),
+        @JsonSubTypes.Type(value = Event.GrappleEscaped.class, name = "grapple_escaped"),
+        @JsonSubTypes.Type(value = Event.GrappleReleased.class, name = "grapple_released"),
+        @JsonSubTypes.Type(value = Event.Dragged.class, name = "dragged"),
+        @JsonSubTypes.Type(value = Event.FeatureUsed.class, name = "feature_used"),
+        @JsonSubTypes.Type(value = Event.SaveMade.class, name = "save_made"),
+        @JsonSubTypes.Type(value = Event.SpellCast.class, name = "spell_cast"),
+        @JsonSubTypes.Type(value = Event.AreaSpellCast.class, name = "area_spell_cast"),
+        @JsonSubTypes.Type(value = Event.ReactionAnswered.class, name = "reaction_answered"),
+        @JsonSubTypes.Type(value = Event.SlotsRecovered.class, name = "slots_recovered"),
+        @JsonSubTypes.Type(value = Event.EffectDamage.class, name = "effect_damage"),
+        @JsonSubTypes.Type(value = Event.Recharged.class, name = "recharged"),
+        @JsonSubTypes.Type(value = Event.StanceSet.class, name = "stance_set"),
+        @JsonSubTypes.Type(value = Event.ReinforcementJoined.class, name = "reinforcement_joined"),
+        @JsonSubTypes.Type(value = Event.Fled.class, name = "fled"),
 })
 public sealed interface Event {
 
@@ -72,8 +88,19 @@ public sealed interface Event {
      * <p>6 (M5 phase 1): an entity carries a stat block ({@code stats}); an attack records its
      * economy and damage type; the turn's economy, effects, shoves and standing up are events.
      * M5 spec §15.
+     *
+     * <p>7 (M5 phase 2): a save names its ability.
+     *
+     * <p>8 (M5 phase 3a): the hero is a level 3 pregen, picked on the title screen, with class
+     * features ({@code feature_used}) and Sneak Attack's dice on the attack that dealt them.
+     *
+     * <p>9 (M5 phase 3a): the fighter's battleaxe topples, the rogue's blades vex, and an attack
+     * records whether it was ranged.
+     *
+     * <p>10 (M5 phase 3b): a creature may carry spellcasting, a spell cast is an event, and an
+     * effect may be held by concentration.
      */
-    int SCHEMA_VERSION = 6;
+    int SCHEMA_VERSION = 10;
 
     Instant at();
 
@@ -125,6 +152,9 @@ public sealed interface Event {
 
     record EntitySpawned(Instant at, Entity entity) implements Event {}
 
+    /** Replay input for a provoked move. A reaction can stop it before even one step lands. */
+    record MoveDeclared(Instant at, String actorId, Square destination) implements Event {}
+
     /**
      * {@code movementSpent} is zero outside combat. Carried so a fight's remaining movement is a
      * fold over the log rather than a field in {@code CombatEngine} that nothing records.
@@ -160,7 +190,29 @@ public sealed interface Event {
                            * What the blow dealt. {@code damageDealt} is already after the target's
                            * defense, so the fold never reads this; the beat and the record do.
                            */
-                          DamageType damageType) implements Event {
+                          DamageType damageType,
+                          /**
+                           * Extra dice on a hit, rolled after the weapon's (M5 phase 3a): Sneak
+                           * Attack's, or a goblin's die for an attack with advantage.
+                           * {@code damageDealt} already includes them.
+                           */
+                          Optional<RollResult> bonusDice,
+                          /** Made with the ranged weapon (M5 phase 3a). */
+                          boolean ranged,
+                          /** The target's save against dropping to 0: Undead Fortitude. */
+                          Optional<RollResult> fortitude) implements Event {
+
+        public AttackResolved {
+            bonusDice = bonusDice == null ? Optional.empty() : bonusDice;
+            fortitude = fortitude == null ? Optional.empty() : fortitude;
+        }
+
+        public AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
+                              Optional<RollResult> damage, int damageDealt, boolean hit,
+                              boolean killed, Economy economy, DamageType damageType) {
+            this(at, actorId, targetId, attack, damage, damageDealt, hit, killed, economy,
+                    damageType, Optional.empty(), false, Optional.empty());
+        }
 
         /** An action, in the attacker's own turn. Most callers, and every test written before M5. */
         public AttackResolved(Instant at, String actorId, String targetId, RollResult attack,
@@ -177,6 +229,14 @@ public sealed interface Event {
      */
     record ActionTaken(Instant at, String actorId, TurnAction action, Economy economy,
                        int movementGained) implements Event {}
+
+    /**
+     * A class feature used (M5 phase 3a). Counted features lose a use. Second Wind is a bonus
+     * action that heals {@code healed}; Action Surge gives the action back; Steady Aim is a bonus
+     * action that leaves no movement, and its effects follow as {@link EffectApplied}.
+     */
+    record FeatureUsed(Instant at, String actorId, Feature feature, Optional<RollResult> roll,
+                       int healed) implements Event {}
 
     /** An effect lands on a creature. M5 spec §15c P1-Q2. */
     record EffectApplied(Instant at, ActiveEffect effect) implements Event {}
@@ -196,11 +256,129 @@ public sealed interface Event {
      * movement provokes nothing.
      */
     record Shoved(Instant at, String actorId, String targetId, ShoveMode mode, Ability saveAbility,
-                  int dc, RollResult save, boolean succeeded, int fromX, int fromY, int toX,
+                  int dc, Optional<RollResult> save, boolean succeeded, int fromX, int fromY, int toX,
                   int toY) implements Event {}
+
+    /**
+     * A saving throw an effect asked for (M5 phase 2): a rider on a hit, or the end-of-turn save
+     * of a "save ends" effect, which names it in {@code against}. Inert in the fold; what the
+     * save decided follows as its own {@link EffectApplied} or {@link EffectEnded}. Carries the
+     * roll so replay hands it back in the order the engine asked for it.
+     */
+    record SaveMade(Instant at, String saverId, String sourceId, Ability ability, int dc,
+                    Optional<RollResult> save, boolean saved, Optional<String> against)
+            implements Event {}
+
+    /**
+     * A spell, whole (M5 phase 3b): the slot and the action or bonus action it spent, and every
+     * die it threw in the order it threw them, so a replay asks for them in that order.
+     *
+     * @param slotLevel 0 for a cantrip
+     * @param rolls     attack then damage per throw that hit; a save then its damage; healing
+     * @param hits      throws that landed (darts always do; a failed save counts one)
+     * @param hpChange  what the target's hit points moved by: negative for harm, positive for
+     *                  healing
+     * @param killed    the target dropped
+     */
+    record SpellCast(Instant at, String actorId, String targetId, Spell spell, int slotLevel,
+                     List<RollResult> rolls, int hits, int hpChange, boolean killed)
+            implements Event {
+        public SpellCast {
+            rolls = rolls == null ? List.of() : List.copyOf(rolls);
+        }
+    }
+
+    /**
+     * An area spell, whole (M5 phase 3b): aimed at a square, every creature in its footprint
+     * saved, one damage roll shared by all of them (SRD 5.2.1), half to those who saved.
+     *
+     * @param rolls each creature's save in the order {@code hits} lists them, then the damage,
+     *              then any save against dropping
+     */
+    record AreaSpellCast(Instant at, String actorId, Spell spell, int slotLevel, int aimX,
+                         int aimY, List<RollResult> rolls, List<AreaHit> hits)
+            implements Event {
+        public AreaSpellCast {
+            rolls = rolls == null ? List.of() : List.copyOf(rolls);
+            hits = hits == null ? List.of() : List.copyOf(hits);
+        }
+    }
+
+    /**
+     * A player's answer to a reaction prompt (M5 spec §5d): an input, inert in the fold like
+     * {@code PlayerSaid}, recorded declines and all, so a replay can tell "declined" from "never
+     * asked". A Shield taken follows as its own {@link SpellCast}.
+     */
+    record ReactionAnswered(Instant at, String reactorId, Spell spell, boolean taken)
+            implements Event {}
+
+    /**
+     * The stances the enemy side plays this round (M5 spec §8, §5d): a decision the tools model
+     * made, or the defaults played when it did not answer in time ({@code fromModel} false). A
+     * replay reads it back and never asks a model. Replaces the round before's.
+     */
+    record StanceSet(Instant at, int round, java.util.List<StanceChoice> choices,
+                     boolean fromModel) implements Event {
+        public StanceSet {
+            choices = choices == null ? java.util.List.of() : java.util.List.copyOf(choices);
+        }
+    }
+
+    /**
+     * A monster under {@link Stance#FLEE} leaves the fight through a door (M5 spec §14 Q8): it is
+     * in {@code toRoomId} now, at {@code (x, y)}, and the ALERT tick that follows is its own event.
+     */
+    record Fled(Instant at, String entityId, String exitId, String toRoomId, int x, int y)
+            implements Event {}
+
+    /** Arcane Recovery on a rest: slots back, by level, and the feature's one use spent. */
+    record SlotsRecovered(Instant at, String actorId, java.util.Map<Integer, Integer> slots)
+            implements Event {
+        public SlotsRecovered {
+            slots = slots == null ? java.util.Map.of() : java.util.Map.copyOf(slots);
+        }
+    }
+
+    /** Damage from an effect rather than an attack's own dice: a spider's poison (§4). */
+    record EffectDamage(Instant at, String sourceId, String targetId, RollResult roll,
+                        dm.model.DamageType damageType, int dealt, boolean killed)
+            implements Event {}
+
+    /** A recharge die at the start of a turn: a 5 or 6 gives {@code feature}'s use back. */
+    record Recharged(Instant at, String actorId, Feature feature, RollResult roll,
+                     boolean recharged) implements Event {}
+
+    /** One creature an area spell caught. */
+    record AreaHit(String targetId, boolean saved, int dealt, boolean killed) {}
 
     /** Off the ground, for half the creature's speed. Its {@link EffectEnded} follows. */
     record StoodUp(Instant at, String entityId, int movementSpent) implements Event {}
+
+    /**
+     * A grapple (SRD 5.2.1, an Unarmed Strike option): the target's STR or DEX save, whichever it
+     * is better at, against DC 8 + the grappler's STR + proficiency. The action is spent; on a
+     * failed save a {@code GRAPPLED} effect sourced by the grappler follows.
+     */
+    record Grappled(Instant at, String actorId, String targetId, Ability saveAbility, int dc,
+                    Optional<RollResult> save, boolean succeeded) implements Event {}
+
+    /**
+     * A grappled creature's action to break free: an Athletics check, or a DEX check standing for
+     * Acrobatics, against the grapple's DC. On success the {@code GRAPPLED} effect's
+     * {@link EffectEnded} follows.
+     */
+    record GrappleEscaped(Instant at, String actorId, String grapplerId, int dc, RollResult check,
+                          boolean escaped) implements Event {}
+
+    /** The grappler lets go. Free; its {@link EffectEnded} follows. */
+    record GrappleReleased(Instant at, String actorId, String targetId) implements Event {}
+
+    /**
+     * A grappled creature pulled along behind its grappler, into the square the grappler left.
+     * Part of the grappler's move, which paid for it; replay re-derives it from that move.
+     */
+    record Dragged(Instant at, String entityId, String byId, int fromX, int fromY, int toX,
+                   int toY) implements Event {}
 
     record CheckResolved(Instant at, String actorId, Optional<Skill> skill, int dc,
                          RollResult roll, Outcome outcome) implements Event {}
@@ -212,6 +390,10 @@ public sealed interface Event {
 
     record CombatStarted(Instant at, List<Combatant> order,
                          List<RollResult> initiative) implements Event {}
+
+    /** A new initiative roll inserts one combatant without resetting the fight. */
+    record ReinforcementJoined(Instant at, Combatant combatant, RollResult initiative,
+                               int index) implements Event {}
 
     record TurnAdvanced(Instant at, String activeId, int round) implements Event {}
 

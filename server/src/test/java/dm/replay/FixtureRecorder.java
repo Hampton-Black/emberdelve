@@ -28,11 +28,12 @@ public final class FixtureRecorder {
     static final Path FIXTURE = Path.of("src/test/resources/sessions/crypt-fight.jsonl");
 
     /**
-     * Fighter initiative 1, skeleton 20 — the skeleton goes first, which is the case the fixture
-     * exists to cover. Then the skeleton hits for 4, and the fighter answers and kills.
+     * Fighter initiative 1 and 2 (advantage, Remarkable Athlete), skeleton 20 — the skeleton goes
+     * first, which is the case the fixture exists to cover. Then the skeleton hits for 7, and the
+     * fighter answers with a natural 20 and kills the SRD skeleton's 13 hit points.
      */
     private static final ScriptedDiceRoller SCRIPT =
-            new ScriptedDiceRoller(1, 20, 19, 4, 14, 4);
+            new ScriptedDiceRoller(1, 2, 20, 19, 4, 20, 8, 8);
 
     private FixtureRecorder() {
     }

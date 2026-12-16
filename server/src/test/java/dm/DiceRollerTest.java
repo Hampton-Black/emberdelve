@@ -60,7 +60,7 @@ class DiceRollerTest {
     void advantageKeepsHigher() {
         var roller = new ScriptedDiceRoller(7, 15);
         var request = new RollRequest("1d20", 0, Advantage.ADVANTAGE, RollPurpose.SKILL_CHECK,
-                "fighter", Optional.empty(), Optional.of(10), Optional.of(Skill.ATHLETICS));
+                "fighter", Optional.empty(), Optional.of(10), Optional.of(Skill.ATHLETICS), Optional.empty());
         var result = roller.roll(request);
 
         assertEquals(15, result.natural(), "kept die must be first");
@@ -74,7 +74,7 @@ class DiceRollerTest {
     void disadvantageKeepsLower() {
         var roller = new ScriptedDiceRoller(7, 15);
         var request = new RollRequest("1d20", 0, Advantage.DISADVANTAGE, RollPurpose.SKILL_CHECK,
-                "fighter", Optional.empty(), Optional.of(10), Optional.of(Skill.ATHLETICS));
+                "fighter", Optional.empty(), Optional.of(10), Optional.of(Skill.ATHLETICS), Optional.empty());
         var result = roller.roll(request);
 
         assertEquals(7, result.natural());
@@ -136,7 +136,7 @@ class DiceRollerTest {
     void skillCheckWithoutDcThrows() {
         var roller = new ScriptedDiceRoller(10);
         var request = new RollRequest("1d20", 0, Advantage.NORMAL, RollPurpose.SKILL_CHECK,
-                "fighter", Optional.empty(), Optional.empty(), Optional.of(Skill.ATHLETICS));
+                "fighter", Optional.empty(), Optional.empty(), Optional.of(Skill.ATHLETICS), Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> roller.roll(request));
     }

@@ -1,0 +1,49 @@
+{
+  "id": "wolf",
+  "kind": "wolf",
+  "name": "Greyfang",
+  "ac": 12,
+  "maxHp": 11,
+  "toHit": 4,
+  "damageDice": "1d6",
+  "damageModifier": 2,
+  "speedFeet": 40,
+  "proficiency": 2,
+  "damageType": "PIERCING",
+  "onHit": [
+    {
+      "effect": "condition",
+      "kind": "PRONE",
+      "duration": "UNTIL_REMOVED",
+      "rounds": 0
+    }
+  ],
+  "abilityModifiers": {
+    "STR": 2,
+    "DEX": 2,
+    "CON": 1,
+    "INT": -4,
+    "WIS": 1,
+    "CHA": -2
+  },
+  "skillModifiers": {
+    "ATHLETICS": 2,
+    "PERCEPTION": 5,
+    "INVESTIGATION": -4,
+    "STEALTH": 4,
+    "PERSUASION": -2
+  },
+  "features": [
+    "PACK_TACTICS"
+  ],
+  "isPlayerControlled": false,
+  "description": "A lean grey wolf, ribs showing, that circles before it bites and goes for the legs.",
+  "voice": "skeleton",
+  "names": [
+    "Greyfang",
+    "Ash",
+    "Hollow",
+    "Sedge",
+    "Rime"
+  ]
+}

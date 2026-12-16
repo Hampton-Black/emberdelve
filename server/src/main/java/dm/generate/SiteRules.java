@@ -291,12 +291,18 @@ public final class SiteRules {
         }
 
         int brutes = count(room, "brute");
-        int skeletons = count(room, "skeleton");
+        int skeletons = room.occupants().size() - brutes;
+        for (var o : room.occupants()) {
+            if (!o.kind().equals("brute") && !Theme.KINDS.contains(o.kind())) {
+                violations.add(room.roomId() + " holds a " + o.kind()
+                        + ", which no theme places");
+            }
+        }
         if (brutes > 0 && room.role() == RoomRole.OBJECTIVE) {
             violations.add("A brute waits in the objective room, " + room.roomId());
         }
         if (brutes > 0 && skeletons > 0) {
-            violations.add(room.roomId() + " holds a brute and skeletons; that is what ALERT "
+            violations.add(room.roomId() + " holds a brute and others; that is what ALERT "
                     + "does, never what is generated");
         }
         if (room.startPositions() == null || room.startPositions().skeletonSpawn() == null) {
@@ -393,13 +399,17 @@ public final class SiteRules {
 
     private static void budget(List<RoomDefinition> rooms, List<String> violations) {
         int occupied = 0;
-        int skeletons = 0;
+        int halfSlots = 0;
         int brutes = 0;
         for (var room : rooms) {
             if (!room.occupants().isEmpty()) {
                 occupied++;
             }
-            skeletons += count(room, "skeleton");
+            for (var o : room.occupants()) {
+                if (!o.kind().equals("brute")) {
+                    halfSlots += Theme.halfSlots(o.kind());
+                }
+            }
             int here = count(room, "brute");
             brutes += here;
             if (here > 0 && room.role() != RoomRole.HOARD) {
@@ -410,8 +420,10 @@ public final class SiteRules {
             violations.add(occupied + " rooms hold occupants; the budget is "
                     + MAX_OCCUPIED_ROOMS);
         }
-        if (skeletons > MAX_SKELETONS) {
-            violations.add(skeletons + " skeletons placed; the budget is " + MAX_SKELETONS);
+        // Counted in skeletons: a hobgoblin is two (Theme).
+        if (halfSlots > 2 * MAX_SKELETONS) {
+            violations.add(halfSlots / 2.0 + " skeletons' worth placed; the budget is "
+                    + MAX_SKELETONS);
         }
         if (brutes > MAX_BRUTES) {
             violations.add(brutes + " brutes placed; the budget is " + MAX_BRUTES);

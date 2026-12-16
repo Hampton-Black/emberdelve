@@ -41,13 +41,27 @@ public record EntityDefinition(
         Ability attackAbility,
         Set<Ability> saveProficiencies,
         DamageType damageType,
-        Map<DamageType, Defense> defenses
+        Map<DamageType, Defense> defenses,
+        List<dm.model.Effect> onHit,
+        Set<dm.model.EffectKind> conditionImmunities,
+        /** Class features, by name: a pregen's (M5 phase 3a). */
+        Set<dm.model.Feature> features,
+        /** The weapon's mastery property, for a pregen with Weapon Mastery. */
+        dm.model.Mastery mastery,
+        /** A ranged weapon: the rogue's shortbow. */
+        RangedDefinition ranged,
+        /** A caster's ability, spells and slots (M5 phase 3b). */
+        dm.model.Spellcasting spellcasting
 ) {
     public EntityDefinition {
         names = names == null ? List.of() : List.copyOf(names);
         abilityModifiers = abilityModifiers == null ? Map.of() : Map.copyOf(abilityModifiers);
         saveProficiencies = saveProficiencies == null ? Set.of() : Set.copyOf(saveProficiencies);
         defenses = defenses == null ? Map.of() : Map.copyOf(defenses);
+        onHit = onHit == null ? List.of() : List.copyOf(onHit);
+        conditionImmunities = conditionImmunities == null ? Set.of()
+                : Set.copyOf(conditionImmunities);
+        features = features == null ? Set.of() : Set.copyOf(features);
         boolean derived = attackAbility != null;
         boolean flat = toHit != null || damageModifier != null;
         if (derived == flat) {
@@ -61,6 +75,30 @@ public record EntityDefinition(
         if (damageType == null) {
             throw new IllegalArgumentException("Entity " + id + " names no damageType");
         }
+    }
+
+    /** The same stat block with no class features and no weapon mastery: what a rules test
+     *  written before phase 3a fights with. */
+    public EntityDefinition withoutFeatures() {
+        return new EntityDefinition(id, kind, name, ac, maxHp, toHit, damageDice, damageModifier,
+                speedFeet, abilityModifiers, skillModifiers, isPlayerControlled, description, voice,
+                names, proficiency, attackAbility, saveProficiencies, damageType, defenses, onHit,
+                conditionImmunities, Set.of(), null, ranged, spellcasting);
+    }
+
+    /**
+     * The skeleton as M4 and phases 1 and 2 had it: AC 12, 6 hp, +3 for 1d4+1, no bow. Only
+     * {@link ContentLoader#phaseTwo()} asks for it.
+     */
+    EntityDefinition atM4Numbers() {
+        return new EntityDefinition(id, kind, name, 12, 6, 3, "1d4", 1, speedFeet,
+                Map.of(Ability.STR, -1, Ability.DEX, 2, Ability.CON, 0, Ability.INT, 0,
+                        Ability.WIS, -1, Ability.CHA, -1),
+                Map.of(Skill.ATHLETICS, 1, Skill.PERCEPTION, 1, Skill.INVESTIGATION, 0,
+                        Skill.STEALTH, 6, Skill.PERSUASION, -1),
+                isPlayerControlled, description, voice, names, proficiency, attackAbility,
+                saveProficiencies, damageType, defenses, onHit, Set.of(), features, mastery,
+                null, null);
     }
 
     /** Instantiate at full health at the given square. */
@@ -91,7 +129,11 @@ public record EntityDefinition(
 
     public CombatStats stats() {
         return new CombatStats(abilityModifiers, proficiency, saveProficiencies, damageType,
-                defenses);
+                defenses, onHit, conditionImmunities, features,
+                java.util.Optional.ofNullable(mastery),
+                java.util.Optional.ofNullable(ranged)
+                        .map(r -> r.resolve(abilityModifiers, proficiency)),
+                java.util.Optional.ofNullable(spellcasting));
     }
 
     private int ability(Ability ability) {

@@ -29,12 +29,41 @@ public record CombatRecord(
         boolean bonusActionAvailable,
         /** Who has spent a reaction since the start of their own last turn. */
         Set<String> reactionsSpent,
-        List<ActiveEffect> effects
+        List<ActiveEffect> effects,
+        /** The enemy side's stances this round, by monster id; one not named presses. */
+        java.util.Map<String, dm.model.StanceChoice> stances
 ) {
     public CombatRecord {
         order = List.copyOf(order);
         reactionsSpent = Set.copyOf(reactionsSpent);
         effects = List.copyOf(effects);
+        stances = stances == null ? java.util.Map.of() : java.util.Map.copyOf(stances);
+    }
+
+    public CombatRecord(List<Combatant> order, String activeId, int round, int movementRemaining,
+                        boolean actionAvailable, boolean bonusActionAvailable,
+                        Set<String> reactionsSpent, List<ActiveEffect> effects) {
+        this(order, activeId, round, movementRemaining, actionAvailable, bonusActionAvailable,
+                reactionsSpent, effects, java.util.Map.of());
+    }
+
+    public CombatRecord joined(Combatant combatant, int index) {
+        var next = new ArrayList<>(order);
+        next.add(index, combatant);
+        return new CombatRecord(next, activeId, round, movementRemaining, actionAvailable,
+                bonusActionAvailable, reactionsSpent, effects, stances);
+    }
+
+    public CombatRecord withStances(List<dm.model.StanceChoice> choices) {
+        var next = new java.util.LinkedHashMap<String, dm.model.StanceChoice>();
+        choices.forEach(c -> next.put(c.entityId(), c));
+        return new CombatRecord(order, activeId, round, movementRemaining, actionAvailable,
+                bonusActionAvailable, reactionsSpent, effects, next);
+    }
+
+    public dm.model.Stance stanceOf(String entityId) {
+        var choice = stances.get(entityId);
+        return choice == null ? dm.model.Stance.PRESS : choice.stance();
     }
 
     /** A fight's first turn: everyone's economy is whole and nobody holds an effect. */
@@ -45,29 +74,35 @@ public record CombatRecord(
     public CombatRecord spendMovement(int squares) {
         return new CombatRecord(order, activeId, round,
                 Math.max(0, movementRemaining - squares), actionAvailable, bonusActionAvailable,
-                reactionsSpent, effects);
+                reactionsSpent, effects, stances);
     }
 
     public CombatRecord gainMovement(int squares) {
         return new CombatRecord(order, activeId, round, movementRemaining + squares,
-                actionAvailable, bonusActionAvailable, reactionsSpent, effects);
+                actionAvailable, bonusActionAvailable, reactionsSpent, effects, stances);
     }
 
     public CombatRecord spendAction() {
         return new CombatRecord(order, activeId, round, movementRemaining, false,
-                bonusActionAvailable, reactionsSpent, effects);
+                bonusActionAvailable, reactionsSpent, effects, stances);
+    }
+
+    /** Action Surge: the action is open again. */
+    public CombatRecord regainAction() {
+        return new CombatRecord(order, activeId, round, movementRemaining, true,
+                bonusActionAvailable, reactionsSpent, effects, stances);
     }
 
     public CombatRecord spendBonusAction() {
         return new CombatRecord(order, activeId, round, movementRemaining, actionAvailable, false,
-                reactionsSpent, effects);
+                reactionsSpent, effects, stances);
     }
 
     public CombatRecord spendReaction(String entityId) {
         var spent = new LinkedHashSet<>(reactionsSpent);
         spent.add(entityId);
         return new CombatRecord(order, activeId, round, movementRemaining, actionAvailable,
-                bonusActionAvailable, spent, effects);
+                bonusActionAvailable, spent, effects, stances);
     }
 
     public boolean hasReaction(String entityId) {
@@ -78,20 +113,21 @@ public record CombatRecord(
     public CombatRecord beginTurn(String nextId, int newRound, int speedSquares) {
         var spent = new LinkedHashSet<>(reactionsSpent);
         spent.remove(nextId);
-        return new CombatRecord(order, nextId, newRound, speedSquares, true, true, spent, effects);
+        return new CombatRecord(order, nextId, newRound, speedSquares, true, true, spent, effects,
+                stances);
     }
 
     public CombatRecord withEffect(ActiveEffect effect) {
         var next = new ArrayList<>(effects);
         next.add(effect);
         return new CombatRecord(order, activeId, round, movementRemaining, actionAvailable,
-                bonusActionAvailable, reactionsSpent, next);
+                bonusActionAvailable, reactionsSpent, next, stances);
     }
 
     public CombatRecord withoutEffect(String instanceId) {
         var next = effects.stream().filter(e -> !e.instanceId().equals(instanceId)).toList();
         return new CombatRecord(order, activeId, round, movementRemaining, actionAvailable,
-                bonusActionAvailable, reactionsSpent, next);
+                bonusActionAvailable, reactionsSpent, next, stances);
     }
 
     public boolean has(String holderId, EffectKind kind) {

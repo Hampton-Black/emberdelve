@@ -7,7 +7,7 @@
 ## plainly (`crypt["floorType"] = "TILED"`); this is the one seam that turns it into what
 ## `Table.set_scene()` receives, so wire-shape churn stays here rather than in every test.
 
-const ROOM_FIELDS := ["width", "height", "floorType", "wallType", "lighting", "props", "exits"]
+const ROOM_FIELDS := ["name", "width", "height", "floorType", "wallType", "lighting", "props", "exits"]
 const ROOM_DEFAULTS := {"props": [], "exits": []}
 const ROOM_META_FIELDS := ["originX", "originZ", "visited", "coveredWalls"]
 

@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class SiteTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
     private static final String[] SITE = {
             "crypt", "gallery", "chapel", "undercroft", "vault"};
 
@@ -136,6 +136,15 @@ class SiteTest {
         var reliquary = CONTENT.room("chapel").prop("reliquary");
         assertEquals(PropType.CONTAINER, reliquary.type());
         assertEquals(List.of("take"), reliquary.actions());
+    }
+
+    @Test
+    @DisplayName("every room on screen carries its own name, for the lintel and the door tag")
+    void roomsCarryTheirNames() {
+        var engine = started(new EventLog());
+        assertEquals("The Ashen Crypt", engine.scene().currentRoom().name());
+        assertTrue(engine.scene().rooms().stream().anyMatch(r -> r.name().equals("The Long Gallery")),
+                "the neighbour through the door is named before it is visited");
     }
 
     @Test
@@ -254,9 +263,9 @@ class SiteTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 6")
+    @DisplayName("SCHEMA_VERSION stays 10")
     void schemaVersionUnchanged() {
-        assertEquals(6, Event.SCHEMA_VERSION);
+        assertEquals(10, Event.SCHEMA_VERSION);
     }
 
     @Test

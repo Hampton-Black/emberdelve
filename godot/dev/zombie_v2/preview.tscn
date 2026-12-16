@@ -1,0 +1,69 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://dev/zombie_v2/preview.gd" id="script"]
+[ext_resource type="PackedScene" path="res://dev/zombie_v2/Zombie_v2.glb" id="v2"]
+[ext_resource type="PackedScene" path="res://world/kits/characters/kaykit_adventurers/Knight.glb" id="knight"]
+[ext_resource type="PackedScene" path="res://world/kits/kaykit_dungeon/floor_tile_large.gltf" id="floor"]
+
+[sub_resource type="Environment" id="Torchlit"]
+background_mode = 1
+background_color = Color(0.0431373, 0.0392157, 0.0627451, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.235294, 0.227451, 0.321569, 1)
+ambient_light_energy = 0.7
+reflected_light_source = 1
+tonemap_mode = 3
+
+[node name="ZombieStudy" type="Node3D"]
+script = ExtResource("script")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Torchlit")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(6, 6.33, 6)
+rotation_degrees = Vector3(-35.26439, 45, 0)
+projection = 1
+size = 1.92
+current = true
+
+[node name="Floor" parent="." instance=ExtResource("floor")]
+position = Vector3(0, -0.05, 0)
+scale = Vector3(0.65, 1, 0.65)
+
+[node name="LeftTorch" type="OmniLight3D" parent="."]
+position = Vector3(-0.3, 2.35, 2.45)
+light_color = Color(1, 0.603922, 0.239216, 1)
+light_energy = 1.65
+light_size = 0.35
+omni_range = 6.0
+shadow_enabled = true
+
+[node name="RightTorch" type="OmniLight3D" parent="."]
+position = Vector3(2.45, 2.35, -0.3)
+light_color = Color(1, 0.603922, 0.239216, 1)
+light_energy = 1.65
+light_size = 0.35
+omni_range = 6.0
+shadow_enabled = true
+
+[node name="Rim" type="OmniLight3D" parent="."]
+position = Vector3(-1.3, 2.5, -1.3)
+light_color = Color(0.6, 0.66, 1.0, 1)
+light_energy = 1.5
+omni_range = 5.0
+
+[node name="SoftFill" type="OmniLight3D" parent="."]
+position = Vector3(1.8, 1.25, 1.8)
+light_color = Color(0.91, 0.89, 1, 1)
+light_energy = 0.97
+omni_range = 5.5
+
+[node name="Knight" parent="." instance=ExtResource("knight")]
+rotation_degrees = Vector3(0, 30, 0)
+
+[node name="Revised" parent="." instance=ExtResource("v2")]
+position = Vector3(0.74, 0, -0.74)
+rotation_degrees = Vector3(0, 25, 0)
+
+[node name="HUD" type="CanvasLayer" parent="."]

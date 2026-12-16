@@ -95,7 +95,65 @@ public final class GameEngine {
         this.draw = draw;
         this.combat = new CombatEngine(log, dice, this::room, this::onFightStart,
                 this::canRest, this::withCanRestIfChanged, this::endingReport);
+        this.combat.fleeHook(new FleeHook() {
+            @Override
+            public boolean leadsSomewhere(dm.model.Exit exit) {
+                return GameEngine.this.rooms.has(exit.toRoomId());
+            }
+
+            @Override
+            public void fled(String entityId, dm.model.Exit exit, CombatSink sink) {
+                monsterFled(entityId, exit, sink);
+            }
+        });
         this.directives = new DirectiveRail(() -> this.combat.isActive());
+    }
+
+    /**
+     * Keep every doorway and its landing free for the next crossing. Pick the nearest
+     * unoccupied floor square, breaking ties in reading order.
+     */
+    private void monsterFled(String entityId, Exit exit, CombatSink sink) {
+        var destination = rooms.structure(exit.toRoomId());
+        var landing = landingIn(destination);
+        var reserved = new LinkedHashSet<Square>();
+        reserved.add(landing);
+        for (var door : destination.exits()) {
+            reserved.add(door.square());
+            reserved.add(door.inward(destination.width(), destination.height()));
+        }
+        state().living().stream().filter(e -> e.roomId().equals(destination.roomId()))
+                .forEach(e -> reserved.add(new Square(e.x(), e.y())));
+        var taken = state().takenIn(destination.roomId());
+        Square arrival = null;
+        int best = Integer.MAX_VALUE;
+        for (int y = 0; y < destination.height(); y++) {
+            for (int x = 0; x < destination.width(); x++) {
+                var at = new Square(x, y);
+                int distance = Math.max(Math.abs(x - landing.x()), Math.abs(y - landing.y()));
+                if (distance < best && !reserved.contains(at) && !obstructs(destination, taken, x, y)) {
+                    arrival = at;
+                    best = distance;
+                }
+            }
+        }
+        if (arrival == null) {
+            throw new IllegalStateException("No free floor beyond " + exit.id());
+        }
+        log.append(new Event.Fled(Instant.now(), entityId, exit.id(), exit.toRoomId(),
+                arrival.x(), arrival.y()));
+        sink.diffs(tickClock(ClockId.ALERT));
+    }
+
+    private Square landingIn(RoomDefinition destination) {
+        return destination.exits().stream()
+                .filter(e -> e.toRoomId().equals(state().roomId()))
+                .findFirst()
+                .map(back -> back.inward(destination.width(), destination.height()))
+                .orElseGet(() -> {
+                    var at = destination.startPositions().party().getFirst();
+                    return new Square(at.x(), at.y());
+                });
     }
 
     public DirectiveRail directives() {
@@ -150,6 +208,10 @@ public final class GameEngine {
 
     /** Advance one clock one segment. Rest, crossings and a natural 1 all come through here. */
     public List<Diff> tickClock(ClockId id) {
+        return tickClock(id, false);
+    }
+
+    private List<Diff> tickClock(ClockId id, boolean startingFight) {
         var clock = state().clock(id);
         int previous = clock.filled();
         if (id == ClockId.LIGHT && previous >= clock.segments()) {
@@ -168,7 +230,7 @@ public final class GameEngine {
             }
         }
         if (next >= clock.segments()) {
-            diffs.addAll(fireFill(id));
+            diffs.addAll(fireFill(id, startingFight));
         }
         if (id == ClockId.LIGHT && canSpendTorch() != torchBefore) {
             diffs.add(consumablesDiff());
@@ -189,10 +251,11 @@ public final class GameEngine {
     }
 
     private void onFightStart(CombatSink sink) {
-        sink.diffs(tickClock(ClockId.ALERT));
+        // An arrival on this tick is included in the initiative roll already under way.
+        sink.diffs(tickClock(ClockId.ALERT, true));
     }
 
-    private List<Diff> fireFill(ClockId id) {
+    private List<Diff> fireFill(ClockId id, boolean startingFight) {
         var diffs = new ArrayList<Diff>();
         if (id == ClockId.LIGHT) {
             // The torch clock owns the party's light and nothing else: the room's fires are ALERT's
@@ -209,40 +272,37 @@ public final class GameEngine {
         log.append(new Event.ConsequenceFired(Instant.now(), id, drawn));
         diffs.addAll(moveFires());
         switch (drawn) {
-            // A wanderer fights, like a patrol; it differs only in how it is announced. Hampton,
-            // 2026-12-13: one that stood and watched the party leave read as the same passive
-            // skeleton the generated site's wary occupants had been, and risen dead attack.
-            case SOMETHING_WANDERS_IN -> {
-                var clause = ClockTables.clause(drawn);
-                if (!clause.isBlank()) {
-                    directives.latch(Directive.aboutRoom(state().roomId(), clause));
+            case SOMETHING_WANDERS_IN, PATROL_ARRIVES -> {
+                if (drawn == ConsequenceId.SOMETHING_WANDERS_IN) {
+                    var clause = ClockTables.clause(drawn);
+                    if (!clause.isBlank()) {
+                        directives.latch(Directive.aboutRoom(state().roomId(), clause));
+                    }
                 }
                 diffs.addAll(spawnTorchbearerHere());
-                var buffer = new CombatSink.Buffer();
-                combat.start(buffer);
-                diffs.addAll(buffer.collectedDiffs());
-            }
-            case PATROL_ARRIVES -> {
-                diffs.addAll(spawnTorchbearerHere());
-                var buffer = new CombatSink.Buffer();
-                combat.start(buffer);
-                diffs.addAll(buffer.collectedDiffs());
             }
             case DRAWN_BY_THE_NOISE -> {
                 boolean canRestBefore = canRest();
-                hostileElsewhere().ifPresent(hostile -> {
-                    var at = defaultSkeletonSpawn();
-                    log.append(new Event.EntityMoved(Instant.now(), hostile.id(),
-                            hostile.x(), hostile.y(), at.x(), at.y(), 0));
-                    state().find(hostile.id()).ifPresent(moved ->
-                            diffs.add(new Diff.EntityAdded(moved.toView())));
-                    var buffer = new CombatSink.Buffer();
-                    combat.start(buffer);
-                    diffs.addAll(buffer.collectedDiffs());
-                });
+                var hostile = hostileElsewhere().orElseThrow();
+                var at = defaultSkeletonSpawn();
+                if (!squareFree(at.x(), at.y())) {
+                    at = openSquare();
+                }
+                log.append(new Event.EntityMoved(Instant.now(), hostile.id(),
+                        hostile.x(), hostile.y(), at.x(), at.y(), 0));
+                diffs.add(new Diff.EntityAdded(state().find(hostile.id()).orElseThrow().toView()));
                 addCanRestIfChanged(diffs, canRestBefore);
             }
-            default -> { }
+            default -> { return diffs; }
+        }
+        if (!startingFight) {
+            var buffer = new CombatSink.Buffer();
+            if (combat.isActive()) {
+                combat.joinReinforcements(buffer);
+            } else {
+                combat.start(buffer);
+            }
+            diffs.addAll(buffer.collectedDiffs());
         }
         return diffs;
     }
@@ -267,6 +327,9 @@ public final class GameEngine {
         return state().living().stream()
                 .filter(e -> !e.isPlayerControlled())
                 .filter(e -> !e.roomId().equals(state().roomId()))
+                // A creature that just fled cannot answer its own alarm.
+                .filter(e -> state().combat().stream().flatMap(c -> c.order().stream())
+                        .noneMatch(c -> c.entityId().equals(e.id())))
                 .findFirst();
     }
 
@@ -279,7 +342,26 @@ public final class GameEngine {
         if (!squareFree(at.x(), at.y())) {
             at = openSquare();
         }
-        return spawnHostile("skeleton", at.x(), at.y(), true);
+        return spawnHostile(torchbearerKind(), at.x(), at.y(), true);
+    }
+
+    /**
+     * Who ALERT sends: a skeleton where the site's dead walk, a goblin in a goblin warren or a beast
+     * lair (beasts carry no torch; goblins keep them). The authored five are undead.
+     */
+    private String torchbearerKind() {
+        boolean undead = false;
+        boolean goblins = false;
+        for (var room : rooms.all()) {
+            for (var o : room.occupants()) {
+                switch (o.kind()) {
+                    case "skeleton", "zombie" -> undead = true;
+                    case "goblin", "hobgoblin", "wolf", "bat", "rat" -> goblins = true;
+                    default -> { }
+                }
+            }
+        }
+        return goblins && !undead ? "goblin" : "skeleton";
     }
 
     /**
@@ -360,7 +442,7 @@ public final class GameEngine {
         siteDressing.ifPresent(d -> log.append(new Event.SiteDressed(Instant.now(), d.name(),
                 d.premise(), d.whyTheReliquary())));
         var entrance = rooms.first();
-        var fighter = content.entity("fighter");
+        var fighter = content.entity(pregen);
         var starts = entrance.startPositions().party();
         var members = new ArrayList<Entity>();
 
@@ -410,6 +492,43 @@ public final class GameEngine {
     }
 
     /**
+     * The pregenerated heroes a delve can start with (M5 spec §3 item 13, §16a phase 3a): content
+     * ids, each a level 3 build transcribed from SRD 5.2.1: two martial classes from 3a, two
+     * casters from 3b.
+     */
+    public static final List<String> PREGENS = List.of("fighter", "rogue", "cleric", "wizard");
+
+    private String pregen = "fighter";
+
+    public String pregen() {
+        return pregen;
+    }
+
+    /**
+     * The hero picked on the title screen. Lays the same site out again with that hero in it, so
+     * nothing has happened yet that a different hero would have done differently. A pick of the
+     * hero already standing there changes nothing.
+     */
+    public void choosePregen(String id) {
+        if (!PREGENS.contains(id)) {
+            throw new IllegalArgumentException("No pregen '" + id + "'; one of " + PREGENS);
+        }
+        if (id.equals(pregen)) {
+            return;
+        }
+        pregen = id;
+        restartSession();
+    }
+
+    /** Replay: the recorded party names the hero, so the next {@link #start} spawns that one. */
+    public void usePregen(String id) {
+        if (!PREGENS.contains(id)) {
+            throw new IllegalArgumentException("No pregen '" + id + "'; one of " + PREGENS);
+        }
+        pregen = id;
+    }
+
+    /**
      * Wipe the session and start on another site — DESCEND AGAIN on a generated site draws a fresh
      * seed (M1 spec §9). Null keeps the site this session was on.
      */
@@ -417,6 +536,12 @@ public final class GameEngine {
         if (next != null) {
             useSite(next);
         }
+        // Descend Again returns to a fresh title. An unnamed begin keeps this default.
+        pregen = "fighter";
+        restartSession();
+    }
+
+    private void restartSession() {
         combat.reset();
         Event.SessionStarted header = log.events().stream()
                 .filter(Event.SessionStarted.class::isInstance)
@@ -480,7 +605,7 @@ public final class GameEngine {
 
         var entities = state().entitiesHere().stream()
                 .sorted(java.util.Comparator.comparing(Entity::id))
-                .map(Entity::toView)
+                .map(e -> e.toView(combat.acOf(e)))
                 .toList();
 
         // Off the visible list, not off here.isObstructed(): that consults hidden props too, and
@@ -668,7 +793,7 @@ public final class GameEngine {
         var props = visited ? visiblePropsOf(structure, state().revealedIn(roomId)) : List.<Prop>of();
         var origin = rooms.origins().get(roomId);
 
-        return new RoomView(roomId, structure.width(), structure.height(), structure.floorType(),
+        return new RoomView(roomId, structure.name(), structure.width(), structure.height(), structure.floorType(),
                 structure.wallType(),
                 state().lightingIn(roomId).orElse(structure.lighting()),
                 props, structure.exits(),
@@ -740,6 +865,32 @@ public final class GameEngine {
      * waiting.
      */
     public List<Diff> crossExit(String exitId, boolean releaseOccupants) {
+        return crossExit(exitId, firstArrival -> diffs ->
+                releaseOccupants && firstArrival && spawnAuthoredOccupants(diffs));
+    }
+
+    /**
+     * Replay's crossing: the creatures the session recorded as waiting in the room arrive where
+     * the live crossing spawned them, before the entry's clock ticks, so the events come back in
+     * the order they were written. The fight they start, if any, is replayed from its own
+     * {@link Event.CombatStarted}.
+     */
+    public List<Diff> crossExitReplaying(String exitId, List<Entity> waiting) {
+        return crossExit(exitId, firstArrival -> diffs -> {
+            for (var entity : waiting) {
+                diffs.addAll(spawnRecorded(entity));
+            }
+            return false;
+        });
+    }
+
+    /**
+     * {@code arrivals} is asked, with whether this is the party's first time in the room, for
+     * what is waiting there. It adds its diffs and answers whether a fight should start once the
+     * entry's clocks have ticked.
+     */
+    private List<Diff> crossExit(String exitId,
+            java.util.function.Function<Boolean, java.util.function.Predicate<List<Diff>>> arrivals) {
         requireOpen();
         if (combat.isActive()) {
             // Fleeing is a rules milestone. Without this the fight's initiative order survives
@@ -771,16 +922,7 @@ public final class GameEngine {
         }
 
         var destination = rooms.structure(exit.toRoomId());
-        var arrival = destination.exits().stream()
-                .filter(e -> e.toRoomId().equals(here.roomId()))
-                .findFirst()
-                .map(back -> back.inward(destination.width(), destination.height()))
-                .orElseGet(() -> {
-                    // A one-way exit is legal and has no answering door to land beside, so the
-                    // destination's authored party start is the fallback.
-                    var at = destination.startPositions().party().getFirst();
-                    return new Square(at.x(), at.y());
-                });
+        var arrival = landingIn(destination);
 
         var movers = state().party().stream()
                 .map(member -> state().find(member.entityId()))
@@ -797,11 +939,17 @@ public final class GameEngine {
         log.append(new Event.PartyMoved(Instant.now(), movers, here.roomId(),
                 exit.toRoomId(), exitId, arrival.x(), arrival.y()));
 
+        // The room's own occupants are in it before either clock moves. An ALERT fill on entry
+        // can start a fight, and initiative is rolled once, for whoever is standing here then: an
+        // occupant spawned after that roll was in the room and never got a turn (emberdelve-ik6).
         var diffs = new ArrayList<Diff>();
+        boolean hostileOccupant = arrivals.apply(firstArrival).test(diffs);
         diffs.addAll(tickClock(ClockId.LIGHT));
         diffs.addAll(tickClock(ClockId.ALERT));
-        if (releaseOccupants && firstArrival) {
-            diffs.addAll(spawnAuthoredOccupants());
+        if (hostileOccupant && !combat.isActive()) {
+            var buffer = new CombatSink.Buffer();
+            combat.start(buffer);
+            diffs.addAll(buffer.collectedDiffs());
         }
         // A room change replaces everything, which is what a fresh Scene is for. The caller
         // sends one; clock diffs still land in the log and on a Scene that roomView() reads.
@@ -995,10 +1143,11 @@ public final class GameEngine {
     }
 
     /**
-     * First visit only. Replay names the same creatures via {@link Event.EntitySpawned}.
+     * First visit only. Replay names the same creatures via {@link Event.EntitySpawned}. Starts
+     * no fight: the caller does, after the entry's clock ticks, so a fight ALERT starts on entry
+     * already has these creatures in it. Answers whether any of them is hostile.
      */
-    private List<Diff> spawnAuthoredOccupants() {
-        var diffs = new ArrayList<Diff>();
+    private boolean spawnAuthoredOccupants(List<Diff> diffs) {
         boolean hostile = false;
         for (var occupant : room().occupants()) {
             int x = occupant.x();
@@ -1013,12 +1162,7 @@ public final class GameEngine {
                 hostile = true;
             }
         }
-        if (hostile && !combat.isActive()) {
-            var buffer = new CombatSink.Buffer();
-            combat.start(buffer);
-            diffs.addAll(buffer.collectedDiffs());
-        }
-        return diffs;
+        return hostile;
     }
 
     /**
@@ -1101,8 +1245,13 @@ public final class GameEngine {
         var actor = state().find(actorId).orElseThrow(
                 () -> new IllegalArgumentException("No such entity: " + actorId));
 
-        var result = dice.roll(
-                RollRequest.skillCheck(actorId, skill, actor.skillModifier(skill), difficulty));
+        var request = RollRequest.skillCheck(actorId, skill, actor.skillModifier(skill),
+                difficulty);
+        // Remarkable Athlete (Champion): advantage on Athletics.
+        if (skill == Skill.ATHLETICS && actor.stats().has(dm.model.Feature.REMARKABLE_ATHLETE)) {
+            request = request.withAdvantage(dm.model.Advantage.ADVANTAGE);
+        }
+        var result = dice.roll(request);
         log.append(new Event.CheckResolved(Instant.now(), actorId, Optional.of(skill),
                 difficulty.dc(), result, result.outcome()));
         pendingDiffs = result.natural() == 1 ? tickClock(ClockId.LIGHT) : List.of();
@@ -1187,6 +1336,32 @@ public final class GameEngine {
      * Catch breath: four hit points, both clocks tick once. Exploration-only; refused with a
      * living hostile in the room, including WARY. Spec §5b.
      */
+    /**
+     * Arcane Recovery, once a delve, on a rest: spent slots back whose levels add up to 2 at most
+     * (half a level 3 wizard's level, rounded up), the highest first.
+     */
+    private void arcaneRecovery(Entity actor) {
+        var casting = actor.stats().spellcasting().orElse(null);
+        if (casting == null || !actor.stats().has(dm.model.Feature.ARCANE_RECOVERY)
+                || state().featureUses(actor.id(), dm.model.Feature.ARCANE_RECOVERY) <= 0) {
+            return;
+        }
+        int budget = 2;
+        var back = new java.util.TreeMap<Integer, Integer>();
+        for (int level = 5; level >= 1; level--) {
+            int spent = casting.slots().getOrDefault(level, 0)
+                    - state().spellSlots(actor.id(), level);
+            while (spent > 0 && level <= budget) {
+                back.merge(level, 1, Integer::sum);
+                budget -= level;
+                spent--;
+            }
+        }
+        if (!back.isEmpty()) {
+            log.append(new Event.SlotsRecovered(Instant.now(), actor.id(), back));
+        }
+    }
+
     public List<Diff> rest(String actorId) {
         requireOpen();
         if (combat.isActive()) {
@@ -1207,6 +1382,7 @@ public final class GameEngine {
         int hpFrom = actor.hp();
         int hpTo = Math.min(actor.maxHp(), hpFrom + 4);
         log.append(new Event.Rested(Instant.now(), actorId, hpTo));
+        arcaneRecovery(actor);
         directives.latch(Directive.aboutRoom(state().roomId(), ClockTables.REST));
 
         var diffs = new ArrayList<Diff>();

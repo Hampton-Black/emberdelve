@@ -77,7 +77,7 @@ class ReplayRunnerTest {
         var log = new EventLog(writer);
         log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
         // Fighter init 1, skeleton 20 — skeleton first. Skeleton hits (19) for 4. Fighter hits (14) for 4.
-        var engine = new GameEngine(new ContentLoader(), log,
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log,
                 new ScriptedDiceRoller(1, 20, 19, 4, 14, 4));
         var sink = new CombatSink.Buffer();
         engine.start();
@@ -92,7 +92,7 @@ class ReplayRunnerTest {
         assertTrue(log.events().stream().anyMatch(e ->
                 e instanceof Event.AttackResolved a && a.killed()));
 
-        var result = ReplayRunner.replay(writer.path());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
         assertTrue(result.compared() >= 6, "compared=" + result.compared());
     }

@@ -259,6 +259,55 @@ func test_a_strike_swings_and_impact_delays_the_drop() -> void:
 		"the body drops after the blow: %s" % after)
 
 
+func test_claws_sweep_across_the_target_at_impact_and_return_to_idle() -> void:
+	var armed := Token._clip_library(false, "fighter").get_animation("attack-melee-right")
+	for kind in ["ghoul", "zombie"]:
+		var model_path := String(Token.MODELS[kind].path)
+		var model := (load(model_path) as PackedScene).instantiate() as Node3D
+		var token := Token.new()
+		add_child_autofree(token)
+		token.add_child(model)
+		var player := token._bind_clips(model, kind)
+		token._player = player
+		var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
+		var seen: Array[String] = []
+		for i in 2:
+			player.play("idle")
+			player.advance(0)
+			var guard := {
+				Token.LEFT_ATTACK: skel.get_bone_global_pose(skel.find_bone("hand.l")).origin,
+				Token.RIGHT_ATTACK: skel.get_bone_global_pose(skel.find_bone("hand.r")).origin,
+			}
+			token.swing()
+			var key := String(player.current_animation)
+			assert_true(key in [Token.RIGHT_ATTACK, Token.LEFT_ATTACK])
+			assert_false(key in seen, "Both hands should play in each pair")
+			seen.append(key)
+			var right := key == Token.RIGHT_ATTACK
+			var hand := skel.find_bone("hand.r" if right else "hand.l")
+			var direction := 1.0 if right else -1.0
+			var swipe := player.get_animation(key)
+			assert_ne(swipe, armed, kind)
+			assert_eq(swipe.loop_mode, Animation.LOOP_NONE)
+			player.advance(Token.IMPACT_SECONDS - 0.06)
+			var raised := skel.get_bone_global_pose(hand).origin
+			player.advance(0.06)
+			var contact := skel.get_bone_global_pose(hand).origin
+			player.advance(0.06)
+			var across := skel.get_bone_global_pose(hand).origin
+			assert_lt(raised.x * direction, -0.5, "Windup")
+			assert_lt(absf(contact.x), 0.1, "Hand crosses the center at impact")
+			assert_gt(contact.z, 0.85, "Reach forward")
+			assert_gt(across.x * direction, 0.3, "Follow through to the opposite side")
+			assert_gt(raised.y, across.y + (0.4 if right else 0.2), "Downward swipe")
+			player.advance(swipe.length - player.current_animation_position + 0.001)
+			var returned := skel.get_bone_global_pose(hand).origin
+			assert_lt(returned.distance_to(guard[key]), 0.001)
+			assert_eq(String(player.current_animation), "idle")
+	assert_false(Token._clip_library(false, "fighter").has_animation(Token.LEFT_ATTACK))
+	assert_same(armed, Token._clip_library(false, "goblin").get_animation("attack-melee-right"))
+
+
 func test_idle_and_chop_drive_the_skeleton_not_just_the_player() -> void:
 	# Clips that sit on the AnimationPlayer but never bind produce a T-pose that
 	# the name-list test cannot see. Advance the mixer and require a bone to move.
@@ -393,3 +442,69 @@ func test_a_skeleton_without_a_torch_throws_no_light() -> void:
 		return
 	assert_null(skeleton.get_node_or_null("CarriedLight"))
 	assert_null(skeleton.find_child("CarriedTorch", true, false))
+
+
+# --- M5 phase 2: conditions are the server's, shown (m5c.14).
+
+func test_conditions_by_holder_reads_effects_and_skips_what_a_creature_did() -> void:
+	var combat := {"effects": [
+		{"holderId": "fighter", "kind": "PARALYZED"},
+		{"holderId": "fighter", "kind": "DODGING"},
+		{"holderId": "skeleton", "kind": "GRAPPLED"},
+		{"holderId": "skeleton", "kind": "PRONE"},
+		{"holderId": "skeleton", "kind": "PRONE"},
+	]}
+	var held := Token.conditions_by_holder(combat)
+	assert_eq(held["fighter"], ["PARALYZED"])
+	assert_eq(held["skeleton"], ["GRAPPLED", "PRONE"])
+	assert_eq(Token.conditions_by_holder(null), {})
+	assert_eq(Token.condition_caption(["PARALYZED", "PRONE"]), "paralyzed · prone")
+
+
+func test_a_condition_captions_the_token_and_a_held_one_freezes_it() -> void:
+	var fighting := CRYPT.duplicate(true)
+	fighting["entities"] = [FIGHTER.duplicate(), SKELETON.duplicate()]
+	Table.set_scene(SceneFixtures.scene(fighting))
+	var world := _world_tree()
+	var token := _token(world, "skeleton") as Token
+	assert_not_null(token)
+	if token == null:
+		return
+	token.set_conditions(["PARALYZED"])
+	var label := token.get_node_or_null("Conditions") as Label3D
+	assert_not_null(label, "a caption over the bar")
+	if label != null:
+		assert_eq(label.text, "paralyzed")
+		assert_true(label.visible)
+	var player := _player(token)
+	if player != null:
+		assert_eq(player.speed_scale, 0.0, "held still")
+	token.set_conditions([])
+	if label != null:
+		assert_false(label.visible)
+	if player != null:
+		assert_eq(player.speed_scale, 1.0)
+
+
+func test_every_m5_creature_stands_on_its_own_figure() -> void:
+	var skeleton: String = Token.MODELS["skeleton"]["path"]
+	for kind in ["ghoul", "zombie", "goblin", "rat", "wolf", "bat", "ooze", "spider", "owlbear"]:
+		var spec: Dictionary = Token.model_spec(kind)
+		assert_ne(spec.get("path"), skeleton, kind)
+		assert_false(spec.has("tint"), "%s is no longer a stand-in" % kind)
+		assert_true(ResourceLoader.exists(String(spec.get("path"))), kind)
+
+
+func test_the_ooze_shell_is_drawn_as_gel() -> void:
+	var token := Token.new()
+	add_child_autofree(token)
+	var model := (load(String(Token.MODELS["ooze"].path)) as PackedScene).instantiate() as Node3D
+	token.add_child(model)
+	token._gel(model)
+	var gels := 0
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			if mi.get_surface_override_material(i) is ShaderMaterial:
+				gels += 1
+	assert_eq(gels, 1, "one Gel surface reads the screen")
