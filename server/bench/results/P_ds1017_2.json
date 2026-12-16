@@ -1,0 +1,1239 @@
+{
+  "tools" : "claude-haiku-5-5",
+  "prose" : "deepseek-v4-1-flash-1017-uncensored",
+  "proseEffort" : "low",
+  "toolsEffort" : "none",
+  "session" : "/private/tmp/claude-501/s/955573146881/scratchpad/results/sessions/20261216-032429-8fa3383d.jsonl",
+  "ending" : "EXTRACTED_WITHOUT",
+  "turns" : [ {
+    "input" : "(opening)",
+    "wallMs" : 1004,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] You come down off the last step into air that sits cold and still against your face, thick with old dust and something faintly metallic.", "[narrator] Two braziers burn green where they stand, though neither gives off smoke, and their light falls on a stone sarcophagus ahead whose lid is scored with fresh scratches around the seam.", "[narrator] Behind you the stair holds its grey daylight; north, an iron-banded door stands open on darkness." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 0, 0 ],
+    "proseCallsIdx" : [ 0, 1 ]
+  }, {
+    "input" : "I look around the crypt carefully, taking in everything.",
+    "wallMs" : 6326,
+    "firstFeedbackMs" : 900,
+    "narration" : [ "[narrator] You turn a slow circle and take the room in pieces — wax pooled at the foot of the west pillar, a tally scratched into the east one and left unfinished, a stone fox with a broken ear watching the north door.", "[narrator] The dead keep their furniture tidy: chair, candles, skull without its jaw.", "[narrator] Your eye slides over the sarcophagus and its scored seam twice and finds nothing more than what any fool would see from the stair." ],
+    "rolls" : 1,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 0, 3 ],
+    "proseCallsIdx" : [ 1, 2 ]
+  }, {
+    "input" : "I inspect the sarcophagus, and the face someone scratched off its lid.",
+    "wallMs" : 4079,
+    "firstFeedbackMs" : 772,
+    "narration" : [ "[narrator] You crouch at the dais and run your fingers along the chiselled hollow where the face should be, then down the seam, feeling for a catch or a lip.", "[narrator] The scratches are shallow and wild, worked by something with no patience and less room to swing.", "[narrator] You find no hinge, no handle, no give — just cold stone that goes on being cold stone." ],
+    "rolls" : 1,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 3, 6 ],
+    "proseCallsIdx" : [ 2, 3 ]
+  }, {
+    "input" : "I count the tally marks on the east pillar.",
+    "wallMs" : 3553,
+    "firstFeedbackMs" : 3541,
+    "narration" : [ "[narrator] You cross to the east pillar and lean in close.", "[narrator] Eleven strokes, cut deep and uneven, and a twelfth begun and abandoned halfway down its length — whatever made the marks stopped mid-count or was stopped." ],
+    "rolls" : 0,
+    "diffs" : [ "EntityMoved" ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 6, 8 ],
+    "proseCallsIdx" : [ 3, 4 ]
+  }, {
+    "input" : "I search the walls for anything hidden.",
+    "wallMs" : 4512,
+    "firstFeedbackMs" : 802,
+    "narration" : [ "[narrator] You work along the walls with your knuckles, tapping, then crouch to press at the joints where the flagstones meet the base course.", "[narrator] The green light makes everything look like a seam and nothing holds still long enough to be one; you come up with grit in your cuffs and no more than that.", "[narrator] Somewhere behind you a brazier spits, and the shadows shift their weight." ],
+    "rolls" : 1,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 8, 11 ],
+    "proseCallsIdx" : [ 4, 5 ]
+  }, {
+    "input" : "@door-north -> gallery",
+    "wallMs" : 849,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The far side of the door is dry and much colder, a long aisle running north between two lines of pillars with dust hanging in the air where the ceiling has come down.", "[narrator] Your boots ring off the flagstones and the sound runs the whole length of the gallery and comes back to you off the far wall.", "[narrator] At the head of it stands a cold brazier choked with grey ash, and beyond that an open doorway going on north." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 11, 11 ],
+    "proseCallsIdx" : [ 5, 6 ]
+  }, {
+    "input" : "I walk the length of the gallery, studying the carvings on the pillars.",
+    "wallMs" : 7932,
+    "firstFeedbackMs" : 896,
+    "narration" : [ "[narrator] You walk north with your eyes on the pillars, and the first two give you nothing but pale scars at shoulder height where something was chiselled away thoroughly and with care.", "[narrator] The third and fourth still carry their carving — small robed figures in procession, all walking south toward the door you came in by — and on the last pillar the final figure has no head.", "[narrator] Dust shifts under your boots, and behind you your own footsteps come back a half-beat late." ],
+    "rolls" : 0,
+    "diffs" : [ "EntityMoved" ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 11, 14 ],
+    "proseCallsIdx" : [ 6, 7 ]
+  }, {
+    "input" : "Those little robed figures all walk south, back toward the crypt. Does that mean anything?",
+    "wallMs" : 3012,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] South is where the crypt and the stair are, and every carved figure on both pillars walks that way with its back to the far door — a procession going out rather than coming in.", "[narrator] Whoever cut them wanted you to read the gallery as one-way.", "[narrator] On the last pillar they took the final walker's head off, as if it had got somewhere it should not have." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 14, 16 ],
+    "proseCallsIdx" : [ 7, 8 ]
+  }, {
+    "input" : "I search low along the walls, at knee height, for anything hidden.",
+    "wallMs" : 4693,
+    "firstFeedbackMs" : 1158,
+    "narration" : [ "[narrator] You go down on one knee and work the base course a second time, slower, and your fingers pass over the same joints you have already pressed and find them just as dead.", "[narrator] It costs you most of a torch's worth of walking to learn nothing new.", "[narrator] The gallery gives back only your own scraping and the creak of your knee when you stand." ],
+    "rolls" : 1,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 16, 19 ],
+    "proseCallsIdx" : [ 8, 9 ]
+  }, {
+    "input" : "@door-north -> chapel",
+    "wallMs" : 1089,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The chapel is narrow and warm after the gallery, wax smoke hanging in a flat layer at shoulder height under sconces that burn straight up and unbothered.", "[narrator] An iron-bound reliquary sits on the offering-stone before the western shrine, and a wooden chair faces it square-on with the seat worn pale.", "[narrator] Every wick in this room has been trimmed by somebody's hand." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 19, 19 ],
+    "proseCallsIdx" : [ 9, 10 ]
+  }, {
+    "input" : "What is this place? I look around.",
+    "wallMs" : 3028,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] A chapel cut small into the rock, an aisle down the middle and a shrine at the western end with its niche scraped bare but for a thumb-smear of old wax gone soft and grey.", "[narrator] A faded banner hangs opposite, the saint's face washed out of it entirely, and the chair before the shrine sits square with its seat worn pale where knees have been.", "[narrator] Nobody has prayed here in a long while, but somebody still comes in to trim wicks." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 19, 21 ],
+    "proseCallsIdx" : [ 10, 11 ]
+  }, {
+    "input" : "I open the reliquary.",
+    "wallMs" : 3889,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The latch lifts with a soft click and the lid swings back on its hinge, and inside the iron box is a folded square of linen, black with age.", "[narrator] The cloth sits heavy in the tray, weighted by something at its centre that catches the sconce light through the weave.", "[narrator] The hinge gives a small dry creak and settles without springing shut." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 21, 23 ],
+    "proseCallsIdx" : [ 11, 12 ]
+  }, {
+    "input" : "I sit in the chair facing the shrine, the way someone once did. Does anything here remind me of the crypt?",
+    "wallMs" : 6305,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The chair receives you with a worn dip that fits a body already, and from here the shrine sits directly before you at the exact distance of prayer.", "[narrator] The niche is scraped clean where things were taken out of it and carried off, and above it the banner's saint keeps a face worn to nothing — another figure with its identity gone, like the headless walker on the pillar.", "[narrator] Down here someone has been methodical in much the same way." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 23, 26 ],
+    "proseCallsIdx" : [ 12, 13 ]
+  }, {
+    "input" : "I search behind the shrine.",
+    "wallMs" : 6329,
+    "firstFeedbackMs" : 900,
+    "narration" : [ "[narrator] You lean over the offering-stone and put your hand into the shadow between shrine and wall, and your knuckles knock a recess that was never carved to be seen.", "[narrator] It is a shallow niche, just deep enough for fingers, holding a strip of cloth folded small and a votive cup cracked down one side.", "[narrator] Both are dry and cold, and both were left behind when everything else in this chapel was taken." ],
+    "rolls" : 1,
+    "diffs" : [ "PropRevealed" ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 26, 30 ],
+    "proseCallsIdx" : [ 13, 14 ]
+  }, {
+    "input" : "@door-north -> undercroft",
+    "wallMs" : 2399,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] You stoop through the doorway into air that is suddenly cold enough to feel on your teeth, thick with wet paper and old wood.", "[narrator] The room is low and long and there are two of them standing in it, halfway across the flags in grave-robber's rags — yellowed bone grey with dust, notched shortswords held low but level.", "[narrator] Neither one has moved yet, and their skulls are turned towards you like they were waiting for the door." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 30, 30 ],
+    "proseCallsIdx" : [ 14, 15 ]
+  }, {
+    "input" : "I look around.",
+    "wallMs" : 3848,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] There is more to this room than the two of them: a bookcase dragged a little out from the west wall with its shelves empty but for rot, and a plain nailed coffin against the east side.", "[narrator] A warped barrel stands near it with its hoops rusted shut, and a yellowed bone lies on the flags too long for any dog.", "[narrator] In the west corner a cobweb hangs thick enough to sag, and both skulls track you as you turn." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 30, 32 ],
+    "proseCallsIdx" : [ 15, 16 ]
+  }, {
+    "input" : "I drag the bookcase further from the wall.",
+    "wallMs" : 7416,
+    "firstFeedbackMs" : 1293,
+    "narration" : [ "[narrator] You get both hands into the gap and haul, and the bookcase comes grudging off the wall with a scream of dry wood, tipping far enough that the rot spills out of its shelves.", "[narrator] Behind it is a niche set into the stone, packed tight with paper — grave-lists, sheet on sheet, so damp they have gone to one grey pulp.", "[narrator] The skulls across the room have not moved, but both shortswords have come up." ],
+    "rolls" : 1,
+    "diffs" : [ "PropRevealed" ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 32, 36 ],
+    "proseCallsIdx" : [ 16, 17 ]
+  }, {
+    "input" : "I try to read the grave-lists. Is there any name I've come across before?",
+    "wallMs" : 6617,
+    "firstFeedbackMs" : 1750,
+    "narration" : [ "[narrator] You peel the top sheet up and it comes apart in your fingers, half of it staying on the stone as a wet smear.", "[narrator] What survives is a column of names in a hand that ran them together, and the water has taken every line but the last two letters of each — enough to recognise nothing, and you have to lift sheet after sheet to learn that.", "[narrator] By the time you straighten, one of them has come off its mark and stands nearer than it was." ],
+    "rolls" : 1,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 36, 39 ],
+    "proseCallsIdx" : [ 17, 18 ]
+  }, {
+    "input" : "@door-north -> vault",
+    "wallMs" : 1460,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The vault air is colder than the undercroft and tastes of rust, and your torch throws its light short across flags that have not been swept since they were laid.", "[narrator] Something big is already moving off the east side — a hulking shape in plates gone orange with rot, stooping under its own shoulders as it comes, longsword notched down one edge like a saw.", "[narrator] Your own breath is loud in here, and there is no door past this one." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 39, 39 ],
+    "proseCallsIdx" : [ 18, 19 ]
+  }, {
+    "input" : "(combat: foe) [Brakk closes the distance to you., Brakk swings at you and misses.]",
+    "wallMs" : 519,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] Brakk crosses the flags in three heavy strides, plates grinding, and comes to a stop inside your reach.", "[narrator] The notched longsword comes down in a wide arc that ends on nothing but air, close enough that you feel the drag of it past your shoulder." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 39, 39 ],
+    "proseCallsIdx" : [ 19, 20 ]
+  }, {
+    "input" : "(combat: hero) [You hit Brakk for 7 damage. Brakk is now bloodied., Brakk is knocked prone.]",
+    "wallMs" : 778,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] Your blade goes in under the plate at his hip and drags through, and the wet sound comes before the stagger does.", "[narrator] His boots go out from under him and he hits the flags on one shoulder, still gripping the sword, blood black in the torchlight." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 39, 39 ],
+    "proseCallsIdx" : [ 20, 21 ]
+  }, {
+    "input" : "(combat: hero) [You hit Brakk for 7 damage. Brakk is now barely standing., Brakk is knocked prone.]",
+    "wallMs" : 1025,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The point finds the gap above his belt and goes deep, and this time his knee folds under him before he can catch it.", "[narrator] He goes down hard on both hands with the sword still in one fist, hauling his head up to look at you, blood running off his chin onto the flags." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 39, 39 ],
+    "proseCallsIdx" : [ 21, 22 ]
+  }, {
+    "input" : "(combat: hero) [You hit Brakk for 7 damage. Brakk is killed by the blow.]",
+    "wallMs" : 650,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The point goes in under the breastplate and through, and you feel it scrape and then give.", "[narrator] Brakk's head comes up once, jaw working at nothing, and then the longsword drops out of his fist and he folds down onto the flags and does not move." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 39, 39 ],
+    "proseCallsIdx" : [ 22, 23 ]
+  }, {
+    "input" : "I look around the vault.",
+    "wallMs" : 3896,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] Brakk lies where he fell, one arm out and the notched sword a pace from his open hand, and the blood under him has spread to a shine on the flags.", "[narrator] The torch picks out the rest of it as you turn — the bookcase still hauled off the wall, the coffin, the barrel — but nothing moves now, and nothing here is watching you but stone." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 39, 41 ],
+    "proseCallsIdx" : [ 23, 24 ]
+  }, {
+    "input" : "I open the gold-bound chest.",
+    "wallMs" : 4474,
+    "firstFeedbackMs" : 1230,
+    "narration" : [ "[narrator] You get your fingers under the gold band and lift, and heavy as it is it comes off the flags into your arms with a chime of loose coin inside.", "[narrator] The latch gives as you shift your grip, and behind where it sat the stone does not match — a hand's width of shadowed niche in the west wall." ],
+    "rolls" : 0,
+    "diffs" : [ "PropRemoved", "PropRevealed" ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 41, 44 ],
+    "proseCallsIdx" : [ 24, 25 ]
+  }, {
+    "input" : "I check behind the chest.",
+    "wallMs" : 3961,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] You put the chest down and lean in, and the niche is only a hand's width deep with cool stone at the back of it.", "[narrator] A ring of dust sits on the floor inside, unbroken round its edges and clean in the middle — something sat here a long while and was taken, not dropped.", "[narrator] The torchlight reaches it and shows nothing else worth reaching for." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 44, 46 ],
+    "proseCallsIdx" : [ 25, 26 ]
+  }, {
+    "input" : "That ring of dust. Something sat there. Could it be whatever is missing from the empty niches I keep finding?",
+    "wallMs" : 3291,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] Same width as the ones you found empty in the undercroft, near enough that your eye fills in the rest without asking.", "[narrator] Whatever was carried out of here went into something the same size and shape as the holes they left behind.", "[narrator] It is a guess, and the niche gives you nothing to prove it with." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 46, 48 ],
+    "proseCallsIdx" : [ 26, 27 ]
+  }, {
+    "input" : "@door-south -> undercroft",
+    "wallMs" : 3546,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The bookcase still stands hauled out from the west wall, its rot spilled across the flags where you left it, and nothing has stirred since you went through.", "[narrator] Over on the east side the coffin lies as it did with its lid still nailed down, and past it the barrel squats against the" ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 27, 28 ]
+  }, {
+    "input" : "(combat: foe) [Vessk closes the distance to you., Vessk hits you for 6 damage. You are now bloodied., Nebbit closes the distance to you., Nebbit swings at you and misses., Ruttle closes the distance to you., Ruttle swings at you and misses.]",
+    "wallMs" : 2234,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The first one comes at you out of the dark in its filthy rags and drags its notched blade across your ribs before you can turn it, and the blood comes hot through the tear.", "[narrator] Two more crowd in shoulder to shoulder on either side of it and both cut at you — one high past your ear, one low past your thigh — and neither finds anything but air." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 28, 29 ]
+  }, {
+    "input" : "(combat: hero) [You hit Vessk for 7 damage. Vessk is killed by the blow.]",
+    "wallMs" : 1692,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] You turn the ribs' sting into a step and put your blade through the rags and out the far side of it.", "[narrator] Vessk's shortsword clatters free and the bones come apart as they drop, skull knocking the flags once before it rolls.", "[narrator] Ruttle and Nebbit close over the gap where it fell." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 29, 30 ]
+  }, {
+    "input" : "(combat: hero) [You hit Ruttle for 7 damage. Ruttle is now bloodied., Ruttle is knocked prone.]",
+    "wallMs" : 1680,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] Your blade catches Ruttle across the ribs and shears something loose; the rags split and it goes down hard on the flags, one arm folded under it.", "[narrator] It scrabbles to push itself back up and the sword stays down in the grit beside its skull." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 30, 31 ]
+  }, {
+    "input" : "(combat: hero) [You hit Ruttle for 7 damage. Ruttle is killed by the blow.]",
+    "wallMs" : 2544,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] Your blade comes down on the back of its skull and the bone gives with a wet crack, and the arm it was pushing against folds flat under it.", "[narrator] Ruttle stops moving with its face in the grit." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 31, 32 ]
+  }, {
+    "input" : "(combat: hero) [You hit Nebbit for 7 damage. Nebbit is now bloodied., Nebbit is knocked prone.]",
+    "wallMs" : 823,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] You bring the blade down into Nebbit's shoulder and it bites through rag and bone to the grit underneath, and the arm folds out from under it.", "[narrator] Nebbit goes flat with a rattle of loose bone and does not get its elbows back beneath it." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 32, 33 ]
+  }, {
+    "input" : "(combat: hero) [You hit Nebbit for 7 damage. Nebbit is killed by the blow.]",
+    "wallMs" : 516,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] Blade still in Nebbit's shoulder, you drive it down through the joint and into the grit, and the last of it comes apart under the weight.", "[narrator] The skull rolls away from the rags and Nebbit is still." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 33, 34 ]
+  }, {
+    "input" : "@door-south -> chapel",
+    "wallMs" : 595,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The sconces are still burning and the wicks still trimmed, so no one has hurried through here since you left.", "[narrator] The chapel stands exactly as you left it, and the niche in the west aisle is waiting with its clean ring of dust." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 34, 35 ]
+  }, {
+    "input" : "@door-south -> gallery",
+    "wallMs" : 607,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The dust has been disturbed the length of the gallery, and every one of your own prints is doubled beside itself.", "[narrator] The brazier at the head of it still sits cold and choked with ash." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 35, 36 ]
+  }, {
+    "input" : "@door-south -> crypt",
+    "wallMs" : 1073,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The rags are still down where you left them and Vessk's shortsword still lies in the grit beside his skull.", "[narrator] Past it the sarcophagus stands open with nothing in it but grave-dust, and the two braziers burn green as ever." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 48 ],
+    "proseCallsIdx" : [ 36, 37 ]
+  }, {
+    "input" : "Back in the crypt, I look at the sarcophagus and the tally one last time. Has anything changed since I first came through?",
+    "wallMs" : 3018,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] The tally on the pillar is as you left it — eleven deep and uneven, the twelfth still stopping halfway down its length.", "[narrator] The sarcophagus has not moved either; the lid stands open, the grave-dust in the bottom of it unmarked except by your own hand.", "[narrator] Nothing in this room has changed since you came through, save that whatever wore those rags no longer does." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 48, 50 ],
+    "proseCallsIdx" : [ 37, 38 ]
+  }, {
+    "input" : "Before I climb out, I think over everything strange I've seen down here. What do I make of this place?",
+    "wallMs" : 3101,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] Eleven strokes and a twelfth begun says someone counted in here and stopped counting — or was stopped.", "[narrator] Everything else faces the north door: the fox, the chair, the candles burned down where a man could sit and watch it.", "[narrator] And that lid was worked from underneath by something that then sat on its own sword until you came back down." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 50, 52 ],
+    "proseCallsIdx" : [ 38, 39 ]
+  }, {
+    "input" : "@stair-south",
+    "wallMs" : 772,
+    "firstFeedbackMs" : -1,
+    "narration" : [ "[narrator] You take the stair with the green light at your back and the fox's broken ear behind you, and the cold climbs off your shoulders with every step.", "[narrator] The chapel comes grey above, then the ruin, then open air that does not arrive half a second late.", "[narrator] Behind you the crypt keeps its tally and its open box, and nothing follows you up." ],
+    "rolls" : 0,
+    "diffs" : [ ],
+    "errors" : [ ],
+    "toolCallsIdx" : [ 52, 52 ],
+    "proseCallsIdx" : [ 39, 40 ]
+  } ],
+  "toolCalls" : [ {
+    "phase" : "tools",
+    "ttftMs" : 492,
+    "totalMs" : 880,
+    "promptTokens" : 4638,
+    "completionTokens" : 127,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 428,
+    "totalMs" : 474,
+    "promptTokens" : 4814,
+    "completionTokens" : 12,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 602,
+    "totalMs" : 1036,
+    "promptTokens" : 5387,
+    "completionTokens" : 107,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 527,
+    "totalMs" : 769,
+    "promptTokens" : 4804,
+    "completionTokens" : 102,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 507,
+    "totalMs" : 1110,
+    "promptTokens" : 4956,
+    "completionTokens" : 110,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 770,
+    "totalMs" : 1422,
+    "promptTokens" : 5356,
+    "completionTokens" : 127,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 369,
+    "totalMs" : 895,
+    "promptTokens" : 4927,
+    "completionTokens" : 88,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 490,
+    "totalMs" : 1904,
+    "promptTokens" : 5156,
+    "completionTokens" : 405,
+    "reasoningTokens" : 0,
+    "toolCalls" : 2,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 557,
+    "totalMs" : 800,
+    "promptTokens" : 5103,
+    "completionTokens" : 101,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 431,
+    "totalMs" : 1108,
+    "promptTokens" : 5253,
+    "completionTokens" : 77,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 531,
+    "totalMs" : 1210,
+    "promptTokens" : 5447,
+    "completionTokens" : 133,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 455,
+    "totalMs" : 895,
+    "promptTokens" : 4582,
+    "completionTokens" : 132,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 586,
+    "totalMs" : 1474,
+    "promptTokens" : 4734,
+    "completionTokens" : 146,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 821,
+    "totalMs" : 4609,
+    "promptTokens" : 4488,
+    "completionTokens" : 117,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 715,
+    "totalMs" : 1134,
+    "promptTokens" : 4595,
+    "completionTokens" : 64,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 569,
+    "totalMs" : 920,
+    "promptTokens" : 4440,
+    "completionTokens" : 69,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 673,
+    "totalMs" : 1156,
+    "promptTokens" : 4563,
+    "completionTokens" : 139,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 615,
+    "totalMs" : 1292,
+    "promptTokens" : 4751,
+    "completionTokens" : 78,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 469,
+    "totalMs" : 1398,
+    "promptTokens" : 4602,
+    "completionTokens" : 78,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 616,
+    "totalMs" : 809,
+    "promptTokens" : 4798,
+    "completionTokens" : 29,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 659,
+    "totalMs" : 1222,
+    "promptTokens" : 4540,
+    "completionTokens" : 155,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 714,
+    "totalMs" : 1458,
+    "promptTokens" : 4825,
+    "completionTokens" : 107,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 487,
+    "totalMs" : 1701,
+    "promptTokens" : 4501,
+    "completionTokens" : 222,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 575,
+    "totalMs" : 968,
+    "promptTokens" : 4799,
+    "completionTokens" : 59,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 473,
+    "totalMs" : 3784,
+    "promptTokens" : 4524,
+    "completionTokens" : 800,
+    "reasoningTokens" : 0,
+    "toolCalls" : 3,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : -1,
+    "totalMs" : 331,
+    "promptTokens" : 0,
+    "completionTokens" : 0,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : "Venice returned 400: {\"details\":\"Invalid JSON in tool call arguments\",\"error\":\"Invalid request parameters\",\"venice_request_id\":\"01a27ce2-10dc-7039-931d-594d9ffb1ed0\",\"inference_request_id\":\"01a27ce2-1161-70b2-9b6d-af8ce99f5e56\"}"
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 654,
+    "totalMs" : 899,
+    "promptTokens" : 4849,
+    "completionTokens" : 102,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 732,
+    "totalMs" : 1570,
+    "promptTokens" : 5002,
+    "completionTokens" : 179,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 915,
+    "totalMs" : 1241,
+    "promptTokens" : 5003,
+    "completionTokens" : 67,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 582,
+    "totalMs" : 1758,
+    "promptTokens" : 4458,
+    "completionTokens" : 317,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 671,
+    "totalMs" : 1479,
+    "promptTokens" : 4607,
+    "completionTokens" : 180,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 557,
+    "totalMs" : 1175,
+    "promptTokens" : 4532,
+    "completionTokens" : 136,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 1120,
+    "totalMs" : 1292,
+    "promptTokens" : 4593,
+    "completionTokens" : 102,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 674,
+    "totalMs" : 1400,
+    "promptTokens" : 4746,
+    "completionTokens" : 151,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 680,
+    "totalMs" : 851,
+    "promptTokens" : 4718,
+    "completionTokens" : 45,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 552,
+    "totalMs" : 2844,
+    "promptTokens" : 4396,
+    "completionTokens" : 593,
+    "reasoningTokens" : 0,
+    "toolCalls" : 2,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 1079,
+    "totalMs" : 1748,
+    "promptTokens" : 4506,
+    "completionTokens" : 163,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 759,
+    "totalMs" : 1581,
+    "promptTokens" : 4719,
+    "completionTokens" : 106,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 656,
+    "totalMs" : 2017,
+    "promptTokens" : 4608,
+    "completionTokens" : 330,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 626,
+    "totalMs" : 1329,
+    "promptTokens" : 4635,
+    "completionTokens" : 116,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 429,
+    "totalMs" : 1292,
+    "promptTokens" : 4310,
+    "completionTokens" : 171,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 531,
+    "totalMs" : 1217,
+    "promptTokens" : 4621,
+    "completionTokens" : 134,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 591,
+    "totalMs" : 1159,
+    "promptTokens" : 4650,
+    "completionTokens" : 74,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 593,
+    "totalMs" : 1224,
+    "promptTokens" : 4311,
+    "completionTokens" : 144,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 900,
+    "totalMs" : 1315,
+    "promptTokens" : 4241,
+    "completionTokens" : 77,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 603,
+    "totalMs" : 1925,
+    "promptTokens" : 4102,
+    "completionTokens" : 355,
+    "reasoningTokens" : 0,
+    "toolCalls" : 1,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 620,
+    "totalMs" : 864,
+    "promptTokens" : 4332,
+    "completionTokens" : 59,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 662,
+    "totalMs" : 1046,
+    "promptTokens" : 4180,
+    "completionTokens" : 89,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 545,
+    "totalMs" : 1055,
+    "promptTokens" : 5466,
+    "completionTokens" : 125,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 584,
+    "totalMs" : 1111,
+    "promptTokens" : 5325,
+    "completionTokens" : 112,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 390,
+    "totalMs" : 578,
+    "promptTokens" : 5419,
+    "completionTokens" : 34,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "tools",
+    "ttftMs" : 420,
+    "totalMs" : 1473,
+    "promptTokens" : 5309,
+    "completionTokens" : 241,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  } ],
+  "proseCalls" : [ {
+    "phase" : "prose",
+    "ttftMs" : 609,
+    "totalMs" : 989,
+    "promptTokens" : 2892,
+    "completionTokens" : 126,
+    "reasoningTokens" : 38,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 3418,
+    "totalMs" : 3904,
+    "promptTokens" : 3043,
+    "completionTokens" : 151,
+    "reasoningTokens" : 62,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 424,
+    "totalMs" : 770,
+    "promptTokens" : 3149,
+    "completionTokens" : 106,
+    "reasoningTokens" : 28,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 505,
+    "totalMs" : 728,
+    "promptTokens" : 3164,
+    "completionTokens" : 73,
+    "reasoningTokens" : 30,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 839,
+    "totalMs" : 1388,
+    "promptTokens" : 3348,
+    "completionTokens" : 131,
+    "reasoningTokens" : 49,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 481,
+    "totalMs" : 848,
+    "promptTokens" : 2759,
+    "completionTokens" : 133,
+    "reasoningTokens" : 44,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 564,
+    "totalMs" : 949,
+    "promptTokens" : 2898,
+    "completionTokens" : 163,
+    "reasoningTokens" : 67,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 507,
+    "totalMs" : 954,
+    "promptTokens" : 2872,
+    "completionTokens" : 84,
+    "reasoningTokens" : 7,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 448,
+    "totalMs" : 839,
+    "promptTokens" : 3165,
+    "completionTokens" : 112,
+    "reasoningTokens" : 39,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 734,
+    "totalMs" : 1088,
+    "promptTokens" : 2984,
+    "completionTokens" : 126,
+    "reasoningTokens" : 46,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 727,
+    "totalMs" : 992,
+    "promptTokens" : 2992,
+    "completionTokens" : 178,
+    "reasoningTokens" : 83,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 456,
+    "totalMs" : 726,
+    "promptTokens" : 3004,
+    "completionTokens" : 98,
+    "reasoningTokens" : 24,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 678,
+    "totalMs" : 1210,
+    "promptTokens" : 2986,
+    "completionTokens" : 159,
+    "reasoningTokens" : 66,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 463,
+    "totalMs" : 846,
+    "promptTokens" : 3075,
+    "completionTokens" : 107,
+    "reasoningTokens" : 22,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 1407,
+    "totalMs" : 2393,
+    "promptTokens" : 2979,
+    "completionTokens" : 204,
+    "reasoningTokens" : 107,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 728,
+    "totalMs" : 1187,
+    "promptTokens" : 3136,
+    "completionTokens" : 164,
+    "reasoningTokens" : 68,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 481,
+    "totalMs" : 1015,
+    "promptTokens" : 3030,
+    "completionTokens" : 113,
+    "reasoningTokens" : 20,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 591,
+    "totalMs" : 1260,
+    "promptTokens" : 3101,
+    "completionTokens" : 149,
+    "reasoningTokens" : 52,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 1068,
+    "totalMs" : 1455,
+    "promptTokens" : 3014,
+    "completionTokens" : 225,
+    "reasoningTokens" : 129,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 319,
+    "totalMs" : 516,
+    "promptTokens" : 3069,
+    "completionTokens" : 64,
+    "reasoningTokens" : 7,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 370,
+    "totalMs" : 775,
+    "promptTokens" : 3125,
+    "completionTokens" : 87,
+    "reasoningTokens" : 32,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 714,
+    "totalMs" : 1023,
+    "promptTokens" : 3095,
+    "completionTokens" : 129,
+    "reasoningTokens" : 67,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 353,
+    "totalMs" : 648,
+    "promptTokens" : 3062,
+    "completionTokens" : 67,
+    "reasoningTokens" : 9,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 385,
+    "totalMs" : 1271,
+    "promptTokens" : 3075,
+    "completionTokens" : 100,
+    "reasoningTokens" : 20,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 532,
+    "totalMs" : 857,
+    "promptTokens" : 3007,
+    "completionTokens" : 146,
+    "reasoningTokens" : 78,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 400,
+    "totalMs" : 716,
+    "promptTokens" : 2831,
+    "completionTokens" : 101,
+    "reasoningTokens" : 24,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 514,
+    "totalMs" : 1377,
+    "promptTokens" : 2888,
+    "completionTokens" : 119,
+    "reasoningTokens" : 55,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 3160,
+    "totalMs" : 3543,
+    "promptTokens" : 3159,
+    "completionTokens" : 285,
+    "reasoningTokens" : 216,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 1735,
+    "totalMs" : 2231,
+    "promptTokens" : 3250,
+    "completionTokens" : 324,
+    "reasoningTokens" : 245,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 1213,
+    "totalMs" : 1689,
+    "promptTokens" : 3230,
+    "completionTokens" : 87,
+    "reasoningTokens" : 19,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 534,
+    "totalMs" : 1678,
+    "promptTokens" : 3247,
+    "completionTokens" : 82,
+    "reasoningTokens" : 26,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 2246,
+    "totalMs" : 2541,
+    "promptTokens" : 3287,
+    "completionTokens" : 57,
+    "reasoningTokens" : 13,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 532,
+    "totalMs" : 821,
+    "promptTokens" : 3261,
+    "completionTokens" : 140,
+    "reasoningTokens" : 86,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 392,
+    "totalMs" : 514,
+    "promptTokens" : 3232,
+    "completionTokens" : 73,
+    "reasoningTokens" : 25,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 434,
+    "totalMs" : 595,
+    "promptTokens" : 3128,
+    "completionTokens" : 98,
+    "reasoningTokens" : 46,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 424,
+    "totalMs" : 606,
+    "promptTokens" : 2948,
+    "completionTokens" : 41,
+    "reasoningTokens" : 0,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 841,
+    "totalMs" : 1072,
+    "promptTokens" : 3606,
+    "completionTokens" : 139,
+    "reasoningTokens" : 83,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 520,
+    "totalMs" : 849,
+    "promptTokens" : 3568,
+    "completionTokens" : 129,
+    "reasoningTokens" : 50,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 718,
+    "totalMs" : 1047,
+    "promptTokens" : 3528,
+    "completionTokens" : 173,
+    "reasoningTokens" : 103,
+    "toolCalls" : 0,
+    "error" : null
+  }, {
+    "phase" : "prose",
+    "ttftMs" : 421,
+    "totalMs" : 771,
+    "promptTokens" : 3580,
+    "completionTokens" : 95,
+    "reasoningTokens" : 22,
+    "toolCalls" : 0,
+    "error" : null
+  } ]
+}
