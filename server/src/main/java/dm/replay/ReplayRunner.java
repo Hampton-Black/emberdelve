@@ -46,16 +46,29 @@ public final class ReplayRunner {
     }
 
     public static Result replay(Path jsonl) {
+        return replay(jsonl, new ContentLoader());
+    }
+
+    /** Against other content: a rules test's session, played with {@link ContentLoader#featureless}. */
+    public static Result replay(Path jsonl, ContentLoader content) {
         var recorded = EventLog.load(jsonl).events();
 
         var dice = new ReplayDiceRoller(recorded.stream()
                 .flatMap(ReplayRunner::rollsIn)
                 .toList());
 
-        var content = new ContentLoader();
         var log = new EventLog();
         var engine = new GameEngine(content, log, dice, roomsIn(recorded),
                 drawIn(recorded), namesIn(recorded));
+        // A player's answers to reaction prompts, read back in order rather than asked (§5d).
+        var answers = new java.util.ArrayDeque<>(recorded.stream()
+                .filter(Event.ReactionAnswered.class::isInstance)
+                .map(Event.ReactionAnswered.class::cast)
+                .toList());
+        engine.combat().reactions((reactorId, attackerId, attack) -> {
+            var answer = answers.pollFirst();
+            return answer != null && answer.taken();
+        });
         var dressed = new HashMap<String, dm.generate.Dressing>();
         for (var event : recorded) {
             if (event instanceof Event.RoomDressed e) {
@@ -75,6 +88,9 @@ public final class ReplayRunner {
 
         var skipBundle = new HashSet<Class<? extends Event>>();
         var consumed = new HashSet<Integer>();
+        int[] multiattackLeft = {0};
+        int moveLegsLeft = 0;
+        boolean recordedFight = false;
         for (int index = 0; index < recorded.size(); index++) {
             var event = recorded.get(index);
             if (consumed.contains(index)) {
@@ -87,16 +103,69 @@ public final class ReplayRunner {
                 continue;
             }
             switch (event) {
-                case Event.PartySpawned ignored -> engine.start();
+                case Event.PartySpawned e -> {
+                    engine.usePregen(e.members().getFirst().kind());
+                    engine.start();
+                }
                 case Event.EntitySpawned e -> engine.spawnRecorded(e.entity());
                 case Event.PropRevealed e -> engine.revealProp(e.propId(), false);
-                case Event.CombatStarted ignored -> engine.combat().start(SILENT);
-                case Event.EntityMoved e -> move(engine, e, recorded, index, consumed);
+                case Event.CombatStarted ignored -> {
+                    // A crossing may already have started this fight in the fresh engine.
+                    // A second start in the recording itself would replace its turn order.
+                    if (recordedFight) {
+                        var prefix = compare(recorded.subList(0, index), log.events());
+                        String reason = "Duplicate CombatStarted at line " + (index + 1)
+                                + ": initiative already rolled for this fight";
+                        return new Result(false, prefix.compared(), prefix.matched() ? reason
+                                : reason + "\nFirst divergence at " + prefix.firstDivergence());
+                    }
+                    recordedFight = true;
+                    engine.combat().start(SILENT);
+                }
+                case Event.CombatEnded ignored -> recordedFight = false;
+                case Event.MoveDeclared e -> {
+                    // Re-drive the intended destination exactly once. Reactions, their effects,
+                    // drags and any completed legs are outputs of this call.
+                    int before = log.events().size();
+                    engine.combat().moveTo(e.actorId(), e.destination().x(), e.destination().y(), SILENT);
+                    moveLegsLeft = (int) log.events().stream().skip(before)
+                            .filter(Event.EntityMoved.class::isInstance).count();
+                }
+                case Event.EntityMoved e -> {
+                    if (moveLegsLeft > 0) {
+                        moveLegsLeft--;
+                    } else {
+                        move(engine, e, recorded, index, consumed);
+                    }
+                }
                 // An opportunity attack is part of the move that provoked it; that move's run
                 // has already consumed it. One that reaches here was not, and diverges loudly.
                 case Event.AttackResolved e when e.economy() == dm.model.Economy.REACTION -> { }
-                case Event.AttackResolved e ->
-                        engine.combat().attack(e.actorId(), e.targetId(), SILENT);
+                // A multiattack's later blows are part of the Attack that made the first.
+                case Event.AttackResolved e when multiattackLeft[0] > 0 -> multiattackLeft[0]--;
+                case Event.AttackResolved e when e.ranged() ->
+                        engine.combat().shoot(e.actorId(), e.targetId(), SILENT);
+                case Event.AttackResolved e -> {
+                    long before = attacksBy(log, e.actorId());
+                    engine.combat().attack(e.actorId(), e.targetId(), SILENT);
+                    multiattackLeft[0] = (int) (attacksBy(log, e.actorId()) - before) - 1;
+                }
+                case Event.ActionTaken e when e.economy() == dm.model.Economy.BONUS_ACTION ->
+                        engine.combat().cunningAction(e.actorId(), e.action(), SILENT);
+                case Event.FeatureUsed e -> {
+                    switch (e.feature()) {
+                        case SECOND_WIND -> engine.combat().secondWind(e.actorId(), SILENT);
+                        case ACTION_SURGE -> engine.combat().actionSurge(e.actorId(), SILENT);
+                        case STEADY_AIM -> engine.combat().steadyAim(e.actorId(), SILENT);
+                        case TURN_UNDEAD -> engine.combat().turnUndead(e.actorId(), SILENT);
+                        case PRESERVE_LIFE -> engine.combat().preserveLife(e.actorId(), SILENT);
+                        // The web's target is the creature whose save follows it.
+                        case WEB -> engine.combat().web(e.actorId(),
+                                webTarget(recorded, index, e.actorId()), SILENT);
+                        default -> throw new IllegalStateException(
+                                "no input drives " + e.feature());
+                    }
+                }
                 case Event.ActionTaken e -> {
                     switch (e.action()) {
                         case DASH -> engine.combat().dash(e.actorId(), SILENT);
@@ -104,9 +173,25 @@ public final class ReplayRunner {
                         case DODGE -> engine.combat().dodge(e.actorId(), SILENT);
                     }
                 }
+                // The stances the model chose, or the defaults it missed: read back, never asked.
+                case Event.StanceSet e ->
+                        engine.combat().setStances(e.choices(), e.fromModel());
+                case Event.Fled e -> engine.combat().flee(e.entityId(), e.exitId(), SILENT);
+                // Shield is cast inside the attack it answers, which has already replayed it.
+                case Event.SpellCast e when e.spell() == dm.model.Spell.SHIELD -> { }
+                case Event.SpellCast e ->
+                        engine.combat().cast(e.actorId(), e.spell(), e.targetId(), SILENT);
+                case Event.AreaSpellCast e -> engine.combat().castArea(e.actorId(), e.spell(),
+                        e.aimX(), e.aimY(), SILENT);
                 case Event.Shoved e ->
                         engine.combat().shove(e.actorId(), e.targetId(), e.mode(), SILENT);
                 case Event.StoodUp e -> engine.combat().stand(e.entityId(), SILENT);
+                case Event.Grappled e ->
+                        engine.combat().grapple(e.actorId(), e.targetId(), SILENT);
+                case Event.GrappleEscaped e -> engine.combat().escape(e.actorId(), SILENT);
+                case Event.GrappleReleased e -> engine.combat().release(e.actorId(), SILENT);
+                // Part of the grappler's move, which replay has already re-driven.
+                case Event.Dragged ignored -> { }
                 case Event.CheckResolved e ->
                         engine.rollCheck(e.actorId(), e.skill().orElseThrow(),
                                 dm.model.Difficulty.ofDc(e.dc()));
@@ -123,7 +208,9 @@ public final class ReplayRunner {
                 // The exit id is recorded, so replay walks the same door rather than inferring
                 // one from the destination — a room with two ways into it would otherwise be a
                 // coin flip that diverges on the landing square.
-                case Event.PartyMoved e -> engine.crossExit(e.throughExitId(), false);
+                case Event.PartyMoved e ->
+                        engine.crossExitReplaying(e.throughExitId(),
+                                waitingAfter(recorded, index, e.toRoomId(), consumed));
                 case Event.ObjectiveTaken e -> engine.takeProp(e.propId());
                 case Event.PropTaken e -> engine.takeProp(e.propId());
                 case Event.DelveEnded e -> {
@@ -140,6 +227,40 @@ public final class ReplayRunner {
         return compare(recorded, log.events());
     }
 
+    private static long attacksBy(EventLog log, String actorId) {
+        return log.events().stream().filter(ev -> ev instanceof Event.AttackResolved a
+                && a.actorId().equals(actorId)).count();
+    }
+
+    /** Whoever saves against a web: the next save in the log with the spider as its source. */
+    private static String webTarget(List<Event> recorded, int index, String spiderId) {
+        for (int i = index + 1; i < recorded.size(); i++) {
+            if (recorded.get(i) instanceof Event.SaveMade save && save.sourceId().equals(spiderId)) {
+                return save.saverId();
+            }
+        }
+        throw new IllegalStateException("a web with no save after it");
+    }
+
+    /**
+     * The room's occupants, as the live crossing spawned them: the run of {@code EntitySpawned}
+     * in the destination straight after {@code PartyMoved}, before the entry's clocks tick
+     * (emberdelve-ik6). Marked consumed so the main loop does not spawn them twice.
+     */
+    private static List<dm.model.Entity> waitingAfter(List<Event> recorded, int index,
+            String roomId, Set<Integer> consumed) {
+        var waiting = new java.util.ArrayList<dm.model.Entity>();
+        for (int next = index + 1; next < recorded.size(); next++) {
+            if (!(recorded.get(next) instanceof Event.EntitySpawned spawned)
+                    || !spawned.entity().roomId().equals(roomId)) {
+                break;
+            }
+            waiting.add(spawned.entity());
+            consumed.add(next);
+        }
+        return waiting;
+    }
+
     /**
      * Inputs the trigger already re-emitted when this consequence's fill fired (ADR-0012). */
     private static Set<Class<? extends Event>> bundleInputs(ConsequenceId id) {
@@ -147,9 +268,10 @@ public final class ReplayRunner {
             return Set.of();
         }
         return switch (id) {
-            case SOMETHING_WANDERS_IN -> Set.of(Event.EntitySpawned.class);
-            case PATROL_ARRIVES -> Set.of(Event.EntitySpawned.class, Event.CombatStarted.class);
-            case DRAWN_BY_THE_NOISE -> Set.of(Event.EntityMoved.class, Event.CombatStarted.class);
+            // start() is idempotent. A fill caused by the start itself still needs that
+            // CombatStarted input to drive the tick and its bundled spawn.
+            case SOMETHING_WANDERS_IN, PATROL_ARRIVES -> Set.of(Event.EntitySpawned.class);
+            case DRAWN_BY_THE_NOISE -> Set.of(Event.EntityMoved.class);
             default -> Set.of();
         };
     }
@@ -231,10 +353,20 @@ public final class ReplayRunner {
 
     private static java.util.stream.Stream<RollResult> rollsIn(Event event) {
         return switch (event) {
-            case Event.AttackResolved e -> java.util.stream.Stream.concat(
-                    java.util.stream.Stream.of(e.attack()), e.damage().stream());
+            case Event.AttackResolved e -> java.util.stream.Stream.of(
+                    java.util.stream.Stream.of(e.attack()), e.damage().stream(),
+                    e.bonusDice().stream(), e.fortitude().stream()).flatMap(x -> x);
+            case Event.FeatureUsed e -> e.roll().stream();
+            case Event.EffectDamage e -> java.util.stream.Stream.of(e.roll());
+            case Event.Recharged e -> java.util.stream.Stream.of(e.roll());
+            case Event.SpellCast e -> e.rolls().stream();
+            case Event.AreaSpellCast e -> e.rolls().stream();
             case Event.CheckResolved e -> java.util.stream.Stream.of(e.roll());
-            case Event.Shoved e -> java.util.stream.Stream.of(e.save());
+            case Event.Shoved e -> e.save().stream();
+            case Event.SaveMade e -> e.save().stream();
+            case Event.Grappled e -> e.save().stream();
+            case Event.GrappleEscaped e -> java.util.stream.Stream.of(e.check());
+            case Event.ReinforcementJoined e -> java.util.stream.Stream.of(e.initiative());
             case Event.CombatStarted e -> initiativeInAskOrder(e);
             default -> java.util.stream.Stream.empty();
         };
@@ -288,6 +420,7 @@ public final class ReplayRunner {
         for (var event : events) {
             switch (event) {
                 case Event.SessionStarted ignored -> { }
+                case Event.MoveDeclared ignored -> { }
                 case Event.PlayerSaid ignored -> { }
                 case Event.ToolCallIssued ignored -> { }
                 case Event.NarrationLogged ignored -> { }

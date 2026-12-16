@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class OccupantsTest {
 
-    private static final ContentLoader CONTENT = new ContentLoader();
+    private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
 
     private static GameEngine site(ClockDraw draw) {
         var engine = new GameEngine(CONTENT, new EventLog(),
@@ -59,9 +59,9 @@ class OccupantsTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 6")
+    @DisplayName("SCHEMA_VERSION stays 10")
     void schemaStays4() {
-        assertEquals(6, Event.SCHEMA_VERSION);
+        assertEquals(10, Event.SCHEMA_VERSION);
     }
 
     @Test
@@ -119,6 +119,35 @@ class OccupantsTest {
         assertEquals(1, brute.size());
         assertTrue(engine.combat().isActive());
         assertEquals(Mode.COMBAT, engine.state().mode());
+    }
+
+    @Test
+    @DisplayName("an ALERT fill on entry starts a fight the room's own occupants are in (emberdelve-ik6)")
+    void alertFillOnEntryPutsTheOccupantsInInitiative() {
+        var armed = new boolean[] {false};
+        ClockDraw draw = options -> armed[0] && options.contains(ConsequenceId.PATROL_ARRIVES)
+                ? ConsequenceId.PATROL_ARRIVES
+                : ConsequenceId.IT_PASSES_BY;
+        var engine = site(draw);
+        toUndercroft(engine);
+        var alert = engine.state().clock(dm.model.ClockId.ALERT);
+        for (int i = alert.filled(); i < alert.segments() - 1; i++) {
+            engine.tickClock(dm.model.ClockId.ALERT);
+        }
+        armed[0] = true;
+
+        engine.crossExit("door-north");
+
+        assertEquals("vault", engine.state().roomId());
+        assertTrue(engine.combat().isActive());
+        var inOrder = engine.state().combat().orElseThrow().order().stream()
+                .map(c -> c.entityId())
+                .sorted()
+                .toList();
+        assertEquals(2, livingHostileIds(engine).size(), "setup: the brute and the patrol");
+        for (var id : livingHostileIds(engine)) {
+            assertTrue(inOrder.contains(id), id + " is in the room and not in initiative: " + inOrder);
+        }
     }
 
     @Test
@@ -190,7 +219,7 @@ class OccupantsTest {
         toUndercroft(engine);
         writer.close();
 
-        var result = ReplayRunner.replay(writer.path());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
 
@@ -210,7 +239,39 @@ class OccupantsTest {
         writer.close();
 
         assertTrue(engine.combat().isActive());
-        var result = ReplayRunner.replay(writer.path());
+        var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
+    }
+
+    @Test
+    void alertFilledByStartingTheFightRollsOneInitiative(@TempDir Path dir) {
+        var content = new ContentLoader();
+        try (var writer = SessionWriter.open(dir)) {
+            var log = new EventLog(writer);
+            log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
+            var engine = new GameEngine(content, log, new ScriptedDiceRoller(1, 1, 20),
+                    Rooms.authored(content, "crypt", "gallery", "chapel", "undercroft", "vault"),
+                    new ScriptedClockDraw(ConsequenceId.PATROL_ARRIVES));
+            engine.usePregen("wizard");
+            engine.start();
+            engine.rest("wizard");
+            toUndercroft(engine);
+            // One tick for the crossing and one for the brute starting combat.
+            engine.crossExit("door-north");
+            assertEquals(2, livingHostileIds(engine).size());
+            var starts = log.events().stream().filter(Event.CombatStarted.class::isInstance).toList();
+            assertEquals(1, starts.size());
+            assertEquals(3, engine.combat().view().order().size());
+            assertEquals("wizard", engine.combat().activeId());
+            assertEquals(0, engine.state().clock(dm.model.ClockId.ALERT).filled());
+            var result = ReplayRunner.replay(writer.path());
+            assertTrue(result.matched(), result.firstDivergence());
+
+            // The historical wizard session erroneously recorded a second start here.
+            writer.write(starts.getFirst());
+            var duplicate = ReplayRunner.replay(writer.path());
+            assertFalse(duplicate.matched());
+            assertTrue(duplicate.firstDivergence().contains("Duplicate CombatStarted"));
+        }
     }
 }

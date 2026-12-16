@@ -70,11 +70,11 @@ class RestTest {
     @Test
     @DisplayName("rest at full hit points still ticks clocks and restores zero")
     void restAtFullHpStillTicks() {
-        assertEquals(20, engine.state().find("fighter").orElseThrow().hp());
+        assertEquals(28, engine.state().find("fighter").orElseThrow().hp());
 
         engine.rest("fighter");
 
-        assertEquals(20, engine.state().find("fighter").orElseThrow().hp());
+        assertEquals(28, engine.state().find("fighter").orElseThrow().hp());
         assertEquals(1, engine.state().clock(ClockId.LIGHT).filled());
         assertEquals(1, engine.state().clock(ClockId.ALERT).filled());
     }

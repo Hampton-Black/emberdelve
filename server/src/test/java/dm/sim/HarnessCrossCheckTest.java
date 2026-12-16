@@ -17,7 +17,7 @@ class HarnessCrossCheckTest {
     private static final int FIGHTS = 4_000;
     private static final double BAR = 3.0;
 
-    private final Harness harness = new Harness(new ContentLoader());
+    private final Harness harness = new Harness(ContentLoader.phaseTwo(), true);
     private final Tables tables = new Tables(harness);
 
     @Test
@@ -44,11 +44,33 @@ class HarnessCrossCheckTest {
     @Test
     @DisplayName("every authored fight runs to an end with the hero closing in from the door")
     void roomsRun() {
-        for (var stage : Ladder.rooms(new ContentLoader())) {
+        for (var stage : Ladder.rooms(ContentLoader.phaseTwo())) {
             for (long seed = 0; seed < 50; seed++) {
                 int left = harness.fight(stage, 20, HeroPolicy.WEAKEST_FIRST,
                         RandomDiceRoller.seeded(seed));
                 assertTrue(left >= 0 && left <= 20, stage.name());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("each class plays a generated site's fights to an end on its own policy")
+    void classesRun() {
+        var content = new ContentLoader();
+        var sites = Sites.generated(content, 3);
+        for (var kind : new String[] {"fighter", "rogue"}) {
+            var classHarness = new Harness(content, kind);
+            var policy = kind.equals("fighter") ? HeroPolicy.FIGHTER : HeroPolicy.ROGUE;
+            for (var site : sites) {
+                for (var fight : site.fights()) {
+                    for (long seed = 0; seed < 30; seed++) {
+                        var result = classHarness.fight(fight, classHarness.heroMax(), 2, policy,
+                                RandomDiceRoller.seeded(seed));
+                        assertTrue(result.hp() <= classHarness.heroMax(), fight.name());
+                    }
+                }
+                var delve = new Tables(classHarness).siteDelve(site, 20, policy);
+                assertTrue(delve.lostPct() >= 0 && delve.lostPct() <= 100);
             }
         }
     }

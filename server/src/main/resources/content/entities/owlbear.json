@@ -1,0 +1,41 @@
+{
+  "id": "owlbear",
+  "kind": "owlbear",
+  "name": "Hrudd",
+  "ac": 13,
+  "maxHp": 59,
+  "toHit": 7,
+  "damageDice": "2d8",
+  "damageModifier": 5,
+  "speedFeet": 40,
+  "proficiency": 2,
+  "damageType": "SLASHING",
+  "abilityModifiers": {
+    "STR": 5,
+    "DEX": 1,
+    "CON": 3,
+    "INT": -4,
+    "WIS": 1,
+    "CHA": -2
+  },
+  "skillModifiers": {
+    "ATHLETICS": 5,
+    "PERCEPTION": 5,
+    "INVESTIGATION": -4,
+    "STEALTH": 1,
+    "PERSUASION": -2
+  },
+  "features": [
+    "MULTIATTACK"
+  ],
+  "isPlayerControlled": false,
+  "description": "An owlbear: a bear's bulk and claws under an owl's feathered face and hooked beak, screeching.",
+  "voice": "skeleton",
+  "names": [
+    "Hrudd",
+    "Brakka",
+    "Mother",
+    "Old Hoot",
+    "Gristle"
+  ]
+}

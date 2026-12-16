@@ -26,7 +26,7 @@ class StuckCounterTest {
     /** Fighter athletics is +5; HARD is DC 20, so a 14 fails and a 15 succeeds. */
     private static GameEngine engineRolling(Integer... faces) {
         var engine = new GameEngine(
-                new ContentLoader(), new EventLog(), new ScriptedDiceRoller(faces));
+                ContentLoader.phaseTwo(), new EventLog(), new ScriptedDiceRoller(faces));
         engine.start();
         return engine;
     }

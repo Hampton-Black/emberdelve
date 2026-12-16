@@ -32,6 +32,24 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
 		"height": 0.8,
 	},
+	# The tinted Knight is the free fallback; the KayKit Rogue is in OPTIONAL_MODELS.
+	"rogue": {
+		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
+		"height": 0.8,
+		"tint": Color(0.55, 0.62, 0.78),
+	},
+	# The casters' free fallback, the tinted Knight: warm white for the cleric, violet for the
+	# wizard. KayKit's Mage and Cleric are in OPTIONAL_MODELS.
+	"cleric": {
+		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
+		"height": 0.8,
+		"tint": Color(0.92, 0.86, 0.66),
+	},
+	"wizard": {
+		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
+		"height": 0.8,
+		"tint": Color(0.62, 0.5, 0.82),
+	},
 	"skeleton": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
@@ -40,6 +58,29 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
 	},
+	# The M5 roster on its own figures (PR 11): the humanoids are fitted to Rig_Medium and play
+	# the shared clips; the beasts carry their own clips at the scale they were made at.
+	"ghoul": {"path": "res://dev/ghoul_v2/Ghoul_v2.glb", "height": 0.8},
+	"zombie": {"path": "res://dev/zombie_v2/Zombie_v2.glb", "height": 0.68},
+	"goblin": {"path": "res://dev/goblin_v2/Goblin_v2.glb", "height": 0.52},
+	# Free stand-ins for the two premium KayKit orcs (OPTIONAL_MODELS) in a plain clone.
+	"hobgoblin": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 0.72,
+		"tint": Color(0.82, 0.52, 0.4),
+	},
+	"ogre": {
+		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
+		"height": 1.0,
+		"tint": Color(0.7, 0.6, 0.45),
+	},
+	"rat": {"path": "res://dev/rat_v2/Rat_v2.glb", "height": 0.38},
+	"wolf": {"path": "res://dev/wolf_v2/Wolf_v2.glb", "height": 0.5},
+	"bat": {"path": "res://dev/bat_v1/Bat_v1.glb", "height": 0.48},
+	# The ooze's shell is the "Gel" surface, drawn with GEL_SHADER (see _gel).
+	"ooze": {"path": "res://dev/ooze_v1/Ooze_v1.glb", "height": 0.73},
+	"spider": {"path": "res://dev/spider_v1/Widow_v1.glb", "height": 0.48},
+	"owlbear": {"path": "res://dev/owlbear_v2/Owlbear_refined.glb", "height": 1.0},
 }
 
 const CLIPS := {
@@ -111,6 +152,10 @@ const WEAPONS := {
 	"goblin": "res://premium/runtime/kaykit_weapons/dagger_A.gltf",
 	"hobgoblin": "res://premium/runtime/characters/kaykit_orc_raider/Orc_Axe.glb",
 	"ogre": "res://premium/runtime/characters/kaykit_orc_brute/Orc_Axe_Large.gltf",
+	"brute": "res://premium/runtime/characters/kaykit_skeletons/Skeleton_Golem_Axe.gltf",
+	"rogue": "res://premium/runtime/characters/kaykit_adventurers/dagger.gltf",
+	"wizard": "res://premium/runtime/characters/kaykit_adventurers/staff.gltf",
+	"cleric": "res://premium/runtime/characters/kaykit_cleric/Cleric_Mace.gltf",
 }
 
 ## The public MODELS entries (including M5's tinted stand-ins) remain usable in a
@@ -122,15 +167,11 @@ const OPTIONAL_MODELS := {
 	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": 0.8},
 	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.75},
 	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.1},
+	"brute": {"path": PREMIUM + "kaykit_skeletons/Skeleton_Golem.glb", "height": 0.95},
 }
+## Optional figures on KayKit's Rig_Large: they need LARGE_CLIPS as well as their mesh.
+const LARGE_KINDS := ["ogre", "brute"]
 
-const BASE_COLOR := {
-	"fighter": Color(0.839216, 0.788235, 0.658824),
-	"skeleton": Color(0.560784, 0.290196, 0.239216),
-	"brute": Color(0.560784, 0.290196, 0.239216),
-}
-
-const FALLBACK := Color(0.8, 0.8, 0.8)
 const ALLY := Color(0.498039, 0.682353, 0.337255)
 const FOE := Color(0.721569, 0.227451, 0.188235)
 
@@ -170,7 +211,6 @@ func configure(entity: Dictionary) -> void:
 	_hostile = not bool(entity.get("isPlayerControlled", false))
 	_carries_light = _hostile and bool(entity.get("carriesLight", false))
 	dead = hp <= 0
-	_paint_base(String(entity.get("kind", "")))
 	_fill = get_node_or_null("Bar/Fill") as MeshInstance3D
 	_ensure_bar_materials()
 	_draw_bar()
@@ -254,6 +294,68 @@ func die() -> void:
 			_drop()
 
 
+## What a fight's effects hold, by holder: the kinds that are conditions, in arrival order and
+## without repeats. Dodging and disengaged are things a creature did, not things done to it.
+static func conditions_by_holder(combat) -> Dictionary:
+	var out := {}
+	if not (combat is Dictionary):
+		return out
+	for effect in combat.get("effects", []):
+		var kind := String(effect.get("kind", ""))
+		# Things a creature does, not conditions on it (EffectKind.isCondition).
+		if kind.is_empty() or kind in ["DODGING", "DISENGAGED", "AIMING", "STEADIED", "VEXING"]:
+			continue
+		var holder := String(effect.get("holderId", ""))
+		var mine: Array = out.get(holder, [])
+		if not mine.has(kind):
+			mine.append(kind)
+		out[holder] = mine
+	return out
+
+
+## The words over a token's bar: "paralyzed · prone". Empty when it holds nothing.
+static func condition_caption(kinds: Array) -> String:
+	var words: Array[String] = []
+	for kind in kinds:
+		words.append(String(kind).to_lower())
+	return " · ".join(words)
+
+
+## The conditions that hold a creature still: the figure freezes where it stands.
+const HELD := ["PARALYZED", "RESTRAINED", "UNCONSCIOUS"]
+
+var conditions: Array = []
+
+
+## The server's conditions, shown: a caption over the bar, and a held pose for the ones that
+## lock a creature in place. A dead creature shows none of it.
+func set_conditions(kinds: Array) -> void:
+	conditions = kinds.duplicate()
+	var caption := condition_caption(kinds) if not dead else ""
+	var label := get_node_or_null("Conditions") as Label3D
+	if label == null and not caption.is_empty():
+		label = Label3D.new()
+		label.name = "Conditions"
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.render_priority = 11
+		label.pixel_size = 0.004
+		label.font_size = 28
+		label.outline_size = 6
+		label.modulate = Color("f0d67a")
+		add_child(label)
+	if label != null:
+		label.text = caption
+		label.position.y = _height + 0.5
+		label.visible = not caption.is_empty()
+	var held := false
+	for kind in kinds:
+		if HELD.has(kind):
+			held = true
+	if _player != null and not dead:
+		_player.speed_scale = 0.0 if held else 1.0
+
+
 ## The server's PRONE effect, shown. Nothing here decides who is down (invariant #1).
 func set_prone(down: bool) -> void:
 	if down == prone:
@@ -317,6 +419,12 @@ func _play(clip: String) -> void:
 
 func _drop(seek_end := false) -> void:
 	_dying = 0.0
+	# A creature that died held still still falls: the death clip plays at full speed.
+	if _player:
+		_player.speed_scale = 1.0
+	var label := get_node_or_null("Conditions") as Label3D
+	if label:
+		label.visible = false
 	# A dropped torch gutters out with the one carrying it; the room's dark comes back.
 	if _carried_light:
 		_carried_light.visible = false
@@ -338,9 +446,9 @@ static func has_large_clips() -> bool:
 static func model_spec(kind: String) -> Dictionary:
 	if OPTIONAL_MODELS.has(kind):
 		var spec: Dictionary = OPTIONAL_MODELS[kind]
-		if ResourceLoader.exists(spec.path) and (kind != "ogre" or has_large_clips()):
+		if ResourceLoader.exists(spec.path) and (kind not in LARGE_KINDS or has_large_clips()):
 			return spec
-		var fallback := "skeleton" if kind in ["hobgoblin", "ogre"] else "fighter"
+		var fallback := "skeleton" if kind in ["hobgoblin", "ogre", "brute"] else "fighter"
 		return MODELS.get(kind, MODELS[fallback])
 	return MODELS.get(kind, {})
 
@@ -370,6 +478,10 @@ func _mount_figure(kind: String) -> void:
 	figure.add_child(model)
 	_fit(model, _height)
 	_self_lit(model)
+	if spec.has("tint"):
+		_tint(model, spec["tint"])
+	if kind == "ooze":
+		_gel(model)
 	if not _hostile:
 		_mount_carried_torch(model)
 		_mark_party_layer(self)
@@ -457,6 +569,46 @@ func _fit(model: Node3D, height: float) -> void:
 	var s := height / maxf(box.size.y, 1e-6)
 	model.scale = Vector3.ONE * s
 	model.position.y = -box.position.y * s
+
+
+const GEL_SHADER := "res://dev/ooze_v1/gel.gdshader"
+
+
+## The ooze's shell reads the screen behind it, as in its art study. That pass casts no
+## shadow, so a shadow-only copy of the skinned mesh casts the silhouette instead.
+func _gel(model: Node3D) -> void:
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		var arrays := mi.mesh as ArrayMesh
+		if arrays == null or arrays.surface_find_by_name("Gel") < 0:
+			continue
+		var gel := ShaderMaterial.new()
+		gel.shader = load(GEL_SHADER)
+		mi.set_surface_override_material(arrays.surface_find_by_name("Gel"), gel)
+		var shadow := MeshInstance3D.new()
+		shadow.mesh = mi.mesh
+		shadow.skin = mi.skin
+		shadow.skeleton = mi.skeleton
+		shadow.material_override = StandardMaterial3D.new()
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		mi.get_parent().add_child(shadow)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## A placeholder told apart from the mesh it borrows: every surface's albedo multiplied by one
+## colour. Runs after _self_lit, which has already given each surface its own material copy.
+func _tint(root: Node, colour: Color) -> void:
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		stack.append_array(node.get_children())
+		var mesh := node as MeshInstance3D
+		if mesh == null or mesh.mesh == null:
+			continue
+		for i in mesh.mesh.get_surface_count():
+			var mat := mesh.get_surface_override_material(i) as BaseMaterial3D
+			if mat:
+				mat.albedo_color = mat.albedo_color * colour
 
 
 func _self_lit(root: Node) -> void:
@@ -611,19 +763,6 @@ func _placeholder(figure: Node3D) -> void:
 	mat.albedo_color = Color(0.541176, 0.541176, 0.541176)
 	body.material_override = mat
 	figure.add_child(body)
-
-
-func _paint_base(kind: String) -> void:
-	var base := get_node_or_null("Pivot/Base") as MeshInstance3D
-	if base == null:
-		return
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = BASE_COLOR.get(kind, FALLBACK)
-	mat.roughness = 0.7
-	mat.metallic = 0.2
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	base.material_override = mat
-	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _ensure_bar_materials() -> void:

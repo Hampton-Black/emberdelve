@@ -24,6 +24,8 @@ import java.util.List;
  */
 public record RoomView(
         String roomId,
+        /** The room's own name ("The Long Gallery"), for the lintel and the door tag. emberdelve-eql. */
+        String name,
         int width,
         int height,
         FloorType floorType,

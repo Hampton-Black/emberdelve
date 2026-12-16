@@ -301,7 +301,7 @@ class SiteRulesTest {
     @Test
     void noBrutePlusSkeletons() {
         assertViolates(with("vault", v -> occupants(v, List.of(brute(7, 4), skeleton(6, 4)))),
-                "holds a brute and skeletons");
+                "holds a brute and others");
     }
 
     @Test
@@ -326,7 +326,7 @@ class SiteRulesTest {
             case "chapel" -> occupants(r, List.of(skeleton(7, 8), skeleton(6, 8)));
             default -> r;
         }).toList();
-        assertViolates(site, "4 skeletons placed");
+        assertViolates(site, "4.0 skeletons' worth placed");
     }
 
     @Test

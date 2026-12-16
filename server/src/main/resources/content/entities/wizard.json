@@ -1,0 +1,37 @@
+{
+  "id": "wizard",
+  "kind": "wizard",
+  "name": "Corwin",
+  "ac": 14,
+  "maxHp": 20,
+  "damageDice": "1d4",
+  "speedFeet": 30,
+  "proficiency": 2,
+  "attackAbility": "DEX",
+  "damageType": "PIERCING",
+  "saveProficiencies": ["INT", "WIS"],
+  "abilityModifiers": {
+    "STR": -1,
+    "DEX": 1,
+    "CON": 2,
+    "INT": 3,
+    "WIS": 1,
+    "CHA": 0
+  },
+  "skillModifiers": {
+    "ATHLETICS": -1,
+    "PERCEPTION": 1,
+    "INVESTIGATION": 5,
+    "STEALTH": 1,
+    "PERSUASION": 0
+  },
+  "spellcasting": {
+    "ability": "INT",
+    "spells": ["FIRE_BOLT", "RAY_OF_FROST", "MAGIC_MISSILE", "BURNING_HANDS", "SHIELD",
+               "SCORCHING_RAY", "SHATTER"],
+    "slots": {"1": 3, "2": 2}
+  },
+  "features": ["POTENT_CANTRIP", "ARCANE_RECOVERY"],
+  "isPlayerControlled": true,
+  "description": "A level-3 evoker in a travel-stained robe, Mage Armor already woven at dawn, with a dagger, a spellbook on a strap and ink on every finger."
+}

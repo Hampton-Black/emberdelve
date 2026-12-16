@@ -15,6 +15,29 @@ import java.nio.charset.StandardCharsets;
  */
 public final class ContentLoader {
 
+    private final java.util.function.UnaryOperator<EntityDefinition> entities;
+
+    public ContentLoader() {
+        this(java.util.function.UnaryOperator.identity());
+    }
+
+    private ContentLoader(java.util.function.UnaryOperator<EntityDefinition> entities) {
+        this.entities = entities;
+    }
+
+    /**
+     * The content the phase 1 and 2 rules tests were written against: every class feature
+     * stripped, and the skeleton at its M4 numbers rather than the SRD's. Remarkable Athlete's
+     * initiative advantage spends a second die, which shifts every scripted fight, and those
+     * tests count the skeleton's hit points. Features and the SRD roster are tested on their own.
+     */
+    public static ContentLoader phaseTwo() {
+        return new ContentLoader(d -> {
+            var stripped = d.withoutFeatures();
+            return stripped.kind().equals("skeleton") ? stripped.atM4Numbers() : stripped;
+        });
+    }
+
     public RoomDefinition room(String roomId) {
         return read("/content/rooms/" + roomId + ".json", RoomDefinition.class);
     }
@@ -24,7 +47,7 @@ public final class ContentLoader {
     }
 
     public EntityDefinition entity(String kind) {
-        return read("/content/entities/" + kind + ".json", EntityDefinition.class);
+        return entities.apply(read("/content/entities/" + kind + ".json", EntityDefinition.class));
     }
 
     public String prompt(String name) {

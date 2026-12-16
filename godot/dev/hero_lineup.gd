@@ -7,22 +7,14 @@ extends Node3D
 ## Keep slot numbers stable in both checkouts. Use the same fallback as a live token.
 const CAST := [
 	"fighter", "rogue", "hooded", "wizard", "cleric", "goblin", "zombie",
-	"ghoul", "owlbear", "hobgoblin", "ogre", "wolf", "rat",
+	"ghoul", "owlbear", "hobgoblin", "ogre", "wolf", "rat", "brute",
 ]
 const HOODED := Token.PREMIUM + "kaykit_adventurers/Rogue_Hooded.glb"
-const TRIPO := {
-	"goblin": "Goblin", "zombie": "Zombie", "ghoul": "Ghoul",
-	"owlbear": "Owlbear", "wolf": "Wolf", "rat": "Rat",
-}
 
 
 static func model_path(kind: String) -> String:
 	if kind == "hooded":
 		return HOODED if ResourceLoader.exists(HOODED) else Token.model_spec("rogue").path
-	if kind == "owlbear" and not Token.has_large_clips():
-		return "res://dev/owlbear_v2/Owlbear_refined.glb"
-	if TRIPO.has(kind):
-		return "res://world/kits/characters/tripo_%s/%s.glb" % [kind, TRIPO[kind]]
 	return Token.model_spec(kind).path
 
 

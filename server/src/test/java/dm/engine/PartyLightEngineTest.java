@@ -27,15 +27,15 @@ class PartyLightEngineTest {
     @BeforeEach
     void setUp() {
         log = new EventLog();
-        engine = new GameEngine(new ContentLoader(), log, new RandomDiceRoller());
+        engine = new GameEngine(ContentLoader.phaseTwo(), log, new RandomDiceRoller());
         engine.start();
     }
 
     @Test
-    @DisplayName("the scene starts FULL and SCHEMA_VERSION stays 6")
+    @DisplayName("the scene starts FULL and SCHEMA_VERSION stays 10")
     void sceneStartsFull() {
         assertEquals(PartyLight.FULL, engine.scene().partyLight());
-        assertEquals(6, Event.SCHEMA_VERSION);
+        assertEquals(10, Event.SCHEMA_VERSION);
     }
 
     @Test

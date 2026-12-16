@@ -111,6 +111,10 @@ public final class App {
                     content.prompt("dm-tools"),
                     content.prompt("dm"),
                     content.prompt("dm-reconcile"));
+            // The stance call (M5 spec §8). DM_STANCES=off leaves every monster on its role.
+            if (!"off".equalsIgnoreCase(config.get("DM_STANCES", "on"))) {
+                dm.stances(content.prompt("dm-stance"));
+            }
         } else {
             log.warn("VENICE_API_KEY not set — narration disabled. "
                     + "Copy .env.example to .env to enable the DM.");

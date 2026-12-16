@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" path="res://dev/rat_v2/preview.gd" id="script"]
 [ext_resource type="PackedScene" path="res://dev/rat_v2/Rat_v2.glb" id="v2"]
-[ext_resource type="PackedScene" path="res://world/kits/characters/tripo_rat/Rat.glb" id="v1"]
 [ext_resource type="PackedScene" path="res://world/kits/characters/kaykit_adventurers/Knight.glb" id="knight"]
 [ext_resource type="PackedScene" path="res://world/kits/kaykit_dungeon/floor_tile_large.gltf" id="floor"]
 
@@ -59,10 +58,6 @@ position = Vector3(1.8, 1.25, 1.8)
 light_color = Color(0.91, 0.89, 1, 1)
 light_energy = 0.97
 omni_range = 5.5
-
-[node name="Original" parent="." instance=ExtResource("v1")]
-position = Vector3(-0.717, 0, 0.717)
-rotation_degrees = Vector3(0, -8, 0)
 
 [node name="Knight" parent="." instance=ExtResource("knight")]
 rotation_degrees = Vector3(0, 30, 0)

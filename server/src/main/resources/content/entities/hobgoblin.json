@@ -1,0 +1,42 @@
+{
+  "id": "hobgoblin",
+  "kind": "hobgoblin",
+  "name": "Varr",
+  "ac": 18,
+  "maxHp": 11,
+  "toHit": 3,
+  "damageDice": "2d10",
+  "damageModifier": 1,
+  "speedFeet": 30,
+  "proficiency": 2,
+  "damageType": "SLASHING",
+  "features": ["PACK_TACTICS"],
+  "ranged": {
+    "weapon": "longbow",
+    "damageDice": "1d8",
+    "damageType": "PIERCING",
+    "toHit": 3,
+    "damageModifier": 1,
+    "normalFeet": 150,
+    "longFeet": 600
+  },
+  "abilityModifiers": {
+    "STR": 1,
+    "DEX": 1,
+    "CON": 1,
+    "INT": 0,
+    "WIS": 0,
+    "CHA": -1
+  },
+  "skillModifiers": {
+    "ATHLETICS": 1,
+    "PERCEPTION": 0,
+    "INVESTIGATION": 0,
+    "STEALTH": 1,
+    "PERSUASION": -1
+  },
+  "isPlayerControlled": false,
+  "description": "A disciplined hobgoblin in half plate behind a shield, longsword held in both hands, waiting for a comrade to close beside it.",
+  "voice": "skeleton",
+  "names": ["Varr", "Kesh", "Durgh", "Malk", "Oszt"]
+}

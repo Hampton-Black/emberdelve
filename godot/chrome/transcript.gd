@@ -9,10 +9,13 @@ extends RichTextLabel
 ## rolling, and the roll wording comes from Tumble.caption so the tray and the log cannot drift.
 
 const SPEAKER_COLOR := {
-	"narrator": Color("cfc4ae"),
-	"skeleton": Color("8fae72"),
-	"fighter": Color("c9b083"),
-	"player": Color("7fa8d0"),
+	"narrator": Palette.INK,
+	"skeleton": Palette.HOSTILE_VOICE,
+	"fighter": Palette.GOLD,
+	"rogue": Palette.GOLD,
+	"cleric": Palette.GOLD,
+	"wizard": Palette.GOLD,
+	"player": Palette.PLAYER_VOICE,
 }
 
 
@@ -38,8 +41,8 @@ func _redraw() -> void:
 ## on what a creature is called — and the tone colour comes from Tumble so a success is never
 ## two different greens.
 func _roll_line(result: Dictionary) -> String:
-	var cap := Tumble.caption(result)
 	var actor := Table.entity(String(result["request"]["actorId"]))
+	var cap := Tumble.caption(result, Tumble.players_side(actor))
 	var who := String(actor.get("name", result["request"]["actorId"]))
 	var tone: Color = Tumble.TONE_COLOR[cap["tone"]]
 	var target := "  %s" % cap["target"] if cap["target"] != "" else ""

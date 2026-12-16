@@ -327,6 +327,69 @@ func test_an_armed_push_at_a_foe_with_nothing_behind_it_sends_nothing() -> void:
 	assert_eq(Net.outbound.size(), 0, "not in pushTargets, and no swing either")
 
 
+func test_an_armed_shot_goes_to_a_foe_in_range_and_nowhere_else() -> void:
+	var scene := _fighting("keeper", [], [])
+	scene["combat"]["rangedTargets"] = ["skeleton"]
+	Table.set_scene(scene)
+	Table.arm_shove("SHOOT")
+	var world := _world_tree()
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 1)
+	if Net.outbound.is_empty():
+		return
+	assert_eq(Net.outbound[0], {"type": "shoot", "actorId": "keeper", "targetId": "skeleton"})
+	assert_eq(Table.shove_mode, "", "the shot is spent once sent")
+
+	Net.outbound.clear()
+	scene["combat"]["rangedTargets"] = []
+	Table.set_scene(scene)
+	Table.arm_shove("SHOOT")
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 0, "out of sight, so no shot and no swing")
+
+
+func test_an_armed_spell_goes_to_whoever_it_can_reach() -> void:
+	var scene := _fighting("keeper", [], [])
+	scene["combat"]["spells"] = [{"spell": "MAGIC_MISSILE", "slotLevel": 1,
+		"targets": ["skeleton"], "area": false}]
+	Table.set_scene(scene)
+	Table.arm_shove("CAST:MAGIC_MISSILE")
+	var world := _world_tree()
+	_commit_pick(world, "keeper", Vector2i(7, 6))
+	assert_eq(Net.outbound.size(), 0, "not a target of this spell")
+	_commit_pick(world, "skeleton", Vector2i(8, 6))
+	assert_eq(Net.outbound.size(), 1)
+	if Net.outbound.is_empty():
+		return
+	assert_eq(Net.outbound[0], {"type": "cast", "actorId": "keeper",
+		"spell": "MAGIC_MISSILE", "targetId": "skeleton"})
+	assert_eq(Table.shove_mode, "", "spent once sent")
+
+
+func test_an_area_spell_is_aimed_at_a_footprint_and_shows_what_it_covers() -> void:
+	Table.set_scene(_fighting("keeper", [{"x": 7, "y": 5}], []))
+	Table.arm_shove("AREA:BURNING_HANDS")
+	Net.dispatch({"type": "footprints", "spell": "BURNING_HANDS", "footprints": [
+		{"aim": {"x": 8, "y": 6}, "squares": [{"x": 8, "y": 6}, {"x": 9, "y": 6},
+			{"x": 9, "y": 5}]},
+	]})
+	var world := _world_tree()
+	var overlay := _overlay(world)
+	if overlay == null:
+		return
+	assert_eq(overlay.intent("", Vector2i(7, 5)), {}, "a move square is not an aim")
+	var aim: Dictionary = overlay.intent("skeleton", Vector2i(8, 6))
+	assert_eq(String(aim.get("kind", "")), "area", "whatever stands there")
+	overlay.set_hover(Vector2i(8, 6), "area")
+	assert_eq(overlay.footprint_count(), 3)
+	overlay.set_hover(null)
+	assert_eq(overlay.footprint_count(), 0)
+	overlay.commit(aim)
+	assert_eq(Net.outbound.back(), {"type": "castArea", "actorId": "keeper",
+		"spell": "BURNING_HANDS", "x": 8, "y": 6})
+	assert_eq(Table.shove_mode, "")
+
+
 func test_a_combat_update_disarms_the_shove() -> void:
 	Table.set_scene(_fighting("keeper", [], ["skeleton"]))
 	Table.arm_shove("KNOCK_DOWN")

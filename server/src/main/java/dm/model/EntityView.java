@@ -13,7 +13,13 @@ public record EntityView(
         int maxHp,
         boolean isPlayerControlled,
         /** A handheld torch on the token: a light the client draws. emberdelve-ujz. */
-        boolean carriesLight
+        boolean carriesLight,
+        /**
+         * Its armour class now, as {@code CombatEngine.acOf} computes it: Shield, Shield of Faith
+         * and corrosion included. The client draws this number and never derives one.
+         * emberdelve-chr.3.
+         */
+        int ac
 ) {
     @JsonIgnore
     public boolean isAlive() {

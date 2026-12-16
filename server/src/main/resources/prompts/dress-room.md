@@ -42,7 +42,8 @@ Rules:
 - **Nothing of value lies loose.** Only an object you are told can be taken may hold or be
   anything worth carrying off. Every other chest, bag, shelf, urn or coffin is empty, rotted or
   long since picked over: no coin, gem, key or relic in it or beside it.
-- **The figures that move are skeletons**, and the large one is a large skeleton.
+- **The figures that move are exactly what the room holds**, as named, and the large one is a
+  large skeleton. Name no other creature.
 - **The dimensions and positions are already decided.** Do not describe a room of a different
   shape, and do not move anything.
 - **Never say a grid coordinate.** You are told positions so you know what is near what.
