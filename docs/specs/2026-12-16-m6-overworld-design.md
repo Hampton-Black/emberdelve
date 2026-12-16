@@ -6,7 +6,7 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 and Q2 are
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q3 are
 settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
@@ -105,6 +105,15 @@ its date, kept in place.
    and `AGENTS.md`'s "do not build save/load" stands through M6.
 3. **What carries between sites.** Hit points, consumables, spell slots, loot, light; and where the
    party can rest between delves.
+   *Recommendation:* everything the party has carries. M4's rest stays the short rest, inside a
+   site. A long rest (today the gap between delves, M5 spec §7) becomes a camp the party can make
+   in any hex: it spends a night's watches and rolls an encounter check. The starting place is the
+   one hex where a night is safe.
+   *Pushback:* if a camp's encounter roll keeps turning into a fight, a wounded hero walks home
+   every time and the road becomes a commute.
+   **Settled 2026-12-16:** camp anywhere. Everything carries; a long rest is a camp in any hex at
+   the cost of a night and an encounter check, and the start is safe. The encounter rate at camp is
+   tuned in the harness, not here.
 4. **The region's size and contents.** How many hexes, how many sites, and the place the party
    starts from (roadmap item 4's starting zone).
 5. **The watch loop's scope.** Which of design §9's seven steps are in M6: navigation and getting
@@ -120,6 +129,8 @@ its date, kept in place.
 
 - **Q1 (2026-12-16):** the gate question is *is where you go next a decision?*, with §1's criterion.
 - **Q2 (2026-12-16):** a region lives for one sitting; no resume in M6.
+- **Q3 (2026-12-16):** everything carries between sites; long rest by camping in any hex (a night's
+  watches and an encounter check), safe at the start.
 
 ## 10. What approving this changes in `AGENTS.md`
 
