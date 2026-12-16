@@ -304,6 +304,10 @@ thrown within 600 ms of the turn being sent**. That is exactly the tool-free tur
 line leaves on the first committed narration line. This is presentation only and touches no
 DM-path latency.
 
+*Built 2026-12-16 (`chr.6`).* The turn counts as sent when `awaiting_dm` goes true; any thrown
+die or any committed line that is not the player's answers it. The opening narration counts too,
+so a slow first line gets the beat. The player's line while waiting is 22 px in their colour.
+
 ### 6.4 Check overlay (03, 04)
 
 Chrome spec §8.3 and §8.4, unchanged in behaviour. This section only gives it a look:

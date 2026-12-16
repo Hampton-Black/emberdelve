@@ -136,4 +136,9 @@ func _refresh() -> void:
 	_speaker.text = String(who["label"])
 	_speaker.add_theme_color_override("font_color", who["color"])
 	_diamond.visible = bool(who["dm"])
+	# The player's own line, while the DM considers it, is in their voice and a size down.
+	var theirs := Casting.kind_for(String(now.get("speakerId", ""))) == "player"
+	_current.add_theme_color_override("font_color",
+		Palette.PLAYER_VOICE if theirs else Palette.LIGHT_INK)
+	_current.add_theme_font_size_override("font_size", Palette.px(22 if theirs else 28))
 	_speaker_row.visible = not _speaker.text.is_empty()

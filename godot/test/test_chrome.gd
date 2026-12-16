@@ -160,7 +160,7 @@ func test_the_box_is_locked_while_the_dm_has_the_floor() -> void:
 	var box := _input_box()
 	Table.set_started()
 	assert_false(box.editable)
-	assert_eq(box.placeholder_text, "The DM is speaking.")
+	assert_eq(box.placeholder_text, "Wait for the DM…")
 	box.text_submitted.emit("sneak a turn in")
 	assert_eq(Table.transcript.size(), 0)
 	assert_eq(Net.outbound.size(), 0)
@@ -2075,3 +2075,48 @@ func test_the_party_ring_is_the_hero_and_the_empty_seats_are_dashed() -> void:
 	_open_our_turn()
 	await wait_process_frames(1)
 	assert_true(badge.get_node("Member/Col/Stats").visible)
+
+
+# ---- chr.6: the DM considers ----
+
+func test_the_considering_rule_waits_600_ms_and_yields_to_any_answer() -> void:
+	var rule: GDScript = load("res://chrome/considering.gd")
+	assert_false(rule.shows(-1, 5000, false), "the player has the floor")
+	assert_false(rule.shows(1000, 1599, false), "inside the grace")
+	assert_true(rule.shows(1000, 1600, false), "a tool-free turn, unanswered")
+	assert_false(rule.shows(1000, 9000, true), "a die or a line answered it")
+
+
+func test_a_tool_free_turn_shows_the_dm_considering_until_the_first_line() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	Table.set_started()
+	Table.end_narration()
+	await wait_process_frames(2)
+	var beat: Control = chrome.get_node("%Considering")
+	Table.say_as_player("I wait and listen.")
+	await wait_process_frames(2)
+	assert_false(beat.visible, "not before 600 ms")
+	assert_true(chrome.get_node("%Veil").floor_held(), "the floor line is up at once")
+	assert_eq(chrome.get_node("%Veil/Column/InputRow/Prompt").text, "THE DM HAS THE FLOOR")
+	assert_eq(chrome.get_node("%Subtitles/Current").get_theme_color("font_color"),
+		Palette.PLAYER_VOICE, "the player's own line is in their voice")
+	await wait_seconds(0.7)
+	assert_true(beat.visible, "nothing answered in 600 ms")
+	Table.transcript.append(_prose("narrator", "Somewhere below, water drips."))
+	Table.transcript_changed.emit()
+	assert_false(beat.visible, "it leaves on the first committed line")
+
+
+func test_a_die_within_600_ms_means_the_beat_never_shows() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	Table.set_started()
+	Table.end_narration()
+	await wait_process_frames(2)
+	var beat: Control = chrome.get_node("%Considering")
+	Table.say_as_player("I search the niche.")
+	await wait_seconds(0.2)
+	Table.roll_thrown.emit(_skill_check())
+	await wait_seconds(0.7)
+	assert_false(beat.visible, "the die is the cover")

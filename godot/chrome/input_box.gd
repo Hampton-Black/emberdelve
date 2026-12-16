@@ -3,6 +3,8 @@ extends LineEdit
 ## Enter sends. Locked while the DM has the floor — a second turn typed underneath the first is
 ## a state the server has to drop as a collision.
 
+const FLOOR_HELD := "Wait for the DM…"
+
 ## The hero speaking: the party member the server says is player-controlled, by id, never
 ## assumed to be alone and never assumed to be the fighter (M5 phase 3a: the hero is picked).
 func _actor_id() -> String:
@@ -37,7 +39,9 @@ func _relock() -> void:
 	var over := Table.scene.get("ending") is Dictionary
 	visible = not over
 	editable = Table.connected and Table.started and not Table.awaiting_dm and not over
-	placeholder_text = "The DM is speaking." if Table.awaiting_dm else "What do you do?"
+	placeholder_text = FLOOR_HELD if Table.awaiting_dm else "What do you do?"
+	# Locked, the row stays in view at 55%: the player can see where the floor will come back.
+	modulate.a = 0.55 if Table.awaiting_dm and not over else 1.0
 
 
 ## The two dresses (spec §6.2, §6.4). Veiled, the input is only words over the room: no box, the
