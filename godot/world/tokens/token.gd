@@ -139,6 +139,69 @@ const CLIPS := {
 	},
 }
 
+## Opt in by kind. A bare handslot alone does not distinguish claws from a built-in sword.
+const CLAW_KINDS := ["ghoul", "zombie"]
+const SWIPE_PATH := "res://world/animations/Claw_Swipe.glb"
+const RIGHT_ATTACK := "attack-melee-right"
+const LEFT_ATTACK := "attack-melee-left"
+
+
+## Each figure shuffles its own pairs. At most two consecutive swipes use the same hand.
+class SwipeOrder:
+	var _remaining := ""
+
+	func next() -> String:
+		if not _remaining.is_empty():
+			var second := _remaining
+			_remaining = ""
+			return second
+		var left_first := randf() < 0.5
+		_remaining = RIGHT_ATTACK if left_first else LEFT_ATTACK
+		return LEFT_ATTACK if left_first else RIGHT_ATTACK
+
+
+## The same game clips for a figure on KayKit's Rig_Large (broad bodies: the owlbear). Rig_Large
+## has the bone names of Rig_Medium at other proportions, so its clips are its own; a figure
+## is on it when its armature node is named Rig_Large.
+const LARGE_CLIPS := {
+	"idle": {
+		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_General.glb",
+		"clip": "Idle_A", "loop": true,
+	},
+	"walk": {
+		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_MovementBasic.glb",
+		"clip": "Walking_A", "loop": true,
+	},
+	"attack-melee-right": {
+		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_CombatMelee.glb",
+		"clip": "Melee_1H_Slash", "loop": false,
+	},
+	"die": {
+		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_General.glb",
+		"clip": "Death_A", "loop": false,
+	},
+}
+
+## What a kind holds in its weapon hand, hung on handslot.r. KayKit weapons share the
+## characters' scale, so they hang at 1:1 and the figure's height fit carries them.
+## A kind not listed is bare-handed.
+const WEAPONS := {
+	"goblin": "res://premium/runtime/kaykit_weapons/dagger_A.gltf",
+	"hobgoblin": "res://premium/runtime/characters/kaykit_orc_raider/Orc_Axe.glb",
+	"ogre": "res://premium/runtime/characters/kaykit_orc_brute/Orc_Axe_Large.gltf",
+}
+
+## The public MODELS entries (including M5's tinted stand-ins) remain usable in a
+## plain clone. Resolve optional resources at runtime, including exported packs.
+const PREMIUM := "res://premium/runtime/characters/"
+const OPTIONAL_MODELS := {
+	"rogue": {"path": PREMIUM + "kaykit_adventurers/Rogue.glb", "height": 0.8},
+	"wizard": {"path": PREMIUM + "kaykit_adventurers/Mage.glb", "height": 0.8},
+	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": 0.8},
+	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.75},
+	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.1},
+}
+
 const BASE_COLOR := {
 	"fighter": Color(0.839216, 0.788235, 0.658824),
 	"rogue": Color(0.839216, 0.788235, 0.658824),
@@ -164,6 +227,8 @@ const ALLY := Color(0.498039, 0.682353, 0.337255)
 const FOE := Color(0.721569, 0.227451, 0.188235)
 
 static var _library: AnimationLibrary
+static var _claw_library: AnimationLibrary
+static var _large_library: AnimationLibrary
 
 var hp := 0
 var max_hp := 1
@@ -178,6 +243,7 @@ var dead := false
 var prone := false
 var _player: AnimationPlayer
 var _current := ""
+var _swipes := SwipeOrder.new()
 var _tween: Tween
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
@@ -232,11 +298,12 @@ func slide_to(square: Vector2i) -> void:
 
 
 func swing() -> void:
-	if _player == null or not _player.has_animation("attack-melee-right"):
+	if _player == null or not _player.has_animation(RIGHT_ATTACK):
 		return
+	var attack := _swipes.next() if _player.has_animation(LEFT_ATTACK) else RIGHT_ATTACK
 	_player.stop()
-	_player.play("attack-melee-right", CROSSFADE_SECONDS * 0.25)
-	_current = "attack-melee-right"
+	_player.play(attack, CROSSFADE_SECONDS * 0.25)
+	_current = attack
 
 
 func set_hp(next_hp: int, next_max: int) -> void:
@@ -388,7 +455,7 @@ func _process(delta: float) -> void:
 
 
 func _on_animation_finished(anim_name: StringName) -> void:
-	if String(anim_name).ends_with("attack-melee-right") and not dead:
+	if not dead and String(anim_name).get_file() in [RIGHT_ATTACK, LEFT_ATTACK]:
 		_current = ""
 		_play("idle")
 
@@ -421,11 +488,28 @@ func _drop(seek_end := false) -> void:
 	_refresh_bar()
 
 
+static func has_large_clips() -> bool:
+	for spec in LARGE_CLIPS.values():
+		if not ResourceLoader.exists(spec.path):
+			return false
+	return true
+
+
+static func model_spec(kind: String) -> Dictionary:
+	if OPTIONAL_MODELS.has(kind):
+		var spec: Dictionary = OPTIONAL_MODELS[kind]
+		if ResourceLoader.exists(spec.path) and (kind != "ogre" or has_large_clips()):
+			return spec
+		var fallback := "skeleton" if kind in ["hobgoblin", "ogre"] else "fighter"
+		return MODELS.get(kind, MODELS[fallback])
+	return MODELS.get(kind, {})
+
+
 func _mount_figure(kind: String) -> void:
 	var figure := get_node_or_null("Pivot/Figure") as Node3D
 	if figure == null:
 		return
-	var spec: Dictionary = MODELS.get(kind, {})
+	var spec := model_spec(kind)
 	_height = float(spec.get("height", 1.15))
 	var bar := get_node_or_null("Bar") as Node3D
 	if bar:
@@ -453,32 +537,64 @@ func _mount_figure(kind: String) -> void:
 		_mark_party_layer(self)
 	elif _carries_light:
 		_mount_hostile_torch(model)
-	_player = _bind_clips(model)
+	_player = _bind_clips(model, kind)
+	var equipment := mount_weapon(model, kind)
+	if equipment:
+		_mark_party_layer(equipment)
 
 
-func _bind_clips(model: Node3D) -> AnimationPlayer:
+## The game clips a figure brings itself, named as the game names them. A creature off the
+## KayKit rigs (the wolf) ships its clips in its own GLB; these two loop, the rest play once.
+const OWN_LOOPING := ["idle", "walk"]
+
+
+func _bind_clips(model: Node3D, kind: String) -> AnimationPlayer:
+	var own := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if own and own.has_animation("idle"):
+		for clip in own.get_animation_list():
+			own.get_animation(clip).loop_mode = (
+					Animation.LOOP_LINEAR if clip in OWN_LOOPING else Animation.LOOP_NONE)
+		if not own.animation_finished.is_connected(_on_animation_finished):
+			own.animation_finished.connect(_on_animation_finished)
+		return own
 	var player := AnimationPlayer.new()
 	player.name = "AnimationPlayer"
 	model.add_child(player)
 	player.root_node = NodePath("..")
-	player.add_animation_library("", _clip_library())
+	var large := model.find_child("Rig_Large", true, false) != null
+	player.add_animation_library("", _clip_library(large, kind))
 	if not player.animation_finished.is_connected(_on_animation_finished):
 		player.animation_finished.connect(_on_animation_finished)
 	return player
 
 
-static func _clip_library() -> AnimationLibrary:
-	if _library != null:
-		return _library
-	_library = AnimationLibrary.new()
-	for game_name in CLIPS:
-		var spec: Dictionary = CLIPS[game_name]
+static func _clip_library(large := false, kind := "") -> AnimationLibrary:
+	if large:
+		if _large_library == null:
+			_large_library = _build_library(LARGE_CLIPS)
+		return _large_library
+	if kind in CLAW_KINDS:
+		if _claw_library == null:
+			var clips := CLIPS.duplicate()
+			clips[RIGHT_ATTACK] = {"path": SWIPE_PATH, "clip": "Claw_Swipe", "loop": false}
+			clips[LEFT_ATTACK] = {"path": SWIPE_PATH, "clip": "Claw_Swipe_Left", "loop": false}
+			_claw_library = _build_library(clips)
+		return _claw_library
+	if _library == null:
+		_library = _build_library(CLIPS)
+	return _library
+
+
+static func _build_library(clips: Dictionary) -> AnimationLibrary:
+	var library := AnimationLibrary.new()
+	for game_name in clips:
+		var spec: Dictionary = clips[game_name]
 		var anim := _steal(String(spec["path"]), String(spec["clip"]))
 		if anim == null:
 			continue
 		anim.loop_mode = Animation.LOOP_LINEAR if bool(spec["loop"]) else Animation.LOOP_NONE
-		_library.add_animation(String(game_name), anim)
-	return _library
+		library.add_animation(String(game_name), anim)
+	return library
 
 
 static func _steal(from_path: String, clip: String) -> Animation:
@@ -624,6 +740,28 @@ func _mount_hostile_torch(model: Node3D) -> void:
 	mesh_root.name = "Mesh"
 	mesh_root.scale = Vector3.ONE * 0.35
 	attach.add_child(mesh_root)
+
+
+static func mount_weapon(model: Node3D, kind: String) -> BoneAttachment3D:
+	var path := String(WEAPONS.get(kind, ""))
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	var skel := model.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skel == null or skel.find_bone("handslot.r") < 0:
+		return null
+	var packed: PackedScene = load(path)
+	if packed == null:
+		return null
+	var mesh_root := packed.instantiate() as Node3D
+	if mesh_root == null:
+		return null
+	var attach := BoneAttachment3D.new()
+	attach.name = "Weapon"
+	attach.bone_name = "handslot.r"
+	skel.add_child(attach)
+	mesh_root.name = "Mesh"
+	attach.add_child(mesh_root)
+	return attach
 
 
 func _mark_party_layer(root: Node) -> void:

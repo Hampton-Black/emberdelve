@@ -1,0 +1,4 @@
+interface:
+  display_name: "Create Emberdelve Creature"
+  short_description: "Build and test a rigged Emberdelve miniature"
+  default_prompt: "Use $create-creature to take my reference through Blender cleanup, rigging and a Godot comparison preview. Check with me before new paid jobs."
