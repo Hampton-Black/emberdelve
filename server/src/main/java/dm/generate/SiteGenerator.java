@@ -71,7 +71,8 @@ public final class SiteGenerator {
                 log.debug("seed {} attempt {} packing rejected: {}", seed, attempt, packing);
                 continue;
             }
-            var rooms = SiteFurnisher.furnish(random, content, layout, placed);
+            var rooms = SiteFurnisher.furnish(random, content, layout, placed,
+                    Theme.draw(seed), new GenRandom(seed * 104_729 + 31 + attempt));
             if (rooms == null) {
                 continue;
             }

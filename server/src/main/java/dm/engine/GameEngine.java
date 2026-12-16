@@ -310,7 +310,26 @@ public final class GameEngine {
         if (!squareFree(at.x(), at.y())) {
             at = openSquare();
         }
-        return spawnHostile("skeleton", at.x(), at.y(), true);
+        return spawnHostile(torchbearerKind(), at.x(), at.y(), true);
+    }
+
+    /**
+     * Who ALERT sends: a skeleton where the site's dead walk, a goblin in a goblin warren or a beast
+     * lair (beasts carry no torch; goblins keep them). The authored five are undead.
+     */
+    private String torchbearerKind() {
+        boolean undead = false;
+        boolean goblins = false;
+        for (var room : rooms.all()) {
+            for (var o : room.occupants()) {
+                switch (o.kind()) {
+                    case "skeleton", "zombie" -> undead = true;
+                    case "goblin", "hobgoblin", "wolf", "bat", "rat" -> goblins = true;
+                    default -> { }
+                }
+            }
+        }
+        return goblins && !undead ? "goblin" : "skeleton";
     }
 
     /**

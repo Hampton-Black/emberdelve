@@ -1264,3 +1264,10 @@ the milestone gate (§11).
   skeleton passes about half the time while her mace does double to it. A cleric who maces
   skeletons and keeps her slots for healing loses 5%. The rogue is still the outlier, as in 3a,
   and on the same rooms: two skeletons at once, which a Thief alone does not out-trade.
+- **Themed sites (playtest 2026-12-16).** A generated site draws a theme from its seed on a
+  stream of its own (`Theme`): undead (skeletons, zombies), goblins (goblins, a hobgoblin for two
+  slots) or beasts (one kind a room: wolves, giant bats or giant rats). The budget stays in
+  skeletons. A giant rat takes a whole slot: four to a room took the cleric in 96% of delves on
+  the one site that drew them. The hoard keeps the brute, now KayKit's skeleton golem. ALERT
+  sends a goblin where nothing undead walks. The ghoul, ooze, spider, ogre and owlbear stay
+  debug-only. Quick harness: `docs/evidence/m5-themed-sites-harness-quick.md`.

@@ -16,8 +16,9 @@ Rules:
 - **You are given what the place was built as and the sounds of its name.** Build on both. The
   name never uses the words Sunken, Vault, Ossuary or Reliquary. Give the premise a particular
   person and a particular thing that went wrong.
-- **The figures that move are skeletons**, and the large one is a large skeleton. Do not make
-  them anything else: no ghosts, cultists, beasts or goblins.
+- **The figures that move are exactly what each room holds**, as named: skeletons, zombies,
+  goblins, hobgoblins, wolves, giant bats or giant rats, and the large one is a large skeleton.
+  Do not make them anything else, and add none: no ghosts, cultists or creatures not named.
 - **Do not invent rooms, doors or creatures.** You are told what there is; give it a reason.
 - Do not describe the party, and do not narrate. This is not spoken aloud; it is what the
   narrator will read before speaking, and what each room's description is written against.

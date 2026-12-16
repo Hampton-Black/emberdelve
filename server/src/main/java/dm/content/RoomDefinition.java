@@ -98,9 +98,9 @@ public record RoomDefinition(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Occupant(String kind, int x, int y, Disposition disposition) {
         public Occupant {
-            if (kind == null || !(kind.equals("skeleton") || kind.equals("brute"))) {
+            if (kind == null || !(kind.equals("brute") || dm.generate.Theme.KINDS.contains(kind))) {
                 throw new IllegalArgumentException(
-                        "occupant kind must be skeleton or brute, got '" + kind + "'");
+                        "occupant kind must be the brute or a theme's kind, got '" + kind + "'");
             }
             if (disposition == null) {
                 throw new IllegalArgumentException("occupant needs a disposition");
