@@ -727,7 +727,7 @@ public final class GameEngine {
         var props = visited ? visiblePropsOf(structure, state().revealedIn(roomId)) : List.<Prop>of();
         var origin = rooms.origins().get(roomId);
 
-        return new RoomView(roomId, structure.width(), structure.height(), structure.floorType(),
+        return new RoomView(roomId, structure.name(), structure.width(), structure.height(), structure.floorType(),
                 structure.wallType(),
                 state().lightingIn(roomId).orElse(structure.lighting()),
                 props, structure.exits(),

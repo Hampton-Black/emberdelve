@@ -6,7 +6,7 @@ const SceneFixtures := preload("res://test/scene_fixtures.gd")
 ## before it asks the server to begin.
 
 const CRYPT := {
-	"roomId": "crypt", "width": 12, "height": 12,
+	"roomId": "crypt", "name": "The Crypt", "width": 12, "height": 12,
 	"floorType": "STONE", "wallType": "CARVED", "lighting": "TORCHLIT",
 	"mode": "EXPLORATION", "combat": null,
 	"props": [],
@@ -340,12 +340,16 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	if chin_panel != null:
 		assert_gte(chin_panel.bg_color.a, 0.85, "the chin is a wall, not a veil over the room")
 
-	var lintel: Label = chrome.get_node_or_null("%Lintel")
+	var lintel: Control = chrome.get_node_or_null("%Lintel")
 	assert_not_null(lintel, "the room name sits on the lintel")
 	if lintel == null:
 		return
-	assert_eq(lintel.text, "THE CRYPT")
+	assert_eq(lintel.location_text(), "THE CRYPT", "the server's name for the room")
 	assert_true(lintel.visible)
+	assert_not_null(chrome.get_node_or_null("%QuietBar"), "the quiet bar, top right")
+	assert_not_null(chrome.get_node_or_null("%JournalPanel"), "the journal, behind L")
+	assert_false(FileAccess.file_exists("res://chrome/exploration_bar.gd"),
+		"the quiet bar replaced the exploration bar")
 
 	assert_not_null(chrome.get_node_or_null("%DiceTray"),
 		"the tray lives in the chin's right half, not over the crypt")
@@ -394,8 +398,9 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 
 	var gallery := CRYPT.duplicate(true)
 	gallery["roomId"] = "gallery"
+	gallery["name"] = "The Long Gallery"
 	Table.set_scene(SceneFixtures.scene(gallery))
-	assert_eq(lintel.text, "THE LONG GALLERY")
+	assert_eq(lintel.location_text(), "THE LONG GALLERY")
 
 	var playfield: Control = chrome.get_node_or_null("Frame/Playfield")
 	assert_not_null(playfield, "Playfield")
@@ -672,9 +677,10 @@ func test_ending_hides_input_and_bars_and_dismisses_leave_confirm() -> void:
 	assert_not_null(input, "InputBox")
 	if input != null:
 		assert_false(input.visible)
-	var explore: Control = chrome.get_node_or_null("%ExplorationBar")
-	if explore != null:
-		assert_false(explore.visible)
+	var quiet: Control = chrome.get_node_or_null("%QuietBar")
+	assert_not_null(quiet, "QuietBar")
+	if quiet != null:
+		assert_false(quiet.visible)
 	var debug_bar: Control = chrome.get_node_or_null("Overlay/DebugBar")
 	if debug_bar != null:
 		assert_false(debug_bar.visible)
@@ -1378,11 +1384,11 @@ func test_combat_puts_chips_over_the_playfield_and_verbs_in_the_chin() -> void:
 	assert_eq(chips.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 
-# ---- Exploration bar: potion and torch, locked while the DM has the floor
+# ---- Quiet bar: potion, torch, rest, journal and the camera, top right in every mode
 
-func _exploration_bar() -> Control:
-	var script: GDScript = load("res://chrome/exploration_bar.gd")
-	assert_not_null(script, "exploration_bar.gd")
+func _quiet_bar() -> Control:
+	var script: GDScript = load("res://chrome/quiet_bar.gd")
+	assert_not_null(script, "quiet_bar.gd")
 	if script == null:
 		return Control.new()
 	var node: Control = script.new()
@@ -1402,9 +1408,9 @@ func _exploration_scene(extra: Dictionary = {}) -> Dictionary:
 	return SceneFixtures.scene(flat)
 
 
-func test_exploration_bar_shows_counts_and_hides_in_combat() -> void:
+func test_the_quiet_bar_shows_counts_and_closes_its_verbs_in_combat() -> void:
 	Table.set_scene(_exploration_scene({"canSpendTorch": true}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	var torch: Button = bar.find_child("Torch", true, false)
@@ -1412,42 +1418,48 @@ func test_exploration_bar_shows_counts_and_hides_in_combat() -> void:
 	assert_not_null(torch, "Torch")
 	if potion == null or torch == null:
 		return
-	assert_eq(potion.text, "POTION 2")
-	assert_eq(torch.text, "TORCH 2")
+	assert_eq(bar.count_text("Potion"), "2")
+	assert_eq(bar.count_text("Torch"), "2")
+	assert_eq(potion.tooltip_text, "Potion (2)")
 	assert_false(potion.disabled)
 	assert_false(torch.disabled)
 
-	Table.mode = "COMBAT"
-	Table.scene_changed.emit()
+	# The beat by hand: real diffs would leave the ceremony's hold on the Clock for the next test.
+	Table.combat_beat = {"view": _combat_view(), "opened_at": 0, "closing_at": null}
+	Table.combat_changed.emit()
 	await wait_frames(1)
-	assert_false(bar.visible)
+	assert_true(bar.visible, "the bar stands in combat (§4)")
+	assert_true(potion.disabled, "the potion is the bonus action in a fight")
+	assert_true(torch.disabled)
+	assert_string_contains(potion.tooltip_text, "Not during combat")
 
 
-func test_exploration_bar_comes_back_after_a_fight_without_a_crossing() -> void:
+func test_the_quiet_bar_opens_again_after_a_fight_without_a_crossing() -> void:
 	# emberdelve-0v6: the bar stayed gone until the next room entry.
 	Table.set_scene(_exploration_scene({"canSpendTorch": true}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
+	var rest_btn: Button = bar.find_child("Rest", true, false)
 	Table.apply_diffs([
 		{"kind": "ModeChanged", "mode": "COMBAT"},
 		{"kind": "CombatChanged", "combat": _combat_view()},
 	])
 	await wait_seconds(1.4)
-	assert_false(bar.visible, "hidden while fighting")
+	assert_true(rest_btn.disabled, "closed while fighting")
 	Table.apply_diffs([
 		{"kind": "ModeChanged", "mode": "EXPLORATION"},
 		{"kind": "CombatChanged", "combat": null},
 	])
 	await wait_frames(2)
-	assert_false(bar.visible, "still hidden while the combat chrome dissolves")
-	await wait_seconds(Table.COMBAT_CLOSE_MS / 1000.0 + 0.15)
-	assert_true(bar.visible, "back once the dissolve is over, in the same room")
+	assert_true(rest_btn.disabled, "still closed while the combat chrome dissolves")
+	await wait_seconds(Table.COMBAT_CLOSE_MS / 1000.0 + 0.3)
+	assert_false(rest_btn.disabled, "open once the dissolve is over, in the same room")
 
 
-func test_exploration_buttons_grey_when_the_server_says_so() -> void:
+func test_quiet_buttons_grey_when_the_server_says_so() -> void:
 	Table.set_scene(_exploration_scene({
 		"potions": 0, "torches": 1, "canSpendTorch": false,
 	}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	var torch: Button = bar.find_child("Torch", true, false)
@@ -1457,12 +1469,13 @@ func test_exploration_buttons_grey_when_the_server_says_so() -> void:
 		return
 	assert_true(potion.disabled)
 	assert_true(torch.disabled)
+	assert_string_contains(potion.tooltip_text, "None left")
 
 
-func test_exploration_buttons_lock_while_the_dm_has_the_floor() -> void:
+func test_quiet_buttons_lock_while_the_dm_has_the_floor() -> void:
 	Table.set_scene(_exploration_scene({"canSpendTorch": true}))
 	Table.awaiting_dm = true
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	assert_not_null(potion, "Potion")
@@ -1471,11 +1484,13 @@ func test_exploration_buttons_lock_while_the_dm_has_the_floor() -> void:
 	assert_true(potion.disabled)
 	potion.pressed.emit()
 	assert_eq(Net.outbound.size(), 0)
+	var left: Button = bar.find_child("RotateLeft", true, false)
+	assert_false(left.disabled, "the camera stays live while the DM speaks")
 
 
-func test_exploration_buttons_redraw_on_awaiting_dm_transition() -> void:
+func test_quiet_buttons_redraw_on_awaiting_dm_transition() -> void:
 	Table.set_scene(_exploration_scene({"canSpendTorch": true}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	assert_not_null(potion, "Potion")
@@ -1497,7 +1512,7 @@ func test_exploration_buttons_redraw_on_awaiting_dm_transition() -> void:
 func test_a_potion_click_sends_use_item_with_no_model() -> void:
 	Table.set_scene(_exploration_scene())
 	Table.awaiting_dm = false
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var potion: Button = bar.find_child("Potion", true, false)
 	assert_not_null(potion, "Potion")
@@ -1512,19 +1527,20 @@ func test_a_potion_click_sends_use_item_with_no_model() -> void:
 
 func test_rest_button_greys_when_can_rest_is_false() -> void:
 	Table.set_scene(_exploration_scene({"canRest": false}))
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var rest_btn: Button = bar.find_child("Rest", true, false)
 	assert_not_null(rest_btn, "Rest")
 	if rest_btn == null:
 		return
 	assert_true(rest_btn.disabled)
+	assert_string_contains(rest_btn.tooltip_text, "Not while a hostile is in the room")
 
 
 func test_rest_button_locks_while_the_dm_has_the_floor() -> void:
 	Table.set_scene(_exploration_scene())
 	Table.awaiting_dm = true
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var rest_btn: Button = bar.find_child("Rest", true, false)
 	assert_not_null(rest_btn, "Rest")
@@ -1538,7 +1554,7 @@ func test_rest_button_locks_while_the_dm_has_the_floor() -> void:
 func test_a_rest_click_sends_rest_with_no_model() -> void:
 	Table.set_scene(_exploration_scene())
 	Table.awaiting_dm = false
-	var bar := _exploration_bar()
+	var bar := _quiet_bar()
 	await wait_frames(1)
 	var rest_btn: Button = bar.find_child("Rest", true, false)
 	assert_not_null(rest_btn, "Rest")
@@ -1548,6 +1564,109 @@ func test_a_rest_click_sends_rest_with_no_model() -> void:
 	assert_eq(Net.outbound.size(), 1)
 	assert_eq(Net.outbound[0]["type"], "rest")
 	assert_eq(Net.outbound[0]["actorId"], "fighter")
+
+
+func test_the_quiet_bar_rests_at_55_percent_until_hovered_or_focused() -> void:
+	Table.set_scene(_exploration_scene())
+	var bar := _quiet_bar()
+	await wait_frames(1)
+	assert_almost_eq(bar.modulate.a, 0.55, 0.001)
+	var rest_btn: Button = bar.find_child("Rest", true, false)
+	rest_btn.grab_focus()
+	await wait_frames(1)
+	assert_true(bar.is_lifted(), "focus lifts it")
+	rest_btn.release_focus()
+	await wait_frames(1)
+	assert_almost_eq(bar.modulate.a, 0.55, 0.001)
+
+
+func test_inspect_inventory_and_map_ship_hidden() -> void:
+	Table.set_scene(_exploration_scene())
+	var bar := _quiet_bar()
+	await wait_frames(1)
+	for verb in ["Inspect", "Inventory", "Map"]:
+		var btn: Button = bar.find_child(verb, true, false)
+		assert_not_null(btn, verb)
+		if btn != null:
+			assert_false(btn.visible, verb + " has nothing behind it yet")
+
+
+func test_the_camera_buttons_ask_for_the_same_turn_as_q_and_e() -> void:
+	Table.set_scene(_exploration_scene())
+	var bar := _quiet_bar()
+	await wait_frames(1)
+	var steps: Array[int] = []
+	bar.rotate_requested.connect(func(n: int) -> void: steps.append(n))
+	(bar.find_child("RotateLeft", true, false) as Button).pressed.emit()
+	(bar.find_child("RotateRight", true, false) as Button).pressed.emit()
+	assert_eq(steps, [-1, 1] as Array[int])
+
+
+func test_the_quiet_bar_hides_over_the_check_overlay() -> void:
+	Table.set_scene(_exploration_scene())
+	var bar := _quiet_bar()
+	await wait_frames(1)
+	assert_true(bar.visible)
+	Table.active_roll = {"placeholder": true}
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	assert_false(bar.visible)
+	Table.active_roll = null
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	assert_true(bar.visible)
+
+
+# ---- Light meter and journal
+
+func _light_meter(level: String) -> Control:
+	Table.set_scene(_exploration_scene({"partyLight": level}))
+	var node: Control = load("res://chrome/light_meter.gd").new()
+	add_child_autofree(node)
+	return node
+
+
+func test_the_light_meter_lights_segments_from_party_light() -> void:
+	for pair in [["FULL", 4], ["LOW", 2], ["GUTTERING", 1], ["FAILING", 1], ["OUT", 0]]:
+		var meter := _light_meter(pair[0])
+		await wait_frames(1)
+		assert_eq(meter.lit(), pair[1], pair[0])
+		assert_eq(meter.label_text(), "LIGHT · " + pair[0])
+		assert_eq(meter.is_pulsing(), pair[0] == "FAILING", pair[0] + " pulse")
+
+
+func test_the_light_meter_label_goes_red_at_out() -> void:
+	var meter := _light_meter("OUT")
+	await wait_frames(1)
+	var label: Label = meter.find_child("Label", true, false)
+	assert_eq(label.get_theme_color("font_color"), Palette.THEIRS_TEXT)
+
+
+func test_the_light_meter_follows_a_party_light_diff() -> void:
+	var meter := _light_meter("FULL")
+	await wait_frames(1)
+	Table.apply_diffs([{"kind": "PartyLightChanged", "partyLight": "GUTTERING"}])
+	await wait_frames(1)
+	assert_eq(meter.lit(), 1)
+
+
+func test_the_journal_holds_the_whole_transcript_and_toggles_on_l() -> void:
+	Table.set_scene(_exploration_scene())
+	var journal: Control = load("res://chrome/journal_panel.gd").new()
+	add_child_autofree(journal)
+	await wait_frames(1)
+	assert_false(journal.visible, "closed until asked for")
+	Table.say_as_player("I lift the lid.")
+	Table.awaiting_dm = false
+	await wait_frames(1)
+	assert_string_contains(journal.transcript().get_parsed_text(), "I lift the lid.")
+	var press := InputEventKey.new()
+	press.keycode = KEY_L
+	press.pressed = true
+	journal._unhandled_input(press)
+	assert_true(journal.visible)
+	journal._unhandled_input(press)
+	assert_false(journal.visible)
 
 
 # ---- Debug bar: eight buttons, exact wire dictionaries, locked while the DM has the floor
@@ -1829,3 +1948,35 @@ func test_a_click_off_the_buttons_begins_with_no_pregen_named() -> void:
 	title.gui_input.emit(click)
 	assert_eq(Net.outbound.size(), 1)
 	assert_false(Net.outbound[0].has("pregen"))
+
+
+# ---- Lintel line
+
+func _lintel() -> Control:
+	var node: Control = load("res://chrome/lintel.gd").new()
+	add_child_autofree(node)
+	return node
+
+
+func test_the_lintel_names_the_room_and_what_you_came_for() -> void:
+	var lintel := _lintel()
+	await wait_frames(1)
+	assert_eq(lintel.location_text(), "THE CRYPT")
+	assert_eq(lintel.objective_text(), "The reliquary lies somewhere below.")
+	var holding := CRYPT.duplicate(true)
+	holding["holdingObjective"] = true
+	Table.set_scene(SceneFixtures.scene(holding))
+	await wait_frames(1)
+	assert_eq(lintel.objective_text(), "You carry the reliquary. The way out is behind you.")
+
+
+func test_the_lintel_drops_the_objective_line_in_combat() -> void:
+	var lintel := _lintel()
+	await wait_frames(1)
+	var line: Control = lintel.find_child("ObjectiveLine", true, false)
+	assert_true(line.visible)
+	Table.combat_beat = {"view": _combat_view(), "opened_at": 0, "closing_at": null}
+	Table.combat_changed.emit()
+	await wait_frames(1)
+	assert_false(line.visible, "location and meter stay; the objective line drops")
+	assert_not_null(lintel.find_child("LightMeter", true, false))

@@ -253,6 +253,13 @@ milestone or decision it waits on.
     Ship them hidden. Inspect could become a pick mode that composes "I examine the <prop name>"
     into the input; that is client text over existing wire data and adds no rule. Inventory is
     where potions now live outside combat.
+- *Built 2026-12-16 (`chr.4`).* The room's name is on the wire (`RoomView.name`,
+  `emberdelve-eql`), so the lintel reads generated rooms too and the client caption table is gone.
+  The potion stays in the quiet bar with its count as a badge (`emberdelve-8kf`: no second
+  inventory UI), between Inspect and Torch. In combat the bar stands and its verbs are closed with
+  "Not during combat", since the potion is the bonus action there. The first reason that holds is
+  the tooltip: combat, the DM has the floor, a door waiting on an answer, then the verb's own
+  (none left, no torch needed yet, a hostile in the room). The compass is decoration.
 
 ### 6.2 Exploring (01)
 
