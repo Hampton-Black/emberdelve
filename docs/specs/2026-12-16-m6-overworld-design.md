@@ -6,8 +6,10 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q11 are settled and
-Q12 is open. §3 to §6 and §10 are written from the settled answers.
+**Status:** Ready for approval, 2026-12-16. Chosen as the milestone after M5 by Hampton on
+2026-12-16. All twelve questions in §8 are settled, and §3 to §6 and §10 are written from them.
+Two calls are marked as mine to confirm: Q9 (the win lands on leaving the required site) and Q11
+(the required site is one of the two known at the start, and each site keeps one objective).
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
 loop since the first draft and deferred it in §16 *"until enough sites exist that travelling
@@ -144,7 +146,7 @@ Resume from a log (§8 Q2, roadmap item 3). The campaign layer, fronts and the s
 (items 4 and 5); the lore is hardcoded (Q11). A town, shops or an economy (Q4). Navigation, getting
 lost and supplies (Q5). New DM tools (Q8). A walk home after the win (Q9). The project's own hex
 look, which replaces KayKit under the art pipeline (Q10). The open map for each site (item 7). New
-monster art beyond what `emberdelve-2dk` delivers. Passive perception, unless §8 Q12 takes it in.
+monster art beyond what `emberdelve-2dk` delivers. Passive perception (§8 Q12, bead `emberdelve-pp4`).
 
 ## 7. Risks
 
@@ -289,6 +291,7 @@ its date, kept in place.
     M6, and the road's signs are its first consumer.
     *Pushback:* a sign that always shows is not something the hero noticed, and building the score
     once in M6 would serve both the road and the dungeon's hidden props.
+    **Settled 2026-12-16:** keep it out. `emberdelve-pp4` gets its own small spec after M6.
 
 ## 9. Settled answers
 
@@ -308,6 +311,7 @@ its date, kept in place.
   eventful watches, with an engine-written line for a quiet one.
 - **Q9 (2026-12-16):** two endings, the hero dies or leaves the required site with its objective;
   the win ends the session at once, with no walk across the map.
+- **Q12 (2026-12-16):** passive perception stays out of M6; `emberdelve-pp4` is its own spec later.
 - **Q10 (2026-12-16):** hex tiles and the clearing use KayKit pieces first; the project's own look
   replaces them biome by biome, outside M6.
 - **Q6 (2026-12-16):** a road fight is a one-room generated clearing with outdoor art (ground and a

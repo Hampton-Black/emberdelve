@@ -8,8 +8,8 @@ file names the epics, not the tasks.
 
 ## Now
 
-**M6, the overworld, is next.** Chosen by Hampton on 2026-12-16. Its spec is a draft with open
-questions: `docs/specs/2026-12-16-m6-overworld-design.md`. No epic yet; it opens when the spec is
+**M6, the overworld, is next.** Chosen by Hampton on 2026-12-16. Its spec is ready for approval, all
+twelve questions settled: `docs/specs/2026-12-16-m6-overworld-design.md`. No epic yet; it opens when the spec is
 approved. M5's spec is `docs/specs/2026-12-12-m5-combat-rules-design.md`, its evaluation
 `docs/milestones/m5-evaluation.md`, its epic `emberdelve-m5c`.
 
