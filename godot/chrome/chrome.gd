@@ -41,6 +41,9 @@ func _ready() -> void:
 	var world := get_node_or_null("%WorldView/SubViewport/World")
 	if world != null and world.has_signal("door_hovered"):
 		world.door_hovered.connect(func(id: String, at: Vector2) -> void: %DoorTag.show_for(id, at))
+	if world != null and world.has_signal("target_hovered"):
+		world.target_hovered.connect(func(id: String, at: Vector2) -> void:
+			%TargetPlate.show_for(id, at))
 	# The quiet bar's camera buttons are the same turn Q and E make; the journal button is L.
 	%QuietBar.rotate_requested.connect(_rotate_view)
 	%QuietBar.journal_requested.connect(func() -> void: %JournalPanel.toggle())

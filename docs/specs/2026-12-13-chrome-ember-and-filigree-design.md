@@ -439,6 +439,16 @@ so the grid never moves under the pointer.
   attack's numbers and a deadline. The answer is a normal client action, and the server decides
   what it does.
 
+*Built 2026-12-16 (`chr.11`).* On a turn that is not the party's, the action bar's verbs give way
+to a plate in the same place: a red diamond, THE ENEMY ROUND and "Your actions return on your
+turn"; the pips read spent and the move line reads "Move · new turn next". The hero's reaction
+is not on the wire on someone else's turn, so its pip reads spent too and glows only while a
+Shield offer is open. The chin input locks with "Wait for your turn…" and sends nothing. The
+target plate (§6.7) hangs over a creature the next click would strike, shove or cast at, as the
+world reports it from the intent it already picked (the door tag's seam): name, `AC n` from
+`Table.ac_of` (the fight's `armour` first) and an allegiance bar. It leaves when the turn passes.
+The weapon line waits for the attack's numbers on the wire (`chr.23`).
+
 ---
 
 ### 6.9 Title and ending (new, §12 answers 7 and 8)

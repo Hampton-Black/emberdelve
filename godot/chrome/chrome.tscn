@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3]
+[gd_scene load_steps=33 format=3]
 
 [ext_resource type="Script" path="res://chrome/chrome.gd" id="1_chrome"]
 [ext_resource type="Script" path="res://chrome/transcript.gd" id="2_transcript"]
@@ -24,6 +24,7 @@
 [ext_resource type="Script" path="res://chrome/action_bar.gd" id="22_actionbar"]
 [ext_resource type="Script" path="res://chrome/chin_readout.gd" id="23_readout"]
 [ext_resource type="Script" path="res://chrome/check_overlay.gd" id="24_check"]
+[ext_resource type="Script" path="res://chrome/target_plate.gd" id="25_target"]
 
 [sub_resource type="StyleBoxEmpty" id="LogStyle"]
 content_margin_left = 0.0
@@ -143,6 +144,13 @@ visible = false
 layout_mode = 0
 mouse_filter = 2
 script = ExtResource("20_door")
+
+[node name="TargetPlate" type="PanelContainer" parent="Frame"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+mouse_filter = 2
+script = ExtResource("25_target")
 
 [node name="Lintel" type="HBoxContainer" parent="Frame"]
 unique_name_in_owner = true

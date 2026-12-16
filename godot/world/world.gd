@@ -801,6 +801,34 @@ func _report_door(action: Dictionary) -> void:
 	door_hovered.emit(id, door_screen_point(id) if not id.is_empty() else Vector2.ZERO)
 
 
+## The legal target under the pointer, for the chrome's target plate (spec §6.7): the creature's
+## id and where its head sits on screen, or "" when the pointer leaves it. Like the door tag, it
+## is reported from the intent already picked, so it changes nothing about what a click does.
+signal target_hovered(entity_id: String, at: Vector2)
+
+var _hovered_target := ""
+
+const TARGET_KINDS := ["attack", "shove", "cast"]
+
+
+## Where a creature's head sits in this viewport's pixels.
+func entity_screen_point(entity_id: String) -> Vector2:
+	var body := Table.entity(entity_id)
+	if body.is_empty() or rig == null:
+		return Vector2.ZERO
+	var base: Vector3 = grid_to_world(current_room_id(), int(body.get("x", 0)), int(body.get("y", 0)))
+	return (rig as Camera3D).unproject_position(base + Vector3(0, 1.0, 0))
+
+
+func _report_target(action: Dictionary) -> void:
+	var kind := String(action.get("kind", ""))
+	var id := String(action.get("target_id", "")) if TARGET_KINDS.has(kind) else ""
+	if id == _hovered_target:
+		return
+	_hovered_target = id
+	target_hovered.emit(id, entity_screen_point(id) if not id.is_empty() else Vector2.ZERO)
+
+
 func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
 	var overlay := get_node_or_null("Overlay")
 	if overlay == null or not overlay.has_method("intent") or not overlay.has_method("commit"):
@@ -814,6 +842,7 @@ func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
 	var hover_square: Variant = action.get("square", null) if not action.is_empty() else null
 	var hover_kind := String(action.get("kind", "")) if not action.is_empty() else ""
 	_report_door(action)
+	_report_target(action)
 	if clicked:
 		overlay.commit(action)
 		overlay.set_hover(hover_square, hover_kind)

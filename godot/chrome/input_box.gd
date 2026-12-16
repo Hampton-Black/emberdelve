@@ -7,6 +7,8 @@ const FLOOR_HELD := "Wait for the DM…"
 const OPEN_VEIL := "What do you do?"
 ## In a fight the chin's input invites the odd thing (spec §6.7): the verbs cover the rest.
 const OPEN_CHIN := "Talk, taunt, try something odd…"
+## The enemy's round is not the party's to talk through (artboard 8).
+const THEIR_ROUND := "Wait for your turn…"
 
 var _veil := true
 
@@ -25,6 +27,7 @@ func _ready() -> void:
 	Table.transcript_changed.connect(_relock)
 	Table.started_changed.connect(_relock)
 	Table.scene_changed.connect(_relock)
+	Table.combat_changed.connect(_relock)
 	Net.connected.connect(_relock)
 	Net.disconnected.connect(func(_reason: String) -> void: _relock())
 	_relock()
@@ -32,7 +35,7 @@ func _ready() -> void:
 
 func _send(typed: String) -> void:
 	var line := typed.strip_edges()
-	if line.is_empty() or not Table.connected or Table.awaiting_dm:
+	if line.is_empty() or not Table.connected or Table.awaiting_dm or their_round():
 		return
 	clear()
 	# Local echo first, so the keypress is acknowledged inside 100ms with no model in the path.
@@ -40,13 +43,29 @@ func _send(typed: String) -> void:
 	Net.free_text(_actor_id(), line)
 
 
+## A fight is on and the creature acting is not the party's.
+static func their_round() -> bool:
+	var beat = Table.combat_beat
+	if beat == null or beat["closing_at"] != null:
+		return false
+	var active := Table.entity(String(beat["view"].get("activeId", "")))
+	return not active.is_empty() and not bool(active.get("isPlayerControlled", false))
+
+
 func _relock() -> void:
 	var over := Table.scene.get("ending") is Dictionary
+	var theirs := their_round()
 	visible = not over
-	editable = Table.connected and Table.started and not Table.awaiting_dm and not over
-	placeholder_text = FLOOR_HELD if Table.awaiting_dm else (OPEN_VEIL if _veil else OPEN_CHIN)
+	editable = Table.connected and Table.started and not Table.awaiting_dm and not over \
+		and not theirs
+	if Table.awaiting_dm:
+		placeholder_text = FLOOR_HELD
+	elif theirs:
+		placeholder_text = THEIR_ROUND
+	else:
+		placeholder_text = OPEN_VEIL if _veil else OPEN_CHIN
 	# Locked, the row stays in view at 55%: the player can see where the floor will come back.
-	modulate.a = 0.55 if Table.awaiting_dm and not over else 1.0
+	modulate.a = 0.55 if (Table.awaiting_dm or theirs) and not over else 1.0
 
 
 ## The two dresses (spec §6.2, §6.4). Veiled, the input is only words over the room: no box, the

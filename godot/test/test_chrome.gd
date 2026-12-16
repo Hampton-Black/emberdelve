@@ -2618,3 +2618,115 @@ func test_the_overlay_adds_no_clock_of_its_own() -> void:
 	for call in ["Clock.hold", "Clock.mark", "Clock.speak"]:
 		assert_false(source.contains(call), "timing is the tray's and Table's, not %s" % call)
 	assert_false(source.contains("create_timer"))
+
+
+# ---- chr.11: the enemy-round plate and the target plate (artboard 8, §6.7)
+
+func _crypt_with_vessk(armour := {}) -> void:
+	var crypt := CRYPT.duplicate(true)
+	crypt["entities"].append({"id": "skeleton", "kind": "skeleton", "name": "Vessk", "x": 3,
+		"y": 2, "hp": 9, "maxHp": 13, "isPlayerControlled": false, "ac": 14})
+	if not armour.is_empty():
+		crypt["mode"] = "COMBAT"
+		var view := _combat_view()
+		view["armour"] = armour
+		crypt["combat"] = view
+	Table.set_scene(SceneFixtures.scene(crypt))
+
+
+func _open_their_turn() -> void:
+	var view := _combat_view()
+	view["activeId"] = "skeleton"
+	view["actionAvailable"] = true
+	Table.combat_beat = {"view": view, "opened_at": Time.get_ticks_msec() - 1200,
+		"closing_at": null}
+	Table.combat_changed.emit()
+
+
+func test_the_enemy_round_turns_the_action_bar_into_one_plate() -> void:
+	Table.set_started()
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var plate: Control = chrome.get_node("%ActionBar/Col/Row/EnemyRound")
+	assert_true(plate.visible)
+	assert_eq((plate.get_node("Line/Title") as Label).text, "THE ENEMY ROUND")
+	assert_eq((plate.get_node("Sub") as Label).text, "Your actions return on your turn")
+	assert_false(chrome.get_node("%CombatVerbs").visible, "the verbs give way")
+	assert_eq((chrome.get_node("%ActionBar/Col/Row/Economy/Move") as Label).text,
+		"Move · new turn next")
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_false(plate.visible, "your turn brings the verbs back")
+	assert_true(chrome.get_node("%CombatVerbs").visible)
+
+
+func test_the_chin_input_is_locked_through_the_enemy_round() -> void:
+	Table.set_started()
+	Table.awaiting_dm = false
+	Table.connected = true
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var input: LineEdit = chrome.get_node("%InputBox")
+	assert_false(input.editable)
+	assert_eq(input.placeholder_text, "Wait for your turn…")
+	input.text_submitted.emit("I spit at it")
+	assert_true(Net.outbound.is_empty(), "nothing typed goes out on their turn")
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_true(input.editable, "open again on your turn")
+	Table.connected = false
+
+
+func test_the_target_plate_names_the_creature_and_prints_the_wires_armour() -> void:
+	Table.set_started()
+	_crypt_with_vessk({"fighter": 17, "skeleton": 12})
+	_open_our_turn()
+	Table.combat_beat["view"]["armour"] = {"fighter": 17, "skeleton": 12}
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var world: Node = chrome.get_node("%WorldView/SubViewport/World")
+	var plate: Control = chrome.get_node("%TargetPlate")
+	world.target_hovered.emit("skeleton", Vector2(900, 400))
+	await wait_process_frames(1)
+	assert_true(plate.visible)
+	assert_eq((plate.get_node("Column/Row/Name") as Label).text, "Vessk")
+	assert_eq((plate.get_node("Column/Row/Ac") as Label).text, "AC 12",
+		"the fight's armour, not the scene's 14")
+	var fill: ColorRect = plate.get_node("Column/HpBack/HpFill")
+	assert_eq(fill.color, Palette.THEIRS, "colour is allegiance")
+	assert_almost_eq(fill.anchor_right, 9.0 / 13.0, 0.01, "length is hit points")
+	world.target_hovered.emit("", Vector2.ZERO)
+	assert_false(plate.visible)
+
+
+func test_the_target_plate_leaves_when_the_turn_passes() -> void:
+	Table.set_started()
+	_crypt_with_vessk()
+	_open_our_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var plate: Control = chrome.get_node("%TargetPlate")
+	plate.show_for("skeleton", Vector2(900, 400))
+	assert_true(plate.visible)
+	_open_their_turn()
+	assert_false(plate.visible, "nothing to aim on their turn")
+
+
+func test_hovering_a_target_reports_it_once_and_sends_nothing() -> void:
+	Table.set_started()
+	_crypt_with_vessk()
+	_open_our_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var world: Node = chrome.get_node("%WorldView/SubViewport/World")
+	var seen: Array = []
+	world.target_hovered.connect(func(id: String, _at: Vector2) -> void: seen.append(id))
+	world._report_target({"kind": "attack", "target_id": "skeleton", "square": Vector2i(3, 2)})
+	world._report_target({"kind": "attack", "target_id": "skeleton", "square": Vector2i(3, 2)})
+	world._report_target({"kind": "move", "square": Vector2i(3, 3)})
+	assert_eq(seen, ["skeleton", ""], "once on, once off")
+	assert_true(Net.outbound.is_empty(), "a hover is not a swing")

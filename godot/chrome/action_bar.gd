@@ -7,8 +7,8 @@ extends FiligreePanel
 ## (%EndTurnHost, where combat_bar.gd hangs it).
 ##
 ## Every number is the server's. The economy is the active combatant's (CombatView), so on the
-## enemy's turn the pips read spent and the move line waits for the new turn; chr.11 turns this
-## into the enemy-round plate. The bar's walk is "Move · 15 / 30 ft": the feet left over the most
+## enemy's turn the pips read spent, the move line waits for the new turn, and the verbs give way
+## to the enemy-round plate (artboard 8, emberdelve-chr.11). The bar's walk is "Move · 15 / 30 ft": the feet left over the most
 ## feet seen this turn, because speed is not on the wire and a Dash raises it mid-turn.
 
 const Bar := preload("res://chrome/combat_bar.gd")
@@ -22,6 +22,10 @@ var _ac: Label
 var _pips := {}
 var _move: Label
 var _move_fill: ColorRect
+var _enemy: VBoxContainer
+
+const ENEMY_ROUND := "THE ENEMY ROUND"
+const RETURN_LINE := "Your actions return on your turn"
 
 
 ## "Move · 15 / 30 ft". [param most] is the most squares seen this turn; it never reads below
@@ -106,6 +110,33 @@ func _build() -> void:
 	_move_fill.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
 	back.add_child(_move_fill)
 
+	# Where the verbs were: a red diamond, the enemy's round, and when yours returns.
+	_enemy = VBoxContainer.new()
+	_enemy.name = "EnemyRound"
+	_enemy.mouse_filter = MOUSE_FILTER_IGNORE
+	_enemy.alignment = BoxContainer.ALIGNMENT_CENTER
+	_enemy.size_flags_horizontal = SIZE_EXPAND_FILL
+	_enemy.add_theme_constant_override("separation", Palette.px(6))
+	_enemy.visible = false
+	var line := HBoxContainer.new()
+	line.name = "Line"
+	line.mouse_filter = MOUSE_FILTER_IGNORE
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", Palette.px(10))
+	line.add_child(ChromeDiamond.new(Palette.px(12), Palette.THEIRS))
+	var title := _text("Title", ChromeFonts.label(Palette.px(16), 0.24), Palette.px(16),
+		Palette.THEIRS_TEXT)
+	title.text = ENEMY_ROUND
+	line.add_child(title)
+	_enemy.add_child(line)
+	var sub := _text("Sub", ChromeFonts.narration(), Palette.px(13), Palette.MUTED)
+	sub.text = RETURN_LINE
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_enemy.add_child(sub)
+	var bar_row: Control = get_node("Col/Row")
+	bar_row.add_child(_enemy)
+	bar_row.move_child(_enemy, get_node("Col/Row/CombatVerbs").get_index() + 1)
+
 
 func _hero() -> Dictionary:
 	for e in Table.scene.get("entities", []):
@@ -130,6 +161,7 @@ func _refresh() -> void:
 	var active := Table.entity(String(combat.get("activeId", "")))
 	var yours: bool = not active.is_empty() and bool(active["isPlayerControlled"]) \
 		and beat["closing_at"] == null
+	_enemy.visible = not yours and beat["closing_at"] == null
 	var open := pips(combat, yours)
 	_pips[EconomyPip.Kind.ACTION].spent = not open["action"]
 	_pips[EconomyPip.Kind.BONUS].spent = not open["bonus"]
