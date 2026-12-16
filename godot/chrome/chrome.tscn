@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://chrome/chrome.gd" id="1_chrome"]
 [ext_resource type="Script" path="res://chrome/transcript.gd" id="2_transcript"]
@@ -20,18 +20,9 @@
 [ext_resource type="Script" path="res://chrome/veil.gd" id="18_veil"]
 [ext_resource type="Script" path="res://chrome/considering.gd" id="19_considering"]
 [ext_resource type="Script" path="res://chrome/door_tag.gd" id="20_door"]
-
-[sub_resource type="StyleBoxFlat" id="ChinStyle"]
-bg_color = Color(0.035, 0.032, 0.038, 0.96)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.18, 0.16, 0.14, 1)
-content_margin_left = 14.0
-content_margin_top = 12.0
-content_margin_right = 14.0
-content_margin_bottom = 10.0
+[ext_resource type="Script" path="res://chrome/filigree_panel.gd" id="21_filigree"]
+[ext_resource type="Script" path="res://chrome/action_bar.gd" id="22_actionbar"]
+[ext_resource type="Script" path="res://chrome/chin_readout.gd" id="23_readout"]
 
 [sub_resource type="StyleBoxEmpty" id="LogStyle"]
 content_margin_left = 0.0
@@ -241,27 +232,87 @@ layout_mode = 2
 placeholder_text = "What do you do?"
 script = ExtResource("3_input")
 
+[node name="ActionBar" type="PanelContainer" parent="Frame"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -574.0
+offset_top = -214.0
+offset_right = 308.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 0
+script = ExtResource("22_actionbar")
+
+[node name="Col" type="VBoxContainer" parent="Frame/ActionBar"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Frame/ActionBar/Col"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Row" type="HBoxContainer" parent="Frame/ActionBar/Col"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 18
+
+[node name="Economy" type="VBoxContainer" parent="Frame/ActionBar/Col/Row"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="CombatVerbs" type="Control" parent="Frame/ActionBar/Col/Row"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(132, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="EndTurnHost" type="CenterContainer" parent="Frame/ActionBar/Col/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
 [node name="Chin" type="PanelContainer" parent="Frame"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
-anchor_left = 0.032
-anchor_top = 0.702
-anchor_right = 0.968
-anchor_bottom = 0.968
-grow_horizontal = 2
-grow_vertical = 2
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -468.0
+offset_top = -274.0
+offset_right = -18.0
+offset_bottom = -18.0
+grow_horizontal = 0
+grow_vertical = 0
 mouse_filter = 0
-theme_override_styles/panel = SubResource("ChinStyle")
+script = ExtResource("21_filigree")
 
-[node name="Row" type="HBoxContainer" parent="Frame/Chin"]
+[node name="Row" type="VBoxContainer" parent="Frame/Chin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
+
+[node name="Readout" type="Label" parent="Frame/Chin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("23_readout")
 
 [node name="Log" type="PanelContainer" parent="Frame/Chin/Row"]
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.0
+size_flags_vertical = 3
 theme_override_styles/panel = SubResource("LogStyle")
 
 [node name="VBox" type="VBoxContainer" parent="Frame/Chin/Row/Log"]
@@ -284,21 +335,11 @@ theme_override_styles/normal = SubResource("TranscriptStyle")
 theme_override_styles/focus = SubResource("TranscriptStyle")
 script = ExtResource("2_transcript")
 
-[node name="ChinStage" type="HBoxContainer" parent="Frame/Chin/Row"]
+[node name="ChinPrompt" type="Label" parent="Frame/Chin/Row/Log/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.0
-size_flags_vertical = 3
-theme_override_constants/separation = 8
-
-[node name="CombatVerbs" type="Control" parent="Frame/Chin/Row/ChinStage"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(132, 0)
-layout_mode = 2
-size_flags_vertical = 3
 mouse_filter = 2
+text = "SAY SOMETHING, OR CLICK TO ACT"
 
 [node name="CheckOverlay" type="CenterContainer" parent="Frame"]
 unique_name_in_owner = true
@@ -348,10 +389,12 @@ script = ExtResource("16_journal")
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
-anchor_left = 0.3
-anchor_top = 0.078
-anchor_right = 0.78
-offset_bottom = 68.0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -288.0
+offset_top = 14.0
+offset_right = 288.0
+offset_bottom = 198.0
 grow_horizontal = 2
 mouse_filter = 2
 script = ExtResource("7_bar")
@@ -392,10 +435,10 @@ horizontal_alignment = 1
 
 [node name="DebugBar" type="HBoxContainer" parent="Overlay"]
 layout_mode = 1
-offset_left = 38.0
-offset_top = 124.0
-offset_right = 1126.0
-offset_bottom = 152.0
+offset_left = 400.0
+offset_top = 222.0
+offset_right = 1488.0
+offset_bottom = 250.0
 mouse_filter = 0
 theme_override_constants/separation = 4
 script = ExtResource("9_debug")

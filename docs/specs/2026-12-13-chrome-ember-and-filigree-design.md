@@ -385,6 +385,24 @@ for the sting and leaves on `CLOSE_MS`. Cut it if it competes with the cards.
   MISS`, chrome spec §8.2), then the log, then the input. **In combat the input keeps its
   outlined box**, open on your turn ("Talk, taunt, try something odd…").
 
+*Built 2026-12-16 (`chr.8`).* The flip runs on the existing `combat_bar.gd` constants, unchanged,
+and a reconnect backdates every step from `combat_beat.opened_at`. The turn cards sit in a centred
+filigree plate with ROUND over the number; the active card is gold for yours and red for theirs,
+and the hero's carries an ember point. The party badge dresses itself as the filigree party frame
+in a fight (portrait ring, class, HP printed on the bar, AC in a shield) at `px(20), px(94)`. The
+action bar is a filigree panel at bottom centre with the header, the economy column and a round
+END TURN; the chin is a filigree panel at bottom right with the readout, the log and the boxed
+input ("Talk, taunt, try something odd…"). No percentage is printed anywhere in a fight. Interim
+calls, each replaced by a later bead:
+- Every die still throws in the centred check overlay until `chr.10`.
+- Speed is not on the wire, so Move's ceiling is the most squares seen this turn ("15 / 15" if
+  first seen mid-turn).
+- On the enemy turn the pips read spent and Move reads "new turn next" until `chr.11` makes it the
+  enemy plate.
+- The verbs are the existing text buttons in flow rows until `chr.9`'s slot grid.
+- The COMBAT word lives for the sting and is behind `ChromeFlip.COMBAT_WORD`.
+- The debug bar moved down to clear the party frame; it is dev only.
+
 ### 6.8 Enemy round and reaction window (08)
 
 - The active card is red. The action bar becomes one plate: a red diamond, "THE ENEMY ROUND",

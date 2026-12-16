@@ -65,6 +65,10 @@ func _place_input() -> void:
 		# A moved node loses its owner, and with it the %InputBox name everything else uses.
 		input.owner = self
 	input.dress(not fighting)
+	# Artboard 7: the party frame tucks into the top-left corner when the fight is on.
+	var badge: Control = %PartyBadge
+	badge.dress(fighting)
+	badge.position = Vector2(Palette.px(20), Palette.px(94)) if fighting else Vector2(38, 180)
 
 
 func _rotate_view(steps: int) -> void:

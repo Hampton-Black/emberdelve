@@ -29,21 +29,33 @@ const FILL_INSET := 2
 		filled = value
 		queue_redraw()
 
+## Draw the frame and fill at all. Off lets one node wear the veil and the filigree in turn: the
+## party, which is a bare ring while exploring and a framed plate in a fight.
+@export var framed := true:
+	set(value):
+		framed = value
+		_margins(CONTENT_X if value else 0, CONTENT_Y if value else 0)
+		queue_redraw()
+
 var _fill := StyleBoxFlat.new()
 var _frame_1x := _frame_style(FRAME_1X, MARGIN)
 var _frame_2x := _frame_style(FRAME_2X, MARGIN * 2)
 
 
 func _init() -> void:
-	var content := StyleBoxEmpty.new()
-	content.content_margin_left = CONTENT_X
-	content.content_margin_right = CONTENT_X
-	content.content_margin_top = CONTENT_Y
-	content.content_margin_bottom = CONTENT_Y
-	add_theme_stylebox_override("panel", content)
+	_margins(CONTENT_X, CONTENT_Y)
 	_fill.bg_color = Palette.LEATHER
 	_fill.shadow_size = 14
 	_fill.shadow_color = Palette.SHADOW
+
+
+func _margins(x: int, y: int) -> void:
+	var content := StyleBoxEmpty.new()
+	content.content_margin_left = x
+	content.content_margin_right = x
+	content.content_margin_top = y
+	content.content_margin_bottom = y
+	add_theme_stylebox_override("panel", content)
 
 
 func _notification(what: int) -> void:
@@ -52,6 +64,8 @@ func _notification(what: int) -> void:
 
 
 func _draw() -> void:
+	if not framed:
+		return
 	var rect := Rect2(Vector2.ZERO, size)
 	if filled:
 		draw_style_box(_fill, rect.grow(-FILL_INSET))

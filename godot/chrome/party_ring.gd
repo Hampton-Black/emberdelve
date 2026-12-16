@@ -21,6 +21,17 @@ var empty := false:
 		empty = value
 		queue_redraw()
 
+## In the filigree plate the ring is a portrait: the hit points move to the bar beside it, and the
+## ring is gold, lit brighter while it is this member's turn (spec §6.7).
+var portrait := false:
+	set(value):
+		portrait = value
+		queue_redraw()
+var lit := false:
+	set(value):
+		lit = value
+		queue_redraw()
+
 const DASHES := 18
 const ARC_POINTS := 64
 
@@ -40,9 +51,19 @@ func _draw() -> void:
 	var width := maxf(2.0, r * 0.09)
 	var ring_r := r - width * 0.5
 	var dead := fraction <= 0.0
-	draw_circle(c, ring_r - width * 0.5, Palette.LEATHER)
-	draw_arc(c, ring_r, 0.0, TAU, ARC_POINTS, Palette.TRACK, width, true)
-	if not dead:
+	if portrait:
+		draw_circle(c, ring_r, Palette.LEATHER)
+		draw_circle(c, ring_r - width, Palette.fade(Palette.PLAYER_VOICE, 0.32))
+		if lit:
+			draw_arc(c, r - 1.0, 0.0, TAU, ARC_POINTS, Palette.fade(Palette.ACTIVE, 0.35),
+				width * 2.0, true)
+		draw_arc(c, ring_r, 0.0, TAU, ARC_POINTS, Palette.ACTIVE if lit else Palette.GOLD,
+			width, true)
+	else:
+		draw_circle(c, ring_r - width * 0.5, Palette.LEATHER)
+	if not portrait:
+		draw_arc(c, ring_r, 0.0, TAU, ARC_POINTS, Palette.TRACK, width, true)
+	if not dead and not portrait:
 		draw_arc(c, ring_r, -PI * 0.5, -PI * 0.5 + TAU * fraction, ARC_POINTS, Palette.YOURS,
 			width, true)
 	if letter.is_empty():

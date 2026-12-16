@@ -35,6 +35,8 @@ const THEIRS := Palette.THEIRS
 var _font: SystemFont
 var _row: HBoxContainer
 var _round: Label
+var _round_col: VBoxContainer
+var _word: HBoxContainer
 var _track: HBoxContainer
 var _attack: Button
 var _shove: Button
@@ -116,16 +118,44 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	# Artboard 7: the cards sit in one filigree plate at top centre, which grows to hold them.
+	var plate := FiligreePanel.new()
+	plate.name = "Plate"
+	plate.mouse_filter = MOUSE_FILTER_IGNORE
+	plate.set_anchors_preset(PRESET_CENTER_TOP)
+	plate.grow_horizontal = GROW_DIRECTION_BOTH
+	add_child(plate)
 	_row = HBoxContainer.new()
 	_row.name = "Row"
 	_row.mouse_filter = MOUSE_FILTER_IGNORE
-	_row.add_theme_constant_override("separation", 9)
-	_row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(_row)
+	_row.add_theme_constant_override("separation", Palette.px(12))
+	plate.add_child(_row)
+	_build_word()
 
-	_round = _label("Round", 10)
-	_round.modulate = Color(INK, 0.45)
-	_row.add_child(_round)
+	# ROUND over the number, the way the board sets it.
+	_round_col = VBoxContainer.new()
+	_round_col.name = "RoundColumn"
+	_round_col.mouse_filter = MOUSE_FILTER_IGNORE
+	_round_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	_round_col.add_theme_constant_override("separation", 0)
+	_row.add_child(_round_col)
+	var round_word := Label.new()
+	round_word.name = "RoundWord"
+	round_word.text = "ROUND"
+	round_word.mouse_filter = MOUSE_FILTER_IGNORE
+	round_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	round_word.add_theme_font_override("font", ChromeFonts.label(Palette.px(10), 0.3))
+	round_word.add_theme_font_size_override("font_size", Palette.px(10))
+	round_word.add_theme_color_override("font_color", Palette.LABEL)
+	_round_col.add_child(round_word)
+	_round = Label.new()
+	_round.name = "Round"
+	_round.mouse_filter = MOUSE_FILTER_IGNORE
+	_round.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_round.add_theme_font_override("font", ChromeFonts.label(Palette.px(26), 0.0))
+	_round.add_theme_font_size_override("font_size", Palette.px(26))
+	_round.add_theme_color_override("font_color", Palette.GOLD)
+	_round_col.add_child(_round)
 
 	_prompt = HBoxContainer.new()
 	_prompt.name = "ReactionPrompt"
@@ -145,7 +175,7 @@ func _build() -> void:
 	_track = HBoxContainer.new()
 	_track.name = "Track"
 	_track.mouse_filter = MOUSE_FILTER_IGNORE
-	_track.add_theme_constant_override("separation", 5)
+	_track.add_theme_constant_override("separation", Palette.px(6))
 	_track.size_flags_horizontal = SIZE_EXPAND_FILL
 	_track.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_child(_track)
@@ -158,6 +188,9 @@ func _build() -> void:
 	_controls.size_flags_horizontal = SIZE_EXPAND_FILL
 	_controls.size_flags_vertical = SIZE_EXPAND_FILL
 	_verbs_host().add_child(_controls)
+	if _verbs_host() != self:
+		# The host is a plain Control in the action bar: fill it, or the rows wrap at its minimum.
+		_controls.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 
 	var actions := HFlowContainer.new()
 	actions.name = "ActionRow"
@@ -268,7 +301,29 @@ func _build() -> void:
 	_end.add_theme_stylebox_override("pressed", _btn_style(Palette.SLOT_BOTTOM, Palette.THEIRS))
 	_end.add_theme_stylebox_override("disabled", _btn_style(Palette.SLOT_BOTTOM, Palette.THEIRS))
 	_end.pressed.connect(_end_turn)
-	_controls.add_child(_end)
+	# Artboard 7: a round button at the action bar's right end, when the chrome gives it a place.
+	var end_host := get_node_or_null("%EndTurnHost") as Control
+	if end_host != null:
+		var round_end := _btn_style(Palette.SLOT_BOTTOM, Palette.GOLD)
+		round_end.set_corner_radius_all(Palette.px(47))
+		round_end.set_border_width_all(2)
+		var side := Palette.px(78)
+		_end.custom_minimum_size = Vector2(side, side)
+		_end.size_flags_horizontal = SIZE_SHRINK_CENTER
+		_end.add_theme_font_override("font", ChromeFonts.label(Palette.px(11), 0.1))
+		_end.add_theme_font_size_override("font_size", Palette.px(11))
+		_end.add_theme_color_override("font_color", Palette.LABEL)
+		_end.add_theme_color_override("font_hover_color", Palette.ACTIVE)
+		_end.add_theme_color_override("font_disabled_color", Palette.MUTED)
+		for state in ["normal", "pressed", "disabled"]:
+			_end.add_theme_stylebox_override(state, round_end)
+		var lit := round_end.duplicate() as StyleBoxFlat
+		lit.border_color = Palette.ACTIVE
+		_end.add_theme_stylebox_override("hover", lit)
+		_end.autowrap_mode = TextServer.AUTOWRAP_WORD
+		end_host.add_child(_end)
+	else:
+		_controls.add_child(_end)
 
 
 func _verb(node_name: String, caption: String) -> Button:
@@ -314,20 +369,65 @@ func _btn_style(bg: Color, border: Color) -> StyleBoxFlat:
 	return style
 
 
-func _chip_style(active: bool) -> StyleBoxFlat:
+## "COMBAT" in Cinzel between two gold rules, under the cards (spec §6.6), for the sting only.
+func _build_word() -> void:
+	_word = HBoxContainer.new()
+	_word.name = "CombatWord"
+	_word.mouse_filter = MOUSE_FILTER_IGNORE
+	_word.alignment = BoxContainer.ALIGNMENT_CENTER
+	_word.add_theme_constant_override("separation", Palette.px(22))
+	_word.set_anchors_preset(PRESET_CENTER_TOP)
+	_word.grow_horizontal = GROW_DIRECTION_BOTH
+	_word.position.y = Palette.px(150)
+	_word.modulate.a = 0.0
+	_word.visible = ChromeFlip.COMBAT_WORD
+	add_child(_word)
+	for side in ["RuleLeft", "Word", "RuleRight"]:
+		if side == "Word":
+			var word := Label.new()
+			word.name = side
+			word.text = "COMBAT"
+			word.mouse_filter = MOUSE_FILTER_IGNORE
+			word.add_theme_font_override("font", ChromeFonts.label(Palette.px(34), 0.42))
+			word.add_theme_font_size_override("font_size", Palette.px(34))
+			word.add_theme_color_override("font_color", Palette.LIGHT_INK)
+			_word.add_child(word)
+		else:
+			var rule := ColorRect.new()
+			rule.name = side
+			rule.color = Palette.fade(Palette.GOLD, 0.55)
+			rule.custom_minimum_size = Vector2(Palette.px(130), 1)
+			rule.size_flags_vertical = SIZE_SHRINK_CENTER
+			rule.mouse_filter = MOUSE_FILTER_IGNORE
+			_word.add_child(rule)
+
+
+## How much of the word shows: in with the bar, out once the chrome has risen and held.
+func word_presence(now_ms: int, opened_at: int) -> float:
+	var leave := CHROME_DELAY_MS + CHROME_IN_MS + ChromeFlip.WORD_HOLD_MS
+	return arrival(now_ms, opened_at, BAR_IN_DELAY_MS, BAR_IN_MS) \
+		* (1.0 - arrival(now_ms, opened_at, leave, ChromeFlip.WORD_OUT_MS))
+
+
+## A turn card (spec §6.7): active yours in gold, active theirs in red, waiting in dim gold.
+func _chip_style(active: bool, yours := true, down := false) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	if active:
-		style.bg_color = Palette.SLOT_TOP
-		style.border_color = Palette.GOLD
+	style.bg_color = Palette.SLOT_TOP if active else Palette.SLOT_BOTTOM
+	if down:
+		style.border_color = Palette.DISABLED
+	elif active:
+		style.border_color = Palette.GOLD if yours else Palette.THEIRS
 	else:
-		style.bg_color = Palette.SLOT_BOTTOM
 		style.border_color = Palette.DIM_GOLD
-	style.set_border_width_all(1)
+	style.set_border_width_all(2 if active else 1)
 	style.set_corner_radius_all(3)
-	style.content_margin_left = 8.0
-	style.content_margin_right = 8.0
-	style.content_margin_top = 3.0
-	style.content_margin_bottom = 4.0
+	if active:
+		style.shadow_color = Palette.fade(style.border_color, 0.35)
+		style.shadow_size = Palette.px(6)
+	style.content_margin_left = 6.0
+	style.content_margin_right = 6.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 6.0
 	return style
 
 
@@ -355,7 +455,10 @@ func _settled() -> bool:
 	var now := Time.get_ticks_msec()
 	if beat["closing_at"] != null:
 		return arrival(now, int(beat["closing_at"]), 0, Table.COMBAT_CLOSE_MS) >= 1.0
-	return arrival(now, int(beat["opened_at"]), CHROME_DELAY_MS, CHROME_IN_MS) >= 1.0
+	var last := CHROME_DELAY_MS + CHROME_IN_MS
+	if ChromeFlip.COMBAT_WORD:
+		last += ChromeFlip.WORD_HOLD_MS + ChromeFlip.WORD_OUT_MS
+	return now - int(beat["opened_at"]) >= last
 
 
 func _process(_delta: float) -> void:
@@ -367,7 +470,7 @@ func _process(_delta: float) -> void:
 func _sync(beat: Dictionary) -> void:
 	var combat: Dictionary = beat["view"]
 	var closing: bool = beat["closing_at"] != null
-	_round.text = "ROUND %s" % str(int(combat.get("round", 1)))
+	_round.text = str(int(combat.get("round", 1)))
 
 	var wanted: Array[String] = []
 	var order_i := 0
@@ -445,35 +548,60 @@ func _sync(beat: Dictionary) -> void:
 		_end.modulate.a = 0.35 if Table.awaiting_dm else 1.0
 
 
+## The card's size at the 1920 base: the board's 84 × 104 at 1600, wide enough for a name in
+## Cinzel.
+const CARD_SIZE := Vector2(100, 116)
+
+
 func _make_chip(combatant: Dictionary) -> Control:
+	# The card, with the ember point under it; the point keeps its place when unlit, so the row
+	# never shifts as the turn moves.
+	var chip := VBoxContainer.new()
+	chip.name = "Chip_%s" % String(combatant["entityId"])
+	chip.mouse_filter = MOUSE_FILTER_IGNORE
+	chip.add_theme_constant_override("separation", 3)
 	var panel := PanelContainer.new()
-	panel.name = "Chip_%s" % String(combatant["entityId"])
+	panel.name = "Card"
 	panel.mouse_filter = MOUSE_FILTER_IGNORE
+	panel.custom_minimum_size = CARD_SIZE
+	chip.add_child(panel)
 	panel.add_theme_stylebox_override("panel", _chip_style(false))
 
 	var col := VBoxContainer.new()
 	col.mouse_filter = MOUSE_FILTER_IGNORE
-	col.add_theme_constant_override("separation", 3)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 4)
 	panel.add_child(col)
 
-	var row := HBoxContainer.new()
-	row.mouse_filter = MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 6)
-	col.add_child(row)
-
-	var name_l := _label("Name", 10)
-	name_l.text = String(combatant["name"])
-	row.add_child(name_l)
-
-	var init_l := _label("Initiative", 9)
+	# Initiative large, the name small under it, then the allegiance bar.
+	var init_l := Label.new()
+	init_l.name = "Initiative"
+	init_l.mouse_filter = MOUSE_FILTER_IGNORE
+	init_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	init_l.add_theme_font_override("font", ChromeFonts.label(Palette.px(28), 0.0))
+	init_l.add_theme_font_size_override("font_size", Palette.px(28))
+	init_l.add_theme_color_override("font_color", Palette.LIGHT_INK)
 	init_l.text = str(int(combatant["initiative"]))
-	init_l.modulate = Color(INK, 0.5)
-	row.add_child(init_l)
+	col.add_child(init_l)
+
+	var name_l := Label.new()
+	name_l.name = "Name"
+	name_l.mouse_filter = MOUSE_FILTER_IGNORE
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_l.clip_text = true
+	name_l.uppercase = true
+	name_l.add_theme_font_override("font", ChromeFonts.label(Palette.px(10), 0.1))
+	name_l.add_theme_font_size_override("font_size", Palette.px(10))
+	name_l.add_theme_color_override("font_color", INK)
+	name_l.text = String(combatant["name"])
+	col.add_child(name_l)
 
 	var hp_back := ColorRect.new()
 	hp_back.name = "HpBack"
 	hp_back.color = Palette.TRACK
-	hp_back.custom_minimum_size = Vector2(36, 3)
+	hp_back.custom_minimum_size = Vector2(CARD_SIZE.x - 22.0, 4)
+	hp_back.size_flags_horizontal = SIZE_SHRINK_CENTER
 	hp_back.mouse_filter = MOUSE_FILTER_IGNORE
 	col.add_child(hp_back)
 
@@ -482,7 +610,14 @@ func _make_chip(combatant: Dictionary) -> Control:
 	hp_fill.mouse_filter = MOUSE_FILTER_IGNORE
 	hp_fill.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
 	hp_back.add_child(hp_fill)
-	return panel
+
+	# The ember point under the active card on the hero's turn.
+	var point := ChromeDiamond.new(Palette.px(10), Palette.EMBER)
+	point.name = "Point"
+	point.modulate.a = 0.0
+	point.size_flags_horizontal = SIZE_SHRINK_CENTER
+	chip.add_child(point)
+	return chip
 
 
 func _fill_chip(chip: Control, combatant: Dictionary, active_id: String, _closing: bool) -> void:
@@ -490,20 +625,28 @@ func _fill_chip(chip: Control, combatant: Dictionary, active_id: String, _closin
 	var body := Table.entity(entity_id)
 	var down := not body.is_empty() and int(body["hp"]) <= 0
 	var is_up := entity_id == active_id
-	chip.add_theme_stylebox_override("panel", _chip_style(is_up))
-	var name_l: Label = chip.find_child("Name", true, false)
-	if name_l != null:
-		name_l.text = String(combatant["name"])
-		name_l.add_theme_color_override("font_color", Palette.ACTIVE if is_up else INK)
-	var init_l: Label = chip.find_child("Initiative", true, false)
-	if init_l != null:
-		init_l.text = str(int(combatant["initiative"]))
-	chip.set_meta("resting", 0.3 if down else (1.0 if is_up else 0.62))
-	chip.set_meta("down", down)
-
 	var yours := bool(combatant.get("isPlayerControlled", false))
 	if not body.is_empty():
 		yours = bool(body["isPlayerControlled"])
+	var card := chip.get_node_or_null("Card") as PanelContainer
+	if card != null:
+		card.add_theme_stylebox_override("panel", _chip_style(is_up, yours, down))
+	var name_l: Label = chip.find_child("Name", true, false)
+	if name_l != null:
+		name_l.text = String(combatant["name"])
+		var tint := Palette.ACTIVE if is_up and yours else INK
+		name_l.add_theme_color_override("font_color", Palette.MUTED if down else tint)
+	var init_l: Label = chip.find_child("Initiative", true, false)
+	if init_l != null:
+		init_l.text = str(int(combatant["initiative"]))
+		var big := Palette.GOLD if is_up and yours else Palette.LIGHT_INK
+		init_l.add_theme_color_override("font_color", Palette.MUTED if down else big)
+	var point := chip.get_node_or_null("Point") as Control
+	if point != null:
+		point.modulate.a = 1.0 if is_up and yours and not down else 0.0
+	chip.set_meta("resting", 0.3 if down else (1.0 if is_up else 0.62))
+	chip.set_meta("down", down)
+
 	var fill: ColorRect = chip.find_child("HpFill", true, false)
 	var back: ColorRect = chip.find_child("HpBack", true, false)
 	if fill != null and back != null:
@@ -532,7 +675,8 @@ func _paint() -> void:
 		chrome_t = arrival(now, opened, CHROME_DELAY_MS, CHROME_IN_MS)
 
 	modulate.a = bar_t
-	_round.modulate.a = 0.45 * chrome_t
+	_round_col.modulate.a = chrome_t
+	_word.modulate.a = 0.0 if beat["closing_at"] != null else word_presence(now, opened)
 	_controls.modulate.a = chrome_t
 	var verbs := _verbs_host()
 	if verbs != self:

@@ -4,6 +4,11 @@ extends LineEdit
 ## a state the server has to drop as a collision.
 
 const FLOOR_HELD := "Wait for the DM…"
+const OPEN_VEIL := "What do you do?"
+## In a fight the chin's input invites the odd thing (spec §6.7): the verbs cover the rest.
+const OPEN_CHIN := "Talk, taunt, try something odd…"
+
+var _veil := true
 
 ## The hero speaking: the party member the server says is player-controlled, by id, never
 ## assumed to be alone and never assumed to be the fighter (M5 phase 3a: the hero is picked).
@@ -39,7 +44,7 @@ func _relock() -> void:
 	var over := Table.scene.get("ending") is Dictionary
 	visible = not over
 	editable = Table.connected and Table.started and not Table.awaiting_dm and not over
-	placeholder_text = FLOOR_HELD if Table.awaiting_dm else "What do you do?"
+	placeholder_text = FLOOR_HELD if Table.awaiting_dm else (OPEN_VEIL if _veil else OPEN_CHIN)
 	# Locked, the row stays in view at 55%: the player can see where the floor will come back.
 	modulate.a = 0.55 if Table.awaiting_dm and not over else 1.0
 
@@ -47,6 +52,8 @@ func _relock() -> void:
 ## The two dresses (spec §6.2, §6.4). Veiled, the input is only words over the room: no box, the
 ## player's own voice in Alegreya, an ember caret. In the chin it is boxed, as it was.
 func dress(veil: bool) -> void:
+	_veil = veil
+	_relock()
 	add_theme_font_override("font", ChromeFonts.voice() if veil else ChromeFonts.ui())
 	add_theme_font_size_override("font_size", Palette.px(21) if veil else Palette.px(13))
 	add_theme_color_override("font_color", Palette.LIGHT_INK)
