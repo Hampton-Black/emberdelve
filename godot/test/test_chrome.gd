@@ -915,6 +915,10 @@ func _open_with(actions: Array, targets: Array = [], push_targets: Array = []) -
 	Table.combat_changed.emit()
 
 
+func _bar_script() -> GDScript:
+	return preload("res://chrome/combat_bar.gd")
+
+
 func _button(bar: Node, node_name: String) -> Button:
 	var btn: Button = bar.find_child(node_name, true, false)
 	assert_not_null(btn, node_name)
@@ -1106,7 +1110,8 @@ func test_class_features_show_for_the_hero_who_has_them_with_their_counts() -> v
 	Table.combat_beat["view"]["featureUses"] = {"SECOND_WIND": 2, "ACTION_SURGE": 0}
 	Table.combat_changed.emit()
 	assert_true(wind.visible)
-	assert_eq(wind.text, "SECOND WIND ×2")
+	assert_eq(_bar_script().slot_uses(wind), "2", "the uses left sit on the slot")
+	assert_true(wind.tooltip_text.begins_with("SECOND WIND ×2"))
 	assert_false(wind.disabled)
 	assert_true(surge.visible, "shown at 0, dimmed, so the player knows it is spent")
 	assert_true(surge.disabled)
@@ -1163,7 +1168,8 @@ func test_cast_opens_the_spells_and_sends_each_the_way_it_aims() -> void:
 	]
 	Table.combat_changed.emit()
 	assert_true(cast.visible)
-	assert_eq(cast.text, "CAST · 1st ×3 2nd ×2")
+	assert_eq(_bar_script().slot_uses(cast), "5", "every slot left, on the slot")
+	assert_true(cast.tooltip_text.begins_with("CAST · 1st ×3 2nd ×2"), "by level, on hover")
 	cast.pressed.emit()
 	var bolt := _button(bar, "Spell_FIRE_BOLT")
 	var missile := _button(bar, "Spell_MAGIC_MISSILE")
@@ -1197,7 +1203,8 @@ func test_channel_divinity_shows_its_pool_and_sends_each_option() -> void:
 	if turn == null or preserve == null:
 		return
 	assert_true(turn.visible)
-	assert_eq(turn.text, "TURN UNDEAD ×2")
+	assert_eq(_bar_script().slot_uses(turn), "2")
+	assert_true(turn.tooltip_text.begins_with("TURN UNDEAD ×2"))
 	assert_true(preserve.visible, "shown with the pool, dimmed until bloodied")
 	assert_true(preserve.disabled)
 	turn.pressed.emit()
@@ -2365,3 +2372,141 @@ func test_no_hit_chance_percentage_anywhere_in_a_fight() -> void:
 				and String(node.text).contains("%"):
 			found.append("%s: %s" % [node.name, node.text])
 	assert_eq(found, [], "the chrome never prints a chance to hit")
+
+
+# ---- chr.9: the slot grid and its tabs (chrome spec §6.7, §12 answers 3 and 4)
+
+## The server's CombatVerb enum, read from its source so a new verb cannot slip past the table.
+func _server_verbs() -> Array[String]:
+	var path := ProjectSettings.globalize_path("res://").path_join(
+		"../server/src/main/java/dm/model/CombatVerb.java")
+	var text := FileAccess.get_file_as_string(path)
+	var out: Array[String] = []
+	if text == "":
+		return out
+	var comment := RegEx.create_from_string("/\\*[\\s\\S]*?\\*/")
+	text = comment.sub(text, "", true)
+	var body := text.substr(text.find("enum CombatVerb"))
+	body = body.substr(body.find("{") + 1)
+	body = body.substr(0, body.find("}"))
+	var name := RegEx.create_from_string("[A-Z][A-Z_]+")
+	for m in name.search_all(body):
+		out.append(m.get_string())
+	return out
+
+
+func test_every_combat_verb_has_a_tab_and_an_icon() -> void:
+	var verbs := _server_verbs()
+	assert_gt(verbs.size(), 15, "read the server's CombatVerb enum")
+	for verb in verbs:
+		assert_true(ActionTabs.TABS.has(verb), "%s has a tab in ActionTabs" % verb)
+		assert_true(ActionTabs.ICONS.has(verb), "%s has an icon" % verb)
+	var slotted: Array[String] = []
+	for pair in ActionTabs.SLOTS:
+		slotted.append(String(pair[1]))
+	for verb in verbs:
+		assert_true(slotted.has(verb), "%s has a slot" % verb)
+
+
+func test_an_unknown_verb_falls_into_common() -> void:
+	assert_eq(ActionTabs.tab_of("SOMETHING_NEW"), ActionTabs.Tab.COMMON)
+	assert_eq(ActionTabs.tab_of("POTION"), ActionTabs.Tab.ITEMS)
+	assert_eq(ActionTabs.tab_of("CAST"), ActionTabs.Tab.CLASS, "spells sit under the class tab")
+	assert_false(ActionTabs.SHOWN.has(ActionTabs.Tab.PASSIVES), "PASSIVES is hidden")
+
+
+func test_the_lucide_licence_ships_beside_the_icons() -> void:
+	assert_true(FileAccess.file_exists("res://chrome/icons/LICENSE-lucide.txt"))
+	assert_string_contains(FileAccess.get_file_as_string("res://chrome/icons/LICENSE-lucide.txt"),
+		"ISC")
+
+
+func test_hotkeys_run_one_to_zero_on_the_first_row_only() -> void:
+	assert_eq(ActionTabs.hotkey(0), "1")
+	assert_eq(ActionTabs.hotkey(8), "9")
+	assert_eq(ActionTabs.hotkey(9), "0")
+	assert_eq(ActionTabs.hotkey(10), "", "the second row has no hotkeys")
+
+
+func test_verbs_are_square_slots_with_icons_in_a_grid_of_twenty() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK", "DASH", "POTION"])
+	await wait_frames(1)
+	var attack := _button(bar, "Attack")
+	if attack == null:
+		return
+	assert_eq(attack.text, "", "a slot is an icon, not a word")
+	assert_not_null(attack.icon)
+	assert_eq(attack.custom_minimum_size, Vector2(Palette.px(42), Palette.px(42)))
+	assert_true(attack.tooltip_text.begins_with("ATTACK"), "the name is the hover line")
+	var grid := attack.get_parent() as GridContainer
+	assert_not_null(grid, "slots sit in a grid")
+	if grid == null:
+		return
+	assert_eq(grid.columns, 10)
+	var places := 0
+	for child in grid.get_children():
+		if child.visible:
+			places += 1
+	assert_eq(places, 20, "two rows of ten, empty wells included")
+	assert_eq((attack.get_node("Key") as Label).text, "1")
+
+
+func test_potion_is_a_bonus_slot_under_items() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK", "POTION"])
+	await wait_frames(1)
+	var potion := _button(bar, "Potion")
+	if potion == null:
+		return
+	assert_not_null(potion.get_node_or_null("Bonus"), "a bonus action wears the diamond")
+	assert_null(_button(bar, "Attack").get_node_or_null("Bonus"))
+	assert_false(potion.get_parent().visible, "COMMON shows first")
+	bar.select_tab(ActionTabs.Tab.ITEMS)
+	assert_true(potion.get_parent().visible)
+	assert_false(_button(bar, "Attack").get_parent().visible)
+	var strip: Button = bar.find_child("Tab_%d" % ActionTabs.Tab.ITEMS, true, false)
+	assert_eq(strip.text, "ITEMS")
+
+
+func test_the_class_tab_is_named_for_the_hero_and_shows_only_with_something_in_it() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK"])
+	await wait_frames(1)
+	var strip: Button = bar.find_child("Tab_%d" % ActionTabs.Tab.CLASS, true, false)
+	assert_not_null(strip)
+	if strip == null:
+		return
+	assert_false(strip.visible, "nothing of the class to show")
+	bar.select_tab(ActionTabs.Tab.CLASS)
+	assert_eq(bar.current_tab(), ActionTabs.Tab.COMMON, "an empty tab cannot be chosen")
+	_open_with(["ATTACK", "SECOND_WIND"])
+	Table.combat_beat["view"]["featureUses"] = {"SECOND_WIND": 1}
+	Table.combat_changed.emit()
+	assert_true(strip.visible)
+	assert_eq(strip.text, "FIGHTER")
+
+
+func test_a_hotkey_presses_its_slot_only_when_the_server_offers_it() -> void:
+	Table.awaiting_dm = false
+	var bar := _combat_bar()
+	_open_with(["ATTACK", "DASH"])
+	await wait_frames(1)
+	assert_eq(bar.slot_for_key("1"), _button(bar, "Attack"))
+	var dash := _button(bar, "Dash")
+	var dash_key := (dash.get_node("Key") as Label).text
+	assert_eq(bar.slot_for_key(dash_key), dash)
+	Net.outbound.clear()
+	var press := InputEventKey.new()
+	press.pressed = true
+	press.unicode = dash_key.unicode_at(0)
+	bar._unhandled_key_input(press)
+	assert_eq(Net.outbound.size(), 1, "the hotkey sends Dash")
+	var dodge := _button(bar, "Dodge")
+	Net.outbound.clear()
+	press.unicode = (dodge.get_node("Key") as Label).text.unicode_at(0)
+	bar._unhandled_key_input(press)
+	assert_eq(Net.outbound.size(), 0, "an unlit slot ignores its hotkey")

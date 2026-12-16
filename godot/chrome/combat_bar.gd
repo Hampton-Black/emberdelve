@@ -13,12 +13,13 @@ extends Control
 ## [member Sfx.CHIP_DELAY_MS] / [member Sfx.CHIP_STAGGER_MS] — the same numbers the sting
 ## uses, so the two rhythms interleave instead of colliding.
 ##
-## Chips live on this node (over the playfield). The verbs live on %CombatVerbs in the chin when
-## that host exists; isolation tests host them here.
+## Chips live on this node (over the playfield). The verbs live on %CombatVerbs in the action bar
+## when that host exists; isolation tests host them here.
 ##
-## The verbs are grouped by the economy the server ships (M5 spec §15c P1-Q5): an action row
-## (Attack, Shove, Dash, Disengage, Dodge), a smaller BONUS row (Potion), then Move, Stand and
-## End Turn. Each is lit or dim from `CombatView.actions` and nothing else. Attack and Move stay
+## The verbs are slots in a two-by-ten grid, one grid per tab (chrome spec §6.7): the tab comes
+## from the client's ActionTabs table, and each slot carries its icon, a hotkey on the first row,
+## a diamond for a bonus action and the uses left. Each is lit or dim from `CombatView.actions` and
+## nothing else; End Turn is the round button beside the grid. Attack and Move stay
 ## indicators — the board is where you aim them. Shove opens KNOCK DOWN and PUSH; with one foe
 ## it can reach, picking a way sends it, otherwise the next click on a foe does.
 
@@ -72,6 +73,14 @@ var _prompt_text: Label
 ## Whether KNOCK DOWN and PUSH are showing. A view state, like a hover: the choice itself goes
 ## to Table.shove_mode once it is made.
 var _shove_open := false
+## The tab the player is looking at, and its strip and grids (spec §6.7).
+var _tab := ActionTabs.Tab.COMMON
+var _tabs: HBoxContainer
+var _grids := {}
+
+## The grid is two rows of ten (spec §6.7).
+const SLOT_COUNT := 20
+const SLOT_COLUMNS := 10
 
 
 func chip_delay(which: int) -> int:
@@ -191,53 +200,11 @@ func _build() -> void:
 	if _verbs_host() != self:
 		# The host is a plain Control in the action bar: fill it, or the rows wrap at its minimum.
 		_controls.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		_controls.grow_vertical = GROW_DIRECTION_BEGIN
+		_controls.alignment = BoxContainer.ALIGNMENT_END
 
-	var actions := HFlowContainer.new()
-	actions.name = "ActionRow"
-	actions.mouse_filter = MOUSE_FILTER_IGNORE
-	actions.add_theme_constant_override("h_separation", 6)
-	actions.add_theme_constant_override("v_separation", 6)
-	_controls.add_child(actions)
-
-	_attack = _verb("Attack", "ATTACK")
-	actions.add_child(_attack)
-	_shoot = _verb("Shoot", "SHOOT")
-	_shoot.pressed.connect(_choose_shoot)
-	actions.add_child(_shoot)
-	_shove = _verb("Shove", "SHOVE")
-	_shove.pressed.connect(_toggle_shove)
-	actions.add_child(_shove)
-	_dash = _verb("Dash", "DASH")
-	_dash.pressed.connect(func() -> void: _send_verb("DASH"))
-	actions.add_child(_dash)
-	_disengage = _verb("Disengage", "DISENGAGE")
-	_disengage.pressed.connect(func() -> void: _send_verb("DISENGAGE"))
-	actions.add_child(_disengage)
-	_dodge = _verb("Dodge", "DODGE")
-	_dodge.pressed.connect(func() -> void: _send_verb("DODGE"))
-	actions.add_child(_dodge)
-	_grapple = _verb("Grapple", "GRAPPLE")
-	_grapple.pressed.connect(_choose_grapple)
-	actions.add_child(_grapple)
-	_escape = _verb("Escape", "ESCAPE")
-	_escape.pressed.connect(func() -> void: _send_verb("ESCAPE"))
-	actions.add_child(_escape)
-	_surge = _verb("ActionSurge", "ACTION SURGE")
-	_surge.pressed.connect(func() -> void: _send_verb("ACTION_SURGE"))
-	actions.add_child(_surge)
-	_cast = _verb("Cast", "CAST")
-	_cast.pressed.connect(_toggle_spells)
-	_cast.visible = false
-	actions.add_child(_cast)
-	_turn_undead = _verb("TurnUndead", "TURN UNDEAD")
-	_turn_undead.pressed.connect(func() -> void: _send_verb("TURN_UNDEAD"))
-	_turn_undead.visible = false
-	actions.add_child(_turn_undead)
-	_preserve_life = _verb("PreserveLife", "PRESERVE LIFE")
-	_preserve_life.pressed.connect(func() -> void: _send_verb("PRESERVE_LIFE"))
-	_preserve_life.visible = false
-	actions.add_child(_preserve_life)
-
+	# Choices an armed verb opens sit above the grid; the controls grow upward to hold them, so
+	# the grid never moves under the pointer.
 	_spell_row = HFlowContainer.new()
 	_spell_row.name = "SpellRow"
 	_spell_row.mouse_filter = MOUSE_FILTER_IGNORE
@@ -259,38 +226,45 @@ func _build() -> void:
 	_push.pressed.connect(func() -> void: _choose_shove("PUSH"))
 	_shove_ways.add_child(_push)
 
-	var bonus := HBoxContainer.new()
-	bonus.name = "BonusRow"
-	bonus.mouse_filter = MOUSE_FILTER_IGNORE
-	bonus.add_theme_constant_override("separation", 6)
-	_controls.add_child(bonus)
-	var bonus_label := _label("BonusLabel", 9)
-	bonus_label.text = "BONUS"
-	bonus_label.modulate = Color(INK, 0.45)
-	bonus.add_child(bonus_label)
-	_potion = _verb("Potion", "POTION")
-	_potion.add_theme_font_size_override("font_size", 10)
-	_potion.pressed.connect(func() -> void: _send_verb("POTION"))
-	bonus.add_child(_potion)
-	_second_wind = _bonus_verb(bonus, "SecondWind", "SECOND WIND", "SECOND_WIND")
-	_steady_aim = _bonus_verb(bonus, "SteadyAim", "STEADY AIM", "STEADY_AIM")
-	_cunning_dash = _bonus_verb(bonus, "CunningDash", "DASH", "CUNNING_DASH")
-	_cunning_disengage = _bonus_verb(bonus, "CunningDisengage", "DISENGAGE",
-		"CUNNING_DISENGAGE")
+	_build_tabs()
 
-	var feet := HBoxContainer.new()
-	feet.name = "MoveRow"
-	feet.mouse_filter = MOUSE_FILTER_IGNORE
-	feet.add_theme_constant_override("separation", 6)
-	_controls.add_child(feet)
-	_move = _verb("Move", "MOVE")
-	feet.add_child(_move)
-	_stand = _verb("Stand", "STAND")
-	_stand.pressed.connect(func() -> void: _send_verb("STAND"))
-	feet.add_child(_stand)
-	_release = _verb("Release", "LET GO")
-	_release.pressed.connect(func() -> void: _send_verb("RELEASE"))
-	feet.add_child(_release)
+	_attack = _slot("Attack", "ATTACK", "ATTACK")
+	_shoot = _slot("Shoot", "SHOOT", "SHOOT")
+	_shoot.pressed.connect(_choose_shoot)
+	_shove = _slot("Shove", "SHOVE", "SHOVE")
+	_shove.pressed.connect(_toggle_shove)
+	_grapple = _slot("Grapple", "GRAPPLE", "GRAPPLE")
+	_grapple.pressed.connect(_choose_grapple)
+	_dash = _slot_sends("Dash", "DASH", "DASH")
+	_disengage = _slot_sends("Disengage", "DISENGAGE", "DISENGAGE")
+	_dodge = _slot_sends("Dodge", "DODGE", "DODGE")
+	_move = _slot("Move", "MOVE", "MOVE")
+	_stand = _slot_sends("Stand", "STAND", "STAND")
+	_escape = _slot_sends("Escape", "ESCAPE", "ESCAPE")
+	_release = _slot_sends("Release", "LET GO", "RELEASE")
+	_second_wind = _slot_sends("SecondWind", "SECOND WIND", "SECOND_WIND")
+	_second_wind.visible = false
+	_surge = _slot_sends("ActionSurge", "ACTION SURGE", "ACTION_SURGE")
+	_steady_aim = _slot_sends("SteadyAim", "STEADY AIM", "STEADY_AIM")
+	_steady_aim.visible = false
+	_cunning_dash = _slot_sends("CunningDash", "CUNNING DASH", "CUNNING_DASH")
+	_cunning_dash.visible = false
+	_cunning_disengage = _slot_sends("CunningDisengage", "CUNNING DISENGAGE", "CUNNING_DISENGAGE")
+	_cunning_disengage.visible = false
+	_cast = _slot("Cast", "CAST", "CAST")
+	_cast.pressed.connect(_toggle_spells)
+	_cast.visible = false
+	_turn_undead = _slot_sends("TurnUndead", "TURN UNDEAD", "TURN_UNDEAD")
+	_turn_undead.visible = false
+	_preserve_life = _slot_sends("PreserveLife", "PRESERVE LIFE", "PRESERVE_LIFE")
+	_preserve_life.visible = false
+	_potion = _slot_sends("Potion", "POTION", "POTION")
+	for tab in ActionTabs.SHOWN:
+		var grid := _grid(tab)
+		for i in SLOT_COUNT:
+			var well := SlotWell.new(Palette.px(42))
+			well.name = "Well%d" % i
+			grid.add_child(well)
 
 	_end = _verb("EndTurn", "END TURN")
 	_end.add_theme_color_override("font_color", Palette.THEIRS_TEXT)
@@ -546,6 +520,7 @@ func _sync(beat: Dictionary) -> void:
 		_end.disabled = Table.awaiting_dm
 		_end.text = "…" if Table.awaiting_dm else "END TURN"
 		_end.modulate.a = 0.35 if Table.awaiting_dm else 1.0
+	_layout_slots()
 
 
 ## The card's size at the 1920 base: the board's 84 × 104 at 1600, wide enough for a name in
@@ -707,6 +682,13 @@ func _light(btn: Button, on: bool) -> void:
 
 func _mark_armed(btn: Button, armed: bool) -> void:
 	btn.add_theme_color_override("font_color", Palette.ACTIVE if armed else INK)
+	if btn.has_meta("verb"):
+		btn.set_meta("armed", armed)
+		var tint := Palette.ACTIVE if armed else Palette.LIGHT_INK
+		btn.add_theme_color_override("icon_normal_color", tint)
+		btn.add_theme_color_override("icon_disabled_color", tint)
+		btn.add_theme_stylebox_override("normal",
+			_slot_style(Palette.ACTIVE if armed else Palette.DIM_GOLD))
 
 
 ## The active creature, when it is the player's and the bar is free to act for it.
@@ -762,13 +744,207 @@ func _send_verb(verb: String) -> void:
 			Net.preserve_life(actor)
 
 
-func _bonus_verb(row: Container, node_name: String, text: String, verb: String) -> Button:
-	var btn := _verb(node_name, text)
-	btn.add_theme_font_size_override("font_size", 10)
-	btn.pressed.connect(func() -> void: _send_verb(verb))
-	btn.visible = false
-	row.add_child(btn)
+func _build_tabs() -> void:
+	_tabs = HBoxContainer.new()
+	_tabs.name = "Tabs"
+	_tabs.mouse_filter = MOUSE_FILTER_IGNORE
+	_tabs.add_theme_constant_override("separation", Palette.px(14))
+	_controls.add_child(_tabs)
+	for tab in ActionTabs.SHOWN:
+		var btn := Button.new()
+		btn.name = "Tab_%d" % tab
+		btn.text = ActionTabs.title(tab, "")
+		btn.flat = true
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.mouse_filter = MOUSE_FILTER_STOP
+		btn.add_theme_font_override("font", ChromeFonts.label(Palette.px(10), 0.2))
+		btn.add_theme_font_size_override("font_size", Palette.px(10))
+		var empty := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			btn.add_theme_stylebox_override(state, empty)
+		btn.pressed.connect(select_tab.bind(tab))
+		_tabs.add_child(btn)
+		var grid := GridContainer.new()
+		grid.name = "Slots_%d" % tab
+		grid.columns = SLOT_COLUMNS
+		grid.mouse_filter = MOUSE_FILTER_IGNORE
+		grid.add_theme_constant_override("h_separation", Palette.px(5))
+		grid.add_theme_constant_override("v_separation", Palette.px(5))
+		_controls.add_child(grid)
+		_grids[tab] = grid
+
+
+func _grid(tab: int) -> GridContainer:
+	return _grids[tab]
+
+
+## A slot in its tab's grid (spec §6.7): the verb's icon, the hotkey in the corner, a diamond for
+## a bonus action and the uses left. The caption is the hover line, with what it costs.
+func _slot(node_name: String, caption: String, verb: String) -> Button:
+	var side := Palette.px(42)
+	var btn := Button.new()
+	btn.name = node_name
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_filter = MOUSE_FILTER_STOP
+	btn.custom_minimum_size = Vector2(side, side)
+	btn.icon = ActionTabs.ICONS.get(verb)
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.expand_icon = true
+	btn.set_meta("verb", verb)
+	btn.set_meta("caption", caption)
+	btn.tooltip_text = "%s\n%s" % [caption, ActionTabs.cost_of(verb)]
+	for state in ["normal", "pressed", "disabled"]:
+		btn.add_theme_stylebox_override(state, _slot_style(Palette.DIM_GOLD))
+	btn.add_theme_stylebox_override("hover", _slot_style(Palette.GOLD))
+	for state in ["icon_normal_color", "icon_pressed_color", "icon_disabled_color"]:
+		btn.add_theme_color_override(state, Palette.LIGHT_INK)
+	btn.add_theme_color_override("icon_hover_color", Palette.ACTIVE)
+
+	var key := Label.new()
+	key.name = "Key"
+	key.mouse_filter = MOUSE_FILTER_IGNORE
+	key.position = Vector2(6, 3)
+	key.add_theme_font_override("font", ChromeFonts.label(Palette.px(9), 0.0))
+	key.add_theme_font_size_override("font_size", Palette.px(9))
+	key.add_theme_color_override("font_color", Palette.MUTED)
+	btn.add_child(key)
+	if ActionTabs.BONUS.has(verb):
+		var diamond := ChromeDiamond.new(Palette.px(7), Palette.ACTIVE)
+		diamond.name = "Bonus"
+		diamond.position = Vector2(side - Palette.px(7) - 4, 4)
+		btn.add_child(diamond)
+	var uses := Label.new()
+	uses.name = "Uses"
+	uses.mouse_filter = MOUSE_FILTER_IGNORE
+	uses.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	uses.size = Vector2(side - 6, Palette.px(13))
+	uses.position = Vector2(0, side - Palette.px(13) - 2)
+	uses.add_theme_font_override("font", ChromeFonts.ui(700))
+	uses.add_theme_font_size_override("font_size", Palette.px(10))
+	uses.add_theme_color_override("font_color", Palette.LIGHT_INK)
+	uses.visible = false
+	btn.add_child(uses)
+
+	_grid(ActionTabs.tab_of(verb)).add_child(btn)
 	return btn
+
+
+func _slot_sends(node_name: String, caption: String, verb: String) -> Button:
+	var btn := _slot(node_name, caption, verb)
+	btn.pressed.connect(func() -> void: _send_verb(verb))
+	return btn
+
+
+func _slot_style(border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Palette.SLOT_BOTTOM
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(3)
+	style.set_content_margin_all(Palette.px(9))
+	return style
+
+
+## The uses left on a slot ("2"), or "" when it shows none.
+static func slot_uses(btn: Button) -> String:
+	var uses := btn.get_node_or_null("Uses") as Label
+	return uses.text if uses != null and uses.visible else ""
+
+
+func _set_uses(btn: Button, uses: String) -> void:
+	var label := btn.get_node("Uses") as Label
+	label.text = uses
+	label.visible = uses != ""
+
+
+## Show [param tab]'s grid. A tab with nothing in it cannot be chosen.
+func select_tab(tab: int) -> void:
+	_tab = tab
+	_layout_slots()
+
+
+func current_tab() -> int:
+	return _tab
+
+
+## How many slots of [param tab] are showing.
+func shown_in(tab: int) -> int:
+	var n := 0
+	for child in _grid(tab).get_children():
+		if child is Button and child.visible:
+			n += 1
+	return n
+
+
+## Files the slots: one grid shows, its tab strip lit; empty wells pad it to twenty; the first row
+## carries the hotkeys 1 to 0. A tab whose slots are all hidden leaves the strip.
+func _layout_slots() -> void:
+	if _grids.is_empty():
+		return
+	if _tab != ActionTabs.Tab.COMMON and shown_in(_tab) == 0:
+		_tab = ActionTabs.Tab.COMMON
+	var hero := _hero_kind()
+	for tab in ActionTabs.SHOWN:
+		var grid := _grid(tab)
+		grid.visible = tab == _tab
+		var strip := _tabs.get_node("Tab_%d" % tab) as Button
+		strip.text = ActionTabs.title(tab, hero)
+		strip.visible = tab == ActionTabs.Tab.COMMON or shown_in(tab) > 0
+		var lit := Palette.ACTIVE if tab == _tab else Palette.MUTED
+		for state in ["font_color", "font_pressed_color", "font_disabled_color"]:
+			strip.add_theme_color_override(state, lit)
+		strip.add_theme_color_override("font_hover_color", Palette.ACTIVE)
+		var index := 0
+		var wells := SLOT_COUNT - shown_in(tab)
+		for child in grid.get_children():
+			if child is Button:
+				if child.visible:
+					(child.get_node("Key") as Label).text = ActionTabs.hotkey(index)
+					index += 1
+			else:
+				child.visible = wells > 0
+				if wells > 0:
+					wells -= 1
+
+
+func _hero_kind() -> String:
+	var beat = Table.combat_beat
+	if beat == null:
+		return ""
+	var active := Table.entity(String(beat["view"].get("activeId", "")))
+	if not active.is_empty() and bool(active.get("isPlayerControlled", false)):
+		return String(active.get("kind", ""))
+	for member in Table.scene.get("entities", []):
+		if bool(member.get("isPlayerControlled", false)):
+			return String(member.get("kind", ""))
+	return ""
+
+
+## The slot a hotkey names in the grid that is showing: "1" is the first, "0" the tenth.
+func slot_for_key(key: String) -> Button:
+	if _grids.is_empty() or key.length() != 1 or not key.is_valid_int():
+		return null
+	var want := (int(key) + 9) % 10
+	var index := 0
+	for child in _grid(_tab).get_children():
+		if child is Button and child.visible:
+			if index == want:
+				return child
+			index += 1
+	return null
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or not visible:
+		return
+	var verbs := _verbs_host()
+	if not verbs.visible:
+		return
+	var btn := slot_for_key(char(key.unicode)) if key.unicode > 0 else null
+	if btn != null and not btn.disabled:
+		btn.pressed.emit()
+		get_viewport().set_input_as_handled()
 
 
 ## Class features (M5 phase 3a). A counted one shows while the hero has it, lit when offered and
@@ -787,8 +963,8 @@ func _show_features(combat: Dictionary, offered: Array[String]) -> void:
 func _counted(btn: Button, text: String, verb: String, uses: Dictionary,
 		offered: Array[String]) -> void:
 	btn.visible = uses.has(verb)
-	if btn.visible:
-		btn.text = "%s ×%d" % [text, int(uses[verb])]
+	_set_uses(btn, str(int(uses[verb])) if btn.visible else "")
+	btn.tooltip_text = "%s ×%d\n%s" % [text, int(uses.get(verb, 0)), ActionTabs.cost_of(verb)]
 	_light(btn, offered.has(verb))
 
 
@@ -811,7 +987,11 @@ func _show_spells(combat: Dictionary, offered: Array[String]) -> void:
 	var options: Array = combat.get("spells", [])
 	_cast.visible = not slots.is_empty() or not options.is_empty()
 	_light(_cast, offered.has("CAST"))
-	_cast.text = "CAST" + slot_caption(slots)
+	_cast.tooltip_text = "CAST" + slot_caption(slots) + "\n" + ActionTabs.cost_of("CAST")
+	var left_slots := 0
+	for level in slots:
+		left_slots += int(slots[level])
+	_set_uses(_cast, str(left_slots) if not slots.is_empty() else "")
 	if not offered.has("CAST"):
 		_spells_open = false
 	_mark_armed(_cast, _spells_open or Table.shove_mode.begins_with("CAST:")
@@ -825,7 +1005,8 @@ func _show_spells(combat: Dictionary, offered: Array[String]) -> void:
 			[_preserve_life, "PRESERVE LIFE", "PRESERVE_LIFE"]]:
 		var btn: Button = pair[0]
 		btn.visible = divinity
-		btn.text = "%s ×%d" % [pair[1], left]
+		_set_uses(btn, str(left) if divinity else "")
+		btn.tooltip_text = "%s ×%d\n%s" % [pair[1], left, ActionTabs.cost_of(pair[2])]
 		_light(btn, offered.has(pair[2]))
 
 

@@ -403,6 +403,17 @@ calls, each replaced by a later bead:
 - The COMBAT word lives for the sting and is behind `ChromeFlip.COMBAT_WORD`.
 - The debug bar moved down to clear the party frame; it is dev only.
 
+*Built 2026-12-16 (`chr.9`).* The verbs are 42 px slots in a two-by-ten grid, one grid per tab,
+filed by the client's `ActionTabs` table (`godot/chrome/action_tabs.gd`); a test reads the server's
+`CombatVerb` enum and fails if any verb has no tab, icon or slot, and a verb the table has never
+heard of falls into COMMON. Tabs: COMMON, the hero's class (shown only with something in it) and
+ITEMS; PASSIVES is hidden. Each slot carries a Lucide icon (ISC, `LICENSE-lucide.txt` beside them),
+its hotkey on the first row (1 to 0, pressed only when lit), a gold diamond for a bonus action and
+the uses left; empty places are dashed wells. The name, the counts by level and the cost are the
+hover line, as the native tooltip, until a filigree tooltip with the server's attack numbers has
+something to show. KNOCK DOWN, PUSH and the spells open as a row above the grid, which grows upward
+so the grid never moves under the pointer.
+
 ### 6.8 Enemy round and reaction window (08)
 
 - The active card is red. The action bar becomes one plate: a red diamond, "THE ENEMY ROUND",
