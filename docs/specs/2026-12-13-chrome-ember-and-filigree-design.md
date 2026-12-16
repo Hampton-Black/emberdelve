@@ -394,7 +394,7 @@ black card.
   gold rule at 40% with an ember diamond at its centre; then the line *"Something has been working
   at the lid from the inside."* in Alegreya italic 22, light ink.
 - **CHOOSE WHO DESCENDS** (Cinzel 12, dim gold, tracking 0.3 em) over four pregen cards in
-  filigree, 220 × 132 each, 18 apart: an icon in a 46 px gold ring, the class (Cinzel 20), the
+  filigree, 250 × 150 each, 18 apart: an icon in a 46 px gold ring, the class (Cinzel 20), the
   subclass and kit line from `title.gd`'s `PREGENS` (Alegreya Sans 13, muted), and the hotkey
   1–4 bottom-right. Hover or focus is the gold glow of §5.4's slot. **No numbers on the cards:**
   AC and HP are the server's and reach the client only once a hero exists.
