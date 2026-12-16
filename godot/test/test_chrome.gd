@@ -223,7 +223,8 @@ func test_a_title_click_is_refused_while_disconnected() -> void:
 	Table.connected = false
 	var title := _title()
 	assert_true(title.visible)
-	assert_lt(title.modulate.a, 1.0)
+	var card: Control = title.get_node("Plate/Pregens").get_child(0)
+	assert_lt(card.modulate.a, 1.0, "the cards dim until the socket is up")
 
 	var click := InputEventMouseButton.new()
 	click.pressed = true
@@ -1952,7 +1953,8 @@ func test_the_title_offers_each_pregen_and_a_pick_begins_as_that_hero() -> void:
 	var row := title.get_node("Plate/Pregens")
 	assert_eq(row.get_child_count(), 4)
 	var rogue: Button = row.get_node("Pregen_rogue")
-	assert_true(rogue.text.begins_with("ROGUE"))
+	assert_eq((rogue.get_node("Frame/Col/Name") as Label).text, "ROGUE")
+	assert_eq((rogue.get_node("Key") as Label).text, "2")
 	Net.outbound.clear()
 	rogue.pressed.emit()
 	assert_true(Table.started)
@@ -1969,6 +1971,48 @@ func test_a_click_off_the_buttons_begins_with_no_pregen_named() -> void:
 	title.gui_input.emit(click)
 	assert_eq(Net.outbound.size(), 1)
 	assert_false(Net.outbound[0].has("pregen"))
+
+
+func test_a_number_key_begins_as_the_pregen_on_that_card() -> void:
+	Table.connected = true
+	var title := _title()
+	var key := InputEventKey.new()
+	key.keycode = KEY_4
+	key.pressed = true
+	title._unhandled_key_input(key)
+	assert_true(Table.started)
+	assert_eq(Net.outbound.size(), 1)
+	assert_eq(Net.outbound[0].get("pregen"), "wizard")
+
+
+func test_the_cards_wait_for_the_table_while_the_socket_is_down() -> void:
+	Table.connected = false
+	var title := _title()
+	var row := title.get_node("Plate/Pregens")
+	for card in row.get_children():
+		assert_true((card as Button).disabled, "%s waits for the socket" % card.name)
+	assert_true((title.get_node("Plate/Waiting") as Control).visible)
+	assert_false((title.get_node("Plate/Sound") as Control).visible)
+	var key := InputEventKey.new()
+	key.keycode = KEY_1
+	key.pressed = true
+	title._unhandled_key_input(key)
+	assert_false(Table.started)
+	assert_true(Net.outbound.is_empty())
+	Table.connected = true
+	title._refresh()
+	assert_false((row.get_child(0) as Button).disabled)
+	assert_true((title.get_node("Plate/Sound") as Control).visible)
+
+
+func test_a_pregen_card_carries_no_numbers() -> void:
+	# AC and hit points are the server's, and arrive with the hero; a card is a choice of kit.
+	var title := _title()
+	var digits := RegEx.create_from_string("[0-9]")
+	for card in title.get_node("Plate/Pregens").get_children():
+		for part in ["Frame/Col/Name", "Frame/Col/Kit"]:
+			var text: String = (card.get_node(part) as Label).text
+			assert_null(digits.search(text), "%s says %s" % [card.name, text])
 
 
 # ---- Lintel line

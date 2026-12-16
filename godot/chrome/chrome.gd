@@ -34,6 +34,11 @@ func _ready() -> void:
 		$Overlay/Banner.visible = true)
 	$Overlay/Banner.text = "Start the DM:  cd server && ./gradlew run"
 	$Overlay/Banner.visible = not Table.connected
+	# The title is a veil over the room, not over the table (spec §6.9): what it covers is the
+	# crypt, so the narration column, the lintel, the party and the debug bar wait under it.
+	# Alpha, not `visible`, because each of those already decides its own visibility.
+	$Overlay/Title.visibility_changed.connect(_under_the_title)
+	_under_the_title()
 	# World sits in a SubViewport. Clicks hit this Control. Viewport.gui_input
 	# already made `event.position` local to WorldView — which is SubViewport
 	# pixels while stretch is on, whether or not the playfield fills the window.
@@ -113,3 +118,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	world.rig.handle_rotate_keys(key)
 	get_viewport().set_input_as_handled()
+
+
+## The HUD that waits while the title is up.
+const UNDER_TITLE := ["Frame/Lintel", "Frame/PartyBadge", "Frame/Veil", "Overlay/DebugBar"]
+
+
+func _under_the_title() -> void:
+	var up: bool = $Overlay/Title.visible
+	for path in UNDER_TITLE:
+		var node := get_node_or_null(path) as CanvasItem
+		if node != null:
+			node.modulate.a = 0.0 if up else 1.0

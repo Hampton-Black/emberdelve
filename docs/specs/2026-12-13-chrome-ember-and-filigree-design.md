@@ -485,6 +485,15 @@ black card.
   table…" with the three ember diamonds of §6.3 breathing. A click outside the cards still starts
   the session as the fighter, as now.
 
+*Built (chr.14).* `title.gd` builds the screen in code over the live room. Each card is a flat
+`Button` holding a `FiligreePanel`, so the glow is the button's focus and hover style and the frame
+is the shared one; the ring is drawn, gold, rather than a `PartyRing`, whose arc is hit points.
+Icons are Lucide `sword`, `venetian-mask`, `sun` and `wand-sparkles`. While the title is up,
+`chrome.gd` takes the lintel, the party badge, the narration column and the debug bar to alpha 0,
+because the mockup veils a room, not a table; alpha rather than `visible`, since each of those
+already decides its own visibility. Keys 1 to 4 pick a card. The foot's 0.24 em tracking is not
+applied: `ChromeFonts.ui` carries no tracking.
+
 **Ending.** Centred, which also closes `emberdelve-vq3`.
 
 - The scene dims to the check overlay's `rgba(9,6,4,.74)`, after the same delay the page waits on
