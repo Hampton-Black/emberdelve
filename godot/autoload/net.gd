@@ -24,6 +24,10 @@ signal connected()
 signal disconnected(reason: String)
 
 const RECONNECT_DELAY_SECONDS := 1.0
+## The largest message the client will take. WebSocketPeer's default is 64 KiB, and Shatter's
+## footprints (every square in 60 ft, each with its sphere) passed it in a big room: the socket
+## closed with 1009 and the client reconnected, which looked like the spell doing nothing.
+const INBOUND_BUFFER_BYTES := 4 * 1024 * 1024
 
 var _socket := WebSocketPeer.new()
 var _state := WebSocketPeer.STATE_CLOSED
@@ -66,6 +70,7 @@ func _process(_delta: float) -> void:
 		if now < _retry_at:
 			return
 		_retry_at = now + RECONNECT_DELAY_SECONDS
+		_socket.inbound_buffer_size = INBOUND_BUFFER_BYTES
 		var err := _socket.connect_to_url(Link.ws_url())
 		if err != OK:
 			return

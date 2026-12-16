@@ -8,6 +8,7 @@ import dm.model.Difficulty;
 import dm.model.TurnAction;
 import dm.model.Spell;
 import dm.model.Entity;
+import dm.model.Event;
 import dm.model.Consumable;
 import dm.model.ShoveMode;
 import dm.model.Diff;
@@ -323,9 +324,19 @@ public final class WsHandler {
             case "rest" -> {
                 String actorId = message.path("actorId").asText(hero());
                 try {
+                    int before = engine.log().events().size();
                     sendDiffs(ctx, engine.rest(actorId));
+                    // Arcane Recovery happens on the rest by itself; said aloud, or it goes unseen
+                    // (playtest 2026-12-16: the wizard never knew a slot had come back).
+                    var recovered = engine.log().events().subList(before, engine.log().events().size())
+                            .stream().filter(Event.SlotsRecovered.class::isInstance)
+                            .map(Event.SlotsRecovered.class::cast).findFirst();
+                    String beat = recovered.map(e -> "The party rests. "
+                            + engine.state().find(e.actorId()).map(Entity::name).orElse("The wizard")
+                            + " studies their spellbook and recovers "
+                            + DmService.slotWords(e.slots()) + ".").orElse("The party rests.");
                     if (dm != null) {
-                        turns.submit(() -> dm.narrateRest(turnSink(ctx)));
+                        turns.submit(() -> dm.narrateRest(beat, turnSink(ctx)));
                     }
                 } catch (IllegalArgumentException e) {
                     send(ctx, new ServerMessage.Error(e.getMessage()));

@@ -369,7 +369,22 @@ public final class DmService {
      * giving up — the player asked for the pause. Spec §8d.
      */
     public void narrateRest(TurnSink sink) {
-        narrateRail("The party rests.", sink);
+        narrateRest("The party rests.", sink);
+    }
+
+    /** A rest whose beat says what else came back with it, such as Arcane Recovery's slots. */
+    public void narrateRest(String beat, TurnSink sink) {
+        narrateRail(beat, sink);
+    }
+
+    /** "a level 2 spell slot", "two level 1 spell slots": a recovery said in words. */
+    public static String slotWords(java.util.Map<Integer, Integer> slots) {
+        var parts = new java.util.ArrayList<String>();
+        new java.util.TreeMap<>(slots).descendingMap().forEach((level, count) -> parts.add(
+                count == 1 ? "a level " + level + " spell slot"
+                        : (count == 2 ? "two" : String.valueOf(count)) + " level " + level
+                        + " spell slots"));
+        return String.join(" and ", parts);
     }
 
     /**
