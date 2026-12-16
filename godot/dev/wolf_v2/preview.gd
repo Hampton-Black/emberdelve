@@ -28,7 +28,7 @@ func _ready() -> void:
 				var tile := $Floor.duplicate() as Node3D
 				tile.position += Vector3(x * 2.6, 0, z * 2.6)
 				add_child(tile)
-	for model in [$Original, $Revised, $Knight]:
+	for model in [$Revised, $Knight]:
 		var box := MeshProp.aabb_of(model)
 		var height := 0.8 if model == $Knight else 0.5
 		model.scale = Vector3.ONE * height / box.size.y
@@ -41,7 +41,6 @@ func _ready() -> void:
 	knight.play("idle")
 	_label("EMBERDELVE    /    WOLF", 0.5, 0.065, 22, Color("ffce87"))
 	status = _label("", 0.5, 0.125, 38)
-	captions.append(_label("Smart Mesh   ·   4,128 tris", 0.19, 0.83, 23))
 	captions.append(_label("Knight   ·   0.8 units", 0.5, 0.83, 23))
 	captions.append(_label("HD 3.1   ·   4,128 tris", 0.81, 0.83, 23, Color("ffce87")))
 	_label("1  Idle      2  Walk      3  Bite      4  Death         A  Cycle       Space  Pause       Q / E  Turn       V  View", 0.5, 0.93, 21)
@@ -51,20 +50,20 @@ func _ready() -> void:
 func _toggle_view() -> void:
 	profile = not profile
 	$Knight.visible = not profile
-	captions[1].visible = not profile
+	captions[0].visible = not profile
 	var target := Vector3.UP * (0.22 if profile else 0.35)
 	$Camera3D.size = 1.10 if profile else 1.84
 	$Camera3D.position = target + Vector3(6, 1.35 if profile else 6.0, 6)
 	$Camera3D.look_at(target)
-	for i in 2:
-		var wolf: Node3D = [$Original, $Revised][i]
-		var side := 2 * i - 1
-		var x := side * (0.346 if profile else 0.717)
-		wolf.position = Vector3(x, wolf.position.y, -x)
-		wolf.rotation_degrees.y += -23.0 if profile else 23.0
-		var label := captions[2 * i]
-		label.anchor_left = 0.5 + side * (0.22 if profile else 0.31)
-		label.anchor_right = label.anchor_left
+	var i := 1
+	var wolf: Node3D = $Revised
+	var side := 2 * i - 1
+	var x := side * (0.346 if profile else 0.717)
+	wolf.position = Vector3(x, wolf.position.y, -x)
+	wolf.rotation_degrees.y += -23.0 if profile else 23.0
+	var label := captions[i]
+	label.anchor_left = 0.5 + side * (0.22 if profile else 0.31)
+	label.anchor_right = label.anchor_left
 
 
 func _label(caption: String, x: float, y: float, size_px: int, color := Color("ffeedb")) -> Label:
@@ -130,5 +129,5 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				p.speed_scale = 0 if frozen else 1
 			status.text = NAMES[clip] + ("  ·  paused" if frozen else "")
 		KEY_Q, KEY_E:
-			for model in [$Original, $Knight, $Revised]:
+			for model in [$Knight, $Revised]:
 				model.rotate_y(PI / 2 if event.keycode == KEY_Q else -PI / 2)

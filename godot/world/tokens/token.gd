@@ -32,14 +32,14 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
 		"height": 0.8,
 	},
-	# Placeholder until the art thread delivers the KayKit Rogue: the Knight, tinted (P2-Q4).
+	# The tinted Knight is the free fallback; the KayKit Rogue is in OPTIONAL_MODELS.
 	"rogue": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
 		"height": 0.8,
 		"tint": Color(0.55, 0.62, 0.78),
 	},
-	# The phase 3b casters, on the tinted Knight until the art thread delivers KayKit's Mage and
-	# a cleric: warm white for the cleric, violet for the wizard.
+	# The casters' free fallback, the tinted Knight: warm white for the cleric, violet for the
+	# wizard. KayKit's Mage and Cleric are in OPTIONAL_MODELS.
 	"cleric": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
 		"height": 0.8,
@@ -58,24 +58,12 @@ const MODELS := {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.68,
 	},
-	# Placeholder until the art thread delivers a ghoul: the skeleton, tinted (spec §16 P2-Q4).
-	"ghoul": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.68,
-		"tint": Color(0.62, 0.78, 0.55),
-	},
-	# The phase 3a roster, each on the tinted skeleton until the art thread delivers its model.
-	# Debug spawn only until then (P2-Q4). The ogre is Large and still takes one square.
-	"zombie": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.68,
-		"tint": Color(0.62, 0.58, 0.5),
-	},
-	"goblin": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.52,
-		"tint": Color(0.5, 0.7, 0.4),
-	},
+	# The M5 roster on its own figures (PR 11): the humanoids are fitted to Rig_Medium and play
+	# the shared clips; the beasts carry their own clips at the scale they were made at.
+	"ghoul": {"path": "res://dev/ghoul_v2/Ghoul_v2.glb", "height": 0.8},
+	"zombie": {"path": "res://dev/zombie_v2/Zombie_v2.glb", "height": 0.68},
+	"goblin": {"path": "res://dev/goblin_v2/Goblin_v2.glb", "height": 0.52},
+	# Free stand-ins for the two premium KayKit orcs (OPTIONAL_MODELS) in a plain clone.
 	"hobgoblin": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
 		"height": 0.72,
@@ -86,38 +74,13 @@ const MODELS := {
 		"height": 1.0,
 		"tint": Color(0.7, 0.6, 0.45),
 	},
-	# The phase 3b beasts, on the tinted skeleton until the art thread delivers each (P2-Q4),
-	# sized only so a rat reads smaller than an owlbear. Debug spawn only until then.
-	"rat": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.36,
-		"tint": Color(0.55, 0.5, 0.45),
-	},
-	"wolf": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.5,
-		"tint": Color(0.6, 0.62, 0.66),
-	},
-	"bat": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.5,
-		"tint": Color(0.42, 0.36, 0.42),
-	},
-	"ooze": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.4,
-		"tint": Color(0.55, 0.58, 0.6),
-	},
-	"spider": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.5,
-		"tint": Color(0.3, 0.28, 0.32),
-	},
-	"owlbear": {
-		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 1.05,
-		"tint": Color(0.62, 0.48, 0.34),
-	},
+	"rat": {"path": "res://dev/rat_v2/Rat_v2.glb", "height": 0.38},
+	"wolf": {"path": "res://dev/wolf_v2/Wolf_v2.glb", "height": 0.5},
+	"bat": {"path": "res://dev/bat_v1/Bat_v1.glb", "height": 0.48},
+	# The ooze's shell is the "Gel" surface, drawn with GEL_SHADER (see _gel).
+	"ooze": {"path": "res://dev/ooze_v1/Ooze_v1.glb", "height": 0.73},
+	"spider": {"path": "res://dev/spider_v1/Widow_v1.glb", "height": 0.48},
+	"owlbear": {"path": "res://dev/owlbear_v2/Owlbear_refined.glb", "height": 1.0},
 }
 
 const CLIPS := {
@@ -532,6 +495,8 @@ func _mount_figure(kind: String) -> void:
 	_self_lit(model)
 	if spec.has("tint"):
 		_tint(model, spec["tint"])
+	if kind == "ooze":
+		_gel(model)
 	if not _hostile:
 		_mount_carried_torch(model)
 		_mark_party_layer(self)
@@ -619,6 +584,30 @@ func _fit(model: Node3D, height: float) -> void:
 	var s := height / maxf(box.size.y, 1e-6)
 	model.scale = Vector3.ONE * s
 	model.position.y = -box.position.y * s
+
+
+const GEL_SHADER := "res://dev/ooze_v1/gel.gdshader"
+
+
+## The ooze's shell reads the screen behind it, as in its art study. That pass casts no
+## shadow, so a shadow-only copy of the skinned mesh casts the silhouette instead.
+func _gel(model: Node3D) -> void:
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		var arrays := mi.mesh as ArrayMesh
+		if arrays == null or arrays.surface_find_by_name("Gel") < 0:
+			continue
+		var gel := ShaderMaterial.new()
+		gel.shader = load(GEL_SHADER)
+		mi.set_surface_override_material(arrays.surface_find_by_name("Gel"), gel)
+		var shadow := MeshInstance3D.new()
+		shadow.mesh = mi.mesh
+		shadow.skin = mi.skin
+		shadow.skeleton = mi.skeleton
+		shadow.material_override = StandardMaterial3D.new()
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		mi.get_parent().add_child(shadow)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## A placeholder told apart from the mesh it borrows: every surface's albedo multiplied by one

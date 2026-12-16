@@ -262,7 +262,7 @@ func test_a_strike_swings_and_impact_delays_the_drop() -> void:
 func test_claws_sweep_across_the_target_at_impact_and_return_to_idle() -> void:
 	var armed := Token._clip_library(false, "fighter").get_animation("attack-melee-right")
 	for kind in ["ghoul", "zombie"]:
-		var model_path := "res://world/kits/characters/tripo_%s/%s.glb" % [kind, kind.capitalize()]
+		var model_path := String(Token.MODELS[kind].path)
 		var model := (load(model_path) as PackedScene).instantiate() as Node3D
 		var token := Token.new()
 		add_child_autofree(token)
@@ -486,7 +486,25 @@ func test_a_condition_captions_the_token_and_a_held_one_freezes_it() -> void:
 		assert_eq(player.speed_scale, 1.0)
 
 
-func test_the_ghoul_borrows_the_skeleton_and_is_tinted() -> void:
-	var spec: Dictionary = Token.MODELS.get("ghoul", {})
-	assert_eq(spec.get("path"), Token.MODELS["skeleton"]["path"])
-	assert_true(spec.has("tint"), "told apart from a skeleton")
+func test_every_m5_creature_stands_on_its_own_figure() -> void:
+	var skeleton: String = Token.MODELS["skeleton"]["path"]
+	for kind in ["ghoul", "zombie", "goblin", "rat", "wolf", "bat", "ooze", "spider", "owlbear"]:
+		var spec: Dictionary = Token.model_spec(kind)
+		assert_ne(spec.get("path"), skeleton, kind)
+		assert_false(spec.has("tint"), "%s is no longer a stand-in" % kind)
+		assert_true(ResourceLoader.exists(String(spec.get("path"))), kind)
+
+
+func test_the_ooze_shell_is_drawn_as_gel() -> void:
+	var token := Token.new()
+	add_child_autofree(token)
+	var model := (load(String(Token.MODELS["ooze"].path)) as PackedScene).instantiate() as Node3D
+	token.add_child(model)
+	token._gel(model)
+	var gels := 0
+	for mesh in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := mesh as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			if mi.get_surface_override_material(i) is ShaderMaterial:
+				gels += 1
+	assert_eq(gels, 1, "one Gel surface reads the screen")

@@ -1,11 +1,11 @@
 extends Node3D
-## Compare the two embedded rat rigs. V switches between board and profile views.
+## The giant rat on its embedded rig. V switches between board and profile views.
 const CLIPS := ["idle", "walk", "attack-melee-right", "die", "run"]
 const NAMES := ["Idle", "Walk", "Bite", "Death", "Walk and run"]
 const DURATIONS := [3.0, 3.0, 1.4, 2.4, 3.0]
-const ORIGINAL_LABEL := "Smart Mesh   ·   6,114 tris"
 const REVISED_LABEL := "HD 3.1   ·   6,114 tris"
 var players: Array[AnimationPlayer]
+var walker_x := -0.717
 var status: Label
 var profile := false
 var captions: Array[Label]
@@ -30,7 +30,7 @@ func _ready() -> void:
 				var tile := $Floor.duplicate() as Node3D
 				tile.position += Vector3(x * 2.6, 0, z * 2.6)
 				add_child(tile)
-	for model in [$Original, $Revised, $Knight]:
+	for model in [$Revised, $Knight]:
 		# Measure the full length before the turn foreshortens it.
 		var facing: Vector3 = model.rotation
 		model.rotation = Vector3.ZERO
@@ -47,7 +47,7 @@ func _ready() -> void:
 	knight.play("idle")
 	_label("EMBERDELVE    /    GIANT RAT", 0.5, 0.065, 22, Color("ffce87"))
 	status = _label("", 0.5, 0.125, 38)
-	captions.append(_label(ORIGINAL_LABEL, 0.19, 0.83, 23))
+	captions.append(_label("HD 3.1   ·   Walk", 0.19, 0.83, 23))
 	captions.append(_label("Knight   ·   0.8 units", 0.5, 0.83, 23))
 	captions.append(_label(REVISED_LABEL, 0.81, 0.83, 23, Color("ffce87")))
 	_label("1  Idle      2  Walk      3  Bite      4  Death      5  Run         A  Cycle       Space  Pause       Q / E  Turn       V  View", 0.5, 0.93, 21)
@@ -62,12 +62,11 @@ func _toggle_view() -> void:
 	$Camera3D.size = 1.28 if profile else 1.84
 	$Camera3D.position = target + Vector3(6, 1.35 if profile else 6.0, 6)
 	$Camera3D.look_at(target)
+	walker_x = -(0.396 if profile else 0.717)
+	$Revised.position = Vector3(-walker_x, $Revised.position.y, walker_x)
+	$Revised.rotation_degrees.y += -25.0 if profile else 25.0
 	for i in 2:
-		var rat: Node3D = [$Original, $Revised][i]
 		var side := 2 * i - 1
-		var x := side * (0.396 if profile else 0.717)
-		rat.position = Vector3(x, rat.position.y, -x)
-		rat.rotation_degrees.y += -25.0 if profile else 25.0
 		var label := captions[2 * i]
 		label.anchor_left = 0.5 + side * (0.24 if profile else 0.31)
 		label.anchor_right = label.anchor_left
@@ -99,8 +98,8 @@ func _label(caption: String, x: float, y: float, size_px: int, color := Color("f
 
 func _place_walker() -> void:
 	$Walker.transform = $Revised.transform
-	$Walker.position.x = $Original.position.x
-	$Walker.position.z = $Original.position.z
+	$Walker.position.x = walker_x
+	$Walker.position.z = -walker_x
 
 
 func _play(index: int) -> void:
@@ -110,15 +109,17 @@ func _play(index: int) -> void:
 	status.text = NAMES[index]
 	# Only the HD rat has a run. Show its walk alongside it for this clip.
 	var running: bool = CLIPS[index] == "run"
-	players[0].stop()
-	$Original.visible = not running
+	var walker := $Walker.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	walker.stop()
 	$Walker.visible = running
+	captions[0].visible = running
 	_place_walker()
-	players[0] = ($Walker if running else $Original).find_child("AnimationPlayer", true, false)
-	captions[0].text = "HD 3.1   ·   Walk" if running else ORIGINAL_LABEL
+	players.resize(1)
+	if running:
+		players.append(walker)
 	captions[2].text = "HD 3.1   ·   Run" if running else REVISED_LABEL
 	for player in players:
-		var key: String = "walk" if running and player == players[0] else CLIPS[index]
+		var key: String = "walk" if player == walker else CLIPS[index]
 		var looping := key in ["idle", "walk", "run"]
 		player.get_animation(key).loop_mode = Animation.LOOP_LINEAR if looping else Animation.LOOP_NONE
 		player.speed_scale = 1
@@ -153,5 +154,5 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				p.speed_scale = 0 if frozen else 1
 			status.text = NAMES[clip] + ("  ·  paused" if frozen else "")
 		KEY_Q, KEY_E:
-			for model in [$Original, $Knight, $Revised, $Walker]:
+			for model in [$Knight, $Revised, $Walker]:
 				model.rotate_y(PI / 2 if event.keycode == KEY_Q else -PI / 2)

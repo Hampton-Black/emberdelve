@@ -25,7 +25,7 @@ func _ready() -> void:
 				var tile := $Floor.duplicate() as Node3D
 				tile.position += Vector3(x * 2.6, 0, z * 2.6)
 				add_child(tile)
-	for model in [$Original, $Revised, $Knight]:
+	for model in [$Revised, $Knight]:
 		var player := AnimationPlayer.new()
 		model.add_child(player)
 		player.root_node = NodePath("..")
@@ -37,7 +37,6 @@ func _ready() -> void:
 		model.position.y = -box.position.y * model.scale.y
 	_label("EMBERDELVE    /    GOBLIN", 0.5, 0.065, 22, Color("ffce87"))
 	status = _label("", 0.5, 0.125, 38)
-	_label("Original   ·   6,580 tris", 0.19, 0.803, 23)
 	_label("Knight   ·   0.8 units", 0.5, 0.803, 23)
 	_label("V2   ·   6,000 tris", 0.81, 0.803, 23, Color("ffce87"))
 	_label("1  Idle      2  Walk      3  Attack      4  Death          A  Cycle       Space  Pause       Q / E  Turn", 0.5, 0.93, 21)
@@ -104,5 +103,5 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				p.speed_scale = 0 if frozen else 1
 			status.text = NAMES[clip] + ("  ·  paused" if frozen else "")
 		KEY_Q, KEY_E:
-			for model in [$Original, $Knight, $Revised]:
+			for model in [$Knight, $Revised]:
 				model.rotate_y(PI / 2 if event.keycode == KEY_Q else -PI / 2)
