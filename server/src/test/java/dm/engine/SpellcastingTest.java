@@ -275,4 +275,19 @@ class SpellcastingTest {
         var result = ReplayRunner.replay(writer.path());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
+
+    @Test
+    void rangedSpellCombinesAdjacentPressureAndConditionsBeforeCancelling() {
+        var log = new EventLog();
+        var engine = fight(log, 6, 5, 6, 6, 20, 1, 15, 6);
+        // A prone caster has disadvantage twice (prone, pressed), and advantage once
+        // from the prone target within five feet.
+        for (var id : List.of("rogue", "skeleton")) {
+            log.append(new Event.EffectApplied(Instant.now(), new dm.model.ActiveEffect("prone-" + id,
+                    "skeleton", id, EffectKind.PRONE, EffectDuration.UNTIL_REMOVED,
+                    Optional.empty(), 0, Optional.empty())));
+        }
+        engine.combat().cast("rogue", Spell.FIRE_BOLT, "skeleton", new CombatSink.Buffer());
+        assertEquals(Advantage.NORMAL, lastCast(engine).rolls().getFirst().request().advantage());
+    }
 }

@@ -110,23 +110,50 @@ public final class GameEngine {
     }
 
     /**
-     * A monster out through a door (M5 spec §14 Q8): it lands where a party coming the other way
-     * would, and ALERT ticks as it raises the alarm. Chasing it is a later question.
+     * Keep every doorway and its landing free for the next crossing. Pick the nearest
+     * unoccupied floor square, breaking ties in reading order.
      */
-    private void monsterFled(String entityId, dm.model.Exit exit, CombatSink sink) {
-        var here = room();
+    private void monsterFled(String entityId, Exit exit, CombatSink sink) {
         var destination = rooms.structure(exit.toRoomId());
-        var arrival = destination.exits().stream()
-                .filter(e -> e.toRoomId().equals(here.roomId()))
+        var landing = landingIn(destination);
+        var reserved = new LinkedHashSet<Square>();
+        reserved.add(landing);
+        for (var door : destination.exits()) {
+            reserved.add(door.square());
+            reserved.add(door.inward(destination.width(), destination.height()));
+        }
+        state().living().stream().filter(e -> e.roomId().equals(destination.roomId()))
+                .forEach(e -> reserved.add(new Square(e.x(), e.y())));
+        var taken = state().takenIn(destination.roomId());
+        Square arrival = null;
+        int best = Integer.MAX_VALUE;
+        for (int y = 0; y < destination.height(); y++) {
+            for (int x = 0; x < destination.width(); x++) {
+                var at = new Square(x, y);
+                int distance = Math.max(Math.abs(x - landing.x()), Math.abs(y - landing.y()));
+                if (distance < best && !reserved.contains(at) && !obstructs(destination, taken, x, y)) {
+                    arrival = at;
+                    best = distance;
+                }
+            }
+        }
+        if (arrival == null) {
+            throw new IllegalStateException("No free floor beyond " + exit.id());
+        }
+        log.append(new Event.Fled(Instant.now(), entityId, exit.id(), exit.toRoomId(),
+                arrival.x(), arrival.y()));
+        sink.diffs(tickClock(ClockId.ALERT));
+    }
+
+    private Square landingIn(RoomDefinition destination) {
+        return destination.exits().stream()
+                .filter(e -> e.toRoomId().equals(state().roomId()))
                 .findFirst()
                 .map(back -> back.inward(destination.width(), destination.height()))
                 .orElseGet(() -> {
                     var at = destination.startPositions().party().getFirst();
                     return new Square(at.x(), at.y());
                 });
-        log.append(new Event.Fled(Instant.now(), entityId, exit.id(), exit.toRoomId(),
-                arrival.x(), arrival.y()));
-        sink.diffs(tickClock(ClockId.ALERT));
     }
 
     public DirectiveRail directives() {
@@ -181,6 +208,10 @@ public final class GameEngine {
 
     /** Advance one clock one segment. Rest, crossings and a natural 1 all come through here. */
     public List<Diff> tickClock(ClockId id) {
+        return tickClock(id, false);
+    }
+
+    private List<Diff> tickClock(ClockId id, boolean startingFight) {
         var clock = state().clock(id);
         int previous = clock.filled();
         if (id == ClockId.LIGHT && previous >= clock.segments()) {
@@ -199,7 +230,7 @@ public final class GameEngine {
             }
         }
         if (next >= clock.segments()) {
-            diffs.addAll(fireFill(id));
+            diffs.addAll(fireFill(id, startingFight));
         }
         if (id == ClockId.LIGHT && canSpendTorch() != torchBefore) {
             diffs.add(consumablesDiff());
@@ -220,10 +251,11 @@ public final class GameEngine {
     }
 
     private void onFightStart(CombatSink sink) {
-        sink.diffs(tickClock(ClockId.ALERT));
+        // An arrival on this tick is included in the initiative roll already under way.
+        sink.diffs(tickClock(ClockId.ALERT, true));
     }
 
-    private List<Diff> fireFill(ClockId id) {
+    private List<Diff> fireFill(ClockId id, boolean startingFight) {
         var diffs = new ArrayList<Diff>();
         if (id == ClockId.LIGHT) {
             // The torch clock owns the party's light and nothing else: the room's fires are ALERT's
@@ -240,40 +272,37 @@ public final class GameEngine {
         log.append(new Event.ConsequenceFired(Instant.now(), id, drawn));
         diffs.addAll(moveFires());
         switch (drawn) {
-            // A wanderer fights, like a patrol; it differs only in how it is announced. Hampton,
-            // 2026-12-13: one that stood and watched the party leave read as the same passive
-            // skeleton the generated site's wary occupants had been, and risen dead attack.
-            case SOMETHING_WANDERS_IN -> {
-                var clause = ClockTables.clause(drawn);
-                if (!clause.isBlank()) {
-                    directives.latch(Directive.aboutRoom(state().roomId(), clause));
+            case SOMETHING_WANDERS_IN, PATROL_ARRIVES -> {
+                if (drawn == ConsequenceId.SOMETHING_WANDERS_IN) {
+                    var clause = ClockTables.clause(drawn);
+                    if (!clause.isBlank()) {
+                        directives.latch(Directive.aboutRoom(state().roomId(), clause));
+                    }
                 }
                 diffs.addAll(spawnTorchbearerHere());
-                var buffer = new CombatSink.Buffer();
-                combat.start(buffer);
-                diffs.addAll(buffer.collectedDiffs());
-            }
-            case PATROL_ARRIVES -> {
-                diffs.addAll(spawnTorchbearerHere());
-                var buffer = new CombatSink.Buffer();
-                combat.start(buffer);
-                diffs.addAll(buffer.collectedDiffs());
             }
             case DRAWN_BY_THE_NOISE -> {
                 boolean canRestBefore = canRest();
-                hostileElsewhere().ifPresent(hostile -> {
-                    var at = defaultSkeletonSpawn();
-                    log.append(new Event.EntityMoved(Instant.now(), hostile.id(),
-                            hostile.x(), hostile.y(), at.x(), at.y(), 0));
-                    state().find(hostile.id()).ifPresent(moved ->
-                            diffs.add(new Diff.EntityAdded(moved.toView())));
-                    var buffer = new CombatSink.Buffer();
-                    combat.start(buffer);
-                    diffs.addAll(buffer.collectedDiffs());
-                });
+                var hostile = hostileElsewhere().orElseThrow();
+                var at = defaultSkeletonSpawn();
+                if (!squareFree(at.x(), at.y())) {
+                    at = openSquare();
+                }
+                log.append(new Event.EntityMoved(Instant.now(), hostile.id(),
+                        hostile.x(), hostile.y(), at.x(), at.y(), 0));
+                diffs.add(new Diff.EntityAdded(state().find(hostile.id()).orElseThrow().toView()));
                 addCanRestIfChanged(diffs, canRestBefore);
             }
-            default -> { }
+            default -> { return diffs; }
+        }
+        if (!startingFight) {
+            var buffer = new CombatSink.Buffer();
+            if (combat.isActive()) {
+                combat.joinReinforcements(buffer);
+            } else {
+                combat.start(buffer);
+            }
+            diffs.addAll(buffer.collectedDiffs());
         }
         return diffs;
     }
@@ -298,6 +327,9 @@ public final class GameEngine {
         return state().living().stream()
                 .filter(e -> !e.isPlayerControlled())
                 .filter(e -> !e.roomId().equals(state().roomId()))
+                // A creature that just fled cannot answer its own alarm.
+                .filter(e -> state().combat().stream().flatMap(c -> c.order().stream())
+                        .noneMatch(c -> c.entityId().equals(e.id())))
                 .findFirst();
     }
 
@@ -485,7 +517,7 @@ public final class GameEngine {
             return;
         }
         pregen = id;
-        restart(null);
+        restartSession();
     }
 
     /** Replay: the recorded party names the hero, so the next {@link #start} spawns that one. */
@@ -504,6 +536,12 @@ public final class GameEngine {
         if (next != null) {
             useSite(next);
         }
+        // Descend Again returns to a fresh title. An unnamed begin keeps this default.
+        pregen = "fighter";
+        restartSession();
+    }
+
+    private void restartSession() {
         combat.reset();
         Event.SessionStarted header = log.events().stream()
                 .filter(Event.SessionStarted.class::isInstance)
@@ -875,16 +913,7 @@ public final class GameEngine {
         }
 
         var destination = rooms.structure(exit.toRoomId());
-        var arrival = destination.exits().stream()
-                .filter(e -> e.toRoomId().equals(here.roomId()))
-                .findFirst()
-                .map(back -> back.inward(destination.width(), destination.height()))
-                .orElseGet(() -> {
-                    // A one-way exit is legal and has no answering door to land beside, so the
-                    // destination's authored party start is the fallback.
-                    var at = destination.startPositions().party().getFirst();
-                    return new Square(at.x(), at.y());
-                });
+        var arrival = landingIn(destination);
 
         var movers = state().party().stream()
                 .map(member -> state().find(member.entityId()))

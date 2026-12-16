@@ -47,6 +47,13 @@ public record CombatRecord(
                 reactionsSpent, effects, java.util.Map.of());
     }
 
+    public CombatRecord joined(Combatant combatant, int index) {
+        var next = new ArrayList<>(order);
+        next.add(index, combatant);
+        return new CombatRecord(next, activeId, round, movementRemaining, actionAvailable,
+                bonusActionAvailable, reactionsSpent, effects, stances);
+    }
+
     public CombatRecord withStances(List<dm.model.StanceChoice> choices) {
         var next = new java.util.LinkedHashMap<String, dm.model.StanceChoice>();
         choices.forEach(c -> next.put(c.entityId(), c));

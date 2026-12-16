@@ -22,6 +22,7 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.NarrationLogged.class, name = "narration_logged"),
         @JsonSubTypes.Type(value = Event.PartySpawned.class, name = "party_spawned"),
         @JsonSubTypes.Type(value = Event.EntitySpawned.class, name = "entity_spawned"),
+        @JsonSubTypes.Type(value = Event.MoveDeclared.class, name = "move_declared"),
         @JsonSubTypes.Type(value = Event.EntityMoved.class, name = "entity_moved"),
         @JsonSubTypes.Type(value = Event.PartyMoved.class, name = "party_moved"),
         @JsonSubTypes.Type(value = Event.AttackResolved.class, name = "attack_resolved"),
@@ -62,6 +63,7 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.EffectDamage.class, name = "effect_damage"),
         @JsonSubTypes.Type(value = Event.Recharged.class, name = "recharged"),
         @JsonSubTypes.Type(value = Event.StanceSet.class, name = "stance_set"),
+        @JsonSubTypes.Type(value = Event.ReinforcementJoined.class, name = "reinforcement_joined"),
         @JsonSubTypes.Type(value = Event.Fled.class, name = "fled"),
 })
 public sealed interface Event {
@@ -149,6 +151,9 @@ public sealed interface Event {
     record PartySpawned(Instant at, List<Entity> members) implements Event {}
 
     record EntitySpawned(Instant at, Entity entity) implements Event {}
+
+    /** Replay input for a provoked move. A reaction can stop it before even one step lands. */
+    record MoveDeclared(Instant at, String actorId, Square destination) implements Event {}
 
     /**
      * {@code movementSpent} is zero outside combat. Carried so a fight's remaining movement is a
@@ -385,6 +390,10 @@ public sealed interface Event {
 
     record CombatStarted(Instant at, List<Combatant> order,
                          List<RollResult> initiative) implements Event {}
+
+    /** A new initiative roll inserts one combatant without resetting the fight. */
+    record ReinforcementJoined(Instant at, Combatant combatant, RollResult initiative,
+                               int index) implements Event {}
 
     record TurnAdvanced(Instant at, String activeId, int round) implements Event {}
 

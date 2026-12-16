@@ -55,6 +55,7 @@ func _ready() -> void:
 	Table.combat_changed.connect(_refresh)
 	Table.transcript_changed.connect(_refresh)
 	Table.leave_confirm_changed.connect(_refresh)
+	Table.roll_cleared.connect(_refresh)
 	Table.roll_thrown.connect(func(_r: Dictionary) -> void: _refresh())
 	Table.errored.connect(func(_m: String) -> void: _refresh())
 	_refresh()
@@ -195,7 +196,8 @@ func _set_hovered(on: bool) -> void:
 
 func _refresh() -> void:
 	# Hidden over the check overlay and on the ending page (§4); everywhere else it stands.
-	visible = not Table.scene.is_empty() and Table.active_roll == null \
+	var checking: bool = Table.active_roll != null and Table.active_roll.result.request.purpose != "ATTACK"
+	visible = not Table.scene.is_empty() and not checking \
 			and not (Table.scene.get("ending") is Dictionary)
 	modulate.a = 1.0 if _hovered else REST_OPACITY
 	if not visible:

@@ -208,4 +208,43 @@ class SrdBeastsTest {
                     square.x(), square.y()), "landed on furniture at " + square);
         }
     }
+
+    @Test
+    void disablingReactionsStopThePathEvenBeforeItsFirstStepAndReplay(@TempDir Path dir) {
+        for (String foe : java.util.List.of("wolf", "ghoul")) {
+            for (int y : new int[]{2, 8}) {
+                var writer = SessionWriter.open(dir);
+                var log = new EventLog(writer);
+                log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L,
+                        "none", "none"));
+                var engine = fightWith(log, foe, 20, 20, 1, 18, 2, 1);
+                var sink = new CombatSink.Buffer();
+                engine.combat().moveTo("fighter", 6, y, sink);
+                var fighter = engine.state().find("fighter").orElseThrow();
+                assertTrue(fighter.isAdjacentTo(engine.state().find(foe).orElseThrow()));
+                assertEquals(y == 2 ? 6 : 4, engine.combat().view().movementRemaining());
+                assertTrue(engine.combat().has("fighter",
+                        foe.equals("wolf") ? EffectKind.PRONE : EffectKind.PARALYZED));
+                assertTrue(engine.combat().view().legalMoves().isEmpty());
+                writer.close();
+                var result = ReplayRunner.replay(writer.path());
+                assertTrue(result.matched(), result.firstDivergence());
+            }
+        }
+    }
+
+    @Test
+    void knockDownHonoursImmunityAndOnlyAnnouncesANewCondition() {
+        for (String foe : java.util.List.of("ooze", "wolf")) {
+            var engine = fightWith(foe, 20, 20, 1, 1);
+            var sink = new CombatSink.Buffer();
+            engine.combat().shove("fighter", foe, dm.model.ShoveMode.KNOCK_DOWN, sink);
+            boolean knockedDown = foe.equals("wolf");
+            assertEquals(knockedDown, engine.combat().has(foe, EffectKind.PRONE));
+            assertEquals(knockedDown ? 1 : 0, sink.conditionsLanded());
+            assertEquals(knockedDown, engine.log().events().stream()
+                    .filter(Event.Shoved.class::isInstance).map(Event.Shoved.class::cast)
+                    .findFirst().orElseThrow().succeeded());
+        }
+    }
 }

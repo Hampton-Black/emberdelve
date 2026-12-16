@@ -15,6 +15,8 @@ signal diffs(list: Array)
 signal narration(segment: Dictionary)
 signal narration_end()
 signal roll(result: Dictionary)
+signal save_group(results: Array)
+signal reaction_result(prompt_id: String, result: Dictionary)
 signal error(message: String)
 ## Where a picked area spell can be aimed (M5 phase 3b): `{aim: {x, y}, squares: [{x, y}]}` each.
 signal footprints(spell: String, list: Array)
@@ -125,6 +127,10 @@ func dispatch(message: Dictionary) -> void:
 			error.emit(String(message.get("message", "")))
 		"footprints":
 			footprints.emit(String(message.get("spell", "")), message.get("footprints", []))
+		"saveGroup":
+			save_group.emit(message["results"])
+		"reactionResult":
+			reaction_result.emit(message["promptId"], message["result"])
 		"reactionPrompt":
 			reaction_prompt.emit(message)
 		_:
@@ -237,8 +243,8 @@ func preserve_life(actor_id: String) -> void:
 	send({"type": "preserveLife", "actorId": actor_id})
 
 ## The answer to a reaction prompt: [param take] casts it, false lets the blow land.
-func react(take: bool) -> void:
-	send({"type": "react", "take": take})
+func react(actor_id: String, prompt_id: String, take: bool) -> void:
+	send({"type": "react", "actorId": actor_id, "promptId": prompt_id, "take": take})
 
 func use_item(actor_id: String, item: String) -> void:
 	send({"type": "useItem", "actorId": actor_id, "item": item})

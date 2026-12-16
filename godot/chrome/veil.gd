@@ -2,8 +2,8 @@ extends Control
 
 ## The veil dress (spec §2.3, §6.2): while the party explores, the room fills the window and the
 ## chrome is only what floats over it. The subtitles, the door choice and the frameless input sit
-## in one column, bottom centre. A fight hands the floor to the chin (chr.8), and the ending page
-## covers everything, so the veil is shown only between those.
+## in one column, bottom centre. A fight hands the floor to the chin. The ending keeps the
+## subtitle column under the page for the DM's closing lines.
 
 const PROMPT := "TYPE AND PRESS ENTER"
 const FLOOR_HELD := "THE DM HAS THE FLOOR"
@@ -56,14 +56,16 @@ func _build_floor_line() -> void:
 
 ## Whether the veil is the dress right now.
 static func dressed() -> bool:
-	if Table.scene.is_empty() or Table.scene.get("ending") is Dictionary:
+	if Table.scene.is_empty():
 		return false
 	return Table.combat_beat == null
 
 
 func _refresh() -> void:
 	visible = dressed()
-	var held := Table.awaiting_dm and Table.started
+	var ending := Table.scene.get("ending") is Dictionary
+	$Column/InputRow.visible = not ending
+	var held := Table.awaiting_dm and Table.started and not ending
 	if _floor != null:
 		_floor.visible = held
 	var prompt := get_node_or_null("Column/InputRow/Prompt") as Label

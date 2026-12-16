@@ -89,6 +89,8 @@ public final class ReplayRunner {
         var skipBundle = new HashSet<Class<? extends Event>>();
         var consumed = new HashSet<Integer>();
         int[] multiattackLeft = {0};
+        int moveLegsLeft = 0;
+        boolean recordedFight = false;
         for (int index = 0; index < recorded.size(); index++) {
             var event = recorded.get(index);
             if (consumed.contains(index)) {
@@ -107,8 +109,35 @@ public final class ReplayRunner {
                 }
                 case Event.EntitySpawned e -> engine.spawnRecorded(e.entity());
                 case Event.PropRevealed e -> engine.revealProp(e.propId(), false);
-                case Event.CombatStarted ignored -> engine.combat().start(SILENT);
-                case Event.EntityMoved e -> move(engine, e, recorded, index, consumed);
+                case Event.CombatStarted ignored -> {
+                    // A crossing may already have started this fight in the fresh engine.
+                    // A second start in the recording itself would replace its turn order.
+                    if (recordedFight) {
+                        var prefix = compare(recorded.subList(0, index), log.events());
+                        String reason = "Duplicate CombatStarted at line " + (index + 1)
+                                + ": initiative already rolled for this fight";
+                        return new Result(false, prefix.compared(), prefix.matched() ? reason
+                                : reason + "\nFirst divergence at " + prefix.firstDivergence());
+                    }
+                    recordedFight = true;
+                    engine.combat().start(SILENT);
+                }
+                case Event.CombatEnded ignored -> recordedFight = false;
+                case Event.MoveDeclared e -> {
+                    // Re-drive the intended destination exactly once. Reactions, their effects,
+                    // drags and any completed legs are outputs of this call.
+                    int before = log.events().size();
+                    engine.combat().moveTo(e.actorId(), e.destination().x(), e.destination().y(), SILENT);
+                    moveLegsLeft = (int) log.events().stream().skip(before)
+                            .filter(Event.EntityMoved.class::isInstance).count();
+                }
+                case Event.EntityMoved e -> {
+                    if (moveLegsLeft > 0) {
+                        moveLegsLeft--;
+                    } else {
+                        move(engine, e, recorded, index, consumed);
+                    }
+                }
                 // An opportunity attack is part of the move that provoked it; that move's run
                 // has already consumed it. One that reaches here was not, and diverges loudly.
                 case Event.AttackResolved e when e.economy() == dm.model.Economy.REACTION -> { }
@@ -239,9 +268,10 @@ public final class ReplayRunner {
             return Set.of();
         }
         return switch (id) {
-            case SOMETHING_WANDERS_IN -> Set.of(Event.EntitySpawned.class);
-            case PATROL_ARRIVES -> Set.of(Event.EntitySpawned.class, Event.CombatStarted.class);
-            case DRAWN_BY_THE_NOISE -> Set.of(Event.EntityMoved.class, Event.CombatStarted.class);
+            // start() is idempotent. A fill caused by the start itself still needs that
+            // CombatStarted input to drive the tick and its bundled spawn.
+            case SOMETHING_WANDERS_IN, PATROL_ARRIVES -> Set.of(Event.EntitySpawned.class);
+            case DRAWN_BY_THE_NOISE -> Set.of(Event.EntityMoved.class);
             default -> Set.of();
         };
     }
@@ -336,6 +366,7 @@ public final class ReplayRunner {
             case Event.SaveMade e -> e.save().stream();
             case Event.Grappled e -> e.save().stream();
             case Event.GrappleEscaped e -> java.util.stream.Stream.of(e.check());
+            case Event.ReinforcementJoined e -> java.util.stream.Stream.of(e.initiative());
             case Event.CombatStarted e -> initiativeInAskOrder(e);
             default -> java.util.stream.Stream.empty();
         };
@@ -389,6 +420,7 @@ public final class ReplayRunner {
         for (var event : events) {
             switch (event) {
                 case Event.SessionStarted ignored -> { }
+                case Event.MoveDeclared ignored -> { }
                 case Event.PlayerSaid ignored -> { }
                 case Event.ToolCallIssued ignored -> { }
                 case Event.NarrationLogged ignored -> { }

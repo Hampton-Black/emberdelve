@@ -165,9 +165,9 @@ public final class CombatEngine {
         sink.beat(BeatRenderer.renderFlee(state(), actorId));
         fleeHook.fled(actorId, exit, sink);
         sink.diffs(List.of(new Diff.EntityRemoved(actorId)));
-        if (!settle(sink)) {
-            sink.diffs(List.of(new Diff.CombatChanged(view())));
-        }
+        // If the fight continues, runAutomaticTurns publishes the next actor after
+        // advancing. The fugitive no longer has a turn to show in this room.
+        settle(sink);
     }
 
     public CombatEngine(EventLog log, DiceRoller dice, Supplier<RoomDefinition> currentRoom) {
@@ -243,9 +243,12 @@ public final class CombatEngine {
         if (combat == null) {
             return null;
         }
-        var actor = activeEntity();
+        var actor = activeEntity().filter(e -> e.roomId().equals(state().roomId()));
+        // Keep the departed actor's place internally until advanceTurn walks past it.
+        var present = combat.order().stream().filter(c -> state().find(c.entityId())
+                .filter(e -> e.roomId().equals(state().roomId())).isPresent()).toList();
         return new CombatView(
-                combat.order(),
+                present,
                 actor.map(Entity::id).orElse(""),
                 combat.round(),
                 combat.movementRemaining(),
@@ -264,7 +267,7 @@ public final class CombatEngine {
                 actor.map(this::rangedTargets).orElse(List.of()),
                 actor.map(this::spellOptions).orElse(List.of()),
                 actor.map(a -> slotsOf(a)).orElse(java.util.Map.of()),
-                armour(combat.order()));
+                armour(present));
     }
 
     /** Each living combatant's armour class now, for the client to draw rather than derive. */
@@ -319,18 +322,38 @@ public final class CombatEngine {
                     entity.isPlayerControlled()));
         }
 
-        rolled.sort(Comparator
-                .comparingInt(Combatant::initiative).reversed()
-                .thenComparing(c -> -modifierOf(c.entityId()))
-                .thenComparing(c -> c.isPlayerControlled() ? 0 : 1)
-                .thenComparing(Combatant::entityId));
-
+        rolled.sort(initiativeOrder());
         var order = List.copyOf(rolled);
         log.append(new Event.CombatStarted(Instant.now(), order,
                 rolled.stream().map(c -> initiativeRolls.get(c.entityId())).toList()));
         sink.diffs(withCanRestHint.apply(
                 List.of(new Diff.ModeChanged(Mode.COMBAT), new Diff.CombatChanged(view())),
                 canRestBefore));
+    }
+
+    private Comparator<Combatant> initiativeOrder() {
+        return Comparator.comparingInt(Combatant::initiative).reversed()
+                .thenComparing(c -> -modifierOf(c.entityId()))
+                .thenComparing(c -> c.isPlayerControlled() ? 0 : 1)
+                .thenComparing(Combatant::entityId);
+    }
+
+    /** An alarm mid-round never rerolls the existing participants or refreshes their actions. */
+    void joinReinforcements(CombatSink sink) {
+        for (var entity : livingEntities()) {
+            var order = state().combat().orElseThrow().order();
+            if (order.stream().anyMatch(c -> c.entityId().equals(entity.id()))) {
+                continue;
+            }
+            var roll = dice.roll(RollRequest.initiative(entity.id(), entity.initiativeModifier()));
+            var entrant = new Combatant(entity.id(), entity.name(), roll.total(), false);
+            int index = java.util.Collections.binarySearch(order, entrant, initiativeOrder());
+            log.append(new Event.ReinforcementJoined(Instant.now(), entrant, roll, -index - 1));
+            sink.roll(roll);
+        }
+        if (activeEntity().filter(e -> e.roomId().equals(state().roomId())).isPresent()) {
+            sink.diffs(List.of(new Diff.CombatChanged(view())));
+        }
     }
 
     private void end(CombatSink sink) {
@@ -370,6 +393,9 @@ public final class CombatEngine {
         requireOpen();
         var move = declareMove(actorId, new Square(x, y));
         var provocations = walk(move);
+        if (!provocations.isEmpty()) {
+            log.append(new Event.MoveDeclared(Instant.now(), actorId, move.destination()));
+        }
         resolveMove(move, provocations, sink);
     }
 
@@ -461,7 +487,8 @@ public final class CombatEngine {
                 continue;
             }
             resolveAttack(reactor.get(), mover, Economy.REACTION, false, sink);
-            if (settle(sink) || !state().find(moverId).map(Entity::isAlive).orElse(false)) {
+            if (settle(sink) || !state().find(moverId).map(Entity::isAlive).orElse(false)
+                    || has(moverId, EffectKind.PRONE) || speedZero(moverId)) {
                 if (isActive()) {
                     sink.diffs(List.of(new Diff.CombatChanged(view())));
                 }
@@ -649,7 +676,6 @@ public final class CombatEngine {
         endVex(actor.id(), target.id());
         // Guiding Bolt's light is spent by the next attack against it, hit or miss.
         endEffects(target.id(), EffectKind.LIT);
-        sink.roll(attack);
         open(new Window.AttackRolled(actor.id(), target.id(), attack));
         // Shield (M5 spec §14 Q5): asked only when +5 would turn this hit into a miss. The roll
         // stays as it was thrown, a hit against the AC it was thrown at; the ward turns it.
@@ -663,6 +689,12 @@ public final class CombatEngine {
             }
         }
 
+        // Preserve the original roll on AttackResolved for replay. Only the final verdict
+        // drives the transcript, impact and audio, against the AC now in effect.
+        var verdict = shielded ? new RollResult(RollRequest.attack(actor.id(), target.id(),
+                attack.request().modifier(), acOf(target), advantage),
+                attack.faces(), attack.total(), Outcome.MISS) : attack;
+        sink.roll(verdict);
         boolean missed = shielded || attack.outcome() == Outcome.MISS
                 || attack.outcome() == Outcome.CRIT_FAIL;
         var damageType = weapon.type();
@@ -734,29 +766,24 @@ public final class CombatEngine {
      * {@link #advantageFor} already.
      */
     Advantage rangedAdvantage(Entity attacker, Entity target) {
-        var base = advantageFor(attacker, target);
         var weapon = attacker.stats().ranged().orElseThrow();
-        boolean far = attacker.distanceTo(target) > weapon.normalSquares();
-        boolean pressed = livingEntities().stream()
-                .filter(e -> e.isPlayerControlled() != attacker.isPlayerControlled())
-                .filter(e -> !incapacitated(e.id()))
-                .anyMatch(attacker::isAdjacentTo);
-        if (!far && !pressed) {
-            return base;
-        }
-        return switch (base) {
-            case ADVANTAGE -> Advantage.NORMAL;
-            default -> Advantage.DISADVANTAGE;
-        };
+        return advantageFor(attacker, target,
+                attacker.distanceTo(target) > weapon.normalSquares() || pressed(attacker));
     }
 
-    /**
-     * Advantage and disadvantage from effects, cancelling as 5e has them: any of each is normal.
-     * Every attack so far is melee at five feet, so a prone target always gives advantage. A
-     * frightened attacker is treated as having its fear in sight: there is no line of sight
-     * until phase 3a.
-     */
+    private boolean pressed(Entity actor) {
+        return livingEntities().stream()
+                .filter(e -> e.isPlayerControlled() != actor.isPlayerControlled())
+                .filter(e -> !incapacitated(e.id()))
+                .anyMatch(actor::isAdjacentTo);
+    }
+
     Advantage advantageFor(Entity attacker, Entity target) {
+        return advantageFor(attacker, target, false);
+    }
+
+    /** Combine every source before cancelling. Two disadvantages never outweigh one advantage. */
+    private Advantage advantageFor(Entity attacker, Entity target, boolean rangedDisadvantage) {
         var against = conditionsOn(target.id());
         var by = conditionsOn(attacker.id());
         boolean beside = attacker.isAdjacentTo(target);
@@ -769,7 +796,7 @@ public final class CombatEngine {
                 || against.contains(EffectKind.PARALYZED)
                 || against.contains(EffectKind.RESTRAINED)
                 || against.contains(EffectKind.UNCONSCIOUS);
-        boolean disadvantage = dodging(target.id())
+        boolean disadvantage = rangedDisadvantage || dodging(target.id())
                 // Prone: an attack from farther than 5 feet has disadvantage (SRD 5.2.1).
                 || (against.contains(EffectKind.PRONE) && !beside)
                 || by.contains(EffectKind.PRONE)
@@ -1137,7 +1164,8 @@ public final class CombatEngine {
         int dc = 8 + actor.stats().modifier(Ability.STR) + actor.stats().proficiency();
         var save = savingThrow(target, ability, dc, actor.id(), sink);
 
-        boolean succeeded = !saved(save);
+        boolean succeeded = !saved(save) && (mode != ShoveMode.KNOCK_DOWN
+                || !target.stats().conditionImmunities().contains(EffectKind.PRONE));
         var from = new Square(target.x(), target.y());
         var to = succeeded && mode == ShoveMode.PUSH ? pushTo.get() : from;
         log.append(new Event.Shoved(Instant.now(), actor.id(), target.id(), mode, ability, dc,
@@ -1146,8 +1174,9 @@ public final class CombatEngine {
             sink.diffs(List.of(new Diff.EntityMoved(target.id(), from.x(), from.y(),
                     to.x(), to.y())));
         }
-        if (succeeded && mode == ShoveMode.KNOCK_DOWN && !has(target.id(), EffectKind.PRONE)) {
-            applyEffect(actor.id(), target.id(), EffectKind.PRONE, EffectDuration.UNTIL_REMOVED);
+        if (succeeded && mode == ShoveMode.KNOCK_DOWN) {
+            applyCondition(actor.id(), target, new Effect.ApplyCondition(EffectKind.PRONE,
+                    EffectDuration.UNTIL_REMOVED, 0, Optional.empty()), sink);
         }
         loosenGrapples(sink);
         sink.beat(BeatRenderer.renderShove(state(), lastEvent(Event.Shoved.class)));
@@ -1875,8 +1904,9 @@ public final class CombatEngine {
         sink.beat(BeatRenderer.renderFeature(state(), actor.id(), Feature.TURN_UNDEAD));
         int dc = actor.stats().spellSaveDc();
         int round = state().combat().map(CombatRecord::round).orElse(1);
+        var saves = new CombatSink.Buffer();
         for (var creature : undead) {
-            var roll = savingThrow(creature, Ability.WIS, dc, actor.id(), sink);
+            var roll = savingThrow(creature, Ability.WIS, dc, actor.id(), saves);
             boolean saved = saved(roll);
             log.append(new Event.SaveMade(Instant.now(), creature.id(), actor.id(), Ability.WIS,
                     dc, roll, saved, Optional.empty()));
@@ -1895,6 +1925,7 @@ public final class CombatEngine {
             sink.conditionLanded();
             sink.beat(BeatRenderer.renderTurned(state(), creature.id(), true));
         }
+        sink.saves(saves.collectedRolls());
         sink.diffs(List.of(new Diff.CombatChanged(view())));
     }
 
@@ -2043,11 +2074,13 @@ public final class CombatEngine {
         var type = spell.damageType().orElse(DamageType.FORCE);
         var rolls = new ArrayList<RollResult>();
         var saves = new ArrayList<Boolean>();
+        var group = new CombatSink.Buffer();
         for (var creature : caught) {
-            var save = savingThrow(creature, spell.save().orElseThrow(), dc, actor.id(), sink);
-            save.ifPresent(rolls::add);
+            var save = savingThrow(creature, spell.save().orElseThrow(), dc, actor.id(), group);
             saves.add(saved(save));
         }
+        rolls.addAll(group.collectedRolls());
+        sink.saves(group.collectedRolls());
         var hits = new ArrayList<Event.AreaHit>();
         if (!caught.isEmpty()) {
             var damage = dice.roll(RollRequest.damage(actor.id(), spell.dice().orElseThrow(), 0));
@@ -2168,15 +2201,7 @@ public final class CombatEngine {
 
     /** A ranged spell attack: a ranged attack's disadvantage with an able foe beside the caster. */
     private Advantage spellAdvantage(Entity caster, Entity target) {
-        var base = advantageFor(caster, target);
-        boolean pressed = livingEntities().stream()
-                .filter(e -> e.isPlayerControlled() != caster.isPlayerControlled())
-                .filter(e -> !incapacitated(e.id()))
-                .anyMatch(caster::isAdjacentTo);
-        if (!pressed) {
-            return base;
-        }
-        return base == Advantage.ADVANTAGE ? Advantage.NORMAL : Advantage.DISADVANTAGE;
+        return advantageFor(caster, target, pressed(caster));
     }
 
     /** Its armour class now: Shield of Faith adds 2. */
@@ -2274,8 +2299,7 @@ public final class CombatEngine {
      */
     public void runAutomaticTurns(CombatSink sink, Runnable beat) {
         int guard = 0;
-        int roster = state().combat().map(c -> c.order().size()).orElse(0);
-        while (isActive() && ++guard <= roster + 1) {
+        while (isActive() && ++guard <= state().combat().orElseThrow().order().size() + 1) {
             var actor = activeEntity().orElse(null);
             if (actor == null) {
                 return;

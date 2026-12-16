@@ -26,6 +26,8 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.Roll.class, name = "roll"),
         @JsonSubTypes.Type(value = ServerMessage.Error.class, name = "error"),
         @JsonSubTypes.Type(value = ServerMessage.Footprints.class, name = "footprints"),
+        @JsonSubTypes.Type(value = ServerMessage.ReactionResult.class, name = "reactionResult"),
+        @JsonSubTypes.Type(value = ServerMessage.SaveGroup.class, name = "saveGroup"),
         @JsonSubTypes.Type(value = ServerMessage.ReactionPrompt.class, name = "reactionPrompt"),
 })
 public sealed interface ServerMessage {
@@ -55,8 +57,18 @@ public sealed interface ServerMessage {
      * A reaction the player can spend now (M5 spec §14 Q5): the enemy turn is held until it is
      * answered with {@code react}, or until {@code timeoutMs} passes, which declines.
      */
-    record ReactionPrompt(String reactorId, String attackerId, String spell, int attackTotal,
-                          long timeoutMs) implements ServerMessage {}
+    record ReactionPrompt(String promptId, String reactorId, String attackerId, String spell,
+                          RollResult attack, long timeoutMs) implements ServerMessage {}
+
+    /** Final verdict for the die already thrown by the prompt. */
+    record ReactionResult(String promptId, RollResult result) implements ServerMessage {}
+
+    /** One simultaneous throw, retaining each saver's request, faces and verdict. */
+    record SaveGroup(List<RollResult> results) implements ServerMessage {
+        public SaveGroup {
+            results = List.copyOf(results);
+        }
+    }
 
     /** Where a picked area spell can be aimed, and what each aim covers (M5 spec §10a). */
     record Footprints(String spell, List<dm.model.Footprint> footprints)

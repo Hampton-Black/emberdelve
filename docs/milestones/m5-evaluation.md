@@ -11,7 +11,14 @@ client, each as a different class, plus one debug-bar session.** Hampton played 
 several abilities and they all seem to work as expected."* On the doubt window: the player was not sure they
 would survive the brute. The wizard and rogue runs followed: *"a lot of fun, and different
 playstyle"*; *"all the abilities seemed to work pretty well."* All three delves extracted with the
-objective. All four logs replay identically and are kept in `../evidence/m5/`.
+objective. At sign-off all four logs replayed identically. The originals are in `../evidence/m5/`.
+
+**Post-review replay check (emberdelve-hrd).** The wizard fought twice. Starting the hoard fight
+filled ALERT and brought in a patrol. The patrol started the same fight again, ticking ALERT once
+more and rolling initiative twice (lines 109–111). The corrected engine rolls once for everyone.
+Both cleric logs and the rogue log still match. The wizard log now diverges at the extra ALERT
+tick. `OccupantsTest.alertFilledByStartingTheFightRollsOneInitiative` covers the corrected
+sequence and its replay.
 
 Phase 5 (terrain) was not built. Its generator half is `emberdelve-m5c.30`, which was deferred by
 decision on 2026-12-14. The milestone gate comes after phase 4, as the spec places it.
@@ -22,7 +29,7 @@ decision on 2026-12-14. The milestone gate comes after phase 4, as the spec plac
 |---|---|---|---|---|
 | `20261216-010709-0acf89e0` | Cleric (Isolde) | Opus 5.5 | extracted with the objective, 12 hp | 3, brute last |
 | `20261216-013729-82101f94` | Cleric | Opus 5.5 | lost to Varr the hobgoblin | debug-bar spawns: goblin, zombie, ooze, hobgoblin |
-| `20261216-032819-026e41e4` | Wizard (Corwin) | Opus 5.5 | extracted with the objective | 3, on a beast-and-goblin themed site |
+| `20261216-032819-026e41e4` | Wizard (Corwin) | Opus 5.5 | extracted with the objective | 2, on a beast-and-goblin themed site |
 | `20261216-045758-2a850431` | Rogue | DeepSeek v4.1 Flash | extracted with the objective | 3: bat, wolf, brute |
 
 The tools model was Haiku 5.5 with reasoning off throughout. The stance pass was on throughout.
@@ -32,7 +39,7 @@ The tools model was Haiku 5.5 with reasoning off throughout. The stance pass was
 | # | Criterion | Verdict | Evidence |
 |---|---|---|---|
 | 1 | In each fight, a turn that was not close-and-swing, and it changed the fight | **Met** | The cleric used Turn Undead, Preserve Life and Healing Word, and drank her last potion before the brute. The wizard cast Shield twice as a reaction, Burning Hands at two levels, and Magic Missile and Ray of Frost. The rogue used Steady Aim, Vex, Disengage and Sneak Attack. 13 effects were applied in the rogue run alone. |
-| 2 | Both sessions replay identically | **Met** | All four logs: `replayed N events: identical` (275, 144, 320 and 238 events). |
+| 2 | Both sessions replay identically | **Met** | At sign-off all four logs reported `replayed N events: identical` (275, 144, 320 and 238 events). |
 | 3 | No narrated condition, reaction or area the engine did not produce | **Met** | Every narration line was scanned for condition, reaction and area words. Each hit was either scenery (a cobweb, braziers burning, a goblin's battered shield) or matched an applied effect (the ooze's acid-slick tiles are `corroded`). |
 | 4 | An enemy round resolves and narrates in under ~4 s | **Met at the median, with a tail** | Enemy-round resolution: median 1.8 s (cleric), 2.6 s (wizard) and 2.5 s (rogue). The worst were 4.3 s, 5.1 s and 4.0 s. Combat narration with DeepSeek: first token 0.5–2.4 s, done in about 1 s, with one 7.9 s outlier. Narration starts while the round is still animating, so it overlaps with the round's time. |
 | 5 | The doubt window exists for each class on a generated site | **Met** | Quick harness on themed generated sites (`../evidence/m5-themed-sites-harness-quick.md`): delves lost were fighter 4.3%, rogue 5.5%, cleric 10.3% and wizard 7.4%. In play, the cleric run spent a potion, Preserve Life and a Healing Word on one early fight, and the player was in doubt before the brute. |

@@ -192,4 +192,59 @@ class StanceTest {
         var garbled = service(engine, new Answering("{\"stances\":[{\"stance\":\"dance\"}]}", 0));
         assertTrue(garbled.chooseStances(Duration.ofSeconds(5)).isEmpty());
     }
+
+    @Test
+    void followingAFugitiveLeavesTheDoorwayFree() {
+        var engine = fightWith(new EventLog(), "skeleton", 6, 8, 20, 20, 1);
+        theirTurn(engine, Stance.FLEE);
+        engine.crossExit("door-north");
+        var hero = find(engine, "fighter");
+        var foe = find(engine, "skeleton");
+        assertEquals(hero.roomId(), foe.roomId());
+        assertTrue(hero.distanceTo(foe) > 0);
+    }
+
+    @Test
+    void alarmDuringFlightAddsOnlyThePatrolToInitiativeAndReplays(@TempDir Path dir) {
+        var writer = SessionWriter.open(dir);
+        var log = new EventLog(writer);
+        log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
+        var content = new ContentLoader();
+        var engine = new GameEngine(content, log, new ScriptedDiceRoller(20, 20, 1, 10, 1),
+                Rooms.authored(content, "crypt", "gallery"),
+                new ScriptedClockDraw(dm.model.ConsequenceId.PATROL_ARRIVES));
+        engine.start();
+        for (int i = 0; i < 2; i++) {
+            engine.crossExit("door-north");
+            engine.crossExit("door-south");
+        }
+        engine.spawnSkeleton(6, 8);
+        engine.combat().start(new CombatSink.Buffer());
+        assertEquals(5, engine.state().clock(ClockId.ALERT).filled());
+        theirTurn(engine, Stance.FLEE);
+        assertEquals("gallery", find(engine, "skeleton").roomId());
+        assertEquals(List.of("fighter", "skeleton-2"), engine.combat().view().order().stream()
+                .map(dm.model.Combatant::entityId).toList());
+        assertEquals("fighter", engine.combat().activeId());
+        engine.combat().endTurn("fighter", new CombatSink.Buffer());
+        assertEquals("skeleton-2", engine.combat().activeId());
+        writer.close();
+        var result = ReplayRunner.replay(writer.path());
+        assertTrue(result.matched(), result.firstDivergence());
+    }
+
+    @Test
+    void noiseCannotImmediatelyRecallTheFugitive() {
+        var content = new ContentLoader();
+        var engine = new GameEngine(content, new EventLog(), new ScriptedDiceRoller(20, 20, 1),
+                Rooms.authored(content, "crypt", "gallery"),
+                new ScriptedClockDraw(dm.model.ConsequenceId.DRAWN_BY_THE_NOISE));
+        engine.start();
+        for (int i = 0; i < 4; i++) engine.tickClock(ClockId.ALERT);
+        engine.spawnSkeleton(6, 8);
+        engine.combat().start(new CombatSink.Buffer());
+        theirTurn(engine, Stance.FLEE);
+        assertEquals("gallery", find(engine, "skeleton").roomId());
+        assertFalse(engine.combat().isActive());
+    }
 }

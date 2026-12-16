@@ -18,6 +18,11 @@ public interface CombatSink {
 
     void roll(RollResult result);
 
+    /** One save per creature against the same effect. Non-visual sinks keep the roll order. */
+    default void saves(List<RollResult> results) {
+        results.forEach(this::roll);
+    }
+
     /**
      * One plain sentence of what just happened, for whoever is going to narrate it.
      *

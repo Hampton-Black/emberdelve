@@ -122,15 +122,15 @@ func _button(node_name: String, border: Color, strong: bool) -> Button:
 	return b
 
 
-## The line that says what happened: "Vessk's blow lands · 15 against your AC 16."
+## The line that says what happened: "Vessk's blow would hit · 18 against your AC 16."
 static func trigger_line(prompt: Dictionary) -> String:
 	var attacker := Table.entity(String(prompt.get("attackerId", "")))
 	var who := String(attacker.get("name", "It")) if not attacker.is_empty() else "It"
-	var ac := Table.ac_of(String(prompt.get("reactorId", "")))
-	var total := int(prompt.get("attackTotal", 0))
+	var ac := int(prompt["attack"]["request"]["dc"])
+	var total := int(prompt["attack"]["total"])
 	if ac > 0:
-		return "%s's blow lands · %d against your AC %d." % [who, total, ac]
-	return "%s's blow lands · %d." % [who, total]
+		return "%s's blow would hit · %d against your AC %d." % [who, total, ac]
+	return "%s's blow would hit · %d." % [who, total]
 
 
 ## What is on offer, by the server's spell name; a spell the table does not know reads plainly.

@@ -944,28 +944,35 @@ func test_health_colour_is_allegiance_and_length_is_hit_points() -> void:
 	assert_almost_eq(bar.hp_fraction(7, 7), 1.0, 0.0001)
 
 
-func test_attack_and_move_dim_from_the_servers_combat_view() -> void:
+func test_attack_and_move_follow_server_offers_and_cancel_targeting() -> void:
 	Table.awaiting_dm = false
-	_open_our_turn()
+	_open_with(["ATTACK", "GRAPPLE"], ["skeleton", "skeleton-2"])
 	var bar := _combat_bar()
-	await wait_frames(1)
-	var attack: Button = bar.find_child("Attack", true, false)
-	var move: Button = bar.find_child("Move", true, false)
-	assert_not_null(attack, "Attack")
-	assert_not_null(move, "Move")
-	if attack == null or move == null:
-		return
-	assert_gt(attack.modulate.a, 0.9)
-	assert_gt(move.modulate.a, 0.9)
-
-	Table.combat_beat["view"]["actionAvailable"] = false
-	Table.combat_beat["view"]["movementRemaining"] = 0
-	Table.combat_changed.emit()
-	assert_lt(attack.modulate.a, 0.5, "actionAvailable gates Attack")
-	assert_lt(move.modulate.a, 0.5, "movementRemaining gates Move")
-	attack.pressed.emit()
+	await wait_process_frames(2)
+	var attack := _button(bar, "Attack")
+	var move := _button(bar, "Move")
+	assert_false(attack.disabled)
+	assert_false(move.disabled)
+	_button(bar, "Grapple").pressed.emit()
+	assert_eq(Table.shove_mode, "GRAPPLE")
+	var one := InputEventKey.new()
+	one.pressed = true
+	one.unicode = "1".unicode_at(0)
+	bar._unhandled_key_input(one)
+	assert_eq(Table.shove_mode, "")
+	Table.arm_shove("AREA:SHATTER")
 	move.pressed.emit()
-	assert_eq(Net.outbound.size(), 0, "Attack and Move are verbs, not new click modes")
+	assert_eq(Table.shove_mode, "")
+	assert_eq(Net.outbound.size(), 0, "selecting a default action waits for the board click")
+
+	# Even with movement and an action left, a paralyzed hero cannot use either.
+	Table.combat_beat["view"]["actions"] = []
+	Table.combat_beat["view"]["legalMoves"] = []
+	Table.combat_changed.emit()
+	assert_true(attack.disabled)
+	assert_true(move.disabled)
+	assert_lt(attack.modulate.a, 0.5)
+	assert_lt(move.modulate.a, 0.5)
 
 
 # ---- M5 phase 1: the verbs the server offers (spec §15c P1-Q5)
@@ -1282,18 +1289,17 @@ func test_a_shield_prompt_shows_on_their_turn_and_sends_the_answer() -> void:
 	var panel: Control = chrome.get_node("%ReactionPanel")
 	assert_false(panel.visible)
 	assert_null(chrome.find_child("ReactionPrompt", true, false), "the chip-row prompt is gone")
-	Net.dispatch({"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
-		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 8000})
+	Table._show_reaction(_shield_prompt("offer"), 8000)
 	assert_true(panel.visible)
 	assert_eq((panel.get_node("Panel/Col/Label") as Label).text, "REACTION")
 	assert_eq((panel.get_node("Panel/Col/Trigger") as Label).text,
-		"Vessk's blow lands · 15 against your AC 17.")
+		"Vessk's blow would hit · 18 against your AC 17.")
 	assert_eq((panel.get_node("Panel/Col/Offer") as Label).text,
 		"Shield · +5 AC until your next turn")
 	var take: Button = panel.get_node("Panel/Col/Answers/Take")
 	assert_eq(take.text, "CAST SHIELD · R")
 	take.pressed.emit()
-	assert_eq(Net.outbound.back(), {"type": "react", "take": true})
+	assert_eq(Net.outbound.back(), {"type": "react", "actorId": "fighter", "promptId": "offer", "take": true})
 	assert_false(panel.visible, "answered once, gone")
 	var sent := Net.outbound.size()
 	Table.answer_reaction(false)
@@ -1684,19 +1690,47 @@ func test_the_camera_buttons_ask_for_the_same_turn_as_q_and_e() -> void:
 	assert_eq(steps, [-1, 1] as Array[int])
 
 
-func test_the_quiet_bar_hides_over_the_check_overlay() -> void:
+func test_quiet_bar_tracks_the_check_overlay_and_stays_for_attacks() -> void:
 	Table.set_scene(_exploration_scene())
-	var bar := _quiet_bar()
-	await wait_frames(1)
+	var chrome := _veil_chrome()
+	var bar: Control = chrome.get_node("%QuietBar")
+	await wait_process_frames(2)
 	assert_true(bar.visible)
-	Table.active_roll = {"placeholder": true}
-	Table.scene_changed.emit()
-	await wait_frames(1)
+	var check := _skill_check()
+	Table.active_roll = {"result": check, "started_at": Time.get_ticks_msec()}
+	Table.roll_thrown.emit(check)
 	assert_false(bar.visible)
-	Table.active_roll = null
-	Table.scene_changed.emit()
-	await wait_frames(1)
-	assert_true(bar.visible)
+	Table.active_roll["started_at"] -= 15000
+	await wait_process_frames(2)
+	assert_null(Table.active_roll)
+	assert_true(bar.visible, "no scene change needed to restore the bar")
+	var attack := {"request": {"dice": "1d20", "modifier": 5, "advantage": "NORMAL",
+		"purpose": "ATTACK", "actorId": "fighter", "targetId": "skeleton", "dc": 15, "skill": null},
+		"faces": [7], "total": 12, "outcome": "MISS"}
+	Table.active_roll = {"result": attack, "started_at": Time.get_ticks_msec()}
+	Table.roll_thrown.emit(attack)
+	Table.transcript_changed.emit()
+	assert_true(bar.visible, "the chin die never covers the quiet bar")
+
+
+func test_the_close_is_readable_without_an_input_on_extraction_or_loss() -> void:
+	Table.set_started()
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	for kind in ["EXTRACTED_WITH_OBJECTIVE", "PARTY_LOST"]:
+		if kind == "PARTY_LOST":
+			_open_our_turn()
+		Table.scene.ending = _ending_report(kind)
+		Table.scene_changed.emit()
+		Table.line_said.emit(_said("narrator", "The last embers go out.", false))
+		Table.combat_beat = null
+		Table.combat_changed.emit()
+		await wait_process_frames(2)
+		var subs: Control = chrome.get_node("%Subtitles")
+		assert_true(subs.is_visible_in_tree())
+		assert_eq(subs.current_text(), "The last embers go out.")
+		assert_false(chrome.get_node("%InputRow").is_visible_in_tree())
+		assert_false(chrome.get_node("%QuietBar").is_visible_in_tree())
 
 
 # ---- Light meter and journal
@@ -2938,20 +2972,18 @@ func test_esc_lets_it_go_and_r_casts() -> void:
 	var chrome := _veil_chrome()
 	await wait_process_frames(4)
 	var panel: Control = chrome.get_node("%ReactionPanel")
-	var prompt := {"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
-		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 8000}
-	Net.dispatch(prompt)
+	Table._show_reaction(_shield_prompt("first"), 8000)
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
 	panel._unhandled_key_input(esc)
-	assert_eq(Net.outbound.back(), {"type": "react", "take": false})
-	Net.dispatch(prompt)
+	assert_eq(Net.outbound.back(), {"type": "react", "actorId": "fighter", "promptId": "first", "take": false})
+	Table._show_reaction(_shield_prompt("offer"), 8000)
 	var r := InputEventKey.new()
 	r.keycode = KEY_R
 	r.pressed = true
 	panel._unhandled_key_input(r)
-	assert_eq(Net.outbound.back(), {"type": "react", "take": true})
+	assert_eq(Net.outbound.back(), {"type": "react", "actorId": "fighter", "promptId": "offer", "take": true})
 
 
 func test_a_timed_out_offer_closes_the_panel_without_an_answer() -> void:
@@ -2960,8 +2992,7 @@ func test_a_timed_out_offer_closes_the_panel_without_an_answer() -> void:
 	var chrome := _veil_chrome()
 	await wait_process_frames(4)
 	var panel: Control = chrome.get_node("%ReactionPanel")
-	Net.dispatch({"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
-		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 100})
+	Table._show_reaction(_shield_prompt("offer"), 100)
 	assert_true(panel.visible)
 	await wait_seconds(0.3)
 	assert_false(panel.visible, "the server declined on its clock; the panel goes with it")
@@ -2970,3 +3001,88 @@ func test_a_timed_out_offer_closes_the_panel_without_an_answer() -> void:
 
 func test_an_unknown_spell_reads_plainly() -> void:
 	assert_eq(_panel_script().offer_of({"spell": "HELLISH_REBUKE"})["verb"], "CAST HELLISH REBUKE")
+
+
+func _shield_prompt(id: String) -> Dictionary:
+	return {"type": "reactionPrompt", "promptId": id, "reactorId": "fighter",
+		"attackerId": "skeleton", "spell": "SHIELD", "timeoutMs": 8000,
+		"attack": {"request": {"dice": "1d20", "modifier": 5, "advantage": "NORMAL",
+			"purpose": "ATTACK", "actorId": "skeleton", "targetId": "fighter",
+			"dc": 17, "skill": null}, "faces": [13], "total": 18, "outcome": "HIT"}}
+
+
+func test_shield_animates_one_die_and_only_the_final_miss_reaches_the_table() -> void:
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	var panel: Control = chrome.get_node("%ReactionPanel")
+	watch_signals(Table)
+	var offer := _shield_prompt("block")
+	Net.dispatch(offer)
+	await wait_process_frames(3)
+	assert_false(panel.visible, "the offer cannot give away the die in flight")
+	assert_signal_not_emitted(Table, "strike")
+	await wait_seconds(Tumble.reveal_at(1) / 1000.0 + 0.2)
+	assert_true(panel.visible)
+	assert_true(Table.transcript.is_empty())
+	Table.answer_reaction(true)
+	var miss: Dictionary = offer.attack.duplicate(true)
+	miss.outcome = "MISS"
+	miss.request.dc = 22
+	Net.dispatch({"type": "reactionResult", "promptId": "old", "result": offer.attack})
+	Net.dispatch({"type": "reactionResult", "promptId": "block", "result": miss})
+	await wait_process_frames(3)
+	assert_signal_emit_count(Table, "roll_thrown", 1)
+	assert_signal_emit_count(Table, "strike", 1)
+	assert_false(get_signal_parameters(Table, "strike")[2])
+	assert_eq(Table.transcript.back().result, miss)
+	assert_eq(Table.rolls, [miss])
+
+
+func test_an_old_timer_cannot_close_another_offer_for_the_same_attack_total() -> void:
+	Table._show_reaction(_shield_prompt("old"), 80)
+	Table._show_reaction(_shield_prompt("new"), 2000)
+	await wait_seconds(0.2)
+	assert_eq(Table.reaction.get("promptId"), "new")
+	Table.answer_reaction(false)
+
+
+func test_simultaneous_saves_share_one_throw_and_reveal_each_verdict() -> void:
+	_crypt_with_vessk()
+	_open_our_turn()
+	var chrome := _veil_chrome()
+	var overlay: Control = chrome.get_node("%CheckOverlay")
+	var first := _skill_check()
+	first.request.merge({"purpose": "SAVE", "skill": null, "ability": "DEX"}, true)
+	var second := first.duplicate(true)
+	second.request.actorId = "skeleton"
+	second.request.advantage = "ADVANTAGE"
+	second.merge({"faces": [9, 3], "total": 14, "outcome": "FAILURE"}, true)
+	watch_signals(Table)
+	Net.dispatch({"type": "saveGroup", "results": [first, second]})
+	await wait_process_frames(4)
+	assert_true(overlay.visible)
+	assert_eq(Table.active_roll.group, [first, second])
+	var names := overlay.get_node("Panel/Col/Savers")
+	assert_true(names.is_visible_in_tree())
+	assert_eq(names.get_child(1).text, "Vessk")
+	assert_false(overlay.get_node("Panel/Col/Terms").visible)
+	assert_true(Table.transcript.is_empty())
+	await wait_seconds(Tumble.reveal_at(2) / 1000.0 + 0.2)
+	assert_signal_emit_count(Table, "roll_thrown", 1)
+	assert_eq(Table.rolls.size(), 2)
+	assert_eq(Table.transcript.size(), 2)
+	var row := overlay.get_node("Panel/Col/Terms")
+	assert_true(row.is_visible_in_tree())
+	assert_eq(row.get_child_count(), 2)
+	assert_eq(row.get_child(0).get_node("Verdict").text, Tumble.caption(first).outcome)
+	assert_eq(row.get_child(1).get_node("Verdict").text, Tumble.caption(second).outcome)
+	# A later individual save uses the ordinary single-die panel again.
+	Table.add_roll(first)
+	await wait_seconds(Tumble.IMPACT_BEAT_MS / 1000.0 + 0.1)
+	assert_true(overlay.visible)
+	assert_false(names.visible)
+	assert_true(overlay.get_node("Panel/Col/Roller").visible)
+	await wait_seconds(Tumble.reveal_at(1) / 1000.0 + 0.2)
+	assert_eq(Table.transcript.size(), 3)
+	assert_true(overlay.get_node("Panel/Col/Outcome").is_visible_in_tree())

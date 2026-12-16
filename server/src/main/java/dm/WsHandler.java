@@ -9,6 +9,7 @@ import dm.model.TurnAction;
 import dm.model.Spell;
 import dm.model.Entity;
 import dm.model.Event;
+import dm.model.RollPurpose;
 import dm.model.Consumable;
 import dm.model.ShoveMode;
 import dm.model.Diff;
@@ -106,12 +107,13 @@ public final class WsHandler {
     /** How long the enemy turn waits on a reaction prompt before it declines (spec §14 Q5). */
     static final long REACTION_TIMEOUT_MS = 8_000;
 
-    /** The socket an enemy turn is running for: only there can a prompt be answered. */
-    private static final ThreadLocal<WsContext> PROMPTING = new ThreadLocal<>();
+    /** Only the enemy turn's thread can wait for the socket to answer. */
+    private final ThreadLocal<Beats> prompting = new ThreadLocal<>();
 
-    /** The prompt waiting on the player, if one is. */
-    private final java.util.concurrent.atomic.AtomicReference<
-            java.util.concurrent.CompletableFuture<Boolean>> pendingReaction =
+    private record PendingReaction(String id, String actorId,
+                                   java.util.concurrent.CompletableFuture<Boolean> answer) {}
+
+    private final java.util.concurrent.atomic.AtomicReference<PendingReaction> pendingReaction =
             new java.util.concurrent.atomic.AtomicReference<>();
 
     /**
@@ -120,21 +122,26 @@ public final class WsHandler {
      * answer) it declines rather than wait on itself.
      */
     private boolean askShield(String reactorId, String attackerId, dm.model.RollResult attack) {
-        var ctx = PROMPTING.get();
-        if (ctx == null && testOutbound == null) {
+        var beats = prompting.get();
+        if (beats == null) {
             return false;
         }
-        var answer = new java.util.concurrent.CompletableFuture<Boolean>();
-        pendingReaction.set(answer);
-        send(ctx, new ServerMessage.ReactionPrompt(reactorId, attackerId, Spell.SHIELD.name(),
-                attack.total(), REACTION_TIMEOUT_MS));
+        var offer = new PendingReaction(java.util.UUID.randomUUID().toString(), reactorId,
+                new java.util.concurrent.CompletableFuture<>());
+        pendingReaction.set(offer);
+        beats.promptId = offer.id();
         try {
-            return answer.get(testOutbound != null ? 0 : REACTION_TIMEOUT_MS,
+            send(beats.ctx, new ServerMessage.ReactionPrompt(offer.id(), reactorId, attackerId,
+                    Spell.SHIELD.name(), attack, REACTION_TIMEOUT_MS));
+            return offer.answer().get(testOutbound != null ? 0 : REACTION_TIMEOUT_MS,
                     java.util.concurrent.TimeUnit.MILLISECONDS);
-        } catch (Exception timedOut) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
             return false;
         } finally {
-            pendingReaction.compareAndSet(answer, null);
+            pendingReaction.compareAndSet(offer, null);
         }
     }
 
@@ -294,8 +301,10 @@ public final class WsHandler {
             // The answer to a reaction prompt; the held enemy turn picks it up.
             case "react" -> {
                 var waiting = pendingReaction.get();
-                if (waiting != null) {
-                    waiting.complete(message.path("take").asBoolean(false));
+                if (waiting != null && waiting.id().equals(message.path("promptId").asText())
+                        && waiting.actorId().equals(message.path("actorId").asText())
+                        && message.path("take").isBoolean()) {
+                    waiting.answer().complete(message.path("take").booleanValue());
                 }
             }
 
@@ -567,7 +576,7 @@ public final class WsHandler {
             theirs.facts.addAll(carried);
             theirs.dramatic = !carried.isEmpty();
             try {
-                PROMPTING.set(ctx);
+                prompting.set(theirs);
                 setStances();
                 engine.combat().runAutomaticTurns(theirs, this::pause);
             } catch (Exception e) {
@@ -575,7 +584,7 @@ public final class WsHandler {
                 send(ctx, new ServerMessage.Error("The skeleton froze: " + e.getMessage()));
                 return;
             } finally {
-                PROMPTING.remove();
+                prompting.remove();
                 automatic.set(false);
             }
 
@@ -662,6 +671,7 @@ public final class WsHandler {
         private final WsContext ctx;
         private final List<String> facts = new java.util.ArrayList<>();
         private boolean dramatic;
+        private String promptId;
 
         Beats(WsContext ctx) {
             this.ctx = ctx;
@@ -683,7 +693,21 @@ public final class WsHandler {
             if (result.outcome() == Outcome.CRIT || result.outcome() == Outcome.CRIT_FAIL) {
                 dramatic = true;
             }
-            send(ctx, new ServerMessage.Roll(result));
+            if (promptId != null && result.request().purpose() == RollPurpose.ATTACK) {
+                send(ctx, new ServerMessage.ReactionResult(promptId, result));
+                promptId = null;
+            } else {
+                send(ctx, new ServerMessage.Roll(result));
+            }
+        }
+
+        @Override
+        public void saves(List<dm.model.RollResult> results) {
+            if (results.size() > 1) {
+                send(ctx, new ServerMessage.SaveGroup(results));
+            } else {
+                CombatSink.super.saves(results);
+            }
         }
 
         @Override

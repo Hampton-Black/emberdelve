@@ -69,4 +69,14 @@ class PregenTest {
         var result = ReplayRunner.replay(writer.path());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
+
+    @Test
+    void descendingAgainRestoresTheDefaultForAClickOutsideTheCards() {
+        var engine = new GameEngine(new ContentLoader(), new EventLog(), new ScriptedDiceRoller(10));
+        engine.start();
+        engine.choosePregen("wizard");
+        engine.restart();
+        assertEquals("fighter", engine.pregen());
+        assertEquals("fighter", engine.state().party().getFirst().entityId());
+    }
 }

@@ -242,4 +242,36 @@ class OccupantsTest {
         var result = ReplayRunner.replay(writer.path(), ContentLoader.phaseTwo());
         assertTrue(result.matched(), "divergence at: " + result.firstDivergence());
     }
+
+    @Test
+    void alertFilledByStartingTheFightRollsOneInitiative(@TempDir Path dir) {
+        var content = new ContentLoader();
+        try (var writer = SessionWriter.open(dir)) {
+            var log = new EventLog(writer);
+            log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
+            var engine = new GameEngine(content, log, new ScriptedDiceRoller(1, 1, 20),
+                    Rooms.authored(content, "crypt", "gallery", "chapel", "undercroft", "vault"),
+                    new ScriptedClockDraw(ConsequenceId.PATROL_ARRIVES));
+            engine.usePregen("wizard");
+            engine.start();
+            engine.rest("wizard");
+            toUndercroft(engine);
+            // One tick for the crossing and one for the brute starting combat.
+            engine.crossExit("door-north");
+            assertEquals(2, livingHostileIds(engine).size());
+            var starts = log.events().stream().filter(Event.CombatStarted.class::isInstance).toList();
+            assertEquals(1, starts.size());
+            assertEquals(3, engine.combat().view().order().size());
+            assertEquals("wizard", engine.combat().activeId());
+            assertEquals(0, engine.state().clock(dm.model.ClockId.ALERT).filled());
+            var result = ReplayRunner.replay(writer.path());
+            assertTrue(result.matched(), result.firstDivergence());
+
+            // The historical wizard session erroneously recorded a second start here.
+            writer.write(starts.getFirst());
+            var duplicate = ReplayRunner.replay(writer.path());
+            assertFalse(duplicate.matched());
+            assertTrue(duplicate.firstDivergence().contains("Duplicate CombatStarted"));
+        }
+    }
 }

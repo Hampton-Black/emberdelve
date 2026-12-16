@@ -210,6 +210,7 @@ func _build() -> void:
 	_build_tabs()
 
 	_attack = _slot("Attack", "ATTACK", "ATTACK")
+	_attack.pressed.connect(_default_targeting)
 	_shoot = _slot("Shoot", "SHOOT", "SHOOT")
 	_shoot.pressed.connect(_choose_shoot)
 	_shove = _slot("Shove", "SHOVE", "SHOVE")
@@ -220,6 +221,7 @@ func _build() -> void:
 	_disengage = _slot_sends("Disengage", "DISENGAGE", "DISENGAGE")
 	_dodge = _slot_sends("Dodge", "DODGE", "DODGE")
 	_move = _slot("Move", "MOVE", "MOVE")
+	_move.pressed.connect(_default_targeting)
 	_stand = _slot_sends("Stand", "STAND", "STAND")
 	_escape = _slot_sends("Escape", "ESCAPE", "ESCAPE")
 	_release = _slot_sends("Release", "LET GO", "RELEASE")
@@ -464,11 +466,9 @@ func _sync(beat: Dictionary) -> void:
 	if verbs != self:
 		verbs.visible = yours
 	if yours:
-		var squares := int(combat.get("movementRemaining", 0))
-		_move.modulate.a = 1.0 if squares > 0 else 0.32
-		var attack_ready := bool(combat.get("actionAvailable", false))
-		_attack.modulate.a = 1.0 if attack_ready else 0.32
 		var offered := offered_verbs(combat)
+		_light(_attack, offered.has("ATTACK"))
+		_light(_move, not combat.get("legalMoves", []).is_empty())
 		_light(_shove, offered.has("SHOVE"))
 		_light(_dash, offered.has("DASH"))
 		_light(_disengage, offered.has("DISENGAGE"))
@@ -1063,6 +1063,14 @@ func _choose_spell(spell: String) -> void:
 		_redraw()
 		return
 	Table.arm_shove("" if Table.shove_mode == "CAST:" + spell else "CAST:" + spell)
+
+
+## Attack and Move both restore the board's normal click behaviour.
+func _default_targeting() -> void:
+	_shove_open = false
+	_spells_open = false
+	Table.disarm_shove()
+	_redraw()
 
 
 func _toggle_shove() -> void:

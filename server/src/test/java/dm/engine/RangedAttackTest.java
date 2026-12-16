@@ -186,4 +186,17 @@ class RangedAttackTest {
                 "both sides of the corner close it");
         assertTrue(clear(3, 3, 0, 0, Set.of(new Square(2, 3))), "symmetric");
     }
+
+    @Test
+    void steadyAimCancelsBothProneAndAdjacentDisadvantage() {
+        var log = new EventLog();
+        var engine = fight(log, 6, 5, 6, 6, 20, 1, 14, 1);
+        log.append(new Event.EffectApplied(Instant.now(), new dm.model.ActiveEffect("effect-x",
+                "skeleton", "rogue", EffectKind.PRONE, EffectDuration.UNTIL_REMOVED,
+                Optional.empty(), 0, Optional.empty())));
+        var sink = new CombatSink.Buffer();
+        engine.combat().steadyAim("rogue", sink);
+        engine.combat().shoot("rogue", "skeleton", sink);
+        assertEquals(Advantage.NORMAL, lastAttack(engine).attack().request().advantage());
+    }
 }

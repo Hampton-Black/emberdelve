@@ -193,6 +193,7 @@ public record WorldState(
                 yield withFeatureUses(nextUses);
             }
             case Event.FeatureUsed e -> featureUsed(e);
+            case Event.MoveDeclared ignored -> this;
             case Event.EntityMoved e -> moved(e);
             case Event.StanceSet e -> copy(entities, party, mode, revealedProps, visitedRoomIds,
                     combat.map(c -> c.withStances(e.choices())), facts, consecutiveFailedChecks);
@@ -202,6 +203,8 @@ public record WorldState(
             case Event.CheckResolved e -> checked(e);
             case Event.PropRevealed e -> revealed(new PropRef(e.roomId(), e.propId()));
             case Event.CombatStarted e -> combatStarted(e.order());
+            case Event.ReinforcementJoined e ->
+                    withCombat(combat.map(c -> c.joined(e.combatant(), e.index())));
             case Event.TurnAdvanced e -> turnAdvanced(e);
             case Event.CombatEnded ignored -> combatEnded();
             case Event.ModeEntered e -> withMode(e.mode());

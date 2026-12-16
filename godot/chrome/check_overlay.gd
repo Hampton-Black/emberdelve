@@ -20,12 +20,14 @@ var _roller: Label
 var _label: Label
 var _dc_word: Label
 var _dc: Label
+var _names: HBoxContainer
 var _stage: Control
 var _hint: Label
 var _terms: HBoxContainer
 var _outcome: Label
 var _tray: Control
 var _showing_at := -1
+var _columns := 1
 
 
 func _ready() -> void:
@@ -83,6 +85,13 @@ func _build() -> void:
 	col.add_child(_dc_word)
 	_dc = _text("Dc", ChromeFonts.label(Palette.px(60), 0.0), Palette.px(60), Palette.ACTIVE)
 	col.add_child(_dc)
+
+	_names = HBoxContainer.new()
+	_names.name = "Savers"
+	_names.alignment = BoxContainer.ALIGNMENT_CENTER
+	_names.mouse_filter = MOUSE_FILTER_IGNORE
+	_names.add_theme_constant_override("separation", 0)
+	col.add_child(_names)
 
 	_stage = Control.new()
 	_stage.name = "Stage"
@@ -200,7 +209,7 @@ func _process(_delta: float) -> void:
 	_panel.modulate.a = opacity
 	_hint.visible = reveal <= 0.0
 	_terms.visible = reveal > 0.0
-	_outcome.visible = reveal > 0.0
+	_outcome.visible = reveal > 0.0 and _columns == 1
 	_terms.modulate.a = reveal
 	_outcome.modulate.a = reveal
 	_place(elapsed, dismiss)
@@ -219,6 +228,8 @@ func _place(elapsed: int, dismiss: int) -> void:
 	# The die over the stage: centred across the overlay, as the stage is, and at its height.
 	var side := Vector2(Palette.px(150), Palette.px(150)) - Vector2.ONE * Palette.px(48)
 	var stage_y: float = _panel.position.y + _stage.position.y + (_stage.get_parent() as Control).position.y
+	if _columns > 1:
+		side.x = _stage.custom_minimum_size.x
 	_tray.size = side
 	_tray.position = Vector2((size.x - side.x) * 0.5, stage_y + Palette.px(24))
 	_tray.modulate.a = 1.0
@@ -243,8 +254,18 @@ func _fill(result: Dictionary) -> void:
 	_outcome.text = String(caption["outcome"])
 	var good := String(caption["tone"]) in ["good", "crit"]
 	_outcome.add_theme_color_override("font_color", Palette.SUCCESS if good else Palette.FAILURE)
-	for child in _terms.get_children():
+	for child in _terms.get_children() + _names.get_children():
 		child.queue_free()
+	var group: Array = Table.active_roll.get("group", [])
+	_columns = maxi(1, group.size())
+	_names.visible = _columns > 1
+	_stage.custom_minimum_size.x = _columns * Palette.px(150)
+	_terms.add_theme_constant_override("separation", 0 if _columns > 1 else Palette.px(14))
+	if _columns > 1:
+		_roller.visible = false
+		for save in group:
+			_add_save(save)
+		return
 	for term in terms(result):
 		if term.has("sign"):
 			var sign_l := _text("Sign", ChromeFonts.label(Palette.px(24), 0.0), Palette.px(24),
@@ -265,10 +286,38 @@ func _fill(result: Dictionary) -> void:
 		_terms.add_child(cell)
 
 
+func _add_save(save: Dictionary) -> void:
+	var actor := Table.entity(save.request.actorId)
+	var ours := Tumble.players_side(actor)
+	var cap := Tumble.caption(save, ours)
+	var cell := VBoxContainer.new()
+	cell.custom_minimum_size.x = Palette.px(150)
+	cell.mouse_filter = MOUSE_FILTER_IGNORE
+	var who := _text("Actor", ChromeFonts.ui(500), Palette.px(15),
+		Palette.PLAYER_VOICE if ours else Palette.HOSTILE_VOICE)
+	who.text = actor.get("name", save.request.actorId)
+	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	who.custom_minimum_size.x = cell.custom_minimum_size.x
+	_names.add_child(who)
+	var total := _text("Total", ChromeFonts.ui(500), Palette.px(16), Palette.LIGHT_INK)
+	total.text = cap.arithmetic
+	cell.add_child(total)
+	var verdict := _text("Verdict", ChromeFonts.label(Palette.px(16), 0.1), Palette.px(16),
+		Tumble.TONE_COLOR[cap.tone])
+	verdict.text = cap.outcome
+	cell.add_child(verdict)
+	_terms.add_child(cell)
+
+
 ## The ember ring the die sits in. It is full: the overlay throws itself, so nothing drains yet.
 func _draw_ring() -> void:
-	var c := _stage.size * 0.5
-	var r := minf(c.x, c.y) - 2.0
+	var width := _stage.size.x / _columns
+	var r := minf(width, _stage.size.y) * 0.5 - 2.0
+	for i in _columns:
+		_ring(Vector2(width * (i + 0.5), _stage.size.y * 0.5), r)
+
+
+func _ring(c: Vector2, r: float) -> void:
 	_stage.draw_circle(c, r, Palette.fade(Palette.GROUND, 0.7))
 	_stage.draw_arc(c, r, 0.0, TAU, 96, Palette.fade(Palette.EMBER, 0.85), 2.0, true)
 	_stage.draw_arc(c, r - 6.0, 0.0, TAU, 96, Palette.fade(Palette.DIM_GOLD, 0.5), 1.0, true)

@@ -160,7 +160,7 @@ func _process(_delta: float) -> void:
 	# sample() reports finished at elapsed 0 because opacity is 0. That is the start of a
 	# throw, not the end.
 	if visual["finished"] and elapsed > 0:
-		Table.active_roll = null
+		Table.clear_dice()
 		_idle()
 		return
 
@@ -205,6 +205,17 @@ func _draw() -> void:
 	if visual["finished"]:
 		return
 
+	var group: Array = Table.active_roll.get("group", [])
+	if group.size() > 1:
+		var width := size.x / group.size()
+		var dismiss := dismiss_ms(result, started_at)
+		for i in group.size():
+			var part := Tumble.sample(group[i], elapsed, dismiss)
+			var cell := stage_layout(Vector2(size.y, size.y), part.dice.size())
+			var origin: Vector2 = cell.origin + Vector2(width * i + (width - size.y) / 2, 0)
+			for die in part.dice:
+				_draw_die(die, part.opacity, cell.scale, origin)
+		return
 	var text := Tumble.caption(result, _players_side(result))
 	var dice: Array = visual["dice"]
 	var layout := stage_layout(size, dice.size())

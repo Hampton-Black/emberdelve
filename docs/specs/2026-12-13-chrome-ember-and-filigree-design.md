@@ -341,6 +341,10 @@ captions, so one script draws two dice: the overlay's (everything but ATTACK) an
 the readout's old line is hidden, and the new one shows when its own roll lands. DAMAGE and
 INITIATIVE still go straight to the log.
 
+Simultaneous saves for one area spell or Turn Undead arrive in one `saveGroup`. The overlay
+shows a column per creature and reveals the verdicts together when the last die lands.
+Each roll keeps its own faces, modifier and transcript entry.
+
 ### 6.5 Parley (05)
 
 - A nameplate over the creature: its name and a disposition chip ("wary", amber). **Needs
@@ -454,11 +458,12 @@ The weapon line waits for the attack's numbers on the wire (`chr.23`).
 
 *Built 2026-12-16 (`chr.12`).* M5's Shield prompt (`ServerMessage.ReactionPrompt`) left the
 chip row for `chrome/reaction_panel.gd`, a filigree panel beside the attacker's head and kept on
-screen: REACTION, a cap bar draining over `timeoutMs` from the moment the offer arrived, "Vessk's
-blow lands · 15 against your AC 16." (the AC is `Table.ac_of`), "Shield · +5 AC until your next
-turn", and **CAST SHIELD · R** and **Let it go · Esc**. The bar only shows the server's clock:
-the server declines on timeout and Table drops the offer with it, so nothing is sent and the
-round never waits. Both answers go through `Table.answer_reaction`. The offer copy is a small
+screen. The incoming attack in `reactionPrompt` throws its die once. After it lands, the panel
+shows the time left on the server's deadline, “Vessk's blow would hit · 18 against your AC 16”,
+“Shield · +5 AC until your next turn”, **CAST SHIELD · R** and **Let it go · Esc**.
+Both answers go through `Table.answer_reaction` with the actor and prompt ID. The server
+declines on timeout. Only the matching `reactionResult` reaches the transcript and triggers
+the strike animation. The offer copy is a small
 closed table by spell, and an unknown spell reads as its own name. The trigger line names the
 total and the AC as the wire gives them; it does not say whether Shield would turn the blow,
 which is the server's call.
