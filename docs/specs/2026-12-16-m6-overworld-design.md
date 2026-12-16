@@ -36,6 +36,11 @@ sites*).
 > the map gave them, the journey costs something they carry into the next delve, and the session
 > still replays identically.**
 
+A second check, added by Hampton on 2026-12-16: **when the session ends, does the player want to
+keep exploring this map, and mind that the next one is a fresh seed?** If they do, the region is
+working, and it is also the evidence that resume (roadmap item 3, left out of M6 by Q2) is the right
+next step.
+
 ## 2. What exists today
 
 | Area | Today |
@@ -102,7 +107,8 @@ its date, kept in place.
    *Pushback:* a region you cannot return to tomorrow can read as a demo, and a crash an hour in
    loses all of it.
    **Settled 2026-12-16:** one sitting. A region lives for one session; resume stays roadmap item 3,
-   and `AGENTS.md`'s "do not build save/load" stands through M6.
+   and `AGENTS.md`'s "do not build save/load" stands through M6. Hampton added §1's second check
+   the same day: wanting to keep exploring when a session ends is the sign resume comes next.
 3. **What carries between sites.** Hit points, consumables, spell slots, loot, light; and where the
    party can rest between delves.
    *Recommendation:* everything the party has carries. M4's rest stays the short rest, inside a
