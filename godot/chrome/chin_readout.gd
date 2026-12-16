@@ -7,6 +7,9 @@ extends Label
 
 ## Where this fight's rolls start in the transcript; anything earlier belongs to the walk here.
 var _from := 0
+## While an attack is in the air, the line it will replace is withdrawn, so the old verdict does
+## not sit beside the new die: -1 when nothing is in flight, else where its entry will land.
+var _awaiting := -1
 
 
 ## The line for one roll, or "" for a roll with nothing decided (damage, initiative).
@@ -30,7 +33,20 @@ func _ready() -> void:
 	add_theme_color_override("font_color", Palette.INK)
 	Table.combat_opened.connect(_on_opened)
 	Table.transcript_changed.connect(_redraw)
+	Table.roll_thrown.connect(_on_thrown)
 	_redraw()
+
+
+func _on_thrown(result: Dictionary) -> void:
+	if String(result["request"]["purpose"]) != "ATTACK":
+		return
+	_awaiting = Table.transcript.size()
+	modulate.a = 0.0
+
+
+## Whether an attack's line is still in the air.
+func in_flight() -> bool:
+	return _awaiting >= 0
 
 
 func _on_opened(_order_size: int) -> void:
@@ -41,6 +57,15 @@ func _on_opened(_order_size: int) -> void:
 func _redraw() -> void:
 	if _from > Table.transcript.size():
 		_from = 0
+	if _awaiting >= 0:
+		var landed := false
+		for i in range(mini(_awaiting, Table.transcript.size()), Table.transcript.size()):
+			if Table.transcript[i].get("kind") == "roll":
+				landed = true
+		if not landed and _awaiting <= Table.transcript.size():
+			return
+		_awaiting = -1
+		modulate.a = 1.0
 	for i in range(Table.transcript.size() - 1, _from - 1, -1):
 		var entry: Dictionary = Table.transcript[i]
 		if entry.get("kind") != "roll":

@@ -328,6 +328,17 @@ Chrome spec §8.3 and §8.4, unchanged in behaviour. This section only gives it 
   `RollResult.modifierBreakdown`; until then, the middle caption is the skill's name. The panel
   rises to 64 px from the top as the narration starts underneath it, then dissolves.
 
+*Built 2026-12-16 (`chr.10`).* `chrome/check_overlay.gd` builds the panel and fills it the frame
+the roll is thrown, so the DC is up before the die moves; it reads every number from
+`Tumble.caption` and `Tumble.sample` and every time from the tray's `dismiss_ms`, and nothing in
+`Clock` changed. It auto-throws: the ring is drawn but does not drain, and the second line reads
+"Throwing…". A save's middle caption is its ability in words (*strength*); a skill check's is the
+skill. The tray now takes `only` and `except` purpose lists and a die-only mode with no
+captions, so one script draws two dice: the overlay's (everything but ATTACK) and a 40 px
+`ChinDice` beside the chin readout (ATTACK only, chrome spec §8.1). While a swing is in the air
+the readout's old line is hidden, and the new one shows when its own roll lands. DAMAGE and
+INITIATIVE still go straight to the log.
+
 ### 6.5 Parley (05)
 
 - A nameplate over the creature: its name and a disposition chip ("wary", amber). **Needs

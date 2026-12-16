@@ -334,7 +334,9 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	assert_almost_eq(chin.global_position.x + chin.size.x, win.x - 18.0, 2.0)
 	assert_almost_eq(chin.global_position.y + chin.size.y, win.y - 18.0, 2.0)
 	var row: Control = chrome.get_node("%Chin/Row")
-	assert_eq(row.get_child(0), chrome.get_node("%Readout"), "the readout sits on top")
+	assert_eq(row.get_child(0), chrome.get_node("%Readout").get_parent(), "the readout sits on top")
+	assert_eq(chrome.get_node("%ChinDice").get_parent(), chrome.get_node("%Readout").get_parent(),
+		"the attack's die sits beside its line")
 	assert_eq(row.get_child(1), chrome.get_node("%Chin/Row/Log"), "then the log")
 	assert_eq((chrome.get_node("%ChinPrompt") as Label).text, "SAY SOMETHING, OR CLICK TO ACT")
 	assert_null(chrome.get_node_or_null("%ChinStage"), "the verbs left the chin")
@@ -1281,7 +1283,7 @@ func test_an_exploration_check_shows_the_die_without_combat_verbs() -> void:
 	assert_not_null(Table.active_roll, "the throw is in the air")
 
 
-func test_a_combat_attack_shows_the_verbs_in_the_chin_and_the_die_over_the_room() -> void:
+func test_a_combat_attack_shows_the_verbs_in_the_bar_and_the_die_in_the_chin() -> void:
 	Table.set_started()
 	_open_our_turn()
 	var packed: PackedScene = load("res://chrome/chrome.tscn")
@@ -1309,8 +1311,10 @@ func test_a_combat_attack_shows_the_verbs_in_the_chin_and_the_die_over_the_room(
 		return
 	assert_true(verbs.visible)
 	assert_true(bar.visible)
-	# Until chr.10 puts only saves in the check overlay, every die is thrown there, over the room.
-	assert_eq(tray.get_parent(), chrome.get_node("%CheckOverlay"))
+	# An attack does not take the screen (chrome spec §8.1): its die is the chin's.
+	assert_false(chrome.get_node("%CheckOverlay").visible, "the check overlay stays down")
+	assert_true(chrome.get_node("%ChinDice").throws(attack))
+	assert_false(tray.throws(attack))
 	assert_true(bar.get_global_rect().has_point(verbs.global_position + Vector2(8, 8)),
 		"the verbs sit in the action bar")
 	assert_eq(chrome.get_node("%InputBox").get_parent(), chrome.get_node("%Chin/Row/Log/VBox"),
@@ -2510,3 +2514,107 @@ func test_a_hotkey_presses_its_slot_only_when_the_server_offers_it() -> void:
 	press.unicode = (dodge.get_node("Key") as Label).text.unicode_at(0)
 	bar._unhandled_key_input(press)
 	assert_eq(Net.outbound.size(), 0, "an unlit slot ignores its hotkey")
+
+
+# ---- chr.10: the check overlay in filigree (artboards 3 and 4)
+
+func _overlay_script() -> GDScript:
+	return load("res://chrome/check_overlay.gd")
+
+
+func test_the_check_sum_is_the_die_then_the_bonus_then_the_total_against_the_dc() -> void:
+	var terms: Array = _overlay_script().terms(_skill_check())
+	assert_eq(terms.size(), 3)
+	assert_eq(terms[0]["value"], "17")
+	assert_eq(terms[0]["caption"], "the die")
+	assert_eq(terms[1]["sign"], "+")
+	assert_eq(terms[1]["value"], "5")
+	assert_eq(terms[1]["caption"], "athletics")
+	assert_eq(terms[2]["sign"], "=")
+	assert_eq(terms[2]["value"], "22")
+	assert_eq(terms[2]["caption"], "vs 20")
+
+
+func test_a_negative_bonus_is_a_minus_and_no_bonus_is_no_term() -> void:
+	var check := _skill_check()
+	check["request"]["modifier"] = -1
+	var terms: Array = _overlay_script().terms(check)
+	assert_eq(terms[1]["sign"], "−")
+	assert_eq(terms[1]["value"], "1")
+	check["request"]["modifier"] = 0
+	assert_eq(_overlay_script().terms(check).size(), 2, "die and total only")
+
+
+func test_a_save_names_its_ability_in_words() -> void:
+	var request := {"skill": null, "ability": "STR"}
+	assert_eq(_overlay_script().bonus_caption(request), "strength")
+	assert_eq(_overlay_script().bonus_caption({"skill": "SLEIGHT_OF_HAND"}), "sleight of hand")
+
+
+func test_the_lead_is_the_narrators_last_sentence() -> void:
+	var transcript := [
+		{"kind": "prose", "speakerId": "narrator", "text": "Dust lifts. The lid groans."},
+		{"kind": "prose", "speakerId": "player", "text": "I heave it."},
+	]
+	assert_eq(_overlay_script().lead_line(transcript), "The lid groans.")
+	assert_eq(_overlay_script().lead_line([]), "")
+
+
+func test_the_dc_is_drawn_the_moment_the_die_is_thrown() -> void:
+	var chrome: Node = (load("res://chrome/chrome.tscn") as PackedScene).instantiate()
+	add_child_autofree(chrome)
+	await wait_process_frames(4)
+	Table.active_roll = {"result": _skill_check(), "started_at": Time.get_ticks_msec()}
+	Table.roll_thrown.emit(_skill_check())
+	var overlay: Control = chrome.get_node("%CheckOverlay")
+	assert_true(overlay.visible, "a check takes the screen at once")
+	var col := overlay.get_node("Panel/Col")
+	assert_eq((col.get_node("Dc") as Label).text, "20", "the DC is up before the die moves")
+	assert_eq((col.get_node("Label") as Label).text, "ATHLETICS CHECK")
+	assert_false((col.get_node("Outcome") as Label).visible, "no verdict while it tumbles")
+
+
+func test_the_verdict_reads_once_the_die_lands_and_the_panel_leaves_with_the_narration() -> void:
+	var chrome: Node = (load("res://chrome/chrome.tscn") as PackedScene).instantiate()
+	add_child_autofree(chrome)
+	await wait_process_frames(4)
+	# Backdated past the landing, so the reveal has happened.
+	Table.active_roll = {"result": _skill_check(), "started_at": Time.get_ticks_msec() - 4000}
+	Table.roll_thrown.emit(_skill_check())
+	await wait_process_frames(2)
+	var overlay: Control = chrome.get_node("%CheckOverlay")
+	var outcome: Label = overlay.get_node("Panel/Col/Outcome")
+	assert_true(outcome.visible)
+	assert_eq(outcome.text, "SUCCESS")
+	Table.dice_dismiss_at = Time.get_ticks_msec() - 2000
+	await wait_process_frames(3)
+	assert_false(overlay.visible, "gone once the narration has taken over")
+
+
+func test_an_attack_hides_the_chin_line_until_its_own_entry_lands() -> void:
+	Table.set_started()
+	_open_our_turn()
+	var chrome: Node = (load("res://chrome/chrome.tscn") as PackedScene).instantiate()
+	add_child_autofree(chrome)
+	await wait_process_frames(4)
+	var attack := {
+		"request": {"dice": "1d20", "modifier": 5, "advantage": "NORMAL",
+			"purpose": "ATTACK", "actorId": "fighter", "targetId": "skeleton",
+			"dc": 15, "skill": null},
+		"faces": [14], "total": 19, "outcome": "HIT",
+	}
+	Table.active_roll = {"result": attack, "started_at": Time.get_ticks_msec()}
+	Table.roll_thrown.emit(attack)
+	var readout: Control = chrome.get_node("%Readout")
+	assert_eq(readout.modulate.a, 0.0, "the old line does not sit beside a new die")
+	Table.transcript.append({"kind": "roll", "result": attack})
+	Table.transcript_changed.emit()
+	await wait_process_frames(1)
+	assert_eq(readout.modulate.a, 1.0, "the landed swing reads")
+
+
+func test_the_overlay_adds_no_clock_of_its_own() -> void:
+	var source := (_overlay_script() as GDScript).source_code
+	for call in ["Clock.hold", "Clock.mark", "Clock.speak"]:
+		assert_false(source.contains(call), "timing is the tray's and Table's, not %s" % call)
+	assert_false(source.contains("create_timer"))
