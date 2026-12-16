@@ -20,7 +20,7 @@ The status line inside an older spec is what was true when it was written. This 
 | [2026-12-12 The rules engine](2026-12-12-m5-combat-rules-design.md) | M5 | Built through phase 4; gate passed 2026-12-16; phase 5 deferred (`emberdelve-m5c.30`) |
 | [2026-12-13 Chrome: Ember & Filigree](2026-12-13-chrome-ember-and-filigree-design.md) | Client chrome | Approved 2026-12-16; amends the 2026-08-22 chrome direction (`emberdelve-chr`) |
 | [2026-12-14 CI/CD](2026-12-14-ci-cd-design.md) | Tooling | CI built; no releases yet, by the owner's choice |
-| [2026-12-16 The overworld](2026-12-16-m6-overworld-design.md) | M6 | Draft; ten open questions |
+| [2026-12-16 The overworld](2026-12-16-m6-overworld-design.md) | M6 | Draft; eleven open questions |
 
 Milestone order and what each gate handed forward: `docs/roadmap.md`.
 

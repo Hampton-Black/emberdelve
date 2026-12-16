@@ -127,7 +127,8 @@ its date, kept in place.
    safe hex with no shop or services, a stand-in for the campaign layer's starting zone.
    *Pushback:* in 37 hexes the two known sites can sit a few hexes apart, and the choice becomes
    "the nearer one".
-   **Settled 2026-12-16:** that size. Whether the generator must make the two known sites differ by
+   **Settled 2026-12-16:** that size. Hampton added the same day that the region should carry
+   authored lore naming required and optional objectives; that is Q11. Whether the generator must make the two known sites differ by
    something the map shows is left to Q5 (signs) and the region's rules when they are written.
 5. **The watch loop's scope.** Which of design §9's seven steps are in M6: navigation and getting
    lost, signs before encounters, reaction rolls.
@@ -137,6 +138,11 @@ its date, kept in place.
 8. **The DM on the road.** Which tools the DM has between sites, and how often it narrates.
 9. **How a session ends.** The party dies, every site is done, or the player goes home.
 10. **Art.** Whether hex tiles are KayKit's for M6, with the look work replacing them later.
+11. **The region's lore and objectives.** Added by Hampton on 2026-12-16: an authored, hardcoded
+    premise for the region that explains its objectives, some required and some optional, so the
+    road has urgency and direction. Open: what it says, which sites it makes required, what
+    "urgency" is mechanically (a deadline on the `WATCH` clock, or nothing but prose), and how it
+    reaches the DM.
 
 ## 9. Settled answers
 
