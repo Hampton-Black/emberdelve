@@ -6,7 +6,7 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q6, Q10 and Q11 are
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q7, Q10 and Q11 are
 settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
@@ -85,8 +85,8 @@ and the synthesis agent (items 4 and 5); a town with shops or an economy; the op
 
 - **The overworld makes one sitting longer.** Several delves in one session means a crash or a
   restart loses more, and nothing resumes. §8 Q2 decides whether that is accepted for M6.
-- **The renderer has one scene.** A hex map and a site's rooms in one scene, or a second scene,
-  is a choice against invariant 4 (§8 Q7).
+- **Two worlds drift apart.** The region map and the dungeon are lit and framed separately (§8
+  Q7), so the fade between them can read as two games stitched together.
 - **Travel can be dead time.** Design §9 borrows OSR procedure because every step is a roll and a
   table; a watch with nothing in it is a click with narration on it.
 
@@ -152,6 +152,19 @@ its date, kept in place.
    The edge must read as solid, not as a way out (the 2026-09-06 playtest finding that a hole in a
    wall reads as an exit). Where the art comes from is Q10.
 7. **The scene.** The hex map in the one world scene, or invariant 4 amended.
+   *Recommendation (first asked):* the same scene, with the map as another layer in `World`
+   (`godot/world/world.gd` already holds every visited room at once and `world.tscn` swaps a
+   `WorldEnvironment` per lighting level). Hampton asked which looks and feels better, with the
+   spec free to amend the invariant, and the recommendation changed to two worlds.
+   *Two worlds:* the map is its own 3D world with its own camera, sky, sun and colour, built once
+   and kept alive beside the dungeon world; one is shown at a time, with a short fade (or a camera
+   dive and fade) between them. The dungeon world stays as it is.
+   *Pushback:* entering a site is a cut, not one unbroken camera move from the hex into the first
+   room, and there are two looks to keep consistent as the art replaces KayKit.
+   **Settled 2026-12-16:** two worlds. Invariant 4 becomes "each world is created once": neither is
+   rebuilt on a chrome redraw or a crossing, which is the invariant's point. A road clearing is a
+   room, so it lives in the dungeon world and brings its own outdoor lighting there. Whether the
+   fade feels right is judged in play.
 8. **The DM on the road.** Which tools the DM has between sites, and how often it narrates.
 9. **How a session ends.** The party dies, every site is done, or the player goes home.
 10. **Art.** Whether hex tiles are KayKit's for M6, with the look work replacing them later.
@@ -192,6 +205,8 @@ its date, kept in place.
   a reaction roll, signs a watch ahead and a reveal. No getting lost, no supplies.
 - **Q11 (2026-12-16):** hardcoded lore names one required site and two optional ones that help
   there; the `WATCH` clock is a deadline that makes the required site harder when it fills.
+- **Q7 (2026-12-16):** two worlds, the region map and the dungeon, each created once and kept
+  alive, one shown at a time with a fade between; invariant 4 is amended to match.
 - **Q10 (2026-12-16):** hex tiles and the clearing use KayKit pieces first; the project's own look
   replaces them biome by biome, outside M6.
 - **Q6 (2026-12-16):** a road fight is a one-room generated clearing with outdoor art (ground and a
@@ -200,5 +215,5 @@ its date, kept in place.
 ## 10. What approving this changes in `AGENTS.md`
 
 To be written once §8 settles. Likely: the current milestone line, the hardcoded-shortcuts table
-(rooms, party, sessions), the tool list if the DM gains road tools, and invariant 4 if §8 Q7
-amends it.
+(rooms, party, sessions), the tool list if the DM gains road tools, and invariant 4, which becomes "each world is created
+once" (§8 Q7).
