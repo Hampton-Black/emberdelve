@@ -6,7 +6,7 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q5 are
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q5 and Q11 are
 settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
@@ -151,6 +151,16 @@ its date, kept in place.
     road has urgency and direction. Open: what it says, which sites it makes required, what
     "urgency" is mechanically (a deadline on the `WATCH` clock, or nothing but prose), and how it
     reaches the DM.
+    *Recommendation:* the lore names one site as required, the reason the party came; the other
+    two are optional, and each holds something that helps at the required one (a ward against its
+    occupants, a way past its door). The `WATCH` clock is the deadline: when it fills, the required
+    site gets harder (more occupants, or ALERT already raised), and the run goes on. The lore is a
+    hardcoded content file the DM reads as a fixed prompt block, as a site's premise is today.
+    *Pushback:* hardcoded lore tells the same story every session on a different map, which is
+    enough for the gate and thin soon after, until the campaign layer generates it.
+    **Settled 2026-12-16:** required site and deadline, as recommended. *My call, to confirm when
+    the region's rules are written:* the required site is one of the two known at the start, and
+    each site keeps M4's one objective.
 
 ## 9. Settled answers
 
@@ -162,6 +172,8 @@ its date, kept in place.
   one found on the road, a safe start hex with no services.
 - **Q5 (2026-12-16):** the watch loop is direction, terrain-costed movement, an encounter check,
   a reaction roll, signs a watch ahead and a reveal. No getting lost, no supplies.
+- **Q11 (2026-12-16):** hardcoded lore names one required site and two optional ones that help
+  there; the `WATCH` clock is a deadline that makes the required site harder when it fills.
 
 ## 10. What approving this changes in `AGENTS.md`
 
