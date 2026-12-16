@@ -7,10 +7,10 @@ extends PanelContainer
 
 const IMPACT_SECONDS := 0.22
 const DEATH_A_SECONDS := 0.8
-const ASH := Color("8f8478")
-const DAYLIGHT := Color("e6d4b0")
-const INK := Color("d8cfc2")
-const LEDGER := Color("a89c8c")
+const ASH := Palette.MUTED_DIM
+const DAYLIGHT := Palette.LABEL
+const INK := Palette.INK
+const LEDGER := Palette.MUTED
 
 var _font: SystemFont
 var _sentence: Label
@@ -44,8 +44,8 @@ func _ready() -> void:
 func _build() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.065, 0.06, 0.94)
-	style.border_color = Color(0.28, 0.24, 0.2, 1)
+	style.bg_color = Palette.fade(Palette.LEATHER, 0.94)
+	style.border_color = Palette.DIM_GOLD
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(3)
 	style.content_margin_left = 16.0
@@ -82,10 +82,10 @@ func _build() -> void:
 	_restart.add_theme_font_override("font", _font)
 	_restart.add_theme_font_size_override("font_size", 11)
 	_restart.add_theme_color_override("font_color", INK)
-	_restart.add_theme_color_override("font_hover_color", Color("e8dcc8"))
-	_restart.add_theme_stylebox_override("normal", _btn_style(Color("1b1a23"), Color("3a3444")))
-	_restart.add_theme_stylebox_override("hover", _btn_style(Color("2a2833"), Color("5a5464")))
-	_restart.add_theme_stylebox_override("pressed", _btn_style(Color("1b1a23"), Color("3a3444")))
+	_restart.add_theme_color_override("font_hover_color", Palette.LIGHT_INK)
+	_restart.add_theme_stylebox_override("normal", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
+	_restart.add_theme_stylebox_override("hover", _btn_style(Palette.SLOT_TOP, Palette.GOLD))
+	_restart.add_theme_stylebox_override("pressed", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
 	_restart.pressed.connect(_descend)
 	col.add_child(_restart)
 

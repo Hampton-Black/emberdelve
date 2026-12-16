@@ -28,9 +28,9 @@ const CHIP_IN_MS := 260
 const CHROME_DELAY_MS := 760
 const CHROME_IN_MS := 320
 
-const INK := Color("d8cfc2")
-const YOURS := Color("7fae56")
-const THEIRS := Color("b83a30")
+const INK := Palette.INK
+const YOURS := Palette.YOURS
+const THEIRS := Palette.THEIRS
 
 var _font: SystemFont
 var _row: HBoxContainer
@@ -133,7 +133,7 @@ func _build() -> void:
 	_prompt.add_theme_constant_override("separation", 6)
 	_prompt.visible = false
 	_prompt_text = _label("PromptText", 11)
-	_prompt_text.add_theme_color_override("font_color", Color("f0d67a"))
+	_prompt_text.add_theme_color_override("font_color", Palette.ACTIVE)
 	_prompt.add_child(_prompt_text)
 	var take := _verb("TakeShield", "SHIELD")
 	take.pressed.connect(func() -> void: Table.answer_reaction(true))
@@ -260,13 +260,13 @@ func _build() -> void:
 	feet.add_child(_release)
 
 	_end = _verb("EndTurn", "END TURN")
-	_end.add_theme_color_override("font_color", Color("e8c7b8"))
-	_end.add_theme_color_override("font_hover_color", Color("e8c7b8"))
-	_end.add_theme_color_override("font_disabled_color", Color("e8c7b8"))
-	_end.add_theme_stylebox_override("normal", _btn_style(Color("3b2320"), Color("7a4034")))
-	_end.add_theme_stylebox_override("hover", _btn_style(Color("4a2c28"), Color("7a4034")))
-	_end.add_theme_stylebox_override("pressed", _btn_style(Color("3b2320"), Color("7a4034")))
-	_end.add_theme_stylebox_override("disabled", _btn_style(Color("3b2320"), Color("7a4034")))
+	_end.add_theme_color_override("font_color", Palette.THEIRS_TEXT)
+	_end.add_theme_color_override("font_hover_color", Palette.THEIRS_TEXT)
+	_end.add_theme_color_override("font_disabled_color", Palette.THEIRS_TEXT)
+	_end.add_theme_stylebox_override("normal", _btn_style(Palette.SLOT_BOTTOM, Palette.THEIRS))
+	_end.add_theme_stylebox_override("hover", _btn_style(Palette.SLOT_TOP, Palette.THEIRS))
+	_end.add_theme_stylebox_override("pressed", _btn_style(Palette.SLOT_BOTTOM, Palette.THEIRS))
+	_end.add_theme_stylebox_override("disabled", _btn_style(Palette.SLOT_BOTTOM, Palette.THEIRS))
 	_end.pressed.connect(_end_turn)
 	_controls.add_child(_end)
 
@@ -281,12 +281,12 @@ func _verb(node_name: String, caption: String) -> Button:
 	btn.add_theme_font_override("font", _font)
 	btn.add_theme_font_size_override("font_size", 11)
 	btn.add_theme_color_override("font_color", INK)
-	btn.add_theme_color_override("font_hover_color", Color("e8dcc8"))
+	btn.add_theme_color_override("font_hover_color", Palette.LIGHT_INK)
 	btn.add_theme_color_override("font_disabled_color", INK)
-	btn.add_theme_stylebox_override("normal", _btn_style(Color("1b1a23"), Color("3a3444")))
-	btn.add_theme_stylebox_override("hover", _btn_style(Color("2a2833"), Color("5a5464")))
-	btn.add_theme_stylebox_override("pressed", _btn_style(Color("1b1a23"), Color("3a3444")))
-	btn.add_theme_stylebox_override("disabled", _btn_style(Color("1b1a23"), Color("3a3444")))
+	btn.add_theme_stylebox_override("normal", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
+	btn.add_theme_stylebox_override("hover", _btn_style(Palette.SLOT_TOP, Palette.GOLD))
+	btn.add_theme_stylebox_override("pressed", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
+	btn.add_theme_stylebox_override("disabled", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
 	return btn
 
 
@@ -317,11 +317,11 @@ func _btn_style(bg: Color, border: Color) -> StyleBoxFlat:
 func _chip_style(active: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	if active:
-		style.bg_color = Color("3b3320")
-		style.border_color = Color("7a6634")
+		style.bg_color = Palette.SLOT_TOP
+		style.border_color = Palette.GOLD
 	else:
-		style.bg_color = Color("1b1a23")
-		style.border_color = Color("2e2b38")
+		style.bg_color = Palette.SLOT_BOTTOM
+		style.border_color = Palette.DIM_GOLD
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(3)
 	style.content_margin_left = 8.0
@@ -472,7 +472,7 @@ func _make_chip(combatant: Dictionary) -> Control:
 
 	var hp_back := ColorRect.new()
 	hp_back.name = "HpBack"
-	hp_back.color = Color("14131a")
+	hp_back.color = Palette.TRACK
 	hp_back.custom_minimum_size = Vector2(36, 3)
 	hp_back.mouse_filter = MOUSE_FILTER_IGNORE
 	col.add_child(hp_back)
@@ -494,7 +494,7 @@ func _fill_chip(chip: Control, combatant: Dictionary, active_id: String, _closin
 	var name_l: Label = chip.find_child("Name", true, false)
 	if name_l != null:
 		name_l.text = String(combatant["name"])
-		name_l.add_theme_color_override("font_color", Color("f0d67a") if is_up else INK)
+		name_l.add_theme_color_override("font_color", Palette.ACTIVE if is_up else INK)
 	var init_l: Label = chip.find_child("Initiative", true, false)
 	if init_l != null:
 		init_l.text = str(int(combatant["initiative"]))
@@ -562,7 +562,7 @@ func _light(btn: Button, on: bool) -> void:
 
 
 func _mark_armed(btn: Button, armed: bool) -> void:
-	btn.add_theme_color_override("font_color", Color("f0d67a") if armed else INK)
+	btn.add_theme_color_override("font_color", Palette.ACTIVE if armed else INK)
 
 
 ## The active creature, when it is the player's and the bar is free to act for it.

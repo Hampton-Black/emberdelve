@@ -3,7 +3,7 @@ extends Control
 ## Circular party plate over the playfield. Reads Table; holds no facts (invariant #3).
 ## AC is a local kind table — EntityView does not ship it.
 
-const YOURS := Color("7fae56")
+const YOURS := Palette.YOURS
 const AC := {
 	"fighter": 17,
 	"rogue": 14,
@@ -51,24 +51,24 @@ func _build() -> void:
 	_ignore(portrait)
 	portrait.custom_minimum_size = Vector2(64, 64)
 	var ring := StyleBoxFlat.new()
-	ring.bg_color = Color(0.14, 0.13, 0.12)
+	ring.bg_color = Palette.LEATHER
 	ring.set_corner_radius_all(32)
 	ring.set_border_width_all(3)
-	ring.border_color = Color("c9b083")
+	ring.border_color = Palette.GOLD
 	portrait.add_theme_stylebox_override("panel", ring)
 	col.add_child(portrait)
 
 	var name_l := Label.new()
 	name_l.name = "Name"
 	_ignore(name_l)
-	name_l.add_theme_color_override("font_color", Color("c9b083"))
+	name_l.add_theme_color_override("font_color", Palette.GOLD)
 	name_l.add_theme_font_size_override("font_size", 12)
 	col.add_child(name_l)
 
 	var track := ColorRect.new()
 	track.name = "HpBack"
 	_ignore(track)
-	track.color = Color(0.08, 0.08, 0.09, 1)
+	track.color = Palette.TRACK
 	track.custom_minimum_size = Vector2(72, 8)
 	col.add_child(track)
 
@@ -84,14 +84,14 @@ func _build() -> void:
 	var hp := Label.new()
 	hp.name = "Hp"
 	_ignore(hp)
-	hp.add_theme_color_override("font_color", Color("d8cfc2"))
+	hp.add_theme_color_override("font_color", Palette.INK)
 	hp.add_theme_font_size_override("font_size", 11)
 	col.add_child(hp)
 
 	var ac := Label.new()
 	ac.name = "Ac"
 	_ignore(ac)
-	ac.add_theme_color_override("font_color", Color("cfc4ae"))
+	ac.add_theme_color_override("font_color", Palette.LABEL)
 	ac.add_theme_font_size_override("font_size", 11)
 	col.add_child(ac)
 

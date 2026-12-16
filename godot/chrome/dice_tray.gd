@@ -14,14 +14,14 @@ extends Control
 const BOTTOM_PAD := 22.0
 
 const INK := {
-	"text": Color("d8cfc2"),
-	"dim": Color("8d8375"),
-	"body": Color("e3d8c4"),
-	"body_edge": Color("26232e"),
-	"facet": Color("cbbea6"),
-	"number": Color("1a1820"),
-	"discard_body": Color("4f4a44"),
-	"discard_number": Color("2a2732"),
+	"text": Palette.DIE_TEXT,
+	"dim": Palette.DIE_DIM,
+	"body": Palette.DIE_BODY,
+	"body_edge": Palette.DIE_BODY_EDGE,
+	"facet": Palette.DIE_FACET,
+	"number": Palette.DIE_NUMBER,
+	"discard_body": Palette.DIE_DISCARD_BODY,
+	"discard_number": Palette.DIE_DISCARD_NUMBER,
 }
 
 ## d20s read as a hexagon with the top face cut into it; other dice get a plain polygon.

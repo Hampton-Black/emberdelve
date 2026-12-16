@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://chrome/chrome.gd" id="1_chrome"]
 [ext_resource type="Script" path="res://chrome/transcript.gd" id="2_transcript"]
@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://chrome/party_badge.gd" id="12_badge"]
 [ext_resource type="Script" path="res://chrome/exploration_bar.gd" id="13_explore"]
 [ext_resource type="Script" path="res://chrome/leave_confirm.gd" id="14_leave"]
+[ext_resource type="FontFile" path="res://chrome/fonts/AlegreyaSans-Regular.ttf" id="15_sans"]
 
 [sub_resource type="StyleBoxFlat" id="StoneStyle"]
 bg_color = Color(0.11, 0.1, 0.094, 1)
@@ -86,6 +87,7 @@ content_margin_right = 8.0
 content_margin_bottom = 6.0
 
 [sub_resource type="Theme" id="ChromeTheme"]
+default_font = ExtResource("15_sans")
 default_font_size = 13
 Button/font_sizes/font_size = 10
 LineEdit/font_sizes/font_size = 13

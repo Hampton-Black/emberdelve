@@ -76,7 +76,7 @@ func test_a_prose_line_is_coloured_by_who_spoke() -> void:
 	Table.transcript.append({"kind": "prose", "speakerId": "narrator",
 		"text": "The lid is stone."})
 	var record := _transcript()
-	assert_eq(record.text, "[color=#cfc4ae]The lid is stone.[/color]")
+	assert_eq(record.text, "[color=#d8cbb2]The lid is stone.[/color]")
 
 
 func test_the_players_line_is_a_different_blue() -> void:
@@ -96,7 +96,7 @@ func test_a_second_skeletons_line_uses_the_hostile_green_not_narrator_tan() -> v
 	Table.transcript.append({"kind": "prose", "speakerId": "skeleton-2",
 		"text": "Skrix hisses."})
 	var record := _transcript()
-	assert_eq(record.text, "[color=#8fae72]Skrix hisses.[/color]")
+	assert_eq(record.text, "[color=#c3b1dc]Skrix hisses.[/color]")
 
 
 func test_a_brutes_line_uses_the_hostile_green_not_narrator_tan() -> void:
@@ -109,7 +109,7 @@ func test_a_brutes_line_uses_the_hostile_green_not_narrator_tan() -> void:
 	Table.transcript.append({"kind": "prose", "speakerId": "brute",
 		"text": "Brakk growls."})
 	var record := _transcript()
-	assert_eq(record.text, "[color=#8fae72]Brakk growls.[/color]")
+	assert_eq(record.text, "[color=#c3b1dc]Brakk growls.[/color]")
 
 
 func test_a_roll_line_names_who_rolled_and_takes_its_tone_from_tumble() -> void:
@@ -142,9 +142,9 @@ func test_a_parley_renders_without_empty_lines_between_speakers() -> void:
 	Table.append_narration({"speakerId": "narrator", "text": "\nIt waits.\n"})
 	await wait_frames(6)
 	assert_eq(record.text,
-		"[color=#cfc4ae]The skeleton spits.[/color]\n\n"
-		+ "[color=#8fae72]None of your business.[/color]\n\n"
-		+ "[color=#cfc4ae]It waits.[/color]")
+		"[color=#d8cbb2]The skeleton spits.[/color]\n\n"
+		+ "[color=#c3b1dc]None of your business.[/color]\n\n"
+		+ "[color=#d8cbb2]It waits.[/color]")
 
 
 func test_the_log_rebuilds_when_table_changes_and_nothing_else_writes_it() -> void:

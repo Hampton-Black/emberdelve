@@ -5,7 +5,7 @@ extends Control
 ## Reads SceneState counts, canSpendTorch, and canRest. Nothing here decides legality — the
 ## server refuses anyway; grey states are hints only.
 
-const INK := Color("d8cfc2")
+const INK := Palette.INK
 
 var _font: SystemFont
 var _potion: Button
@@ -58,12 +58,12 @@ func _verb(node_name: String, caption: String) -> Button:
 	btn.add_theme_font_override("font", _font)
 	btn.add_theme_font_size_override("font_size", 11)
 	btn.add_theme_color_override("font_color", INK)
-	btn.add_theme_color_override("font_hover_color", Color("e8dcc8"))
+	btn.add_theme_color_override("font_hover_color", Palette.LIGHT_INK)
 	btn.add_theme_color_override("font_disabled_color", INK)
-	btn.add_theme_stylebox_override("normal", _btn_style(Color("1b1a23"), Color("3a3444")))
-	btn.add_theme_stylebox_override("hover", _btn_style(Color("2a2833"), Color("5a5464")))
-	btn.add_theme_stylebox_override("pressed", _btn_style(Color("1b1a23"), Color("3a3444")))
-	btn.add_theme_stylebox_override("disabled", _btn_style(Color("1b1a23"), Color("3a3444")))
+	btn.add_theme_stylebox_override("normal", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
+	btn.add_theme_stylebox_override("hover", _btn_style(Palette.SLOT_TOP, Palette.GOLD))
+	btn.add_theme_stylebox_override("pressed", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
+	btn.add_theme_stylebox_override("disabled", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
 	return btn
 
 
