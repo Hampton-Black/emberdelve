@@ -41,6 +41,27 @@ func _ready() -> void:
 	# The quiet bar's camera buttons are the same turn Q and E make; the journal button is L.
 	%QuietBar.rotate_requested.connect(_rotate_view)
 	%QuietBar.journal_requested.connect(func() -> void: %JournalPanel.toggle())
+	# One input box, two places: words over the room while exploring, a boxed line in the chin
+	# while fighting. Moving the node keeps its text and focus rules in one script.
+	Table.combat_changed.connect(_place_input)
+	Table.scene_changed.connect(_place_input)
+	Table.started_changed.connect(_place_input)
+	_place_input()
+
+
+## The chin is the combat dress; the veil holds the input the rest of the time.
+func _place_input() -> void:
+	var fighting: bool = Table.combat_beat != null and not Table.scene.is_empty()
+	%Chin.visible = fighting
+	%Scrims.modulate.a = 0.55 if fighting else 1.0
+	var home: Node = %Chin.get_node("Row/Log/VBox") if fighting else %InputRow
+	var input: LineEdit = %InputBox
+	if input.get_parent() != home:
+		input.get_parent().remove_child(input)
+		home.add_child(input)
+		# A moved node loses its owner, and with it the %InputBox name everything else uses.
+		input.owner = self
+	input.dress(not fighting)
 
 
 func _rotate_view(steps: int) -> void:

@@ -1,3 +1,4 @@
+@tool
 extends FiligreePanel
 
 ## The whole record, opened from the quiet bar or with L (spec §2.3, §6.1). The veil shows the
@@ -13,6 +14,9 @@ var _log: RichTextLabel
 
 
 func _ready() -> void:
+	# A tool script only because its frame is one; in the editor it stays an empty frame.
+	if Engine.is_editor_hint():
+		return
 	visible = false
 	mouse_filter = MOUSE_FILTER_STOP
 	_build()
@@ -93,7 +97,7 @@ func close_journal() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey):
+	if Engine.is_editor_hint() or not (event is InputEventKey):
 		return
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:

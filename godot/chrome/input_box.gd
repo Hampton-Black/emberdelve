@@ -13,6 +13,7 @@ func _actor_id() -> String:
 
 
 func _ready() -> void:
+	dress(true)
 	text_submitted.connect(_send)
 	Table.transcript_changed.connect(_relock)
 	Table.started_changed.connect(_relock)
@@ -37,3 +38,32 @@ func _relock() -> void:
 	visible = not over
 	editable = Table.connected and Table.started and not Table.awaiting_dm and not over
 	placeholder_text = "The DM is speaking." if Table.awaiting_dm else "What do you do?"
+
+
+## The two dresses (spec §6.2, §6.4). Veiled, the input is only words over the room: no box, the
+## player's own voice in Alegreya, an ember caret. In the chin it is boxed, as it was.
+func dress(veil: bool) -> void:
+	add_theme_font_override("font", ChromeFonts.voice() if veil else ChromeFonts.ui())
+	add_theme_font_size_override("font_size", Palette.px(21) if veil else Palette.px(13))
+	add_theme_color_override("font_color", Palette.LIGHT_INK)
+	add_theme_color_override("font_placeholder_color", Palette.fade(Palette.MUTED, 0.7))
+	add_theme_color_override("caret_color", Palette.EMBER)
+	add_theme_constant_override("caret_width", 2)
+	if veil:
+		var bare := StyleBoxEmpty.new()
+		bare.content_margin_top = Palette.px(4)
+		bare.content_margin_bottom = Palette.px(4)
+		for state in ["normal", "focus", "read_only"]:
+			add_theme_stylebox_override(state, bare)
+		return
+	var box := StyleBoxFlat.new()
+	box.bg_color = Palette.fade(Palette.GROUND, 0.7)
+	box.border_color = Palette.fade(Palette.GOLD, 0.35)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(3)
+	box.set_content_margin_all(Palette.px(8))
+	var focused := box.duplicate() as StyleBoxFlat
+	focused.border_color = Palette.fade(Palette.GOLD, 0.7)
+	add_theme_stylebox_override("normal", box)
+	add_theme_stylebox_override("read_only", box)
+	add_theme_stylebox_override("focus", focused)

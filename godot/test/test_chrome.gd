@@ -299,8 +299,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	var sub: SubViewport = view.get_node("SubViewport")
 	assert_false(sub.snap_2d_transforms_to_pixel)
 	var win := chrome.get_viewport().get_visible_rect().size
-	assert_lt(view.size.x, win.x, "the crypt sits in the bezel hole, not the whole window")
-	assert_lt(view.size.y, win.y, "the chin is below the crypt, not over it")
+	assert_eq(view.size, win, "the veil: the room fills the window, the chrome floats over it")
 	assert_eq(sub.size.x, int(view.size.x), "the SubViewport is the playfield, not the window")
 	assert_eq(sub.size.y, int(view.size.y), "height follows the playfield Control")
 
@@ -315,19 +314,22 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 
 	assert_eq(chrome.get_node_or_null("Overlay/Log"), null,
 		"the log left the overlay; it lives in the chin")
+	assert_eq(chrome.get_node_or_null("Frame/Stone"), null, "no stone bezel around the room")
 	var chin: Control = chrome.get_node_or_null("%Chin")
-	assert_not_null(chin, "Chin holds the log below the crypt")
+	assert_not_null(chin, "Chin holds the log while fighting")
 	if chin == null:
 		return
+	assert_false(chin.visible, "exploring wears the veil; the chin is the combat dress")
 	var record: RichTextLabel = chrome.get_node("%Chin/Row/Log/VBox/Transcript")
 	assert_true(record.bbcode_enabled)
 	assert_true(record.scroll_following)
 	assert_true(record.selection_enabled)
-	var input: LineEdit = chrome.get_node("%Chin/Row/Log/VBox/InputBox")
+	var input: LineEdit = chrome.get_node("%InputBox")
 	assert_eq(input.placeholder_text, "What do you do?")
-	assert_gt(chin.global_position.y + 1.0, view.global_position.y + view.size.y,
-		"the chin sits below the playfield")
-	assert_gt(chin.size.x, win.x * 0.7, "the chin spans the bezel, not a corner veil")
+	assert_eq(input.get_parent(), chrome.get_node("%InputRow"), "the input floats in the veil")
+	chin.visible = true
+	await wait_process_frames(2)
+	assert_gt(chin.size.x, win.x * 0.7, "the chin spans the window, not a corner veil")
 	var chat: Control = chrome.get_node("%Chin/Row/Log")
 	var stage: Control = chrome.get_node_or_null("%ChinStage")
 	assert_not_null(stage, "the right half of the chin holds the die and the verbs")
@@ -352,7 +354,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 		"the quiet bar replaced the exploration bar")
 
 	assert_not_null(chrome.get_node_or_null("%DiceTray"),
-		"the tray lives in the chin's right half, not over the crypt")
+		"the tray lives in the check overlay")
 	assert_eq(chrome.get_node_or_null("Overlay/DiceTray"), null,
 		"the tray left the overlay")
 	assert_eq(world.get_node_or_null("DiceTray"), null,
@@ -392,9 +394,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	assert_eq(record_size, 13, "chrome type matches the browser log, not the engine default")
 
 	var tray: Control = chrome.get_node("%DiceTray")
-	assert_eq(tray.get_parent().name, "ChinStage")
-	assert_true(chin.get_global_rect().has_point(tray.global_position + Vector2(8, 8)),
-		"the tray sits in the chin")
+	assert_eq(tray.get_parent().name, "CheckOverlay", "the tray is thrown over the room")
 
 	var gallery := CRYPT.duplicate(true)
 	gallery["roomId"] = "gallery"
@@ -673,7 +673,7 @@ func test_ending_hides_input_and_bars_and_dismisses_leave_confirm() -> void:
 	next["ending"] = _ending_report("EXTRACTED_WITHOUT", {"hurt": "barely marked"})
 	Table.set_scene(next)
 	await wait_frames(2)
-	var input: LineEdit = chrome.get_node_or_null("%Chin/Row/Log/VBox/InputBox")
+	var input: LineEdit = chrome.get_node_or_null("%InputBox")
 	assert_not_null(input, "InputBox")
 	if input != null:
 		assert_false(input.visible)
@@ -1262,12 +1262,15 @@ func test_an_exploration_check_shows_the_die_without_combat_verbs() -> void:
 	if verbs == null or tray == null or chin == null:
 		return
 	assert_false(verbs.visible, "a check is not a fight")
-	assert_true(chin.get_global_rect().has_point(tray.global_position + Vector2(8, 8)),
-		"the die sits in the chin")
+	assert_false(chin.visible, "a check does not bring the chin up")
+	var overlay: Control = chrome.get_node("%CheckOverlay")
+	assert_eq(tray.get_parent(), overlay, "the die is thrown over the room, centred")
+	var win := chrome.get_viewport().get_visible_rect().size
+	assert_almost_eq(tray.global_position.x + tray.size.x * 0.5, win.x * 0.5, 4.0)
 	assert_not_null(Table.active_roll, "the throw is in the air")
 
 
-func test_a_combat_attack_shows_the_die_beside_the_verbs() -> void:
+func test_a_combat_attack_shows_the_verbs_in_the_chin_and_the_die_over_the_room() -> void:
 	Table.set_started()
 	_open_our_turn()
 	var packed: PackedScene = load("res://chrome/chrome.tscn")
@@ -1294,12 +1297,13 @@ func test_a_combat_attack_shows_the_die_beside_the_verbs() -> void:
 	if verbs == null or tray == null or stage == null:
 		return
 	assert_true(verbs.visible)
-	assert_eq(tray.get_parent(), stage)
+	# Interim until chr.8 gives the chin its compact readout: every die is thrown in the check
+	# overlay, over the room.
+	assert_eq(tray.get_parent(), chrome.get_node("%CheckOverlay"))
 	assert_eq(verbs.get_parent(), stage)
-	assert_true(stage.get_global_rect().has_point(tray.global_position + Vector2(8, 8)))
 	assert_true(stage.get_global_rect().has_point(verbs.global_position + Vector2(8, 8)))
-	assert_lt(verbs.global_position.x, tray.global_position.x,
-		"verbs sit left of the die, next to the log")
+	assert_eq(chrome.get_node("%InputBox").get_parent(), chrome.get_node("%Chin/Row/Log/VBox"),
+		"in a fight the input is the chin's boxed line")
 	var chat: Control = chrome.get_node("%Chin/Row/Log")
 	assert_lt(verbs.global_position.x - (chat.global_position.x + chat.size.x), 40.0,
 		"verbs sit just to the right of the log, not the far edge")
@@ -1980,3 +1984,94 @@ func test_the_lintel_drops_the_objective_line_in_combat() -> void:
 	await wait_frames(1)
 	assert_false(line.visible, "location and meter stay; the objective line drops")
 	assert_not_null(lintel.find_child("LightMeter", true, false))
+
+
+# ---- chr.5: the veil ----
+
+func _veil_chrome() -> Node:
+	var chrome: Node = load("res://chrome/chrome.tscn").instantiate()
+	add_child_autofree(chrome)
+	return chrome
+
+
+func _prose(speaker: String, text: String) -> Dictionary:
+	return {"kind": "prose", "speakerId": speaker, "text": text}
+
+
+func test_subtitles_show_the_last_two_spoken_lines() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	Table.transcript = [
+		_prose("narrator", "Cold air spills from the crypt."),
+		{"kind": "roll", "result": _skill_check()},
+		_prose("narrator", "A lid has been moved, and not by you."),
+	]
+	Table.transcript_changed.emit()
+	var subs: Control = chrome.get_node("%Subtitles")
+	assert_eq(subs.current_text(), "A lid has been moved, and not by you.")
+	assert_eq(subs.earlier_text(), "Cold air spills from the crypt.", "rolls are skipped")
+	assert_eq(subs.get_node("Speaker/Label").text, "THE DM")
+
+
+func test_the_current_subtitle_is_never_trimmed() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var long_line := "The torches gutter. ".repeat(12).strip_edges()
+	Table.transcript = [_prose("narrator", long_line)]
+	Table.transcript_changed.emit()
+	await wait_process_frames(2)
+	var current: Label = chrome.get_node("%Subtitles/Current")
+	assert_eq(current.text, long_line, "a line still being spoken stays whole")
+	assert_eq(current.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING)
+	assert_ne(current.autowrap_mode, TextServer.AUTOWRAP_OFF, "it wraps rather than cuts")
+
+
+func test_a_hostile_speaker_is_named_in_violet() -> void:
+	var subs: Control = _veil_chrome().get_node("%Subtitles")
+	var found := {}
+	for e in Table.scene.get("entities", []):
+		if not bool(e.get("isPlayerControlled", false)):
+			found = e
+			break
+	if found.is_empty():
+		pass_test("no hostile in the fixture scene")
+		return
+	var said: Dictionary = subs.speaker_of(_prose(String(found["id"]), "\"Go back.\""))
+	assert_eq(said["color"], Palette.HOSTILE_VOICE)
+
+
+func test_the_veil_is_the_dress_until_a_fight() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var veil: Control = chrome.get_node("%Veil")
+	var chin: Control = chrome.get_node("%Chin")
+	assert_true(veil.visible)
+	assert_false(chin.visible)
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_false(veil.visible, "a fight hands the floor to the chin")
+	assert_true(chin.visible)
+	var input: LineEdit = chrome.get_node("%InputBox")
+	assert_eq(input.get_parent(), chrome.get_node("%Chin/Row/Log/VBox"))
+	assert_true(input.get_theme_stylebox("normal") is StyleBoxFlat, "boxed in the chin")
+	Table.combat_beat = null
+	Table.combat_changed.emit()
+	await wait_process_frames(1)
+	assert_true(veil.visible)
+	assert_eq(input.get_parent(), chrome.get_node("%InputRow"))
+	assert_true(input.get_theme_stylebox("normal") is StyleBoxEmpty, "frameless over the room")
+
+
+func test_the_party_ring_is_the_hero_and_the_empty_seats_are_dashed() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var badge: Control = chrome.get_node("%PartyBadge")
+	var ring: PartyRing = badge.get_node("Member/Portrait")
+	assert_false(ring.empty)
+	assert_gt(ring.fraction, 0.0)
+	assert_true((badge.get_node("Empty0") as PartyRing).empty)
+	assert_true((badge.get_node("Empty1") as PartyRing).empty)
+	assert_false(badge.get_node("Member/Col/Stats").visible, "numbers are for a fight")
+	_open_our_turn()
+	await wait_process_frames(1)
+	assert_true(badge.get_node("Member/Col/Stats").visible)

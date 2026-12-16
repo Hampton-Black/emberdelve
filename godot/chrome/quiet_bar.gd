@@ -136,14 +136,14 @@ func _circle(verb: String) -> Button:
 	btn.add_theme_color_override("icon_disabled_color", Palette.DISABLED)
 	var flat := StyleBoxFlat.new()
 	flat.bg_color = Palette.fade(Palette.QUIET_BACK, 0.0)
-	flat.set_corner_radius_all(side / 2)
+	flat.set_corner_radius_all(side >> 1)
 	var hover := flat.duplicate() as StyleBoxFlat
 	hover.bg_color = Palette.fade(Palette.QUIET, 0.12)
 	var focus := StyleBoxFlat.new()
 	focus.draw_center = false
 	focus.border_color = Palette.fade(Palette.QUIET, 0.6)
 	focus.set_border_width_all(1)
-	focus.set_corner_radius_all(side / 2)
+	focus.set_corner_radius_all(side >> 1)
 	btn.add_theme_stylebox_override("normal", flat)
 	btn.add_theme_stylebox_override("disabled", flat)
 	btn.add_theme_stylebox_override("hover", hover)

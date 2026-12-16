@@ -284,6 +284,12 @@ milestone or decision it waits on.
   label "LISTENING · RELEASE V TO SEND", and the live transcript where the typed text would be.
   **Speech-to-text is out of scope** (§9); until it exists the orb is hidden and the label reads
   "TYPE AND PRESS ENTER".
+- *Built 2026-12-16 (`chr.5`).* The room fills the window and the stone bezel is gone; two
+  gradient scrims (top and bottom) carry the type, and drop to 55% in a fight. One `InputBox` moves
+  between the veil and the chin: frameless over the room, boxed in the chin, so its locking rules
+  stay in one script. The chin is shown only while `Table.combat_beat` is set. Until `chr.8` and
+  `chr.10`, every die is thrown in a centred check overlay, the combat roll included, and the
+  door choice sits in the veil column above the input.
 
 ### 6.3 Awaiting the DM (02)
 

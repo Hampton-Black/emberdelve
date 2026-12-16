@@ -1,4 +1,4 @@
-[gd_scene load_steps=25 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="Script" path="res://chrome/chrome.gd" id="1_chrome"]
 [ext_resource type="Script" path="res://chrome/transcript.gd" id="2_transcript"]
@@ -16,26 +16,8 @@
 [ext_resource type="Script" path="res://chrome/journal_panel.gd" id="16_journal"]
 [ext_resource type="Script" path="res://chrome/leave_confirm.gd" id="14_leave"]
 [ext_resource type="FontFile" path="res://chrome/fonts/AlegreyaSans-Regular.ttf" id="15_sans"]
-
-[sub_resource type="StyleBoxFlat" id="StoneStyle"]
-bg_color = Color(0.11, 0.1, 0.094, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.2, 0.18, 0.16, 1)
-
-[sub_resource type="StyleBoxFlat" id="PlayfieldStyle"]
-bg_color = Color(0.02, 0.02, 0.025, 1)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.788, 0.69, 0.514, 0.85)
-content_margin_left = 3.0
-content_margin_top = 3.0
-content_margin_right = 3.0
-content_margin_bottom = 3.0
+[ext_resource type="Script" path="res://chrome/subtitles.gd" id="17_subs"]
+[ext_resource type="Script" path="res://chrome/veil.gd" id="18_veil"]
 
 [sub_resource type="StyleBoxFlat" id="ChinStyle"]
 bg_color = Color(0.035, 0.032, 0.038, 0.96)
@@ -55,37 +37,25 @@ content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
 
-[sub_resource type="StyleBoxFlat" id="InputStyle"]
-bg_color = Color(0.02, 0.02, 0.03, 0.45)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.28, 0.25, 0.22, 0.4)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-content_margin_left = 8.0
-content_margin_top = 6.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
+[sub_resource type="Gradient" id="TopFade"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(0.047, 0.035, 0.024, 0.85, 0.047, 0.035, 0.024, 0)
 
-[sub_resource type="StyleBoxFlat" id="InputFocusStyle"]
-bg_color = Color(0.02, 0.02, 0.03, 0.55)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.55, 0.48, 0.38, 0.55)
-corner_radius_top_left = 3
-corner_radius_top_right = 3
-corner_radius_bottom_right = 3
-corner_radius_bottom_left = 3
-content_margin_left = 8.0
-content_margin_top = 6.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
+[sub_resource type="GradientTexture2D" id="TopScrimTexture"]
+gradient = SubResource("TopFade")
+width = 8
+height = 64
+fill_to = Vector2(0, 1)
+
+[sub_resource type="Gradient" id="BottomFade"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(0.047, 0.035, 0.024, 0, 0.047, 0.035, 0.024, 0.7, 0.047, 0.035, 0.024, 0.94)
+
+[sub_resource type="GradientTexture2D" id="BottomScrimTexture"]
+gradient = SubResource("BottomFade")
+width = 8
+height = 64
+fill_to = Vector2(0, 1)
 
 [sub_resource type="Theme" id="ChromeTheme"]
 default_font = ExtResource("15_sans")
@@ -110,7 +80,18 @@ grow_vertical = 2
 mouse_filter = 2
 theme = SubResource("ChromeTheme")
 
-[node name="Stone" type="Panel" parent="Frame"]
+[node name="Playfield" type="Control" parent="Frame"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="WorldView" type="SubViewportContainer" parent="Frame/Playfield"]
+unique_name_in_owner = true
+texture_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -118,61 +99,135 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 0
-theme_override_styles/panel = SubResource("StoneStyle")
-
-[node name="Lintel" type="HBoxContainer" parent="Frame"]
-unique_name_in_owner = true
-layout_mode = 1
-offset_left = 61.0
-offset_top = 6.0
-offset_right = 900.0
-offset_bottom = 72.0
-mouse_filter = 2
-script = ExtResource("11_lintel")
-
-[node name="Playfield" type="PanelContainer" parent="Frame"]
-layout_mode = 1
-anchor_left = 0.032
-anchor_top = 0.072
-anchor_right = 0.968
-anchor_bottom = 0.685
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 0
-theme_override_styles/panel = SubResource("PlayfieldStyle")
-
-[node name="WorldView" type="SubViewportContainer" parent="Frame/Playfield"]
-unique_name_in_owner = true
-texture_filter = 2
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-mouse_filter = 0
 stretch = true
 
 [node name="SubViewport" type="SubViewport" parent="Frame/Playfield/WorldView"]
 own_world_3d = true
 handle_input_locally = false
-size = Vector2i(1790, 654)
+size = Vector2i(1920, 1080)
 render_target_update_mode = 4
 snap_2d_transforms_to_pixel = false
 
 [node name="World" parent="Frame/Playfield/WorldView/SubViewport" instance=ExtResource("10_world")]
 
-[node name="PartyBadge" type="Control" parent="Frame"]
+[node name="Scrims" type="Control" parent="Frame"]
 unique_name_in_owner = true
 layout_mode = 1
-anchor_left = 0.032
-anchor_top = 0.072
-offset_left = 16.0
-offset_top = 16.0
-offset_right = 112.0
-offset_bottom = 180.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Top" type="TextureRect" parent="Frame/Scrims"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 204.0
+grow_horizontal = 2
+mouse_filter = 2
+texture = SubResource("TopScrimTexture")
+expand_mode = 1
+
+[node name="Bottom" type="TextureRect" parent="Frame/Scrims"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -456.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+texture = SubResource("BottomScrimTexture")
+expand_mode = 1
+
+[node name="Lintel" type="HBoxContainer" parent="Frame"]
+unique_name_in_owner = true
+layout_mode = 1
+offset_left = 38.0
+offset_top = 30.0
+offset_right = 900.0
+offset_bottom = 100.0
+mouse_filter = 2
+script = ExtResource("11_lintel")
+
+[node name="PartyBadge" type="VBoxContainer" parent="Frame"]
+unique_name_in_owner = true
+layout_mode = 1
+offset_left = 38.0
+offset_top = 180.0
+offset_right = 360.0
+offset_bottom = 420.0
 mouse_filter = 2
 script = ExtResource("12_badge")
 
+[node name="Veil" type="Control" parent="Frame"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("18_veil")
+
+[node name="Column" type="VBoxContainer" parent="Frame/Veil"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -600.0
+offset_top = -420.0
+offset_right = 600.0
+offset_bottom = -48.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 26
+alignment = 2
+
+[node name="Subtitles" type="VBoxContainer" parent="Frame/Veil/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("17_subs")
+
+[node name="LeaveConfirm" type="Control" parent="Frame/Veil/Column"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(196, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+script = ExtResource("14_leave")
+
+[node name="InputRow" type="VBoxContainer" parent="Frame/Veil/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(600, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Prompt" type="Label" parent="Frame/Veil/Column/InputRow"]
+layout_mode = 2
+mouse_filter = 2
+text = "TYPE AND PRESS ENTER"
+
+[node name="InputBox" type="LineEdit" parent="Frame/Veil/Column/InputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "What do you do?"
+script = ExtResource("3_input")
+
 [node name="Chin" type="PanelContainer" parent="Frame"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 1
 anchor_left = 0.032
 anchor_top = 0.702
@@ -194,6 +249,7 @@ size_flags_stretch_ratio = 1.0
 theme_override_styles/panel = SubResource("LogStyle")
 
 [node name="VBox" type="VBoxContainer" parent="Frame/Chin/Row/Log"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -212,14 +268,6 @@ theme_override_styles/normal = SubResource("TranscriptStyle")
 theme_override_styles/focus = SubResource("TranscriptStyle")
 script = ExtResource("2_transcript")
 
-[node name="InputBox" type="LineEdit" parent="Frame/Chin/Row/Log/VBox"]
-layout_mode = 2
-placeholder_text = "What do you do?"
-theme_override_styles/normal = SubResource("InputStyle")
-theme_override_styles/focus = SubResource("InputFocusStyle")
-theme_override_styles/read_only = SubResource("InputStyle")
-script = ExtResource("3_input")
-
 [node name="ChinStage" type="HBoxContainer" parent="Frame/Chin/Row"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -227,15 +275,6 @@ size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.0
 size_flags_vertical = 3
 theme_override_constants/separation = 8
-
-[node name="LeaveConfirm" type="Control" parent="Frame/Chin/Row/ChinStage"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(196, 0)
-layout_mode = 2
-size_flags_vertical = 3
-mouse_filter = 2
-script = ExtResource("14_leave")
 
 [node name="CombatVerbs" type="Control" parent="Frame/Chin/Row/ChinStage"]
 unique_name_in_owner = true
@@ -245,11 +284,21 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="DiceTray" type="Control" parent="Frame/Chin/Row/ChinStage"]
+[node name="CheckOverlay" type="CenterContainer" parent="Frame"]
 unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_bottom = -180.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="DiceTray" type="Control" parent="Frame/CheckOverlay"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(560, 184)
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
 mouse_filter = 2
 script = ExtResource("6_tray")
 
@@ -260,9 +309,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -560.0
-offset_top = 6.0
-offset_right = -61.0
-offset_bottom = 72.0
+offset_top = 26.0
+offset_right = -38.0
+offset_bottom = 96.0
 grow_horizontal = 0
 mouse_filter = 1
 script = ExtResource("13_quiet")
@@ -271,10 +320,10 @@ script = ExtResource("13_quiet")
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
-anchor_left = 0.55
-anchor_top = 0.1
-anchor_right = 0.968
-anchor_bottom = 0.68
+anchor_left = 0.58
+anchor_top = 0.12
+anchor_right = 0.98
+anchor_bottom = 0.62
 grow_horizontal = 0
 mouse_filter = 0
 script = ExtResource("16_journal")
@@ -327,10 +376,10 @@ horizontal_alignment = 1
 
 [node name="DebugBar" type="HBoxContainer" parent="Overlay"]
 layout_mode = 1
-offset_left = 72.0
-offset_top = 86.0
-offset_right = 1160.0
-offset_bottom = 114.0
+offset_left = 38.0
+offset_top = 124.0
+offset_right = 1126.0
+offset_bottom = 152.0
 mouse_filter = 0
 theme_override_constants/separation = 4
 script = ExtResource("9_debug")
