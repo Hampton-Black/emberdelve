@@ -17,6 +17,10 @@ log, sessions record themselves, and a session that went wrong can be replayed o
 
 ## Quick start
 
+A plain clone includes the public artwork and needs no submodule credentials.
+For the complete character lineup and editable sources, see
+[public and full checkouts](art/ASSET_PIPELINE.md#public-and-full-checkouts).
+
 **You need:** JDK 25 (the Gradle toolchain will fetch one if it can), [Godot 4.7](https://godotengine.org),
 and a [Venice.ai](https://venice.ai) API key. The Gradle wrapper handles Gradle itself.
 
