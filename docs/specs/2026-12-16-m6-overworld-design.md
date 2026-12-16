@@ -6,7 +6,7 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q7, Q10 and Q11 are
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q8, Q10 and Q11 are
 settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
@@ -166,6 +166,17 @@ its date, kept in place.
    room, so it lives in the dungeon world and brings its own outdoor lighting there. Whether the
    fade feels right is judged in play.
 8. **The DM on the road.** Which tools the DM has between sites, and how often it narrates.
+   *Recommendation:* the server runs every step of the watch (movement cost, encounter check,
+   reaction roll, signs, what a hex reveals). The DM gains no tools on the road; the reconcile
+   pass's existing tools keep its prose and the map in step. It narrates only a watch where
+   something happens (a sign, a meeting, a site coming into view, a camp); a quiet watch gets one
+   engine-written line and no model call. A typed turn's narration runs about 16 seconds of speech
+   (mean of 315 characters, `docs/notes/latency.md`), so narrating every hex turns a three-hex walk
+   into close to a minute of talk.
+   *Pushback:* engine lines can read flat, and a road with no DM voice between events may feel like
+   a menu rather than a journey.
+   **Settled 2026-12-16:** only eventful watches. No new DM tools on the road, so `AGENTS.md`'s
+   tool list is unchanged by M6 unless a later phase finds a need.
 9. **How a session ends.** The party dies, every site is done, or the player goes home.
 10. **Art.** Whether hex tiles are KayKit's for M6, with the look work replacing them later.
     *Recommendation:* KayKit first. `docs/art-pipeline.md` (on the art branch) calls KayKit
@@ -207,6 +218,8 @@ its date, kept in place.
   there; the `WATCH` clock is a deadline that makes the required site harder when it fills.
 - **Q7 (2026-12-16):** two worlds, the region map and the dungeon, each created once and kept
   alive, one shown at a time with a fade between; invariant 4 is amended to match.
+- **Q8 (2026-12-16):** the server runs the watch; the DM gains no road tools and narrates only
+  eventful watches, with an engine-written line for a quiet one.
 - **Q10 (2026-12-16):** hex tiles and the clearing use KayKit pieces first; the project's own look
   replaces them biome by biome, outside M6.
 - **Q6 (2026-12-16):** a road fight is a one-room generated clearing with outdoor art (ground and a
@@ -215,5 +228,5 @@ its date, kept in place.
 ## 10. What approving this changes in `AGENTS.md`
 
 To be written once §8 settles. Likely: the current milestone line, the hardcoded-shortcuts table
-(rooms, party, sessions), the tool list if the DM gains road tools, and invariant 4, which becomes "each world is created
+(rooms, party, sessions), and invariant 4, which becomes "each world is created
 once" (§8 Q7).
