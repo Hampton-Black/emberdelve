@@ -449,6 +449,17 @@ world reports it from the intent it already picked (the door tag's seam): name, 
 `Table.ac_of` (the fight's `armour` first) and an allegiance bar. It leaves when the turn passes.
 The weapon line waits for the attack's numbers on the wire (`chr.23`).
 
+*Built 2026-12-16 (`chr.12`).* M5's Shield prompt (`ServerMessage.ReactionPrompt`) left the
+chip row for `chrome/reaction_panel.gd`, a filigree panel beside the attacker's head and kept on
+screen: REACTION, a cap bar draining over `timeoutMs` from the moment the offer arrived, "Vessk's
+blow lands · 15 against your AC 16." (the AC is `Table.ac_of`), "Shield · +5 AC until your next
+turn", and **CAST SHIELD · R** and **Let it go · Esc**. The bar only shows the server's clock:
+the server declines on timeout and Table drops the offer with it, so nothing is sent and the
+round never waits. Both answers go through `Table.answer_reaction`. The offer copy is a small
+closed table by spell, and an unknown spell reads as its own name. The trigger line names the
+total and the AC as the wire gives them; it does not say whether Shield would turn the blow,
+which is the server's call.
+
 ---
 
 ### 6.9 Title and ending (new, §12 answers 7 and 8)

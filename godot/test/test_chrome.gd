@@ -1214,25 +1214,26 @@ func test_channel_divinity_shows_its_pool_and_sends_each_option() -> void:
 
 
 func test_a_shield_prompt_shows_on_their_turn_and_sends_the_answer() -> void:
-	var bar := _combat_bar()
-	_open_our_turn()
-	Table.combat_beat["view"]["activeId"] = "skeleton"
-	Table.combat_changed.emit()
-	await wait_frames(1)
-	var prompt: Control = bar.find_child("ReactionPrompt", true, false)
-	assert_not_null(prompt, "ReactionPrompt")
-	if prompt == null:
-		return
-	assert_false(prompt.visible)
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var panel: Control = chrome.get_node("%ReactionPanel")
+	assert_false(panel.visible)
+	assert_null(chrome.find_child("ReactionPrompt", true, false), "the chip-row prompt is gone")
 	Net.dispatch({"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
 		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 8000})
-	assert_true(prompt.visible)
-	var take := _button(bar, "TakeShield")
-	if take == null:
-		return
+	assert_true(panel.visible)
+	assert_eq((panel.get_node("Panel/Col/Label") as Label).text, "REACTION")
+	assert_eq((panel.get_node("Panel/Col/Trigger") as Label).text,
+		"Vessk's blow lands · 15 against your AC 17.")
+	assert_eq((panel.get_node("Panel/Col/Offer") as Label).text,
+		"Shield · +5 AC until your next turn")
+	var take: Button = panel.get_node("Panel/Col/Answers/Take")
+	assert_eq(take.text, "CAST SHIELD · R")
 	take.pressed.emit()
 	assert_eq(Net.outbound.back(), {"type": "react", "take": true})
-	assert_false(prompt.visible, "answered once, gone")
+	assert_false(panel.visible, "answered once, gone")
 	var sent := Net.outbound.size()
 	Table.answer_reaction(false)
 	assert_eq(Net.outbound.size(), sent, "nothing on offer, nothing sent")
@@ -2730,3 +2731,55 @@ func test_hovering_a_target_reports_it_once_and_sends_nothing() -> void:
 	world._report_target({"kind": "move", "square": Vector2i(3, 3)})
 	assert_eq(seen, ["skeleton", ""], "once on, once off")
 	assert_true(Net.outbound.is_empty(), "a hover is not a swing")
+
+
+# ---- chr.12: the Shield prompt as the filigree reaction panel (artboard 8)
+
+func _panel_script() -> GDScript:
+	return load("res://chrome/reaction_panel.gd")
+
+
+func test_the_cap_drains_over_the_offers_timeout() -> void:
+	assert_eq(_panel_script().cap_left(1000, 1000, 8000), 1.0)
+	assert_almost_eq(_panel_script().cap_left(5000, 1000, 8000), 0.5, 0.001)
+	assert_eq(_panel_script().cap_left(10000, 1000, 8000), 0.0, "never below empty")
+
+
+func test_esc_lets_it_go_and_r_casts() -> void:
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var panel: Control = chrome.get_node("%ReactionPanel")
+	var prompt := {"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
+		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 8000}
+	Net.dispatch(prompt)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	panel._unhandled_key_input(esc)
+	assert_eq(Net.outbound.back(), {"type": "react", "take": false})
+	Net.dispatch(prompt)
+	var r := InputEventKey.new()
+	r.keycode = KEY_R
+	r.pressed = true
+	panel._unhandled_key_input(r)
+	assert_eq(Net.outbound.back(), {"type": "react", "take": true})
+
+
+func test_a_timed_out_offer_closes_the_panel_without_an_answer() -> void:
+	_crypt_with_vessk()
+	_open_their_turn()
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var panel: Control = chrome.get_node("%ReactionPanel")
+	Net.dispatch({"type": "reactionPrompt", "reactorId": "fighter", "attackerId": "skeleton",
+		"spell": "SHIELD", "attackTotal": 15, "timeoutMs": 100})
+	assert_true(panel.visible)
+	await wait_seconds(0.3)
+	assert_false(panel.visible, "the server declined on its clock; the panel goes with it")
+	assert_true(Net.outbound.is_empty(), "a timeout sends nothing: the server already declined")
+
+
+func test_an_unknown_spell_reads_plainly() -> void:
+	assert_eq(_panel_script().offer_of({"spell": "HELLISH_REBUKE"})["verb"], "CAST HELLISH REBUKE")

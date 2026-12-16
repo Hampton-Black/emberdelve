@@ -67,9 +67,6 @@ var _preserve_life: Button
 ## The spells on offer, one button each, rebuilt from CombatView.spells while open.
 var _spell_row: HFlowContainer
 var _spells_open := false
-## Shield, asked on the enemy's turn: lives on the chip row, which is the part still showing.
-var _prompt: HBoxContainer
-var _prompt_text: Label
 ## Whether KNOCK DOWN and PUSH are showing. A view state, like a hover: the choice itself goes
 ## to Table.shove_mode once it is made.
 var _shove_open := false
@@ -166,21 +163,6 @@ func _build() -> void:
 	_round.add_theme_color_override("font_color", Palette.GOLD)
 	_round_col.add_child(_round)
 
-	_prompt = HBoxContainer.new()
-	_prompt.name = "ReactionPrompt"
-	_prompt.mouse_filter = MOUSE_FILTER_IGNORE
-	_prompt.add_theme_constant_override("separation", 6)
-	_prompt.visible = false
-	_prompt_text = _label("PromptText", 11)
-	_prompt_text.add_theme_color_override("font_color", Palette.ACTIVE)
-	_prompt.add_child(_prompt_text)
-	var take := _verb("TakeShield", "SHIELD")
-	take.pressed.connect(func() -> void: Table.answer_reaction(true))
-	_prompt.add_child(take)
-	var decline := _verb("DeclineShield", "TAKE THE HIT")
-	decline.pressed.connect(func() -> void: Table.answer_reaction(false))
-	_prompt.add_child(decline)
-
 	_track = HBoxContainer.new()
 	_track.name = "Track"
 	_track.mouse_filter = MOUSE_FILTER_IGNORE
@@ -188,7 +170,6 @@ func _build() -> void:
 	_track.size_flags_horizontal = SIZE_EXPAND_FILL
 	_track.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_child(_track)
-	_row.add_child(_prompt)
 
 	_controls = VBoxContainer.new()
 	_controls.name = "Controls"
@@ -465,7 +446,6 @@ func _sync(beat: Dictionary) -> void:
 
 	var active := Table.entity(String(combat.get("activeId", "")))
 	var yours := (not active.is_empty() and bool(active["isPlayerControlled"])) and not closing
-	_show_prompt()
 	_attack.visible = yours
 	_move.visible = yours
 	_end.visible = yours
@@ -969,17 +949,6 @@ func _counted(btn: Button, text: String, verb: String, uses: Dictionary,
 
 
 ## The prompt shows while a reaction waits on the player, on anyone's turn.
-func _show_prompt() -> void:
-	var prompt := Table.reaction
-	_prompt.visible = not prompt.is_empty()
-	if prompt.is_empty():
-		return
-	var attacker := Table.entity(String(prompt.get("attackerId", "")))
-	var who := String(attacker.get("name", "It")) if not attacker.is_empty() else "It"
-	_prompt_text.text = "%s HITS · %d — SHIELD (+5 AC) TURNS IT?" % [who.to_upper(),
-		int(prompt.get("attackTotal", 0))]
-
-
 ## Cast (M5 phase 3b): shown for a caster, lit when a spell is on offer. Channel Divinity's two
 ## show while the cleric has uses left in the pool, lit only when they would do something.
 func _show_spells(combat: Dictionary, offered: Array[String]) -> void:
