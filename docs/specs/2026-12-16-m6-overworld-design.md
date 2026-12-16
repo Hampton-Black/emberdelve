@@ -6,7 +6,7 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q5 and Q11 are
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q6 and Q11 are
 settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
@@ -142,6 +142,15 @@ its date, kept in place.
    **Settled 2026-12-16:** leave both out.
 6. **An encounter on the road.** Where a fight on the road happens: a one-room generated site, or
    something new.
+   *Recommendation:* a one-room clearing made by the room generator when the fight starts. The board
+   swaps to it, M5's combat runs unchanged, and the party returns to the map when it ends. A
+   friendly or wary reaction roll means no fight.
+   *Pushback:* until there is outdoor art, the clearing looks like a crypt room, and a forest
+   ambush inside stone walls breaks the road's feel.
+   **Settled 2026-12-16:** a one-room clearing, and M6 includes outdoor art for it so it never
+   falls back to a crypt room: outdoor ground tiles and an edge (trees, rocks) in place of walls.
+   The edge must read as solid, not as a way out (the 2026-09-06 playtest finding that a hole in a
+   wall reads as an exit). Where the art comes from is Q10.
 7. **The scene.** The hex map in the one world scene, or invariant 4 amended.
 8. **The DM on the road.** Which tools the DM has between sites, and how often it narrates.
 9. **How a session ends.** The party dies, every site is done, or the player goes home.
@@ -174,6 +183,8 @@ its date, kept in place.
   a reaction roll, signs a watch ahead and a reveal. No getting lost, no supplies.
 - **Q11 (2026-12-16):** hardcoded lore names one required site and two optional ones that help
   there; the `WATCH` clock is a deadline that makes the required site harder when it fills.
+- **Q6 (2026-12-16):** a road fight is a one-room generated clearing with outdoor art (ground and a
+  solid edge of trees or rocks), never a crypt room. A friendly or wary reaction means no fight.
 
 ## 10. What approving this changes in `AGENTS.md`
 
