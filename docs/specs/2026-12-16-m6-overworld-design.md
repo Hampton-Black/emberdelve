@@ -6,7 +6,7 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q4 are
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q5 are
 settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
@@ -132,6 +132,14 @@ its date, kept in place.
    something the map shows is left to Q5 (signs) and the region's rules when they are written.
 5. **The watch loop's scope.** Which of design §9's seven steps are in M6: navigation and getting
    lost, signs before encounters, reaction rolls.
+   *Recommendation:* in: declare a direction, terrain-costed movement, an encounter check each
+   watch, a reaction roll before the DM narrates a meeting, signs a watch ahead of an encounter, and
+   revealing what a hex holds. Out: navigation and getting lost (a silent veer needs a map screen
+   good enough to notice it), and supplies (rations would be a third counter beside potions and
+   torches).
+   *Pushback:* without either, a long road costs only time and encounters, so terrain matters
+   less.
+   **Settled 2026-12-16:** leave both out.
 6. **An encounter on the road.** Where a fight on the road happens: a one-room generated site, or
    something new.
 7. **The scene.** The hex map in the one world scene, or invariant 4 amended.
@@ -152,6 +160,8 @@ its date, kept in place.
   watches and an encounter check), safe at the start.
 - **Q4 (2026-12-16):** 37 hexes (the start and three rings), three sites, two known at the start and
   one found on the road, a safe start hex with no services.
+- **Q5 (2026-12-16):** the watch loop is direction, terrain-costed movement, an encounter check,
+  a reaction roll, signs a watch ahead and a reveal. No getting lost, no supplies.
 
 ## 10. What approving this changes in `AGENTS.md`
 
