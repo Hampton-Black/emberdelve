@@ -79,7 +79,9 @@ func _build() -> void:
 
 ## "THE LONG GALLERY": the room the party stands in, by the server's own name for it.
 func location_text() -> String:
-	return String(Table.room().get("name", "")).to_upper()
+	# A room the server has not named arrives as null, not as a missing key.
+	var room_name: Variant = Table.room().get("name")
+	return "" if room_name == null else String(room_name).to_upper()
 
 
 func objective_text() -> String:
