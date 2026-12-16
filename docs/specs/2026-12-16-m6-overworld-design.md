@@ -6,7 +6,7 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q3 are
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 to Q4 are
 settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
@@ -116,6 +116,13 @@ its date, kept in place.
    tuned in the harness, not here.
 4. **The region's size and contents.** How many hexes, how many sites, and the place the party
    starts from (roadmap item 4's starting zone).
+   *Recommendation:* the start hex and three rings around it, 37 hexes. Three sites: two known when
+   the party sets out, so the first move is a choice, and one found on the road. The start is a
+   safe hex with no shop or services, a stand-in for the campaign layer's starting zone.
+   *Pushback:* in 37 hexes the two known sites can sit a few hexes apart, and the choice becomes
+   "the nearer one".
+   **Settled 2026-12-16:** that size. Whether the generator must make the two known sites differ by
+   something the map shows is left to Q5 (signs) and the region's rules when they are written.
 5. **The watch loop's scope.** Which of design §9's seven steps are in M6: navigation and getting
    lost, signs before encounters, reaction rolls.
 6. **An encounter on the road.** Where a fight on the road happens: a one-room generated site, or
@@ -131,6 +138,8 @@ its date, kept in place.
 - **Q2 (2026-12-16):** a region lives for one sitting; no resume in M6.
 - **Q3 (2026-12-16):** everything carries between sites; long rest by camping in any hex (a night's
   watches and an encounter check), safe at the start.
+- **Q4 (2026-12-16):** 37 hexes (the start and three rings), three sites, two known at the start and
+  one found on the road, a safe start hex with no services.
 
 ## 10. What approving this changes in `AGENTS.md`
 
