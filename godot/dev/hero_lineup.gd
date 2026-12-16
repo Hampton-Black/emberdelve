@@ -7,7 +7,7 @@ extends Node3D
 ## Keep slot numbers stable in both checkouts. Use the same fallback as a live token.
 const CAST := [
 	"fighter", "rogue", "hooded", "wizard", "cleric", "goblin", "zombie",
-	"ghoul", "owlbear", "hobgoblin", "ogre", "wolf", "rat",
+	"ghoul", "owlbear", "hobgoblin", "ogre", "wolf", "rat", "brute",
 ]
 const HOODED := Token.PREMIUM + "kaykit_adventurers/Rogue_Hooded.glb"
 

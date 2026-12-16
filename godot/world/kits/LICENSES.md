@@ -17,6 +17,8 @@ Module column before wiring a new prop: the packs do not agree on scale.
 | `premium/runtime/characters/kaykit_orc_raider/` | KayKit Mystery Monthly Series 4, Orc Raider (1.1) | Kay Lousberg | CC0 1.0 | The hobgoblin; Rig_Medium. Texture A embedded by re-export (the shipped GLB had none). Carries `Orc_Axe` |
 | `premium/runtime/characters/kaykit_orc_brute/` | KayKit Mystery Monthly Series 6, Orc Brute (1.1) | Kay Lousberg | CC0 1.0 | The ogre; Rig_Large. Carries `Orc_Axe_Large` |
 | `premium/runtime/kaykit_weapons/` | KayKit Fantasy Weapons Bits 1.0 (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | Same scale as the KayKit characters; hung 1:1 on `handslot.r` (token.gd WEAPONS). dagger_A only so far |
+| `premium/runtime/characters/kaykit_skeletons/` | KayKit Skeletons 1.1 (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | Skeleton_Golem and its axe, the brute; on Rig_Large |
+| `premium/runtime/characters/kaykit_adventurers/dagger, staff` and `kaykit_cleric/Cleric_Mace` | KayKit Adventurers 2.0 and Mystery Monthly Series 6 Cleric (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | The rogue's dagger, the wizard's staff and the cleric's mace, hung on handslot.r |
 | `characters/kaykit_animations/` | KayKit Character Animations 1.1 | Kay Lousberg | CC0 1.0 | Rig_Medium clips |
 | `premium/runtime/characters/kaykit_animations/` | KayKit Character Animations 1.1 | Kay Lousberg | CC0 1.0 | Rig_Large General, MovementBasic and CombatMelee for broad bodies |
 | `dungeon_props/` | Updated Modular Dungeon (May 2019) | Quaternius | CC0 1.0 | 2 units = 1 square |

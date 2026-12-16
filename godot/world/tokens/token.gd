@@ -152,6 +152,10 @@ const WEAPONS := {
 	"goblin": "res://premium/runtime/kaykit_weapons/dagger_A.gltf",
 	"hobgoblin": "res://premium/runtime/characters/kaykit_orc_raider/Orc_Axe.glb",
 	"ogre": "res://premium/runtime/characters/kaykit_orc_brute/Orc_Axe_Large.gltf",
+	"brute": "res://premium/runtime/characters/kaykit_skeletons/Skeleton_Golem_Axe.gltf",
+	"rogue": "res://premium/runtime/characters/kaykit_adventurers/dagger.gltf",
+	"wizard": "res://premium/runtime/characters/kaykit_adventurers/staff.gltf",
+	"cleric": "res://premium/runtime/characters/kaykit_cleric/Cleric_Mace.gltf",
 }
 
 ## The public MODELS entries (including M5's tinted stand-ins) remain usable in a
@@ -163,7 +167,10 @@ const OPTIONAL_MODELS := {
 	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": 0.8},
 	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.75},
 	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.1},
+	"brute": {"path": PREMIUM + "kaykit_skeletons/Skeleton_Golem.glb", "height": 0.95},
 }
+## Optional figures on KayKit's Rig_Large: they need LARGE_CLIPS as well as their mesh.
+const LARGE_KINDS := ["ogre", "brute"]
 
 const BASE_COLOR := {
 	"fighter": Color(0.839216, 0.788235, 0.658824),
@@ -461,9 +468,9 @@ static func has_large_clips() -> bool:
 static func model_spec(kind: String) -> Dictionary:
 	if OPTIONAL_MODELS.has(kind):
 		var spec: Dictionary = OPTIONAL_MODELS[kind]
-		if ResourceLoader.exists(spec.path) and (kind != "ogre" or has_large_clips()):
+		if ResourceLoader.exists(spec.path) and (kind not in LARGE_KINDS or has_large_clips()):
 			return spec
-		var fallback := "skeleton" if kind in ["hobgoblin", "ogre"] else "fighter"
+		var fallback := "skeleton" if kind in ["hobgoblin", "ogre", "brute"] else "fighter"
 		return MODELS.get(kind, MODELS[fallback])
 	return MODELS.get(kind, {})
 
