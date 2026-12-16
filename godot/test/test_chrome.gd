@@ -2119,32 +2119,115 @@ func _prose(speaker: String, text: String) -> Dictionary:
 	return {"kind": "prose", "speakerId": speaker, "text": text}
 
 
-func test_subtitles_show_the_last_two_spoken_lines() -> void:
+func _said(speaker: String, text: String, spoken := true, dropped := false) -> Dictionary:
+	return {"speakerId": speaker, "text": text, "spoken": spoken, "dropped": dropped}
+
+
+func test_subtitles_show_only_the_line_being_said() -> void:
 	var chrome := _veil_chrome()
 	await wait_process_frames(2)
-	Table.transcript = [
-		_prose("narrator", "Cold air spills from the crypt."),
-		{"kind": "roll", "result": _skill_check()},
-		_prose("narrator", "A lid has been moved, and not by you."),
-	]
-	Table.transcript_changed.emit()
 	var subs: Control = chrome.get_node("%Subtitles")
-	assert_eq(subs.current_text(), "A lid has been moved, and not by you.")
-	assert_eq(subs.earlier_text(), "Cold air spills from the crypt.", "rolls are skipped")
+	assert_false(subs.visible, "nothing said, nothing up")
+	Table.line_said.emit(_said("narrator", "Cold air spills from the crypt."))
+	Table.line_said.emit(_said("narrator", "A lid has been moved, and not by you."))
+	assert_true(subs.visible)
+	assert_eq(subs.current_text(), "A lid has been moved, and not by you.",
+		"the sentence in the voice, not the paragraph")
+	assert_null(subs.get_node_or_null("Earlier"), "no earlier line: the log is the record")
 	assert_eq(subs.get_node("Speaker/Label").text, "THE DM")
+
+
+func test_a_spoken_subtitle_waits_for_the_voice_then_lingers_briefly() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var subs: Control = chrome.get_node("%Subtitles")
+	Table.line_said.emit(_said("narrator", "The torches gutter."))
+	var now := Time.get_ticks_msec()
+	assert_false(subs.fade_due(now + 2000), "still being said")
+	subs.voice_finished(now)
+	assert_false(subs.fade_due(now + subs.LINGER_MS - 1))
+	assert_true(subs.fade_due(now + subs.LINGER_MS), "gone soon after the last word")
+
+
+func test_a_voice_that_never_finishes_does_not_pin_the_line_up() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var subs: Control = chrome.get_node("%Subtitles")
+	var line := "The torches gutter."
+	Table.line_said.emit(_said("narrator", line))
+	var now := Time.get_ticks_msec()
+	assert_true(subs.fade_due(now + 3 * subs.reading_ms(line) + 50))
+
+
+func test_an_unspoken_line_stays_as_long_as_it_takes_to_read() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var subs: Control = chrome.get_node("%Subtitles")
+	var line := "The torches gutter."
+	Table.line_said.emit(_said("narrator", line, false))
+	var now := Time.get_ticks_msec()
+	assert_false(subs.fade_due(now + 1000))
+	assert_true(subs.fade_due(now + subs.reading_ms(line) + 50))
+	assert_gt(subs.reading_ms("A long sentence. ".repeat(10)), subs.reading_ms(line))
+
+
+func test_a_line_cut_from_the_voice_never_comes_up() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var subs: Control = chrome.get_node("%Subtitles")
+	Table.line_said.emit(_said("narrator", "Dropped by the next turn.", false, true))
+	assert_false(subs.visible)
+
+
+func test_a_subtitle_fades_out_and_goes() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(2)
+	var subs: Control = chrome.get_node("%Subtitles")
+	Table.line_said.emit(_said("narrator", "Gone."))
+	subs.voice_finished(Time.get_ticks_msec() - subs.LINGER_MS)
+	await wait_seconds(subs.FADE_SECONDS + 0.2)
+	assert_false(subs.visible)
+	Table.line_said.emit(_said("narrator", "Back."))
+	assert_true(subs.visible)
+	assert_eq(subs.modulate.a, 1.0, "a new line comes up whole")
+
+
+func test_narration_reaches_the_subtitles_a_sentence_at_a_time() -> void:
+	var seen: Array = []
+	var catch := func(line: Dictionary) -> void: seen.append(line)
+	Table.line_said.connect(catch)
+	Clock.set_enabled(false)
+	Table.append_narration({"speakerId": "narrator", "text": "One."})
+	Table.append_narration({"speakerId": "narrator", "text": "Two."})
+	await wait_process_frames(3)
+	Table.line_said.disconnect(catch)
+	Clock.set_enabled(true)
+	assert_eq(seen.size(), 2)
+	if seen.size() == 2:
+		assert_eq(seen[1]["text"], "Two.", "the sentence, though the record joins them")
+		assert_false(seen[1]["spoken"], "voice off: read, not heard")
 
 
 func test_the_current_subtitle_is_never_trimmed() -> void:
 	var chrome := _veil_chrome()
 	await wait_process_frames(2)
 	var long_line := "The torches gutter. ".repeat(12).strip_edges()
-	Table.transcript = [_prose("narrator", long_line)]
-	Table.transcript_changed.emit()
+	Table.line_said.emit(_said("narrator", long_line))
 	await wait_process_frames(2)
 	var current: Label = chrome.get_node("%Subtitles/Current")
 	assert_eq(current.text, long_line, "a line still being spoken stays whole")
 	assert_eq(current.text_overrun_behavior, TextServer.OVERRUN_NO_TRIMMING)
 	assert_ne(current.autowrap_mode, TextServer.AUTOWRAP_OFF, "it wraps rather than cuts")
+
+
+func test_the_debug_bar_sits_at_the_very_top() -> void:
+	var chrome := _veil_chrome()
+	await wait_process_frames(3)
+	var bar: Control = chrome.get_node("Overlay/DebugBar")
+	var rect := bar.get_global_rect()
+	assert_lt(rect.position.y, 8.0, "on the top edge, not floating over the room")
+	var mid: float = (chrome.get_node("Overlay") as Control).get_global_rect().get_center().x
+	assert_almost_eq(rect.get_center().x, mid, 4.0, "centred between the lintel and the quiet bar")
 
 
 func test_a_hostile_speaker_is_named_in_violet() -> void:

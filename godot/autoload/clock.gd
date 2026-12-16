@@ -34,6 +34,13 @@ var _draining := false
 ## a cancelled turn stops without leaving a half-spoken sentence in the pipe.
 var _generation := 0
 
+## True only while [method silence] reveals the lines it dropped. They reach the record and are
+## never spoken, so the subtitles leave them out.
+var _dropping := false
+
+## A spoken line has finished in the voice. The subtitles start their fade from it.
+signal line_finished()
+
 
 func _ready() -> void:
 	# Chosen from what the server says it can do, not guessed at here: whether a real voice
@@ -129,8 +136,15 @@ func silence() -> void:
 	_generation += 1
 	var dropped := _pending.duplicate()
 	_pending.clear()
+	_dropping = true
 	for utterance in dropped:
 		utterance["reveal"].call()
+	_dropping = false
+
+
+## Whether the reveal running now is a dropped line's: in the record, never in the voice.
+func dropping() -> bool:
+	return _dropping
 
 
 ## Stop dead, mid-word. For errors, where continuing to talk would be worse than the cut.
@@ -168,6 +182,7 @@ func _drain() -> void:
 		if utterance["line"] != null and _enabled:
 			_backend.speak(utterance["line"])
 			await _backend.finished
+			line_finished.emit()
 
 		if utterance["hold_ms"] > 0:
 			# `ignore_time_scale` last: a paused or slowed tree must not stall the dice gate.

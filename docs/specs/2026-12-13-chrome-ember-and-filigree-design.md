@@ -102,7 +102,7 @@ not exist.
 | Quiet bar | Inspect, torch, inventory, journal + log, map, rest · Q, compass, E | Verbs disabled, camera live | Hidden | Same bar, rest disabled | Same |
 | Party | Veil rings, empty frames stacked below | Same | Dimmed | Filigree party frame under the lintel | Same |
 | Turn cards | — | — | — | Active card gold + ember point | Active card red |
-| Narration | Subtitles: earlier + current line | Your line echoed, then "The DM considers…" | Held until the die settles | Chin log | Chin log |
+| Narration | Subtitles: the line being said, then fade | Your line echoed, then "The DM considers…" | Held until the die settles | Chin log | Chin log |
 | Quick choices | Up to 3 rounded chips, keys 1–3 | Hidden | Hidden | — | — |
 | Input | Frameless serif + ember caret; orb; listening state | Locked; ember line on the scrim | Locked | Chin input, open | Chin input, locked |
 | Action bar | — | — | — | Header, economy column, 2 × 10 slots, End Turn | Enemy-round plate with spent pips |
@@ -268,11 +268,13 @@ milestone or decision it waits on.
 - **Door tag:** on hover of a doorway pick target: "NORTH DOOR" over "to <caption> · click to
   cross". The caption comes from the lintel's table, keyed by `Exit.toRoomId`; a `wayOut` exit
   reads "THE WAY OUT · leaving ends the delve". Teal, above the door square. *Buildable now.*
-- **Subtitles:** the last two committed prose lines of `TranscriptEntry`. The current line is
-  28 px italic `#f3e8d3`, max width 940, centred, with a text shadow; the earlier line is 18 px
-  `#9c8a6c`. The speaker label sits above in the speaker's colour (`THE DM` in ember with an ember
-  diamond for the narrator). Lines enter as `Clock` commits them; with voice off they reveal on
-  arrival, as now.
+- **Subtitles:** the one sentence the voice is saying now, 28 px italic `#f3e8d3`, max width 940,
+  centred, with a text shadow. The speaker label sits above in the speaker's colour (`THE DM` in
+  ember with an ember diamond for the narrator). A line enters as `Clock` starts saying it
+  (`Table.line_said`) and fades 0.9 s after the voice finishes it (`Clock.line_finished`). An
+  unspoken line (voice off, or the player's typed line) stays for its reading time; a line a new
+  turn cut from the voice never comes up. *Changed in playtest 2026-12-16:* the earlier line is
+  gone, and nothing stays up once said; the journal is the record.
 - **Quick choices:** up to three rounded chips (44 px, radius 22, number key 1–3) under the
   subtitles. **Clicking one is exactly typing it:** its text is sent as the player's input, through
   the normal turn, with no tool call and no shortcut. **Needs W-sugg** (§8). Hidden when the list is
@@ -412,7 +414,8 @@ calls, each replaced by a later bead:
   enemy plate.
 - The verbs are the existing text buttons in flow rows until `chr.9`'s slot grid.
 - The COMBAT word lives for the sting and is behind `ChromeFlip.COMBAT_WORD`.
-- The debug bar moved down to clear the party frame; it is dev only.
+- The debug bar sits on the top edge, centred between the lintel and the quiet bar; it is dev only.
+  *Moved in playtest 2026-12-16:* it had been left floating over the room.
 
 *Built 2026-12-16 (`chr.9`).* The verbs are 42 px slots in a two-by-ten grid, one grid per tab,
 filed by the client's `ActionTabs` table (`godot/chrome/action_tabs.gd`); a test reads the server's

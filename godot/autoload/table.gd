@@ -363,6 +363,10 @@ signal combat_changed()
 signal combat_opened(order_size: int)
 signal errored(message: String)
 signal started_changed()
+## One line as it reaches the record: { "speakerId", "text", "spoken", "dropped" }. The
+## transcript joins a speaker's sentences into a paragraph; the subtitles want the sentence.
+## "spoken" says the voice is about to say it; "dropped" that a new turn cut it from the voice.
+signal line_said(line: Dictionary)
 
 ## Prose and rolls in one list, so the log preserves the order things actually happened in —
 ## the dice, then the narration that commits to them. Each entry is either
@@ -447,7 +451,10 @@ func append_narration(segment: Dictionary) -> void:
 				"text": text})
 			_paragraph_open = true
 		awaiting_dm = true
-		transcript_changed.emit())
+		transcript_changed.emit()
+		line_said.emit({"speakerId": String(segment["speakerId"]), "text": text,
+			"spoken": Clock.is_enabled() and not Clock.dropping(),
+			"dropped": Clock.dropping()}))
 
 
 ## Behind the queue: clearing this early would end the thinking indicator while lines were still
@@ -466,6 +473,7 @@ func say_as_player(text: String) -> void:
 	transcript.append({"kind": "prose", "speakerId": "player", "text": text})
 	awaiting_dm = true
 	transcript_changed.emit()
+	line_said.emit({"speakerId": "player", "text": text, "spoken": false, "dropped": false})
 
 
 ## Every exit commit goes through here. The arrival holds the exploration bar dead while doors

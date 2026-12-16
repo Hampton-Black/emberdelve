@@ -473,10 +473,15 @@ horizontal_alignment = 1
 
 [node name="DebugBar" type="HBoxContainer" parent="Overlay"]
 layout_mode = 1
-offset_left = 400.0
-offset_top = 222.0
-offset_right = 1488.0
-offset_bottom = 250.0
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -430.0
+offset_top = 2.0
+offset_right = 430.0
+offset_bottom = 26.0
+grow_horizontal = 2
+alignment = 1
 mouse_filter = 0
 theme_override_constants/separation = 4
 script = ExtResource("9_debug")

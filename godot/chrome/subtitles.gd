@@ -1,13 +1,15 @@
 extends VBoxContainer
 
-## The narration as subtitles over the world (spec §2.3, §6.2): the speaker's label, the line
-## before, and the line being spoken now. Both lines are the last two prose entries of
-## Table.transcript, the one list the chin log and the journal also read, so nothing here can
-## disagree with the record, and a line appears exactly when the voice queue commits it. With
-## the voice off, lines are committed on arrival, as they always were.
+## The narration as subtitles over the world (spec §2.3, §6.2): the speaker's label and the one
+## sentence the voice is saying now. Nothing else: the record is the journal and the chin log,
+## and a subtitle that keeps the last line up turns the room into a page of text.
 ##
-## The current line is never trimmed: a sentence the narrator is still saying stays whole. The
-## earlier line has been said, so it may run out at one line with an ellipsis.
+## A line comes up as the voice queue starts saying it (Table.line_said) and goes soon after
+## the voice finishes it (Clock.line_finished), with a short linger so the last words can be
+## read. A line that is not spoken — voice off, or the player's own typed line — stays up for
+## as long as it takes to read. A line a new turn cut from the voice never comes up at all.
+##
+## The line is never trimmed: a sentence the narrator is still saying stays whole.
 
 const NARRATOR_LABEL := "THE DM"
 ## The current line's measure, at the 1920 base.
@@ -16,8 +18,19 @@ const MEASURE := 940
 var _speaker_row: HBoxContainer
 var _speaker: Label
 var _diamond: ChromeDiamond
-var _earlier: Label
 var _current: Label
+
+## When the line starts to fade, in ticks. WAIT_FOR_VOICE until the voice finishes it.
+var _fade_at := 0
+## A spoken line's backstop: a voice that never reports the end must not pin the line up.
+var _backstop_at := 0
+var _shown_text := ""
+var _tween: Tween
+
+const WAIT_FOR_VOICE := -1
+## How long a spoken line stays after its last word. Long enough to finish reading it.
+const LINGER_MS := 900
+const FADE_SECONDS := 0.35
 
 
 func _ready() -> void:
@@ -25,9 +38,10 @@ func _ready() -> void:
 	alignment = ALIGNMENT_END
 	add_theme_constant_override("separation", Palette.px(8))
 	_build()
-	Table.transcript_changed.connect(_refresh)
-	Table.scene_changed.connect(_refresh)
-	_refresh()
+	Table.line_said.connect(_on_line)
+	Clock.line_finished.connect(_on_voice_finished)
+	Table.transcript_changed.connect(_on_transcript)
+	_clear()
 
 
 func _build() -> void:
@@ -49,11 +63,6 @@ func _build() -> void:
 	_speaker.add_theme_font_size_override("font_size", Palette.px(11))
 	_speaker.add_theme_color_override("font_shadow_color", Palette.SHADOW)
 	_speaker_row.add_child(_speaker)
-
-	_earlier = _line("Earlier", Palette.px(18), Palette.MUTED_DIM)
-	_earlier.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_earlier.autowrap_mode = TextServer.AUTOWRAP_OFF
-	add_child(_earlier)
 
 	_current = _line("Current", Palette.px(28), Palette.LIGHT_INK)
 	_current.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -77,25 +86,14 @@ func _line(node_name: String, font_size: int, color: Color) -> Label:
 	return l
 
 
-## The last two prose entries, oldest first. Rolls share the list and are skipped.
-func lines() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for i in range(Table.transcript.size() - 1, -1, -1):
-		var entry: Dictionary = Table.transcript[i]
-		if entry.get("kind") != "prose":
-			continue
-		out.push_front(entry)
-		if out.size() == 2:
-			break
-	return out
-
-
 func current_text() -> String:
 	return _current.text
 
 
-func earlier_text() -> String:
-	return _earlier.text
+## How long an unspoken line stays up: time to read it, at a comfortable pace, and never less
+## than a glance.
+static func reading_ms(text: String) -> int:
+	return maxi(2500, 1200 + int(text.length() * 1000.0 / 15.0))
 
 
 ## Who is speaking the current line, and in what colour: THE DM in ember with its diamond, the
@@ -121,24 +119,87 @@ func _hero_name() -> String:
 	return ""
 
 
-func _refresh() -> void:
-	var shown := lines()
-	visible = not shown.is_empty()
-	if shown.is_empty():
-		_current.text = ""
-		_earlier.text = ""
+func _on_line(line: Dictionary) -> void:
+	if bool(line.get("dropped", false)):
 		return
-	var now: Dictionary = shown[shown.size() - 1]
-	_current.text = String(now.get("text", ""))
-	_earlier.text = String(shown[0].get("text", "")) if shown.size() == 2 else ""
-	_earlier.visible = not _earlier.text.is_empty()
-	var who := speaker_of(now)
+	var text := String(line.get("text", ""))
+	if text.is_empty():
+		return
+	_show(line, Time.get_ticks_msec())
+
+
+func _show(line: Dictionary, now: int) -> void:
+	var text := String(line.get("text", ""))
+	_shown_text = text
+	_current.text = text
+	if bool(line.get("spoken", false)):
+		_fade_at = WAIT_FOR_VOICE
+		_backstop_at = now + 3 * reading_ms(text)
+	else:
+		_fade_at = now + reading_ms(text)
+		_backstop_at = _fade_at
+	var who := speaker_of(line)
 	_speaker.text = String(who["label"])
 	_speaker.add_theme_color_override("font_color", who["color"])
 	_diamond.visible = bool(who["dm"])
 	# The player's own line, while the DM considers it, is in their voice and a size down.
-	var theirs := Casting.kind_for(String(now.get("speakerId", ""))) == "player"
+	var theirs := Casting.kind_for(String(line.get("speakerId", ""))) == "player"
 	_current.add_theme_color_override("font_color",
 		Palette.PLAYER_VOICE if theirs else Palette.LIGHT_INK)
 	_current.add_theme_font_size_override("font_size", Palette.px(22 if theirs else 28))
 	_speaker_row.visible = not _speaker.text.is_empty()
+	if _tween != null:
+		_tween.kill()
+		_tween = null
+	modulate.a = 1.0
+	visible = true
+
+
+func _on_voice_finished() -> void:
+	voice_finished(Time.get_ticks_msec())
+
+
+## The voice finished the line it was saying; the subtitle stays a moment, then goes.
+func voice_finished(now: int) -> void:
+	if visible and _fade_at == WAIT_FOR_VOICE:
+		_fade_at = now + LINGER_MS
+
+
+## Whether the line on screen is due to go at [param now].
+func fade_due(now: int) -> bool:
+	if not visible or _tween != null:
+		return false
+	if _fade_at == WAIT_FOR_VOICE:
+		return now >= _backstop_at
+	return now >= _fade_at
+
+
+func _process(_delta: float) -> void:
+	if fade_due(Time.get_ticks_msec()):
+		_fade()
+
+
+func _fade() -> void:
+	_tween = create_tween()
+	_tween.tween_property(self, "modulate:a", 0.0, FADE_SECONDS)
+	_tween.tween_callback(func() -> void:
+		_tween = null
+		_clear())
+
+
+## A reset site empties the record; whatever was up belonged to it.
+func _on_transcript() -> void:
+	if Table.transcript.is_empty():
+		_clear()
+
+
+func _clear() -> void:
+	if _tween != null:
+		_tween.kill()
+		_tween = null
+	visible = false
+	modulate.a = 1.0
+	_shown_text = ""
+	_current.text = ""
+	_fade_at = 0
+	_backstop_at = 0
