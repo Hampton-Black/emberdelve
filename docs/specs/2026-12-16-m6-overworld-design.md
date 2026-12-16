@@ -6,7 +6,7 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 is
+**Status:** Draft, 2026-12-16. Chosen as the milestone after M5 by Hampton on 2026-12-16. §8 Q1 and Q2 are
 settled; the rest are open, and nothing else here is settled until it says so.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
@@ -96,6 +96,13 @@ its date, kept in place.
    **Settled 2026-12-16:** yes, that question and the criterion in §1.
 2. **One sitting or several.** Does a region live for one session (no resume), or does M6 need
    resume first?
+   *Recommendation:* one sitting. The M5 gate delves took 17 to 30 minutes each (first and last
+   event in `docs/evidence/m5/`), so three sites and the road fit an evening. Resume brings
+   snapshotting and schema migration, which roadmap item 3 holds as its own milestone.
+   *Pushback:* a region you cannot return to tomorrow can read as a demo, and a crash an hour in
+   loses all of it.
+   **Settled 2026-12-16:** one sitting. A region lives for one session; resume stays roadmap item 3,
+   and `AGENTS.md`'s "do not build save/load" stands through M6.
 3. **What carries between sites.** Hit points, consumables, spell slots, loot, light; and where the
    party can rest between delves.
 4. **The region's size and contents.** How many hexes, how many sites, and the place the party
@@ -112,6 +119,7 @@ its date, kept in place.
 ## 9. Settled answers
 
 - **Q1 (2026-12-16):** the gate question is *is where you go next a decision?*, with §1's criterion.
+- **Q2 (2026-12-16):** a region lives for one sitting; no resume in M6.
 
 ## 10. What approving this changes in `AGENTS.md`
 
