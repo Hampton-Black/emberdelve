@@ -172,27 +172,6 @@ const OPTIONAL_MODELS := {
 ## Optional figures on KayKit's Rig_Large: they need LARGE_CLIPS as well as their mesh.
 const LARGE_KINDS := ["ogre", "brute"]
 
-const BASE_COLOR := {
-	"fighter": Color(0.839216, 0.788235, 0.658824),
-	"rogue": Color(0.839216, 0.788235, 0.658824),
-	"cleric": Color(0.839216, 0.788235, 0.658824),
-	"wizard": Color(0.839216, 0.788235, 0.658824),
-	"skeleton": Color(0.560784, 0.290196, 0.239216),
-	"brute": Color(0.560784, 0.290196, 0.239216),
-	"ghoul": Color(0.560784, 0.290196, 0.239216),
-	"zombie": Color(0.560784, 0.290196, 0.239216),
-	"goblin": Color(0.560784, 0.290196, 0.239216),
-	"hobgoblin": Color(0.560784, 0.290196, 0.239216),
-	"ogre": Color(0.560784, 0.290196, 0.239216),
-	"rat": Color(0.560784, 0.290196, 0.239216),
-	"wolf": Color(0.560784, 0.290196, 0.239216),
-	"bat": Color(0.560784, 0.290196, 0.239216),
-	"ooze": Color(0.560784, 0.290196, 0.239216),
-	"spider": Color(0.560784, 0.290196, 0.239216),
-	"owlbear": Color(0.560784, 0.290196, 0.239216),
-}
-
-const FALLBACK := Color(0.8, 0.8, 0.8)
 const ALLY := Color(0.498039, 0.682353, 0.337255)
 const FOE := Color(0.721569, 0.227451, 0.188235)
 
@@ -232,7 +211,6 @@ func configure(entity: Dictionary) -> void:
 	_hostile = not bool(entity.get("isPlayerControlled", false))
 	_carries_light = _hostile and bool(entity.get("carriesLight", false))
 	dead = hp <= 0
-	_paint_base(String(entity.get("kind", "")))
 	_fill = get_node_or_null("Bar/Fill") as MeshInstance3D
 	_ensure_bar_materials()
 	_draw_bar()
@@ -785,19 +763,6 @@ func _placeholder(figure: Node3D) -> void:
 	mat.albedo_color = Color(0.541176, 0.541176, 0.541176)
 	body.material_override = mat
 	figure.add_child(body)
-
-
-func _paint_base(kind: String) -> void:
-	var base := get_node_or_null("Pivot/Base") as MeshInstance3D
-	if base == null:
-		return
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = BASE_COLOR.get(kind, FALLBACK)
-	mat.roughness = 0.7
-	mat.metallic = 0.2
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	base.material_override = mat
-	base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _ensure_bar_materials() -> void:
