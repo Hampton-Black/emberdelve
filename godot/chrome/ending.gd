@@ -1,21 +1,35 @@
-extends PanelContainer
+extends Control
 
-## The delve's last page: one sentence, a ledger, DESCEND AGAIN. Spec §9.
+## The delve's last page: one sentence, a ledger, DESCEND AGAIN. Spec §9 (M4), and its look and
+## place from the chrome spec §6.9 (emberdelve-chr.15, closing emberdelve-vq3).
 ##
-## Derived from the ending report the server ships, never from hit points. A dead
-## token with no report is a body on the board, not a crash and not this page.
+## Derived from the ending report the server ships, never from hit points. A dead token with no
+## report is a body on the board, not a crash and not this page.
+##
+## Centred over the playfield, which dims under it. The chin is left alone: the player wants to
+## read the DM's last lines, and a page that covered them would be the stranded page vq3 named
+## turned inside out.
 
 const IMPACT_SECONDS := 0.22
 const DEATH_A_SECONDS := 0.8
 const ASH := Palette.MUTED_DIM
-const DAYLIGHT := Palette.LABEL
-const INK := Palette.INK
-const LEDGER := Palette.MUTED
+const DAYLIGHT := Palette.LIGHT_INK
+## The panel's width at the 1600 board width (spec §6.9).
+const WIDTH := 520
+const BREATH_SECONDS := 1.2
+const LAYING_OUT := "Laying out the site…"
 
-var _font: SystemFont
+var _dim: ColorRect
+var _thin: TextureRect
+var _field: CenterContainer
+var _panel: FiligreePanel
+var _diamond: ChromeDiamond
 var _sentence: Label
-var _ledger: Label
+var _rows: VBoxContainer
+var _hurt: Label
 var _restart: Button
+var _working: HBoxContainer
+var _breath: Tween
 var _gen := 0
 
 
@@ -27,12 +41,9 @@ func delay_for(report: Dictionary) -> float:
 
 func _ready() -> void:
 	visible = false
-	mouse_filter = MOUSE_FILTER_STOP
-	size_flags_horizontal = 0
-	size_flags_vertical = 0
-	_font = SystemFont.new()
-	_font.font_names = PackedStringArray(["Menlo", "Monaco", "Courier New", "monospace"])
+	mouse_filter = MOUSE_FILTER_IGNORE
 	_build()
+	resized.connect(_layout)
 	Table.scene_changed.connect(_apply)
 	Table.started_changed.connect(_apply)
 	# A generated site is laid out and dressed before the server answers, which can take a few
@@ -41,66 +52,183 @@ func _ready() -> void:
 	_apply()
 
 
+func _label(node_name: String, font: Font, font_size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.name = node_name
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
 func _build() -> void:
-	mouse_filter = MOUSE_FILTER_STOP
-	var style := StyleBoxFlat.new()
-	style.bg_color = Palette.fade(Palette.LEATHER, 0.94)
-	style.border_color = Palette.DIM_GOLD
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 16.0
-	style.content_margin_right = 16.0
-	style.content_margin_top = 14.0
-	style.content_margin_bottom = 14.0
-	add_theme_stylebox_override("panel", style)
+	_dim = ColorRect.new()
+	_dim.name = "Dim"
+	_dim.color = Palette.OVERLAY_DIM
+	_dim.mouse_filter = MOUSE_FILTER_STOP
+	_dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(_dim)
+
+	var gradient := Gradient.new()
+	gradient.set_color(0, Palette.OVERLAY_DIM)
+	gradient.set_color(1, Palette.fade(Palette.OVERLAY_DIM, 0.22))
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.fill_from = Vector2(0, 0)
+	tex.fill_to = Vector2(0, 1)
+	tex.width = 4
+	tex.height = 64
+	_thin = TextureRect.new()
+	_thin.name = "Thin"
+	_thin.texture = tex
+	_thin.stretch_mode = TextureRect.STRETCH_SCALE
+	_thin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_thin.mouse_filter = MOUSE_FILTER_STOP
+	_thin.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	_thin.offset_top = 0
+	add_child(_thin)
+
+	_field = CenterContainer.new()
+	_field.name = "Field"
+	_field.mouse_filter = MOUSE_FILTER_IGNORE
+	_field.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(_field)
+
+	_panel = FiligreePanel.new()
+	_panel.name = "Panel"
+	_panel.mouse_filter = MOUSE_FILTER_STOP
+	_panel.custom_minimum_size.x = Palette.px(WIDTH)
+	_field.add_child(_panel)
 
 	var col := VBoxContainer.new()
 	col.name = "Col"
-	col.add_theme_constant_override("separation", 12)
-	add_child(col)
+	col.mouse_filter = MOUSE_FILTER_IGNORE
+	col.add_theme_constant_override("separation", Palette.px(18))
+	_panel.add_child(col)
 
-	_sentence = Label.new()
-	_sentence.name = "Sentence"
+	var lead := _label("Lead", ChromeFonts.label(Palette.px(12), 0.3), Palette.px(12),
+		Palette.DIM_GOLD)
+	lead.text = "THE DELVE ENDS"
+	lead.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(lead)
+
+	_sentence = _label("Sentence", ChromeFonts.narration(), Palette.px(30), DAYLIGHT)
 	_sentence.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sentence.custom_minimum_size.x = 288.0
-	_sentence.add_theme_font_override("font", _font)
-	_sentence.add_theme_font_size_override("font_size", 16)
+	_sentence.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sentence.custom_minimum_size.x = Palette.px(WIDTH - 2 * 24)
 	col.add_child(_sentence)
 
-	_ledger = Label.new()
-	_ledger.name = "Ledger"
-	_ledger.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_ledger.add_theme_font_override("font", _font)
-	_ledger.add_theme_font_size_override("font_size", 11)
-	_ledger.add_theme_color_override("font_color", LEDGER)
-	col.add_child(_ledger)
+	# The lintel's diamond, lit on an extraction and grey on a loss, set in the rule as the title
+	# sets it: beside a sentence that wraps to two lines it stood off on its own.
+	var line := HBoxContainer.new()
+	line.name = "Line"
+	line.mouse_filter = MOUSE_FILTER_IGNORE
+	line.add_theme_constant_override("separation", Palette.px(14))
+	_diamond = ChromeDiamond.new(Palette.px(12), Palette.EMBER)
+	line.add_child(_diamond)
+	for side in 2:
+		var rule := ColorRect.new()
+		rule.name = "Rule%d" % side
+		rule.color = Palette.fade(Palette.GOLD, 0.3)
+		rule.custom_minimum_size.y = 1
+		rule.size_flags_horizontal = SIZE_EXPAND_FILL
+		rule.size_flags_vertical = SIZE_SHRINK_CENTER
+		rule.mouse_filter = MOUSE_FILTER_IGNORE
+		line.add_child(rule)
+	line.move_child(line.get_child(1), 0)
+	col.add_child(line)
+
+	_rows = VBoxContainer.new()
+	_rows.name = "Ledger"
+	_rows.mouse_filter = MOUSE_FILTER_IGNORE
+	_rows.add_theme_constant_override("separation", Palette.px(9))
+	col.add_child(_rows)
+
+	_hurt = _label("Hurt", ChromeFonts.narration(), Palette.px(16), Palette.MUTED)
+	_hurt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_hurt)
 
 	_restart = Button.new()
 	_restart.name = "Restart"
-	_restart.text = "DESCEND AGAIN"
-	_restart.focus_mode = Control.FOCUS_NONE
-	_restart.add_theme_font_override("font", _font)
-	_restart.add_theme_font_size_override("font_size", 11)
-	_restart.add_theme_color_override("font_color", INK)
-	_restart.add_theme_color_override("font_hover_color", Palette.LIGHT_INK)
-	_restart.add_theme_stylebox_override("normal", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
-	_restart.add_theme_stylebox_override("hover", _btn_style(Palette.SLOT_TOP, Palette.GOLD))
-	_restart.add_theme_stylebox_override("pressed", _btn_style(Palette.SLOT_BOTTOM, Palette.DIM_GOLD))
+	_restart.tooltip_text = "DESCEND AGAIN"
+	_restart.focus_mode = FOCUS_ALL
+	_restart.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_restart.custom_minimum_size = Vector2(Palette.px(240), Palette.px(48))
+	_restart.add_theme_stylebox_override("normal", _pill(false))
+	_restart.add_theme_stylebox_override("pressed", _pill(false))
+	_restart.add_theme_stylebox_override("hover", _pill(true))
+	_restart.add_theme_stylebox_override("focus", _pill(true))
 	_restart.pressed.connect(_descend)
+	var face := HBoxContainer.new()
+	face.name = "Face"
+	face.mouse_filter = MOUSE_FILTER_IGNORE
+	face.alignment = BoxContainer.ALIGNMENT_CENTER
+	face.add_theme_constant_override("separation", Palette.px(12))
+	face.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var word := _label("Word", ChromeFonts.label(Palette.px(14), 0.24), Palette.px(14),
+		Palette.LIGHT_INK)
+	word.text = "DESCEND AGAIN"
+	word.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	face.add_child(word)
+	var key := _label("Key", ChromeFonts.ui(500), Palette.px(11), Palette.MUTED_DIM)
+	key.text = "ENTER"
+	key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	face.add_child(key)
+	_restart.add_child(face)
 	col.add_child(_restart)
 
+	_working = HBoxContainer.new()
+	_working.name = "Working"
+	_working.visible = false
+	_working.mouse_filter = MOUSE_FILTER_IGNORE
+	_working.alignment = BoxContainer.ALIGNMENT_CENTER
+	_working.custom_minimum_size.y = Palette.px(48)
+	_working.add_theme_constant_override("separation", Palette.px(10))
+	var dots := HBoxContainer.new()
+	dots.name = "Diamonds"
+	dots.mouse_filter = MOUSE_FILTER_IGNORE
+	dots.add_theme_constant_override("separation", Palette.px(5))
+	for d in 3:
+		var dot := ChromeDiamond.new(Palette.px(7), Palette.EMBER)
+		dot.size_flags_vertical = SIZE_SHRINK_CENTER
+		dots.add_child(dot)
+	_working.add_child(dots)
+	var text := _label("Text", ChromeFonts.narration(), Palette.px(16), Palette.MUTED)
+	text.text = LAYING_OUT
+	_working.add_child(text)
+	col.add_child(_working)
 
-func _btn_style(bg: Color, border: Color) -> StyleBoxFlat:
+
+## The gold-keyed pill of the mockup: leather in a 1.5 px gold ring, glowing on hover and focus.
+func _pill(lit: bool) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = border
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 14.0
-	style.content_margin_right = 14.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
+	style.bg_color = Palette.SLOT_BOTTOM
+	style.border_color = Palette.GOLD
+	style.set_border_width_all(2 if lit else 1)
+	style.set_corner_radius_all(Palette.px(24))
+	style.corner_detail = 12
+	if lit:
+		style.shadow_color = Palette.fade(Palette.ACTIVE, 0.35)
+		style.shadow_size = Palette.px(18)
 	return style
+
+
+## The dim and the page cover the playfield and stop where the DM's last lines are: the chin in
+## a fight's dress, the veil's narration column otherwise. Under that line the dim thins out
+## instead of stopping, so the newest line reads and the room is still one dimmed scene.
+func _layout() -> void:
+	var stop := size.y
+	var chin := get_node_or_null("%Chin") as Control
+	var column := get_node_or_null("%Subtitles") as Control
+	if chin != null and chin.visible:
+		stop = chin.global_position.y - global_position.y
+	elif column != null and column.get_parent() is Control:
+		stop = (column.get_parent() as Control).global_position.y - global_position.y
+	stop = clampf(stop, 0.0, size.y)
+	for node: Control in [_dim, _field]:
+		node.offset_bottom = stop - size.y
+	_thin.offset_top = stop - size.y
 
 
 func _report() -> Dictionary:
@@ -133,6 +261,8 @@ func _apply() -> void:
 
 func _reveal(fade: bool) -> void:
 	visible = true
+	_layout()
+	_layout.call_deferred()
 	if fade:
 		modulate.a = 0.0
 		var tween := create_tween()
@@ -145,35 +275,73 @@ func _fill(report: Dictionary) -> void:
 	var names := _join_names(report.get("partyNames", []))
 	var kind := String(report.get("ending", ""))
 	var room := _room_in_the(String(report.get("roomName", "")))
-	var objective := String(report.get("objectiveName", "reliquary"))
+	var objective := _objective(report)
+	var lost := kind == "PARTY_LOST"
 	match kind:
 		"PARTY_LOST":
 			_sentence.text = "%s fell in the %s." % [names, room]
-			_sentence.add_theme_color_override("font_color", ASH)
 		"EXTRACTED_WITH_OBJECTIVE":
 			_sentence.text = "%s came out with the %s." % [names, objective]
-			_sentence.add_theme_color_override("font_color", DAYLIGHT)
 		_:
 			_sentence.text = "%s came out." % names
-			_sentence.add_theme_color_override("font_color", DAYLIGHT)
-	_ledger.text = _ledger_text(report)
-	custom_minimum_size = Vector2(320.0, 0.0)
-	_shrink_to_content()
-	call_deferred("_shrink_to_content")
+	_sentence.add_theme_color_override("font_color", ASH if lost else DAYLIGHT)
+	_diamond.color = Palette.DISABLED if lost else Palette.EMBER
+
+	for row in _rows.get_children():
+		_rows.remove_child(row)
+		row.queue_free()
+	for pair in ledger(report):
+		_rows.add_child(_row(pair[0], pair[1]))
+	var hurt := String(report.get("hurt", "")) if report.get("hurt") != null else ""
+	_hurt.text = hurt_line(hurt)
+	_hurt.visible = _hurt.text != ""
 
 
-func _shrink_to_content() -> void:
-	# Labels need a frame of width before min-size is honest; without this the
-	# Overlay's layout leaves a tall empty plate (offset_bottom 600 on a 1920² root).
-	custom_minimum_size = Vector2(320.0, 0.0)
-	var height := get_combined_minimum_size().y
-	if absf(size.y - height) <= 1.0 and absf(offset_bottom - (48.0 + height)) <= 1.0:
-		return
-	reset_size()
-	offset_top = 48.0
-	offset_bottom = 48.0 + height
-	offset_right = -20.0
-	offset_left = -340.0
+func _row(label: String, value: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = label.capitalize().replace(" ", "")
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	var l := _label("Label", ChromeFonts.label(Palette.px(12), 0.18), Palette.px(12),
+		Palette.DIM_GOLD)
+	l.text = label
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(l)
+	var v := _label("Value", ChromeFonts.label(Palette.px(15), 0.06), Palette.px(15),
+		Palette.LABEL)
+	v.text = value
+	row.add_child(v)
+	return row
+
+
+static func _objective(report: Dictionary) -> String:
+	return String(report.get("objectiveName", "reliquary"))
+
+
+## The ledger as label and value, in the order of spec §6.9. Every figure is the report's.
+static func ledger(report: Dictionary) -> Array:
+	var fate := "left where it lay"
+	match String(report.get("objective", "")):
+		"CARRIED_OUT":
+			fate = "carried out"
+		"FELL_WITH_HIM":
+			fate = "lost with the party"
+	return [
+		["ROOMS", "%d / %d" % [int(report.get("roomsEntered", 0)), int(report.get("roomsInSite", 0))]],
+		["POTIONS", "%d / %d" % [
+			int(report.get("potionsUsed", 0)), int(report.get("potionsBrought", 0))]],
+		["TORCHES", "%d / %d" % [
+			int(report.get("torchesUsed", 0)), int(report.get("torchesBrought", 0))]],
+		["FIGHTS", str(int(report.get("fights", 0)))],
+		["THE %s" % _objective(report).to_upper(), fate],
+	]
+
+
+## The server's word for how hurt the party came out, as a sentence: "Barely marked."
+static func hurt_line(hurt: String) -> String:
+	var said := hurt.strip_edges()
+	if said == "":
+		return ""
+	return said.substr(0, 1).to_upper() + said.substr(1) + "."
 
 
 func _join_names(raw: Variant) -> String:
@@ -193,37 +361,41 @@ func _room_in_the(room_name: String) -> String:
 	return titled
 
 
-func _ledger_text(report: Dictionary) -> String:
-	var lines: PackedStringArray = PackedStringArray()
-	lines.append("Rooms    %d / %d" % [
-		int(report.get("roomsEntered", 0)), int(report.get("roomsInSite", 0))])
-	lines.append("Potions  %d / %d" % [
-		int(report.get("potionsUsed", 0)), int(report.get("potionsBrought", 0))])
-	lines.append("Torches  %d / %d" % [
-		int(report.get("torchesUsed", 0)), int(report.get("torchesBrought", 0))])
-	lines.append("Fights   %d" % int(report.get("fights", 0)))
-	var fate := String(report.get("objective", ""))
-	var fate_line := "left where it lay"
-	match fate:
-		"CARRIED_OUT":
-			fate_line = "carried out"
-		"FELL_WITH_HIM":
-			fate_line = "fell with him"
-	lines.append("%s  %s" % [String(report.get("objectiveName", "reliquary")), fate_line])
-	var hurt: Variant = report.get("hurt", null)
-	if hurt != null and String(hurt) != "":
-		lines.append(String(hurt))
-	return "\n".join(lines)
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var code := (event as InputEventKey).keycode
+	if (code == KEY_ENTER or code == KEY_KP_ENTER) and _restart.visible:
+		_descend()
+		get_viewport().set_input_as_handled()
 
 
 func _descend() -> void:
+	if not _restart.visible or _restart.disabled:
+		return
 	Clock.silence_now()
 	Table.expect_restart()
 	_restart.disabled = true
-	_restart.text = "LAYING OUT THE SITE…"
+	_restart.visible = false
+	_working.visible = true
+	if _breath != null:
+		_breath.kill()
+	_breath = create_tween().set_loops()
+	_breath.tween_method(_breathe, 0.0, 1.0, BREATH_SECONDS)
 	Net.restart()
 
 
+func _breathe(phase: float) -> void:
+	var dots := _working.get_node("Diamonds")
+	for i in dots.get_child_count():
+		var wave := 0.5 + 0.5 * cos(TAU * (phase - i * 0.18))
+		(dots.get_child(i) as Control).modulate.a = 0.25 + 0.75 * wave
+
+
 func _ready_to_descend() -> void:
+	if _breath != null:
+		_breath.kill()
+		_breath = null
 	_restart.disabled = false
-	_restart.text = "DESCEND AGAIN"
+	_restart.visible = true
+	_working.visible = false

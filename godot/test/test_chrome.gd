@@ -648,6 +648,59 @@ func test_descend_again_is_live_while_the_dm_speaks() -> void:
 	assert_eq(Table.transcript, [])
 
 
+func test_the_ledger_is_rows_of_the_reports_figures() -> void:
+	var script: GDScript = load("res://chrome/ending.gd")
+	var rows: Array = script.ledger(_ending_report("EXTRACTED_WITH_OBJECTIVE", {
+		"roomsEntered": 3, "roomsInSite": 5, "potionsUsed": 1, "fights": 2,
+		"objective": "CARRIED_OUT"}))
+	assert_eq(rows, [
+		["ROOMS", "3 / 5"], ["POTIONS", "1 / 2"], ["TORCHES", "0 / 2"], ["FIGHTS", "2"],
+		["THE RELIQUARY", "carried out"]])
+	assert_eq(script.hurt_line("barely marked"), "Barely marked.")
+	assert_eq(script.hurt_line(""), "")
+
+
+func test_a_loss_greys_the_diamond_and_an_extraction_lights_it() -> void:
+	Table.set_started()
+	var page := _ending_page()
+	Table.scene["ending"] = _ending_report("EXTRACTED_WITHOUT", {"hurt": "bloodied"})
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	var diamond: ChromeDiamond = page.find_child("Line", true, false).get_children().filter(
+		func(n: Node) -> bool: return n is ChromeDiamond)[0]
+	assert_eq(diamond.color, Palette.EMBER)
+	assert_eq((page.find_child("Hurt", true, false) as Label).text, "Bloodied.")
+	assert_eq(page.find_child("Ledger", true, false).get_child_count(), 5)
+	Table.scene["ending"] = _ending_report("PARTY_LOST")
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	assert_eq(diamond.color, Palette.DISABLED)
+	assert_false((page.find_child("Hurt", true, false) as Label).visible)
+
+
+func test_enter_descends_again_and_the_button_waits_for_the_site() -> void:
+	Table.set_started()
+	var page := _ending_page()
+	Table.scene["ending"] = _ending_report("EXTRACTED_WITHOUT")
+	Table.scene_changed.emit()
+	await wait_frames(1)
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.pressed = true
+	page._unhandled_key_input(key)
+	assert_eq(Net.outbound.size(), 1)
+	assert_eq(Net.outbound[0]["type"], "restart")
+	var restart: Button = page.find_child("Restart", true, false)
+	var working: Control = page.find_child("Working", true, false)
+	assert_false(restart.visible)
+	assert_true(working.visible, "Laying out the site… while the server works")
+	page._unhandled_key_input(key)
+	assert_eq(Net.outbound.size(), 1, "a second Enter sends nothing")
+	Table.errored.emit("dress pass failed")
+	assert_true(restart.visible, "an error offers the button again")
+	assert_false(working.visible)
+
+
 func test_ending_page_delay_matches_the_token_impact() -> void:
 	var page := _ending_page()
 	var token_script: GDScript = load("res://world/tokens/token.gd")
@@ -704,12 +757,18 @@ func test_ending_hides_input_and_bars_and_dismisses_leave_confirm() -> void:
 		assert_true(ending.visible)
 		var chin: Control = chrome.get_node_or_null("%Chin")
 		var view: Control = chrome.get_node_or_null("%WorldView")
+		var panel: Control = ending.get_node("Field/Panel")
+		var dim: Control = ending.get_node("Dim")
 		if chin != null:
-			assert_lt(ending.global_position.y + ending.size.y, chin.global_position.y + 1.0,
+			assert_lt(panel.global_position.y + panel.size.y, chin.global_position.y + 1.0,
 				"the page never reaches the chin")
+			var close: Control = chin if chin.visible else chrome.get_node("%Subtitles").get_parent()
+			assert_almost_eq(dim.global_position.y + dim.size.y, close.global_position.y, 1.0,
+				"the dim stops where the DM's last lines are, so they stay readable")
 		if view != null and view.size.x > 0.0:
-			assert_gt(ending.global_position.x, view.global_position.x + view.size.x * 0.4,
-				"the page sits at the top right")
+			var middle := panel.global_position.x + panel.size.x * 0.5
+			assert_almost_eq(middle, ending.global_position.x + ending.size.x * 0.5, 2.0,
+				"the page sits in the middle (emberdelve-vq3)")
 	assert_true(Table.leave_confirm.is_empty())
 
 
@@ -734,14 +793,15 @@ func test_ending_page_is_sized_to_its_content() -> void:
 	if ending == null:
 		return
 	assert_true(ending.visible)
-	var content_h: float = ending.get_combined_minimum_size().y
+	var panel: Control = ending.get_node("Field/Panel")
+	var content_h: float = panel.get_combined_minimum_size().y
 	assert_gt(content_h, 40.0, "the page has a sentence, a ledger and a button")
-	assert_lt(ending.size.y, 280.0, "not a ~312px empty plate")
-	assert_almost_eq(ending.size.y, content_h, 8.0,
-		"the control's height is its content, not a tall empty hit-target")
+	assert_almost_eq(panel.size.y, content_h, 8.0,
+		"the panel's height is its content, not a tall empty plate")
+	assert_almost_eq(panel.size.x, float(Palette.px(520)), 2.0, "520 wide at the board width")
 	var chin: Control = chrome.get_node_or_null("%Chin")
 	if chin != null:
-		assert_lt(ending.global_position.y + ending.size.y, chin.global_position.y + 1.0,
+		assert_lt(panel.global_position.y + panel.size.y, chin.global_position.y + 1.0,
 			"the page never reaches the chin")
 
 

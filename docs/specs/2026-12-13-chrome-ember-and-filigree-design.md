@@ -509,6 +509,15 @@ applied: `ChromeFonts.ui` carries no tracking.
   breathing diamonds while the server works, and back to DESCEND AGAIN if it answers with an
   error, as now.
 
+*Built (chr.15).* `Overlay/Ending` is now a full-rect Control holding the dim and a
+`FiligreePanel` centred over the playfield. The dim stops where the DM's last lines are, the chin
+in a fight's dress and the veil's narration column otherwise, and thins out under that line
+rather than ending, so the close stays readable (vq3). Two changes from the text above, both
+judged from the screenshot: the diamond sits in the rule, as on the title, because beside a
+sentence that wraps to two lines it stood off on its own; and an objective that fell with the
+party reads "lost with the party", not "fell with him", which guessed the hero's pronoun. Enter
+descends; a second press while the site is laid out sends nothing.
+
 ---
 
 ## 7. The set-dressing ring
