@@ -4,8 +4,7 @@ extends Node3D
 ## Floor, walls, and the wall-torch lights, for one room — the room the party is standing in or
 ## any other room on the board. World owns the whole set and rebuilds it only when `roomId`
 ## changes (invariant #4); this node reads nothing from Table, so both go through one build path.
-## Tile and segment picks are FNV-1a of the room id, matching `assets.ts` / `Renderer.ts`, which
-## is what makes a room you walk back into the same room you walked out of.
+## Stone choices depend only on the room's fixed features, so they survive a crossing.
 
 ## Measured 2026-08-22 on the imported KayKit wall.gltf (kit units, before `1 / module`):
 ## AABB size (4.000, 4.000, 1.000). One square is the wall's width. Do not replace this
@@ -68,30 +67,12 @@ const WALL_VARIANTS_CARVED: Array[Dictionary] = [
 ## target and the thing you can see one object rather than two.
 const WALL_DOORWAY := "kaykit_dungeon/wall_doorway"
 
-## Same gradient Renderer.ts describes — laid vs worn — on KayKit's three-tier tiles.
-## Weights keep that shape (TILED almost all laid, CRACKED mostly gone) rather than the
-## two-tile numbers, which were an instrument this pack does not play.
-const FLOOR_VARIANTS := {
-	"STONE": [
-		{"path": "kaykit_dungeon/floor_tile_small", "weight": 8},
-		{"path": "kaykit_dungeon/floor_tile_small_broken_A", "weight": 2},
-		{"path": "kaykit_dungeon/floor_tile_small_broken_B", "weight": 1},
-	],
-	"CRACKED_STONE": [
-		{"path": "kaykit_dungeon/floor_tile_small_broken_A", "weight": 3},
-		{"path": "kaykit_dungeon/floor_tile_small_broken_B", "weight": 2},
-		{"path": "kaykit_dungeon/floor_dirt_small_A", "weight": 2},
-		{"path": "kaykit_dungeon/floor_dirt_small_B", "weight": 1},
-		{"path": "kaykit_dungeon/floor_dirt_small_C", "weight": 1},
-		{"path": "kaykit_dungeon/floor_dirt_small_D", "weight": 1},
-		{"path": "kaykit_dungeon/floor_tile_large_rocks", "weight": 2},
-	],
-	"TILED": [
-		{"path": "kaykit_dungeon/floor_tile_small_decorated", "weight": 12},
-		{"path": "kaykit_dungeon/floor_tile_large", "weight": 2},
-		{"path": "kaykit_dungeon/floor_tile_small_broken_A", "weight": 1},
-	],
-}
+## Only these three KayKit meshes share the two-unit flag and its walking plane.
+## The top of decoration (candles, stones) is not the top of the paving.
+const FLAG := "kaykit_dungeon/floor_tile_small"
+const FLAG_SURFACE := 0.05
+## Approximate length of perimeter per patch. A damaged floor still has an intact centre.
+const RUN_PER_PATCH := {"TILED": 24, "STONE": 12, "CRACKED_STONE": 7}
 
 ## How much of a room is drawn.
 ##
@@ -160,7 +141,7 @@ func build(view: Dictionary, current_room_id: String) -> void:
 	var size := Vector2i(int(view.get("width", 0)), int(view.get("height", 0)))
 	if size.x <= 0 or size.y <= 0:
 		return
-	_build_floor(_room_id, size, String(view.get("floorType", "STONE")))
+	_build_floor(view, size)
 	_build_walls(_room_id, size, String(view.get("wallType", "STONE")),
 		view.get("exits", []), view.get("coveredWalls", []), party_is_here)
 	if level != Level.BLACK:
@@ -201,25 +182,72 @@ func _darken(root: Node) -> void:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _build_floor(room_id: String, size: Vector2i, floor_type: String) -> void:
-	var width := size.x
-	var height := size.y
-	var variants: Array = FLOOR_VARIANTS.get(floor_type, FLOOR_VARIANTS["STONE"])
-	var total := _weight_total(variants)
+## Start patches at the perimeter. Favour the stone beneath visible rubble, then pillar
+## bases. Neither a revealed secret nor a removed treasure changes these anchors.
+static func _wear(view: Dictionary, size: Vector2i) -> Dictionary:
+	var clear := {}
+	for door in view.get("exits", []):
+		var at := Vector2i(int(door.x), int(door.y))
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				clear[at + Vector2i(dx, dy)] = true
+	var anchors := {}
+	for prop in view.get("props", []):
+		if prop.get("type") in ["RUBBLE", "PILLAR"] and not prop.get("hidden", false):
+			anchors[Vector2i(int(prop.x), int(prop.y))] = 2 if prop.type == "RUBBLE" else 1
+
+	var bounds := Rect2i(Vector2i.ZERO, size)
+	var scores := {}
+	var key := "%s:wear:%dx%d:" % [view.get("roomId", ""), size.x, size.y]
+	for y in size.y:
+		for x in size.x:
+			var at := Vector2i(x, y)
+			if at in clear or bounds.grow(-1).has_point(at):
+				continue
+			var priority := 0
+			for anchor: Vector2i in anchors:
+				if at.distance_squared_to(anchor) <= 1:
+					priority = maxi(priority, anchors[anchor])
+			scores[at] = (priority << 32) + hash32(key + str(at))
+
+	var candidates := scores.keys()
+	candidates.sort_custom(func(a, b): return scores[a] > scores[b])
+	var run := int(RUN_PER_PATCH.get(view.get("floorType"), RUN_PER_PATCH.STONE))
+	var remaining := ceili(2.0 * (size.x + size.y) / run)
+	var worn := {}
+	for at: Vector2i in candidates:
+		if at in worn:
+			continue
+		var patch := [at]
+		for step in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var neighbour: Vector2i = at + step
+			if bounds.has_point(neighbour) and neighbour not in clear:
+				patch.append(neighbour)
+		if patch.size() < 2:
+			continue
+		for square in patch:
+			worn[square] = true
+		remaining -= 1
+		if remaining == 0:
+			break
+	return worn
+
+
+func _build_floor(view: Dictionary, size: Vector2i) -> void:
+	var worn := _wear(view, size)
 	var holder: Node3D = _ensure_group("Floor")
 
-	for gy in height:
-		for gx in width:
-			var hashed := hash32("%s:floor:%d,%d" % [room_id, gx, gy])
-			var variant: Dictionary = _pick(variants, hashed, total)
-			var tile := _instance_piece(String(variant["path"]), {"fill_square": true})
-			tile.set_meta("floor_variant", String(variant["path"]))
-			tile.name = "floor_%s" % String(variant["path"]).get_file()
-			var yaw := float((hashed >> 16) % 4) * (PI / 2.0)
-			tile.rotation.y = yaw
-			var box := _aabb_of(tile)
-			var at := _to_world(room_id, gx, gy, size)
-			tile.position = Vector3(at.x, -box.end.y, at.z)
+	for gy in size.y:
+		for gx in size.x:
+			var hashed := hash32("%s:floor:%d,%d" % [_room_id, gx, gy])
+			var path := FLAG
+			if Vector2i(gx, gy) in worn:
+				path += "_broken_A" if (hashed & 256) == 0 else "_broken_B"
+			var tile := _instance_piece(path, {"fill_square": true})
+			tile.set_meta("floor_variant", path)
+			tile.name = "floor_%s" % path.get_file()
+			tile.rotation.y = float((hashed >> 16) % 4) * (PI / 2.0)
+			tile.position = _to_world(_room_id, gx, gy, size) - Vector3.UP * FLAG_SURFACE * tile.scale.y
 			holder.add_child(tile)
 
 

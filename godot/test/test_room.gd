@@ -1,8 +1,7 @@
 extends GutTest
 const SceneFixtures := preload("res://test/scene_fixtures.gd")
 
-## Floor mix, lighting groups, and the roomId rebuild guard. Geometry is hashed from the
-## room id the way Renderer.ts does, so a reconnect cannot reshuffle the tiles.
+## Floor geometry, fixed wear, lighting groups, and the roomId rebuild guard.
 
 const RoomScript := preload("res://world/room.gd")
 
@@ -49,62 +48,123 @@ func test_hash32_matches_three_js_fnv1a() -> void:
 	assert_eq(RoomScript.hash32("room-7:floor:3,4"), 1475472425)
 
 
-func test_tiled_and_cracked_stone_lay_different_floor_mixes() -> void:
-	var tiled := CRYPT.duplicate(true)
-	tiled["floorType"] = "TILED"
-	Table.set_scene(SceneFixtures.scene(tiled))
-	var tiled_mix := _floor_mix(_room())
+# The played entrance has one candle group. The old floor added another 191.
+func _entrance() -> Dictionary:
+	var path := ProjectSettings.globalize_path("res://../server/src/test/resources/sessions/tiled-entrance.jsonl")
+	var log_file := FileAccess.open(path, FileAccess.READ)
+	log_file.get_line() # SessionStarted
+	var room: Dictionary = JSON.parse_string(log_file.get_line())["rooms"][0]
+	room["props"] = room.props.filter(func(p): return not p.hidden)
+	room["entities"] = CRYPT.entities.duplicate(true)
+	room.entities[0].merge(room.startPositions.party[0], true)
+	room["mode"] = "EXPLORATION"
+	return room
 
-	var cracked := CRYPT.duplicate(true)
-	cracked["floorType"] = "CRACKED_STONE"
-	Table.set_scene(SceneFixtures.scene(cracked))
-	var cracked_mix := _floor_mix(_room())
 
-	assert_eq(tiled_mix["total"], 144, "one tile per square")
-	assert_eq(cracked_mix["total"], 144, "one tile per square")
-	assert_true(_is_kaykit_floor(tiled_mix), "TILED lays KayKit tiles")
-	assert_true(_is_kaykit_floor(cracked_mix), "CRACKED_STONE lays KayKit tiles")
-	assert_ne(_mix_signature(tiled_mix), _mix_signature(cracked_mix),
-		"TILED and CRACKED_STONE must not lay the same mix")
-	# Laid flagging vs wear. TILED is still a floor; CRACKED_STONE has mostly gone.
-	assert_gt(_tiled_laid(tiled_mix), _tiled_laid(cracked_mix),
-		"a tiled floor keeps more laid flagging than a cracked one")
-	assert_gt(_worn_count(cracked_mix), _worn_count(tiled_mix),
-		"cracked stone is the worn end of the same gradient")
-	# Hashed from roomId "crypt" against the KayKit weights in room.gd.
-	assert_eq(int(tiled_mix.get("floor_tile_large", 0)), 21)
-	assert_eq(int(tiled_mix.get("floor_tile_small_decorated", 0)), 116)
-	assert_eq(int(tiled_mix.get("floor_tile_small_broken_A", 0)), 7)
-	assert_eq(int(cracked_mix.get("floor_tile_small_broken_A", 0)), 30)
-	assert_eq(int(cracked_mix.get("floor_tile_small_broken_B", 0)), 26)
-	assert_eq(int(cracked_mix.get("floor_dirt_small_A", 0)), 28)
-	assert_eq(int(cracked_mix.get("floor_tile_large_rocks", 0)), 27)
+func test_stone_meets_the_grid_at_every_quarter_turn() -> void:
+	var view := _entrance()
+	var room := Room.new()
+	add_child_autofree(room)
+	# Allow 0.1 mm per metre for imported vertices and quarter-turn roundoff.
+	const EPS := 0.0001
+	for family in ["TILED", "STONE", "CRACKED_STONE"]:
+		view.floorType = family
+		room.build(view, "entrance")
+		var turns := {}
+		var bad := {}
+		var tiles := room.get_node("Floor").get_children()
+		assert_eq(tiles.size(), 240)
+		for i in tiles.size():
+			var tile := tiles[i] as Node3D
+			var path := String(tile.get_meta("floor_variant")).get_file()
+			var box := MeshProp.aabb_of(tile)
+			var centre := Grid.to_world(i % 15, floori(i / 15.0), Vector2i(15, 16))
+			var surface := tile.transform * Vector3(0, 0.05, 0)
+			if (path not in ["floor_tile_small", "floor_tile_small_broken_A", "floor_tile_small_broken_B"]
+					or surface.distance_to(centre) > EPS or absf(box.end.y) > EPS
+					or absf(box.size.x - 1) > EPS or absf(box.size.z - 1) > EPS):
+				bad[path] = box
+			turns[roundi(tile.rotation.y / (PI / 2.0)) % 4] = true
+		assert_eq(bad, {}, family)
+		assert_eq(turns.size(), 4, family)
+
+
+func test_entrance_picks_and_candles_come_from_the_room() -> void:
+	var view := _entrance()
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	await wait_process_frames(2)
+	var candles := world.get_node("Props/entrance/scenery-0") as Node3D
+	assert_eq(candles.get_meta("mesh_path"), "ruins/Candles_1")
+	assert_almost_eq(MeshProp.aabb_of(candles).position.y, 0.0, 0.0001)
+	assert_eq(world.get_node("Tokens/fighter").position, world.grid_to_world("entrance", 12, 1))
+	var rig := world.rig
+	for corner in 4:
+		for dx in [0.49, 0.51]:
+			var hit := world.grid_to_world("entrance", 6, 8) + Vector3.RIGHT * float(dx)
+			var picked := world.pick_at(rig.unproject_position(hit))
+			assert_eq(picked.square, Vector2i(6 if dx < 0.5 else 7, 8))
+		for wall in world.get_node("Room/Walls").get_children():
+			if wall.has_meta("exit_id"):
+				var centre := MeshProp.aabb_of(wall).get_center()
+				assert_eq(world.pick_at(rig.unproject_position(centre)).target_id, wall.get_meta("exit_id"))
+		rig.rotate_by(1)
+		rig._process(1.0)
+	view.props = view.props.filter(func(p): return p.id != "scenery-0")
+	var bare := _world_with_scene(SceneFixtures.scene(view))
+	assert_false(bare.has_node("Props/entrance/scenery-0"))
 
 
 func test_stone_sits_between_tiled_and_cracked() -> void:
-	var stone := CRYPT.duplicate(true)
-	stone["floorType"] = "STONE"
-	Table.set_scene(SceneFixtures.scene(stone))
-	var stone_mix := _floor_mix(_room())
+	var room := Room.new()
+	add_child_autofree(room)
+	var previous := -1
+	for family in ["TILED", "STONE", "CRACKED_STONE"]:
+		var view := CRYPT.duplicate(true)
+		view.floorType = family
+		room.build(view, "crypt")
+		var mix := _floor_mix(room)
+		assert_eq(mix.total, 144)
+		assert_gt(_worn_count(mix), previous, family)
+		previous = _worn_count(mix)
 
-	var tiled := CRYPT.duplicate(true)
-	tiled["floorType"] = "TILED"
-	Table.set_scene(SceneFixtures.scene(tiled))
-	var tiled_mix := _floor_mix(_room())
 
-	var cracked := CRYPT.duplicate(true)
-	cracked["floorType"] = "CRACKED_STONE"
-	Table.set_scene(SceneFixtures.scene(cracked))
-	var cracked_mix := _floor_mix(_room())
+func test_wear_groups_at_damaged_edges_and_survives_a_crossing() -> void:
+	var view := _entrance()
+	var size := Vector2i(15, 16)
+	var room := Room.new()
+	add_child_autofree(room)
+	for family in ["TILED", "STONE", "CRACKED_STONE"]:
+		view.floorType = family
+		room.build(view, "entrance")
+		var before := _paving(room)
+		var worn := {}
+		for at in before:
+			if "broken" in before[at][0]:
+				worn[at] = true
+		assert_has(worn, Vector2i(14, 1), "damage at the rubble")
+		for at: Vector2i in worn:
+			assert_false(Rect2i(Vector2i.ZERO, size).grow(-2).has_point(at), "quiet centre")
+			assert_true(at + Vector2i.LEFT in worn or at + Vector2i.RIGHT in worn
+				or at + Vector2i.UP in worn or at + Vector2i.DOWN in worn, "no isolated chips")
+			for door in view.exits:
+				assert_gt(at.distance_squared_to(Vector2i(int(door.x), int(door.y))), 2)
+		var visited := view.duplicate(true)
+		visited.visited = true
+		visited.coveredWalls = [{"x": 1, "y": 0, "direction": "SOUTH"}]
+		visited.props.reverse()
+		visited.props.append({"type": "ALCOVE", "x": 14, "y": 11})
+		room.build(visited, "objective")
+		assert_eq(_paving(room), before)
+		room.build(visited, "entrance")
+		assert_eq(_paving(room), before)
 
-	assert_true(_is_kaykit_floor(stone_mix))
-	assert_ne(_mix_signature(stone_mix), _mix_signature(tiled_mix))
-	assert_ne(_mix_signature(stone_mix), _mix_signature(cracked_mix))
-	assert_gt(int(stone_mix.get("floor_tile_small", 0)), 0,
-		"STONE is the small-flag floor, worn through in places")
-	assert_eq(int(stone_mix.get("floor_tile_small", 0)), 105)
-	assert_eq(int(stone_mix.get("floor_tile_small_broken_A", 0)), 25)
-	assert_eq(int(stone_mix.get("floor_tile_small_broken_B", 0)), 14)
+
+func _paving(room: Room) -> Dictionary:
+	var result := {}
+	for tile in room.get_node("Floor").get_children():
+		var at := Grid.to_square(tile.position, Vector2i(15, 16))
+		result[at] = [tile.get_meta("floor_variant"), tile.transform]
+	return result
 
 
 func test_lighting_group_visibility_follows_the_preset() -> void:
@@ -188,9 +248,8 @@ func test_a_generated_room_uses_its_own_floor_and_lights() -> void:
 	var mix := _floor_mix(room)
 	assert_eq(mix["total"], 195)
 	assert_true(_is_kaykit_floor(mix), "generated rooms use the same KayKit floor")
-	assert_eq(int(mix.get("floor_tile_small", 0)), 135)
-	assert_eq(int(mix.get("floor_tile_small_broken_A", 0)), 42)
-	assert_eq(int(mix.get("floor_tile_small_broken_B", 0)), 18)
+	assert_gt(_worn_count(mix), 0)
+	assert_gt(int(mix.get("floor_tile_small", 0)), _worn_count(mix))
 	var lighting: Node = room.get_node("Lighting")
 	assert_true(lighting.get_node("DIM").visible)
 	assert_false(lighting.get_node("TORCHLIT").visible)
@@ -507,10 +566,6 @@ func _is_kaykit_floor(mix: Dictionary) -> bool:
 		if not String(key).begins_with("floor_"):
 			return false
 	return int(mix.get("total", 0)) > 0
-
-
-func _tiled_laid(mix: Dictionary) -> int:
-	return int(mix.get("floor_tile_large", 0)) + int(mix.get("floor_tile_small_decorated", 0))
 
 
 func _worn_count(mix: Dictionary) -> int:

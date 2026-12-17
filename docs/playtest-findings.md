@@ -13,6 +13,14 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## Since fixed — kept because the reasoning survives the fix
 
+**2026-12-17 · Steps and candles across the entrance.** Seed `318242053` had one candle
+prop. Rendering the recorded 15 × 16 entrance produced 191 more groups from the decorated
+floor mesh. Aligning the wick tips to the grid dropped the stone by 0.3115 world units.
+`emberdelve-m55.7` aligned the paving and removed the decorated mesh. The played log
+`20261217-060719-f0b808d3.jsonl` is now
+[`tiled-entrance.jsonl`](../server/src/test/resources/sessions/tiled-entrance.jsonl).
+The [room interiors note](notes/room-interiors.md) covers the related wear and placement changes.
+
 **The player's dialogue was the model's to write, in the end.** It was listed here as a defect —
 the prose model putting words in the player's mouth, which `dm.md` forbade outright. The rule was
 wrong, not the model: a DM voicing a player's shouted taunt is a DM doing its job. `dm.md` now
