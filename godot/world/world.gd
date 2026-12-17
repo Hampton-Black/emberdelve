@@ -830,6 +830,8 @@ func _report_target(action: Dictionary) -> void:
 
 
 func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
+	if Table.combat_held():
+		return
 	var overlay := get_node_or_null("Overlay")
 	if overlay == null or not overlay.has_method("intent") or not overlay.has_method("commit"):
 		return

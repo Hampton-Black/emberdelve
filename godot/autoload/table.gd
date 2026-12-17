@@ -63,6 +63,21 @@ signal reaction_changed()
 var _restarting := false
 
 
+## Set by a door click and cleared when its arrival has been spoken. A crossing into a fight
+## arrives as a scene already in combat; while this is set, that combat is held back here so
+## the room is narrated as exploration first, and the fight opens with its ceremony after the
+## narrator's last word (emberdelve-hwn). Holds `{"mode", "combat"}` while it waits, else `{}`.
+var _crossing := false
+var _held_combat: Dictionary = {}
+
+
+## Whether a crossing's fight is waiting for the narrator to finish the room. The board takes no
+## clicks meanwhile: the server is already in combat, and a move made now would be a combat move
+## the player cannot see the rules of.
+func combat_held() -> bool:
+	return not _held_combat.is_empty()
+
+
 func expect_restart() -> void:
 	_restarting = true
 
@@ -96,6 +111,8 @@ func reset() -> void:
 	footprints = []
 	reaction = {}
 	_pending_attack_id = ""
+	_crossing = false
+	_held_combat = {}
 	_reset_talk()   # the transcript half, added in Task 8
 
 
@@ -110,6 +127,11 @@ func set_scene(state: Dictionary) -> void:
 		# and then sits in silence forever.
 		reset()
 		site_reset.emit()
+	var arriving_combat = state.get("combat", null)
+	if _crossing and arriving_combat != null and (mode != "COMBAT" or combat_held()):
+		_held_combat = {"mode": String(state.get("mode", "COMBAT")), "combat": arriving_combat}
+		state["mode"] = "EXPLORATION"
+		state["combat"] = null
 	scene = state
 	mode = String(state.get("mode", "EXPLORATION"))
 	_dismiss_leave_confirm()
@@ -254,6 +276,9 @@ func _apply_now(list: Array) -> void:
 
 			"ModeChanged":
 				var next := String(diff["mode"])
+				if combat_held():
+					_held_combat["mode"] = next
+					continue
 				if mode != next:
 					opened = next == "COMBAT"
 					closed = next == "EXPLORATION"
@@ -271,6 +296,9 @@ func _apply_now(list: Array) -> void:
 			"CombatChanged":
 				# Replaced wholesale, never merged. The server sends the entire legal picture
 				# each time precisely so the client has no chance to hold a half-updated one.
+				if combat_held():
+					_held_combat["combat"] = diff["combat"]
+					continue
 				scene["combat"] = diff["combat"]
 				announcements.append(disarm_shove)
 
@@ -468,7 +496,26 @@ func end_narration() -> void:
 	Clock.mark(func() -> void:
 		awaiting_dm = false
 		_paragraph_open = false
-		transcript_changed.emit())
+		_crossing = false
+		_release_held_combat()
+		transcript_changed.emit()
+		Net.spoken())
+
+
+## The room has been said; now the fight. The same opening a fight started mid-room gets: the
+## drums, the initiative bar, and everything after them waiting behind the ceremony.
+func _release_held_combat() -> void:
+	if not combat_held():
+		return
+	var held := _held_combat
+	_held_combat = {}
+	if held["combat"] == null or String(held["mode"]) != "COMBAT":
+		return
+	scene["combat"] = held["combat"]
+	mode = "COMBAT"
+	_settle_combat(true, false)
+	scene_changed.emit()
+	mode_changed.emit(mode)
 
 
 func say_as_player(text: String) -> void:
@@ -525,6 +572,7 @@ func _send_cross(exit_id: String) -> void:
 	# the floor before the arrival lands, which is what used to join the two.
 	_paragraph_open = false
 	awaiting_dm = true
+	_crossing = true
 	transcript_changed.emit()
 	Net.enter_exit(exit_id)
 
@@ -692,17 +740,22 @@ func _on_footprints(spell: String, list: Array) -> void:
 
 
 ## Throw the incoming die once. The player sees the offer after the die lands, and
-## only the server's matching result releases the strike. The deadline includes flight.
+## only the server's matching result releases the strike.
 func _on_reaction_prompt(prompt: Dictionary) -> void:
 	var attack: Dictionary = prompt["attack"]
-	var deadline := Time.get_ticks_msec() + int(prompt["timeoutMs"])
 	Clock.hold(Tumble.reveal_at(attack.faces.size()), func() -> void:
 		_pending_attack_id = prompt["promptId"]
 		_throw(attack))
+	# The window is the server's from the moment the panel shows, not from the moment the offer
+	# arrived: the offer waits here behind the voice, and a window counted from arrival ran out
+	# before a long sentence did (playtest 2026-12-17, emberdelve-3zf). A turn interrupted under
+	# it declines at once rather than leave the enemy waiting on a panel that will never show.
 	Clock.mark(func() -> void:
-		var left := deadline - Time.get_ticks_msec()
-		if left > 0 and not Clock.dropping():
-			_show_reaction(prompt, left))
+		if Clock.dropping():
+			Net.react(String(prompt["reactorId"]), String(prompt["promptId"]), false)
+			return
+		Net.reaction_shown(String(prompt["promptId"]))
+		_show_reaction(prompt, int(prompt["timeoutMs"])))
 
 
 func _show_reaction(prompt: Dictionary, remaining_ms: int) -> void:
