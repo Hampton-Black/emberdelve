@@ -6,10 +6,17 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Ready for approval, 2026-12-16. Chosen as the milestone after M5 by Hampton on
-2026-12-16. All twelve questions in §8 are settled, and §3 to §6 and §10 are written from them.
-Two calls are marked as mine to confirm: Q9 (the win lands on leaving the required site) and Q11
-(the required site is one of the two known at the start, and each site keeps one objective).
+**Status:** Approved by Hampton, 2026-12-16; §10 applied to `AGENTS.md` the same day. Epic
+`emberdelve-m6o`, one child bead per phase in §5. All twelve questions in §8 are settled. Two calls
+were marked as Claude's to confirm in review and stand as approved: Q9 (the win lands on leaving the
+required site) and Q11 (the required site is one of the two known at the start, and each site keeps
+one objective).
+
+**Order against M5.5.** `emberdelve-m55` (*does the dungeon feel like a place?*, the camera and the
+dungeon's surroundings) was opened on `main` on 2026-12-16 and its spec is not yet in the repo. M6's
+server phases (0 to 3) do not touch the client's camera; phase 4 waits on M5.5's camera decision
+(`emberdelve-m55.1`), and the region world's camera follows the `AGENTS.md` Camera row as it stands
+then.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
 loop since the first draft and deferred it in §16 *"until enough sites exist that travelling
@@ -27,8 +34,8 @@ a site, and nothing makes the last delve's damage matter to the next one: the he
 full strength every time.
 
 Hampton's plan, in his words on 2026-12-15: after M5, *"artwork, chrome updates, and starting the
-overworld/hex crawl"*, and after that the open map for each site (roadmap item 7). The overworld is
-also what the campaign layer, fronts and the synthesis agent (roadmap items 4 and 5) need to stand
+overworld/hex crawl"*, and after that the open map for each site (on the roadmap). The overworld is
+also what the campaign layer, fronts and the synthesis agent (on the roadmap) need to stand
 on: a cleared site has to be a fact in a world before a front can react to it (design §9 *Bounded
 sites*).
 
@@ -40,7 +47,7 @@ sites*).
 
 A second check, added by Hampton on 2026-12-16: **when the session ends, does the player want to
 keep exploring this map, and mind that the next one is a fresh seed?** If they do, the region is
-working, and it is also the evidence that resume (roadmap item 3, left out of M6 by Q2) is the right
+working, and it is also the evidence that resume (on the roadmap, left out of M6 by Q2) is the right
 next step.
 
 ## 2. What exists today
@@ -52,7 +59,7 @@ next step.
 | Clocks | `Clock` with `ClockScale` `DELVE`, `WATCH`, `FRONT`; only `DELVE` is used, with kinds `LIGHT` and `ALERT` |
 | Sites | Five rooms, a tree, one objective, a `Theme` (undead, goblins or beasts), `SiteRules` checked on every one |
 | Endings | Extracted with the objective, extracted empty-handed, or lost. The ending page offers DESCEND AGAIN |
-| Rendering | One 3D scene, created once (`AGENTS.md` invariant 4). Rooms are placed in one world frame (ADR-0009) |
+| Rendering | One 3D scene, created once (`AGENTS.md` invariant 4 before this spec). Rooms are placed in one world frame (ADR-0009) |
 | Hex art | None in the repo. KayKit hex tile shape is the settled kit (design §14); hex mood-board sketches are on `claude/project-thread-week88` |
 | Log | `Event.SCHEMA_VERSION = 10`. Nothing resumes from a log (ADR-0002) |
 
@@ -142,10 +149,10 @@ page. *Check:* a region played in the client.
 
 ## 6. What this spec does not build
 
-Resume from a log (§8 Q2, roadmap item 3). The campaign layer, fronts and the synthesis agent
-(items 4 and 5); the lore is hardcoded (Q11). A town, shops or an economy (Q4). Navigation, getting
+Resume from a log (§8 Q2; its own roadmap item). The campaign layer, fronts and the synthesis agent
+(on the roadmap); the lore is hardcoded (Q11). A town, shops or an economy (Q4). Navigation, getting
 lost and supplies (Q5). New DM tools (Q8). A walk home after the win (Q9). The project's own hex
-look, which replaces KayKit under the art pipeline (Q10). The open map for each site (item 7). New
+look, which replaces KayKit under the art pipeline (Q10). The open map for each site (on the roadmap). New
 monster art beyond what `emberdelve-2dk` delivers. Passive perception (§8 Q12, bead `emberdelve-pp4`).
 
 ## 7. Risks
@@ -170,10 +177,10 @@ its date, kept in place.
    resume first?
    *Recommendation:* one sitting. The M5 gate delves took 17 to 30 minutes each (first and last
    event in `docs/evidence/m5/`), so three sites and the road fit an evening. Resume brings
-   snapshotting and schema migration, which roadmap item 3 holds as its own milestone.
+   snapshotting and schema migration, which the roadmap holds as its own milestone.
    *Pushback:* a region you cannot return to tomorrow can read as a demo, and a crash an hour in
    loses all of it.
-   **Settled 2026-12-16:** one sitting. A region lives for one session; resume stays roadmap item 3,
+   **Settled 2026-12-16:** one sitting. A region lives for one session; resume stays its own roadmap item,
    and `AGENTS.md`'s "do not build save/load" stands through M6. Hampton added §1's second check
    the same day: wanting to keep exploring when a session ends is the sign resume comes next.
 3. **What carries between sites.** Hit points, consumables, spell slots, loot, light; and where the
@@ -188,7 +195,7 @@ its date, kept in place.
    the cost of a night and an encounter check, and the start is safe. The encounter rate at camp is
    tuned in the harness, not here.
 4. **The region's size and contents.** How many hexes, how many sites, and the place the party
-   starts from (roadmap item 4's starting zone).
+   starts from (the campaign layer's starting zone on the roadmap).
    *Recommendation:* the start hex and three rings around it, 37 hexes. Three sites: two known when
    the party sets out, so the first move is a choice, and one found on the road. The start is a
    safe hex with no shop or services, a stand-in for the campaign layer's starting zone.
@@ -319,7 +326,7 @@ its date, kept in place.
 
 ## 10. What approving this changes in `AGENTS.md`
 
-Nothing here changes until the spec is approved.
+Applied 2026-12-16, on approval. Rows for work not yet built say which phase brings them.
 
 - **Invariant 4** becomes *"Each 3D world is created once: the region map and the dungeon"* (§8 Q7).
 - **Hardcoded shortcuts:** the Rooms row becomes a generated region per session, 37 hexes with three

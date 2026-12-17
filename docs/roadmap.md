@@ -8,9 +8,16 @@ file names the epics, not the tasks.
 
 ## Now
 
-**M6, the overworld, is next.** Chosen by Hampton on 2026-12-16. Its spec is ready for approval, all
-twelve questions settled: `docs/specs/2026-12-16-m6-overworld-design.md`. No epic yet; it opens when the spec is
-approved. M5's spec is `docs/specs/2026-12-12-m5-combat-rules-design.md`, its evaluation
+**M5.5, world presentation, is open:** epic `emberdelve-m55`, *does the dungeon feel like a place?*
+(the camera, the walls and the dungeon's surroundings). Its spec,
+`docs/specs/2026-12-16-m55-world-presentation-design.md`, is named by its beads and not yet in the
+repo.
+
+**M6, the overworld, follows.** Chosen by Hampton on 2026-12-16 and approved the same day:
+`docs/specs/2026-12-16-m6-overworld-design.md`, epic `emberdelve-m6o`. Its server phases do not wait
+on M5.5; its client phase waits on M5.5's camera decision.
+
+M5's spec is `docs/specs/2026-12-12-m5-combat-rules-design.md`, its evaluation
 `docs/milestones/m5-evaluation.md`, its epic `emberdelve-m5c`.
 
 **Carried out of M5** (evaluation §6):
@@ -63,23 +70,25 @@ for it, stop.
 
 ## Ahead
 
-Not yet ordered past M6; each becomes a spec when it is next. Item 5, the starting zone and preset
-characters in item 4, and the UI and sound lines below came from Hampton's notebook on 2026-12-16.
+Not yet ordered past M6; each becomes a spec when it is next. Item 6, the starting zone and preset
+characters in item 5, and the UI and sound lines below came from Hampton's notebook on 2026-12-16.
 
 1. ~~**M5: content, the rules engine and the stance layer, together.**~~ Passed 2026-12-16.
-2. **M6: the overworld.** A hex region, the watch loop and travel between generated sites, with
+2. **M5.5: world presentation.** The camera, the walls and the dungeon's surroundings. Epic
+   `emberdelve-m55`, open.
+3. **M6: the overworld.** A hex region, the watch loop and travel between generated sites, with
    the party carrying what it has from one site to the next (design §9 *The region*). Spec:
-   `docs/specs/2026-12-16-m6-overworld-design.md`, draft.
-3. **Persistence and resume.** Snapshotting and schema migration arrive with it; until then an old
+   `docs/specs/2026-12-16-m6-overworld-design.md`, approved; epic `emberdelve-m6o`.
+4. **Persistence and resume.** Snapshotting and schema migration arrive with it; until then an old
    log is refused (ADR-0002).
-4. **Campaign layer.** Session zero, a starting zone or area, preset characters, arc skeletons, the
+5. **Campaign layer.** Session zero, a starting zone or area, preset characters, arc skeletons, the
    quest graph and the persistent antagonist (design §10).
-5. **Fronts, clocks and the synthesis agent.** Clocks at campaign scale (`ClockScale.FRONT`
+6. **Fronts, clocks and the synthesis agent.** Clocks at campaign scale (`ClockScale.FRONT`
    exists and nothing uses it) and the worker that rewrites the campaign between sessions (design
    §10 *Fronts and clocks*). May fold into the campaign layer when that spec is written.
-6. **Encounter depth.** Terrain in the scene schema, encounter templates, composition rules,
+7. **Encounter depth.** Terrain in the scene schema, encounter templates, composition rules,
    objective-based encounters (design §10). M5 phase 5 (`emberdelve-m5c.30`) is its seam.
-7. **An open map for each site.** Decided by Hampton on 2026-12-15, planned as M7 or M8. A site
+8. **An open map for each site.** Decided by Hampton on 2026-12-15, planned as M7 or M8. A site
    becomes one continuous space under fog of war, explored without clicking from room to room.
    It comes after M5, whose line of sight and cover it builds on, and after the art and chrome
    work and the start of the overworld. It replaces the room as the unit of play: where the
