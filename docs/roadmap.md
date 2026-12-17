@@ -23,8 +23,6 @@ approved. M5's spec is `docs/specs/2026-12-12-m5-combat-rules-design.md`, its ev
 
 **Also open:**
 
-- **A reason to search** (`emberdelve-0sg`): a takeable cache in a generated alcove. In PR 7 (branch
-  `claude/project-thread-npim1a`).
 - **The look and new settings:** Blender tile sketches and a village and mine pass, on branch
   `claude/project-thread-week88` (`tools/blender/README.md` there). No spec yet.
 - **Playtest leftovers:** standalone beads, `bd list --status=open`. Findings without work are in
@@ -46,7 +44,8 @@ The numbers are names, not order: M1's second half landed after M4.
 | **M5** | Is a fight a decision? | PASS 2026-12-16 | `milestones/m5-evaluation.md` §6 | An SRD-shaped rules engine, level 3 pregens, the stance pass, themed sites; terrain deferred |
 
 M1 passed with two rows unmet, by the player's call: nothing hidden was found (`emberdelve-0sg`) and
-no door was faced hurt (`emberdelve-8xh`). A plain `./gradlew run` now draws a generated site per
+no door was faced hurt (`emberdelve-8xh`). Since then each generated alcove holds a cache worth
+searching for (PR 7, M1 spec §7f). A plain `./gradlew run` now draws a generated site per
 delve; `--site authored` boots the authored five, which the fixtures replay in.
 
 **When documents disagree,** the later gate wins: M0 < M2 < M3 < M4 < M1 < M5. `AGENTS.md` beats every

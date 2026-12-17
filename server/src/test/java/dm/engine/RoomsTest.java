@@ -48,6 +48,19 @@ class RoomsTest {
     }
 
     @Test
+    @DisplayName("the scene names a room by its dressing, which is all a generated room has (playtest 2026-12-17)")
+    void sceneCarriesTheDressedName() {
+        var log = new EventLog();
+        var engine = engine(log);
+        engine.start();
+
+        log.append(new Event.RoomDressed(Instant.now(), "crypt",
+                new Dressing("The Drowned Vault", "Water to the ankles.", "It drips.", Map.of())));
+
+        assertEquals("The Drowned Vault", engine.scene().currentRoom().name());
+    }
+
+    @Test
     @DisplayName("room(id) serves a room the party is not standing in")
     void anyRoomByIdWithoutMoving() {
         var engine = engine(new EventLog());

@@ -101,16 +101,44 @@ public final class WsHandler {
         this.demoMode = demoMode;
         this.voice = voice;
         this.testOutbound = testOutbound;
+        if (testOutbound != null) {
+            // Tests answer inside send(), before any wait starts, and speak nothing.
+            this.reactionTimeoutMs = 0;
+            this.reactionShowTimeoutMs = 0;
+            this.waitForVoice = false;
+        }
         engine.combat().reactions(this::askShield);
     }
 
-    /** How long the enemy turn waits on a reaction prompt before it declines (spec §14 Q5). */
+    /**
+     * How long the player has to answer a reaction prompt once it is on screen (spec §14 Q5).
+     * Counted from the client's {@code reactionShown}, not from the send: the client queues the
+     * panel behind the narrator's voice, and a window that started on the wire ran out while the
+     * panel was still waiting to be shown (playtest 2026-12-17, emberdelve-3zf).
+     */
     static final long REACTION_TIMEOUT_MS = 8_000;
+
+    /**
+     * How long a prompt may wait to be shown at all. A backstop for a client that never says it
+     * showed the panel; the voice ahead of it is a sentence or two of combat prose, not a minute.
+     */
+    static final long REACTION_SHOW_TIMEOUT_MS = 45_000;
+
+    /**
+     * How long the first enemy turn after a DM turn waits for the client to finish speaking that
+     * turn. A backstop for a client that never sends {@code spoken}; see {@link #handOffAfterVoice}.
+     */
+    static final long VOICE_WAIT_MS = 60_000;
+
+    private long reactionTimeoutMs = REACTION_TIMEOUT_MS;
+    private long reactionShowTimeoutMs = REACTION_SHOW_TIMEOUT_MS;
+    private boolean waitForVoice = true;
 
     /** Only the enemy turn's thread can wait for the socket to answer. */
     private final ThreadLocal<Beats> prompting = new ThreadLocal<>();
 
     private record PendingReaction(String id, String actorId,
+                                   java.util.concurrent.CompletableFuture<Void> shown,
                                    java.util.concurrent.CompletableFuture<Boolean> answer) {}
 
     private final java.util.concurrent.atomic.AtomicReference<PendingReaction> pendingReaction =
@@ -120,6 +148,8 @@ public final class WsHandler {
      * Shield, asked in the dice tray. Held only on the enemy turn's own thread; anywhere else (an
      * opportunity attack on the player's own move, which runs on the socket that would carry the
      * answer) it declines rather than wait on itself.
+     *
+     * <p>Two waits: first for the panel to be shown, then the answer window from that moment.
      */
     private boolean askShield(String reactorId, String attackerId, dm.model.RollResult attack) {
         var beats = prompting.get();
@@ -127,14 +157,22 @@ public final class WsHandler {
             return false;
         }
         var offer = new PendingReaction(java.util.UUID.randomUUID().toString(), reactorId,
+                new java.util.concurrent.CompletableFuture<>(),
                 new java.util.concurrent.CompletableFuture<>());
         pendingReaction.set(offer);
         beats.promptId = offer.id();
         try {
             send(beats.ctx, new ServerMessage.ReactionPrompt(offer.id(), reactorId, attackerId,
-                    Spell.SHIELD.name(), attack, REACTION_TIMEOUT_MS));
-            return offer.answer().get(testOutbound != null ? 0 : REACTION_TIMEOUT_MS,
-                    java.util.concurrent.TimeUnit.MILLISECONDS);
+                    Spell.SHIELD.name(), attack, reactionTimeoutMs));
+            try {
+                offer.shown().get(reactionShowTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException never) {
+                if (!offer.answer().isDone()) {
+                    log.warn("reaction prompt {} was never shown; declined", offer.id());
+                    return false;
+                }
+            }
+            return offer.answer().get(reactionTimeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
@@ -153,6 +191,14 @@ public final class WsHandler {
     static WsHandler forTest(GameEngine engine, DmService dm, Consumer<ServerMessage> outbound,
                              dm.generate.SiteSource sites) {
         return new WsHandler(engine, dm, false, false, outbound, sites);
+    }
+
+    /** Test seam: the live timings, shrunk, with the voice wait switched on. */
+    WsHandler withLiveTimings(long reactionMs, long showMs) {
+        this.reactionTimeoutMs = reactionMs;
+        this.reactionShowTimeoutMs = showMs;
+        this.waitForVoice = true;
+        return this;
     }
 
     void handleMessage(JsonNode message) {
@@ -304,9 +350,22 @@ public final class WsHandler {
                 if (waiting != null && waiting.id().equals(message.path("promptId").asText())
                         && waiting.actorId().equals(message.path("actorId").asText())
                         && message.path("take").isBoolean()) {
+                    waiting.shown().complete(null);
                     waiting.answer().complete(message.path("take").booleanValue());
                 }
             }
+
+            // The panel is on screen now: the answer window starts here (emberdelve-3zf).
+            case "reactionShown" -> {
+                var waiting = pendingReaction.get();
+                if (waiting != null && waiting.id().equals(message.path("promptId").asText())) {
+                    waiting.shown().complete(null);
+                }
+            }
+
+            // The client's voice has reached the end of a DM turn. A fight that turn left on
+            // the enemy's initiative starts now, not under the narration (emberdelve-hwn).
+            case "spoken" -> handOff(ctx);
 
             // M5 phase 3a: class features.
             case "secondWind" -> act(ctx, sink ->
@@ -544,6 +603,36 @@ public final class WsHandler {
 
     private void handOff(WsContext ctx) {
         handOff(ctx, List.of());
+    }
+
+    /**
+     * The hand-off at the end of a DM turn, held until the client has finished saying it.
+     *
+     * <p>The stream ends in about three seconds and the voice takes fifteen or twenty to read it.
+     * Walking into a room that starts a fight used to run the enemy's first turn, and offer
+     * Shield against it, while the narrator was still describing the room (playtest 2026-12-17).
+     * The client sends {@code spoken} once its voice reaches the turn's end and its combat
+     * ceremony has started; that runs {@link #handOff}. The timer is only the backstop.
+     */
+    private void handOffAfterVoice(WsContext ctx) {
+        if (!waitForVoice) {
+            handOff(ctx);
+            return;
+        }
+        if (!engine.combat().isActive() || engine.combat().isPlayerTurn()) {
+            return;
+        }
+        int at = generation.get();
+        Thread.ofVirtual().start(() -> {
+            try {
+                Thread.sleep(VOICE_WAIT_MS);
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (generation.get() == at) {
+                handOff(ctx);
+            }
+        });
     }
 
     /**
@@ -844,7 +933,7 @@ public final class WsHandler {
                 send(ctx, new ServerMessage.NarrationEnd());
                 // A DM turn can start a fight, and whatever it started the fight against may go
                 // first. This is the only place that would ever notice.
-                handOff(ctx);
+                handOffAfterVoice(ctx);
             }
 
             @Override

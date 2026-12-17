@@ -70,6 +70,7 @@ class SiteContentsTest {
         for (var site : SITES) {
             for (var room : site.rooms()) {
                 var hidden = room.props().stream().filter(RoomDefinition.PropDefinition::hidden)
+                        .filter(p -> !room.isHeld(p))
                         .toList();
                 assertEquals(1, hidden.size(), "seed " + site.seed() + " " + room.roomId());
                 var alcove = hidden.getFirst();
@@ -77,6 +78,28 @@ class SiteContentsTest {
                 var host = room.prop(alcove.host());
                 assertFalse(host.hidden());
                 assertTrue(host.type().blocksMovement());
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("every alcove holds one cache: hidden, takeable, not solid, on the alcove's square")
+    void everyAlcoveHoldsACache() {
+        for (var site : SITES) {
+            for (var room : site.rooms()) {
+                var where = "seed " + site.seed() + " " + room.roomId();
+                var alcove = room.prop(SiteFurnisher.ALCOVE);
+                var held = room.heldIn(alcove.id());
+                assertEquals(1, held.size(), where);
+                var cache = held.getFirst();
+                assertEquals(SiteFurnisher.CACHE, cache.id(), where);
+                assertTrue(cache.hidden(), where);
+                assertTrue(cache.actions().contains("take"), where);
+                assertFalse(cache.type().blocksMovement(), where);
+                assertEquals(alcove.x(), cache.x(), where);
+                assertEquals(alcove.y(), cache.y(), where);
+                assertFalse(room.hiddenPropIds().contains(cache.id()),
+                        "a cache is found with its alcove, never searched for alone: " + where);
             }
         }
     }
