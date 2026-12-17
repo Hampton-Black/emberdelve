@@ -149,6 +149,7 @@ const LARGE_CLIPS := {
 ## characters' scale, so they hang at 1:1 and the figure's height fit carries them.
 ## A kind not listed is bare-handed.
 const WEAPONS := {
+	"fighter": "res://premium/runtime/studies/champion_fighter_v1/gear/axe_A.gltf",
 	"goblin": "res://premium/runtime/kaykit_weapons/dagger_A.gltf",
 	"hobgoblin": "res://premium/runtime/characters/kaykit_orc_raider/Orc_Axe.glb",
 	"ogre": "res://premium/runtime/characters/kaykit_orc_brute/Orc_Axe_Large.gltf",
@@ -161,7 +162,10 @@ const WEAPONS := {
 ## The public MODELS entries (including M5's tinted stand-ins) remain usable in a
 ## plain clone. Resolve optional resources at runtime, including exported packs.
 const PREMIUM := "res://premium/runtime/characters/"
+const CHAMPION := "res://premium/runtime/studies/champion_fighter_v2/Champion_grip.glb"
+const CHAMPION_SHADER := preload("res://world/tokens/champion.gdshader")
 const OPTIONAL_MODELS := {
+	"fighter": {"path": CHAMPION, "height": 0.8},
 	"rogue": {"path": PREMIUM + "kaykit_adventurers/Rogue.glb", "height": 0.8},
 	"wizard": {"path": PREMIUM + "kaykit_adventurers/Mage.glb", "height": 0.8},
 	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": 0.8},
@@ -198,6 +202,7 @@ var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
 var _height := 0.8
 var _torch_attach: BoneAttachment3D
+var _champion_body: MeshInstance3D
 var _torch_out := false
 var _carries_light := false
 var _carried_light: OmniLight3D
@@ -413,6 +418,10 @@ func _play(clip: String) -> void:
 		return
 	if _current == clip:
 		return
+	if _champion_body:
+		var skel := _champion_body.get_parent()
+		_champion_body.set("blend_shapes/GripRight", float(clip != "die" and skel.has_node("Weapon/Mesh")))
+		_champion_body.set("blend_shapes/GripLeft", float(clip != "die" and skel.has_node("CarriedTorch/Mesh")))
 	_player.play(clip, CROSSFADE_SECONDS)
 	_current = clip
 
@@ -477,6 +486,8 @@ func _mount_figure(kind: String) -> void:
 		return
 	figure.add_child(model)
 	_fit(model, _height)
+	if spec.path == CHAMPION:
+		_champion_body = model.find_child("Champion", true, false) as MeshInstance3D
 	_self_lit(model)
 	if spec.has("tint"):
 		_tint(model, spec["tint"])
@@ -627,6 +638,13 @@ func _self_lit(root: Node) -> void:
 			var src := mesh.get_active_material(i)
 			if not (src is BaseMaterial3D):
 				continue
+			if mesh == _champion_body and not _hostile and src.albedo_texture:
+				var champion := ShaderMaterial.new()
+				champion.shader = CHAMPION_SHADER
+				champion.set_shader_parameter("paint", src.albedo_texture)
+				champion.set_shader_parameter("self_lit", SELF_LIT)
+				mesh.set_surface_override_material(i, champion)
+				continue
 			var mat := (src as BaseMaterial3D).duplicate() as BaseMaterial3D
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 			if _hostile:
@@ -676,6 +694,10 @@ func sync_carried_torch(party_light: String) -> void:
 	# Dungeon kit is a 4-unit module; the Knight is already height-fitted. A handheld
 	# stick, not a wall sconce.
 	mesh_root.scale = Vector3.ONE * 0.35
+	if _champion_body:
+		var skel := _torch_attach.get_parent() as Skeleton3D
+		var slot := skel.get_bone_global_rest(skel.find_bone("handslot.l"))
+		mesh_root.position = slot.affine_inverse() * Vector3(0.835, 1.055, 0.01)
 	_torch_attach.add_child(mesh_root)
 	_mark_party_layer(_torch_attach)
 
@@ -717,6 +739,8 @@ func _mount_hostile_torch(model: Node3D) -> void:
 
 
 static func mount_weapon(model: Node3D, kind: String) -> BoneAttachment3D:
+	if kind == "fighter" and model.scene_file_path != CHAMPION:
+		return null
 	var path := String(WEAPONS.get(kind, ""))
 	if path.is_empty() or not ResourceLoader.exists(path):
 		return null
@@ -734,6 +758,11 @@ static func mount_weapon(model: Node3D, kind: String) -> BoneAttachment3D:
 	attach.bone_name = "handslot.r"
 	skel.add_child(attach)
 	mesh_root.name = "Mesh"
+	if kind == "fighter":
+		# Match the closed palm and the axe's world size in the v2 comparison.
+		var slot := skel.get_bone_global_rest(skel.find_bone("handslot.r"))
+		mesh_root.position = slot.affine_inverse() * Vector3(-0.835, 1.049, 0.01)
+		mesh_root.scale = Vector3.ONE * (0.28 / model.scale.x)
 	attach.add_child(mesh_root)
 	return attach
 

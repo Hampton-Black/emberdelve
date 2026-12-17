@@ -1,7 +1,7 @@
 extends GutTest
 
 const LINEUP := preload("res://dev/hero_lineup.gd")
-const EXPECTED := ["rogue", "wizard", "cleric", "hobgoblin", "ogre"]
+const EXPECTED := ["fighter", "rogue", "wizard", "cleric", "hobgoblin", "ogre"]
 
 
 func test_optional_figures_use_the_available_kit() -> void:
@@ -20,6 +20,27 @@ func test_optional_figures_use_the_available_kit() -> void:
 	assert_eq(ResourceLoader.exists(LINEUP.HOODED), full)
 	for kind in Token.WEAPONS:
 		assert_eq(ResourceLoader.exists(Token.WEAPONS[kind]), full, kind)
+
+
+func test_fighter_equips_slim_champion_or_falls_back_to_knight() -> void:
+	var token := preload("res://world/tokens/token.tscn").instantiate() as Token
+	add_child_autofree(token)
+	token.configure({"id": "fighter", "kind": "fighter", "isPlayerControlled": true, "hp": 28, "maxHp": 28})
+	var model := token.get_node("Pivot/Figure").get_child(0)
+	if not ResourceLoader.exists(Token.CHAMPION):
+		assert_eq(model.scene_file_path, Token.MODELS.fighter.path)
+		return
+	assert_true(model.scene_file_path.ends_with("/champion_fighter_v2/Champion_grip.glb"))
+	var gloves := model.find_child("Champion", true, false) as MeshInstance3D
+	assert_not_null(gloves)
+	if gloves == null:
+		return
+	assert_not_null(model.find_child("Weapon", true, false))
+	assert_not_null(model.find_child("CarriedTorch", true, false))
+	for clip in ["idle", "attack-melee-right", "die", "idle"]:
+		token._play(clip)
+		for grip in ["GripRight", "GripLeft"]:
+			assert_eq(gloves.get_blend_shape_value(gloves.find_blend_shape_by_name(grip)), float(clip != "die"))
 
 
 func test_every_lineup_slot_has_a_body_and_motion() -> void:
