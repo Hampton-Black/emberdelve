@@ -3107,3 +3107,27 @@ func test_simultaneous_saves_share_one_throw_and_reveal_each_verdict() -> void:
 	await wait_seconds(Tumble.reveal_at(1) / 1000.0 + 0.2)
 	assert_eq(Table.transcript.size(), 3)
 	assert_true(overlay.get_node("Panel/Col/Outcome").is_visible_in_tree())
+
+
+func test_combat_fits_the_server_choices_between_the_plate_and_lower_panels() -> void:
+	Table.started = true
+	var scene := SceneFixtures.scene(CRYPT)
+	var chrome := load("res://chrome/chrome.tscn").instantiate() as CanvasLayer
+	add_child_autofree(chrome)
+	await wait_process_frames(4)
+	var world := chrome.get_node("%WorldView/SubViewport/World") as World
+	var rig := world.rig
+	assert_eq(rig.usable_rect.size, chrome.get_node("%WorldView").size)
+	scene.mode = "COMBAT"
+	scene.combat = _combat_view()
+	scene.combat.legalMoves = [{"x": 0, "y": 11}, {"x": 11, "y": 0}]
+	Table.set_scene(scene)
+	await wait_process_frames(4)
+	rig._process(2.0)
+	assert_gt(rig.usable_rect.position.y, 0.0)
+	assert_lt(rig.usable_rect.end.y, chrome.get_node("%Chin").global_position.y)
+	for cell in scene.combat.legalMoves:
+		var tile := world.grid_to_world("crypt", cell.x, cell.y)
+		var at := rig.unproject_position(tile)
+		assert_true(rig.usable_rect.has_point(at), str(at))
+		assert_eq(world.pick_at(at).square, Vector2i(cell.x, cell.y))

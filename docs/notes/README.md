@@ -13,5 +13,6 @@ to change; if you change a number here, measure it again and say how.
 | [dice-and-sound.md](dice-and-sound.md) | `godot/dice/`, `godot/audio/`, the dice tray, anything gated on a roll |
 | [characters.md](characters.md) | `godot/world/tokens/`, `godot/world/kits/`, a figure or kit swap |
 | [room-interiors.md](room-interiors.md) | Generated prop placement, floor alignment and wear in `room.gd` |
+| [camera.md](camera.md) | Dungeon camera, HUD framing and pointer coordinates |
 
 Playtest observations go in `docs/playtest-findings.md` until they harden into a rule or a note.

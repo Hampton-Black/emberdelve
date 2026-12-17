@@ -24,6 +24,9 @@ const FOLLOW_SECONDS := 0.34
 const FOLLOW_SLACK := 1.4
 const ROOM_MARGIN := 0.7
 
+var usable_rect := Rect2()
+var decision_points := PackedVector3Array()
+
 var corner := 0
 var half_height := EXPLORATION_HALF_HEIGHT
 
@@ -135,7 +138,29 @@ func _framing_target() -> Dictionary:
 	# The tactical view squares up the room the party is fighting in. Centred on the world
 	# origin it is a picture of the entrance, which after one crossing is the room they left.
 	var wanted := _room_origin() if _framing == "COMBAT" else _follow_point
+	if _framing == "COMBAT" and usable_rect.has_area() and not decision_points.is_empty():
+		return _fit_decision(wanted, hh)
 	return {"half_height": hh, "focus": _clamp_to_room(wanted, hh)}
+
+
+## In orthographic projection, camera-plane distances are proportional to pixels.
+## Keep the room framing where possible. Only move the centre far enough to
+## clear the panels, expanding the span if the decision itself does not fit.
+func _fit_decision(centre: Vector3, hh: float) -> Dictionary:
+	var vp := _vp_size()
+	var right := global_basis.x
+	var down := -global_basis.y
+	var bounds := Rect2()
+	for point in decision_points:
+		var rel := point - centre
+		bounds = bounds.expand(Vector2(right.dot(rel), down.dot(rel)))
+	var scale := maxf(2.0 * hh / vp.y, maxf(bounds.size.x / usable_rect.size.x,
+			bounds.size.y / usable_rect.size.y))
+	var lo := bounds.end - (usable_rect.end - vp * 0.5) * scale
+	var hi := bounds.position - (usable_rect.position - vp * 0.5) * scale
+	var shift := Vector2.ZERO.clamp(lo, hi)
+	return {"half_height": scale * vp.y * 0.5,
+		"focus": centre + right * shift.x + down * shift.y}
 
 
 ## How tall the view has to be for the room to fit. A span about the room's own centre, so

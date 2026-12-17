@@ -79,6 +79,22 @@ func _place_input() -> void:
 	badge.position = Vector2(Palette.px(20), Palette.px(94)) if fighting else Vector2(38, 180)
 
 
+## The viewport stays full size. The camera eases to this destination with the
+## combat flip, so the same local pixel is used for projecting and picking.
+func _process(_delta: float) -> void:
+	var world := %WorldView.get_node("SubViewport/World") as World
+	if world == null or world.rig == null:
+		return
+	var free := Rect2(Vector2.ZERO, %WorldView.size)
+	if Table.mode == "COMBAT" and %Chin.visible:
+		var top: float = %CombatChips.get_node("Plate").get_global_rect().end.y
+		var bottom := minf(%Chin.global_position.y, $Frame/ActionBar.global_position.y)
+		var origin: Vector2 = %WorldView.global_position
+		if bottom - top > 48.0:
+			free = Rect2(0, top - origin.y, free.size.x, bottom - top).grow(-14.0)
+	world.rig.usable_rect = free
+
+
 func _rotate_view(steps: int) -> void:
 	var world := get_node_or_null("%WorldView/SubViewport/World")
 	if world == null or world.rig == null:

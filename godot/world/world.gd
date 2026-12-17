@@ -51,6 +51,8 @@ func _ready() -> void:
 	Table.strike.connect(_on_strike)
 	Table.room_lighting_changed.connect(_on_room_lighting_changed)
 	Table.site_reset.connect(_on_site_reset)
+	Table.shove_changed.connect(_frame_decision)
+	Table.combat_changed.connect(_frame_decision)
 	_on_scene_changed()
 	_fit_world_viewport()
 	_update_party_light()
@@ -196,6 +198,7 @@ func _on_scene_changed() -> void:
 		_rebuild_markers()
 		_rebuild_tokens()
 		_follow_party()
+		_frame_decision()
 		if rig:
 			rig.settle(Table.mode)
 			_update_prop_fades(MeshProp.FADE_SECONDS)
@@ -205,7 +208,35 @@ func _on_scene_changed() -> void:
 	_sync_tokens()
 	_sync_prone()
 	_follow_party()
+	_frame_decision()
 	_refresh_overlay()
+
+
+## Fit all figures and the server's choices once per change. Hovering one
+## footprint must never pan the other choices out from under the pointer.
+func _frame_decision() -> void:
+	if rig == null:
+		return
+	var points := PackedVector3Array()
+	var combat = Table.scene.get("combat")
+	if combat is Dictionary and _room_id == Table.scene.get("roomId"):
+		for e in Table.scene.get("entities", []):
+			var base := grid_to_world(_room_id, int(e.x), int(e.y))
+			var bar := get_node_or_null("Tokens/%s/Bar" % e.id) as Node3D
+			points.append(base)
+			points.append(base + Vector3.UP * (bar.position.y + 0.15 if bar else 1.5))
+		var cells: Array = combat.get("legalMoves", [])
+		if not Table.footprints.is_empty():
+			cells = []
+			for footprint in Table.footprints:
+				cells.append(footprint.aim)
+				cells.append_array(footprint.squares)
+		for cell in cells:
+			var base := grid_to_world(_room_id, int(cell.x), int(cell.y))
+			for x in [-0.5, 0.5]:
+				for z in [-0.5, 0.5]:
+					points.append(base + Vector3(x, 0, z))
+	rig.decision_points = points
 
 
 ## Last, so highlights are painted through the room just taken — see overlay.gd's _ready.
