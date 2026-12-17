@@ -49,4 +49,4 @@ Measured, click to swing: dice land 1060ms, legible 1460ms, readout finished 172
 
 ## Related
 
-`AGENTS.md` § Dice, § Latency targets. ADR-0003.
+`../notes/dice-and-sound.md`, `../notes/latency.md`. ADR-0003.

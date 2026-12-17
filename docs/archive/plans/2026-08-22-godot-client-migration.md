@@ -1,6 +1,6 @@
 # Godot Client Migration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Archived 2026-12-14.** A plan from the older superpowers workflow, kept as history. Do not execute it: work now comes from beads and the specs in `docs/specs/` (ADR-0014).
 
 **Goal:** Replace the Vite/React/Three.js client with a Godot 4 desktop client that passes the §10 parity gate, then delete `client/`.
 

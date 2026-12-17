@@ -59,4 +59,4 @@ played session of 2026-09-07 (`emberdelve-xgg.8`) confirmed each half:
 
 `AGENTS.md` invariant #1 and § *LLM tools*.
 [ADR-0009](0009-the-world-frame-is-anchored-at-the-entrance.md) is what makes more rooms visible in
-the first place. `../superpowers/specs/2026-09-05-m3-traversal-design.md` §7a and §8b.
+the first place. `../specs/2026-09-05-m3-traversal-design.md` §7a and §8b.

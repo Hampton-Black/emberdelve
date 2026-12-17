@@ -1,0 +1,258 @@
+# Playtest findings
+
+What play has turned up, dated, with what was done about it. Moved out of `AGENTS.md` on 2026-12-14
+(`emberdelve-v5o`). These are observations, not rules: when a finding hardens into a rule it moves
+to `AGENTS.md`, an ADR, or the subsystem note in `docs/notes/` that owns it, and the line here says so.
+
+Each milestone evaluation's own "carried out" section (`docs/milestones/m<n>-evaluation.md`) is the
+full list for that gate. This file is the running log across gates. Open work lives in beads, not
+here: a finding that needs doing gets a bead, and its id goes on the line.
+
+New findings go at the top of the section they belong to, with the date and the session file that
+shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth keeping).
+
+## Since fixed — kept because the reasoning survives the fix
+
+**The player's dialogue was the model's to write, in the end.** It was listed here as a defect —
+the prose model putting words in the player's mouth, which `dm.md` forbade outright. The rule was
+wrong, not the model: a DM voicing a player's shouted taunt is a DM doing its job. `dm.md` now
+says the player's *voice* is the narrator's to use while their **decisions** and **feelings** stay
+untouched, which is the line that actually matters. What remains is the parser problem this
+created — an unmarked quotation has to be guessed at, and the guess is now conditioned on whether
+the player's own sentence says they spoke.
+
+**A dead player character used to be only a dropped token.** Combat ended, the mode pill flipped
+back to EXPLORATION, and nothing said what had happened — with the input box refusing text and the
+board refusing clicks, that reads as a crash rather than a death. `ui/Defeat.tsx` was that mark
+for a death. The ending page is that mark now, for all three endings — extracted with the
+objective, extracted empty-handed, and lost. DESCEND AGAIN throws the session away and lays the
+site out again, which is what restarting the process did, without the terminal.
+
+**The opening used to be silent on a cold load.** Browsers gate audio behind a user gesture and
+the narration arrived before the player had made one, so the DM described the room to a page that
+could not make a sound. Fixed definitively by the title beat rather than by a patch: `ui/Title.tsx`
+sends `begin` from inside the click that unlocks audio. See *The opening* in `docs/notes/voice.md` — the ordering
+inside that handler is the whole mechanism.
+
+## Known, unfixed
+
+**Attacking during an enemy-turn narration drops the kill's own narration** (`emberdelve-ftv`). The
+fight stays correct and goes silent, which reads as the DM losing interest. The window is about a
+second and a half. Decide whether the board locks during narration or the beat queues.
+
+**The narrator can describe a world change nothing can back.** A player asked for the skeleton to
+become "an immense, steaming hotdog" and the narrator obliged; there is no transformation tool, so
+the reconcile pass correctly declined to invent a mechanism and the skeleton went on fighting.
+
+*Partly answered by M2.* `assert_fact` now records assertions the board cannot hold, so the DM at
+least stays **consistent** about its own hotdog rather than forgetting it next turn. What it
+cannot do is make the board agree. The M2 gate produced the same class of thing with a straight
+face: a copper key in a lamp's fat, asserted, durable, and turning a lock in a door that still
+cannot open (`m2-evaluation.md` §4). The M3 session did it again: breathing inside a shut
+sarcophagus, never spawned (`m3-evaluation.md` §4).
+
+## Carried out of M2 — findings, not tasks
+
+The full list is `docs/milestones/m2-evaluation.md` §8. The ones that will bite first:
+
+- **Talking to yourself can start a fight.** A spoken aside on turn 11 of the gate session had the
+  mechanics model spawn Vessk and call `start_combat`. The two-failure escalation rule in
+  `dm-tools.md` is doing that. It ate the parley the session needed. Did not recur in the M3
+  gate session (no spawn, no `start_combat`, no `use_exit`).
+- **`roll_check` twice on one action** still happens despite the tools prompt. M3 turn 1 did it.
+- **Grid coordinates leak into `## Established`** (`alcove at (9,6)`). They will be read aloud the
+  moment a writer is sloppier than Gemini, against the standing "never say a grid coordinate" rule.
+- **Invented content is now durable**, which is the spine working and a content problem. The north
+  door opens now; the copper key is no longer a slab that cannot move. Invented lanterns still
+  travel (`m3-evaluation.md` §4).
+
+## Carried out of M3 — findings, not tasks
+
+The full list is `docs/milestones/m3-evaluation.md` §8.
+
+- **`reveal_prop` can beat the sentence** (`emberdelve-ecp`; still true at M4, `m4-evaluation.md`
+  §8). A look-around was enough to put the gallery niche on the board before the prose named it.
+- **Authored secrets still have no spawn.** Listening at the lid produced a fact and no skeleton.
+  M4 kept the crypt's skeleton a model decision behind the lid (`m4-evaluation.md` §8).
+- ~~**Dark neighbour unread.**~~ **Read on 2026-09-07, and DIM stands** — see the playtest section
+  below. Kept as a line because the reason it sat unanswered for a day is worth remembering: a
+  headless gate cannot settle a question about what something looks like.
+- **Generated rooms have nothing to find** (spec §12a). `PropPlacer` marks nothing hidden, so
+  `reveal_prop` is never offered. A generated room has no alcove and no niche. The wrong fix is
+  free-form dress-pass secrets with no mechanism; the right fix is hidden props the generator
+  already knows how to place.
+
+## Carried out of M4 — findings, not tasks
+
+The full list is `docs/milestones/m4-evaluation.md` §8. Playtest leftovers are standalone beads,
+not children of the epic.
+
+- **The doubt window was never reached, and spec §11 criterion 3 is not met.** The lowest HP at
+  any door was 10; seven skeletons dealt 16 damage in five fights. The vault death was a tail roll
+  from 16 HP (14–25%), not a window, and nothing before the door announced the brute
+  (`emberdelve-8xh`). Encounter still places the window, but the sim that places it gives every
+  foe a free approach turn (`emberdelve-q8o`) — fix that before a generator budgets fights with
+  it. Re-measure on a generated site; do not tune the authored rooms for it.
+- **Failed talk starting a fight is the game.** Look-around no longer does. Do not patch a wary
+  skeleton that draws steel after a failed persuasion.
+- **Each light has one clock** (`emberdelve-ujz`, M1 spec §16, reversing the widening of
+  `emberdelve-4f9`). Coupling the torch to the room's fires read as confusing in play, because
+  two clocks moved one set of wall torches. ALERT owns the room's fires: a fill puts them out and
+  nothing ever relights them. The torch clock owns the party's light only: `LIGHT_OUT` leaves the
+  room's fires burning, and its clause says what still burns. What ALERT brings in carries a
+  handheld torch (`Entity.carriesLight`). The chapel now starts lit and goes dark.
+- **Every recorded gate session is archived.** Schema 4 renamed the mob kind from `goblin` to
+  `skeleton`, so the M2, M3 and both M4 sessions sit in `docs/evidence/archive/` and are refused,
+  not replayed. Only `crypt-fight.jsonl` replays until new sessions are recorded (`emberdelve-dv3`).
+  Schema 6 (M5 phase 1) did the same to the four M1 gate sessions: they are in
+  `docs/evidence/archive/m1/`, and `crypt-fight.jsonl` was re-recorded.
+- **ALERT's band and ALERT's fill cannot both be true as written.** `on you` is dead while a fill
+  zeros the clock.
+- ~~**Every skeleton is Vessk.**~~ Fixed: the first is Vessk and every later one draws an unused
+  name from `skeleton.json` (`emberdelve-5yj`). ~~Copy says goblin in front of a skeleton mesh.~~
+  Fixed everywhere, kind included: the content id, `spawn_entity`'s enum, entity ids, the voice
+  key and `ELEVENLABS_VOICE_SKELETON` (`emberdelve-87x`, schema 4). An `.env` that still sets
+  `ELEVENLABS_VOICE_GOBLIN` is read as a fallback.
+- ~~**Generated rooms still have nothing to find, and now they also have no occupants.**~~ Built
+  in M1: every generated room has a hidden alcove and a budgeted occupant. Each generated alcove
+  now holds a takeable cache, found with the alcove and counted on the ending page as loot
+  (`emberdelve-0sg`, M1 spec §7f). The authored five's alcoves still hold words only.
+
+## Fixed after the M3 gate — playtest 2026-09-06
+
+Three complaints from the first played session on the traversal branch, and what each one turned
+out to be.
+
+- **A hole in the wall is a way out, and there are no other holes.** The CARVED wall mix hashed
+  `wall_gated`, `wall_doorway` and `wall_archedwindow_open` around the perimeter, so the crypt
+  grew openings that led nowhere and the real door was one of several. All three are gone from
+  the mix; `room.gd` places a `wall_doorway` at the squares the server's `exits` list names and
+  nowhere else. `wall_window_open` stays — a small barred opening high on the wall reads as a
+  window, and a window is allowed to lead nowhere.
+- **The door is the wall, not a prop standing in front of it.** KayKit's `wall_doorway` arrives
+  with a banded wooden door already hung in it, so the `DOOR` prop drew a second door in the same
+  hole — visibly, as two ring handles. `DOOR` is out of `prop_table.tres`; the prop still exists
+  server-side because the DM and the `Exit` both address it by id, and the wall segment carries
+  that id as an `exit_id` meta so the pointer addresses the same thing. **The thing you see and
+  the thing you click are one object.**
+- **A door is clicked, not walked onto.** `pick_at` resolves the doorway under the ray and
+  returns its id; `Table.exit_at(square)` is gone. A target the overlay has no intent for falls
+  through to the floor square, so nothing can swallow a move.
+- **Only things you can act on are pick targets.** The first cut made every prop a target, on
+  the theory the seam would be wanted later. It broke the door on the first real room: picking
+  takes the nearest hit, and `brazier-east` — a 1x1 box around a narrow bowl, standing between
+  the camera corner and the north wall — won the ray, had no intent to offer, and fell through
+  to a square that was `null` because the ray had already left the room. The click did nothing
+  and the failure was silent. **A thing with nothing behind it must not shadow a thing that has
+  something behind it.** Props get added to `_target_under` when they gain actions, ranked
+  against each other deliberately — not on spec.
+- **A marker has to leave the warm end to be seen.** The exit marker was first drawn amber,
+  `0xd8994a` — which is (0.85, 0.60, 0.29), against a torchlit floor that renders at about
+  (0.85, 0.60, 0.35). An unshaded quad at 60% alpha over a ground it already matches is an
+  invisible quad. The markers are cool now: teal for a door, red for a solid square. Anything
+  that must read against these floors has to be picked against the floor, not in isolation.
+- **Where you cannot walk is shipped, not derived.** `SceneState.blocked` carries the squares the
+  player can see are solid, for the same reason `CombatView` ships `legalMoves` — the client owns
+  no movement rule (invariant #1). It cannot be read off `props` either: an alcove is a prop you
+  can walk into. **Visible props only** — a hidden prop that blocks would put a marker on the
+  board exactly where a secret is. The click is still sent and the server still refuses it in its
+  own words; the marker only says so a moment earlier. The quad stays *under* whatever stands on
+  the square: drawn over the top it reads as paint on the object rather than a mark on the square.
+- **A one-prop fixture will not find a picking bug.** The test that missed this held only the
+  door, so nothing was ever in front of it. `DOORWAY` in `test_overlay.gd` now carries the
+  crypt's real furniture, and re-adding props to the picker turns it red.
+- **The room nearer the entrance owns the shared wall.** The server places a neighbour so
+  the two doors line up, which puts both perimeters on one plane. Drawing both is two walls
+  fighting for one depth — it showed as a door with two handles, then as texture noise across the
+  seam. The plane is drawn once, by whichever of the two rooms is fewer doors from the entrance,
+  ties broken by `roomId`. *Not* by which room the party is standing in: that was the rule until
+  `Rooms.coveredWalls()`, and it stops working the moment more than one room is on screen — a
+  middle room has shared walls on both sides, and two rooms the party is standing in neither of
+  would each leave the wall between them to the other.
+- **Omission is an interval overlap, not a direction match.** A neighbour used to omit the whole
+  wall run its answering door is in, on the grounds that matching segment against segment can
+  half-work when the rooms' widths differ in parity. It loses the part of a perimeter that
+  *overhangs* the shared run — two 1-unit holes at the crypt's north corners, seen from the
+  gallery, and a hole in a wall is a way out. `coveredWalls()` compares 1D intervals on the shared
+  plane using absolute origins, and drops a segment only when the owner's run contains it whole.
+  The parity worry was about segment *centres*: two rooms whose widths differ in parity do sit
+  half a square out of step, but `beside` offsets by half the width difference too, which puts
+  their segment *boundaries* back on one lattice. So a partial overlap means something upstream
+  is wrong, and overlapping stone reads as noise where a half-square gap reads as a way through.
+- **The stone is the server's; the door is the party's.** `RoomView.coveredWalls` carries
+  `Rooms.coveredWalls()`' answer for one room and `room.gd` omits exactly those segments, so both
+  rules above are now what is on screen — the crypt's north corners are stone from the gallery,
+  and every plane is drawn once by the same room from either side. The doorway is the exception,
+  and it has to be: a door is one object that two rooms address by two ids, and `_target_under`
+  only ever scans the current room's walls. So the room the party is standing in hangs the door
+  and every other room draws nothing at its own exits, which leaves the opening open — which is
+  also what the far side of a doorway should look like. Hang it anywhere else and you get a door
+  you can see and cannot open, which ends a crossing one way.
+- **Withholding the torches did not make a neighbour dark.** The ambient still lifted the kit
+  textures far enough to read, so the gallery looked like somewhere already visited. A room built
+  at `Room.Level.BLACK` has every surface painted near-black and **unshaded** — shaded, the crypt's
+  own torches would light the far room by degrees as the party walked up to the door.
+
+**`TurnMetrics` mislabels its counter** — see `docs/notes/latency.md`. One line; left alone so the
+numbers in `m0-evaluation.md` match the logs as they were written.
+
+## Judged in play — playtest 2026-09-07
+
+Two played sessions, in the real client, against the list in `emberdelve-xgg.8`. The logs are
+`server/sessions/20260907-030629-e6571025.jsonl` and `20260907-195254-82a68212.jsonl`.
+
+**DIM stands, and the darker end is the better-looking one.** A visited room stays at
+`Room.Level.DIM` and the fallback to LIT is not taken. The design predicted the ambient drift
+between the two directions and accepted it as a cost — standing in the gallery puts the crypt under
+`EnvDim`'s 0.7, standing in the crypt puts the gallery under `EnvTorchlit`'s 1.1. Play inverted
+that: 0.7 was judged the better look, and the crypt is the room it was judged on. The cost was not
+a cost. **`EnvTorchlit`'s 1.1 is now the suspect number, not `EnvDim`'s 0.7** — recorded, and
+deliberately not acted on, because the anti-goals in `AGENTS.md` timebox lighting and one observation is not a
+tuning session. `emberdelve-27l` if it is ever worth an evening.
+
+**ADR-0011 held where it mattered.** A click in a non-current room resolved to nothing and
+swallowed no move; the door back stayed clickable; `brazier-east` did not shadow it. A skeleton left
+alive in the crypt was not drawn from the gallery and read as absence rather than as a bug. That
+moved the ADR from Proposed to Accepted — the confinement had compiled since `xgg.5` and had never
+been clicked at.
+
+**Nobody missed the narration on a crossing (M3 judgement, reversed for M4).** On 2026-09-07, 15 of
+the 17 crossings across both sessions produced no narration, and neither player remarked on it —
+clicking a door and walking through *is* the honest path, and in M3 a crossing cost nothing.
+M4 ticks both clocks on every entry and a crossing can start a fight; every crossing narrates now
+(`emberdelve-xgg.12`, spec §8d).
+
+**What was missing was knowing whether a door could be crossed at all.** `crossExit` refuses
+exactly one thing, leaving mid-fight. There is no locked, no barred, no stuck — and every authored
+door description said otherwise ("no handle on this side", "shut on a dark stair-head"), while
+`waysOut()` listed a door and said nothing about its state and `use_exit`'s instruction closed
+"when in doubt, do not". The model reconciled that afresh every turn, which is what the player
+felt. **Both sessions independently invented an ATHLETICS DC 20 to kick a door that was never
+shut**, and one then spent two turns trying a key found on a corpse against a lock that does not
+exist. Fixed by the prompt telling the truth: `## Ways out` now states the exits are open and
+names the fight as the only exception. A real door state is `emberdelve-ql3` and wants the content
+that justifies it.
+
+**A rule the model reads two ways is a rule that decides nothing (M3 finding, rule gone for M4).**
+Both sessions opened on the identical move — inspect the sarcophagus, failed check, the first of
+the session. One spawned the skeleton and let five turns of parley run. The other spawned it and
+called `start_combat` in the same response, putting the player in initiative before they had done
+anything hostile. `dm-tools.md` used to say the situation must change on the *second* consecutive
+failure; both escalated on the first. `emberdelve-vy7`. The two-failure rule is gone:
+`start_combat` is provoked fights only, and ALERT is the only unprovoked fight.
+
+**`roll_check` twice did not recur.** Carried out of M2 and out of the M3 gate; absent from both
+of these sessions. Not called fixed on two sessions, but worth knowing it moved.
+
+**Rejections are doing their job quietly.** A duplicate `spawn_entity` was refused twice and a
+stale `move_entity` once, and no turn was visibly damaged by any of it.
+
+**Latency held.** First feedback median 1.3s over 26 typed turns, range 1.0–2.6s. Three turns were
+tool-free — 12%, against M0's 42%, which is the number that made the dead-air question worth asking
+in the first place.
+
+**Still not exercised: a prop revealed and then crossed away from.** Neither session managed it.
+One revealed nothing at all; the other found the crypt alcove after its last crossing. The gallery
+niche was never found in either — its `revealHint` is on the west wall and both players searched
+the brazier and the pillars. So the room-qualified `PropRef` is correct by test and untried by
+hand.

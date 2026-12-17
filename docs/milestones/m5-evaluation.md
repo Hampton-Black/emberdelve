@@ -1,7 +1,7 @@
 # M5 — Combat rules evaluation
 
 **The deliverable of the milestone.** Spec §11
-(`../superpowers/specs/2026-12-12-m5-combat-rules-design.md`) asks one question:
+(`../specs/2026-12-12-m5-combat-rules-design.md`) asks one question:
 
 > Is a fight a decision?
 

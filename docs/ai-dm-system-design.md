@@ -12,7 +12,7 @@ verdict is PASS. What play added sits in that evaluation's §8, not as further r
 
 **How to read this.** This is the long-range design: the shape of the thing and why it is that
 shape. `../AGENTS.md` is the operational file — what an agent must actually do today — and it wins on
-any conflict. Each milestone's own reasoning lives in its spec under `docs/superpowers/specs/`.
+any conflict. Each milestone's own reasoning lives in its spec under `docs/specs/`.
 
 **Scope:** Personal single-player toy, architected so multiplayer is a feature and not a rewrite.
 
@@ -905,7 +905,7 @@ Measured findings that should outlive the current model picks:
 - **A single-shot benchmark against a multi-tenant provider measures a moment, not a steady state.**
   Every early figure collected in one burst had its rankings overturned by a second burst.
 
-The full measurement tables and the current picks live in `../AGENTS.md`, which is where they belong.
+The full measurement tables and the current picks live in `notes/models.md`, which is where they belong.
 They change faster than this document should.
 
 ---
@@ -1017,10 +1017,12 @@ could turn into a test, and every milestone after it would have paid that cost.
 
 ### As actually built
 
+`roadmap.md` is the live version of this table, with the current milestone and its phases.
+
 | | Gate question | Verdict | Where |
 |---|---|---|---|
 | **M0** | Does this feel like a DM running a game? | PASS 2026-08-20 | `milestones/m0-evaluation.md` |
-| **M1** | Can the world be made rather than authored? | **Half done** — room generation merged; the dungeon is outstanding | `specs/2026-08-20-m1-procedural-generation-design.md` |
+| **M1** | Can the world be made rather than authored? | PASS 2026-12-13 | `milestones/m1-evaluation.md` |
 | **M2** | Can a fault found in play be turned into a test? | PASS 2026-09-05 | `milestones/m2-evaluation.md` |
 | **M3** | Is a room a place you can leave and come back to? | PASS 2026-09-06 | `milestones/m3-evaluation.md` |
 | **M4** | Can you lose a delve, and does losing it sting? | PASS 2026-09-13 | `milestones/m4-evaluation.md` |

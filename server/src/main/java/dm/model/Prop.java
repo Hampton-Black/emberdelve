@@ -7,7 +7,7 @@ import java.util.List;
  *
  * <p>{@code id} and {@code hidden} are additions to the M0 plan's original record: without an id
  * the {@code reveal_prop} tool has nothing to address, and without the flag there is nothing to
- * reveal. See AGENTS.md → Deviations.
+ * reveal. See the M0 amendments in docs/milestones/m0-build-plan.md.
  *
  * <p>{@code actions} names what a click on this prop may do. Empty means scenery — drawn, not
  * addressable. The client does not invent legality (invariant #1).

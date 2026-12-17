@@ -551,10 +551,21 @@ func _ending_report(kind: String, extra: Dictionary = {}) -> Dictionary:
 		"torchesBrought": 2,
 		"fights": 0,
 		"objective": "LEFT_WHERE_IT_LAY",
+		"lootTaken": 0,
+		"lootInSite": 6,
 	}
 	for key in extra:
 		report[key] = extra[key]
 	return report
+
+
+func test_ledger_counts_loot_taken_of_loot_in_the_site() -> void:
+	var script: GDScript = load("res://chrome/ending.gd")
+	var rows: Array = script.ledger(_ending_report("EXTRACTED_WITHOUT", {
+		"lootTaken": 2,
+		"lootInSite": 6,
+	}))
+	assert_true(rows.has(["LOOT", "2 / 6"]), str(rows))
 
 
 func test_zero_hp_without_an_ending_report_shows_no_page() -> void:
@@ -655,7 +666,7 @@ func test_the_ledger_is_rows_of_the_reports_figures() -> void:
 		"objective": "CARRIED_OUT"}))
 	assert_eq(rows, [
 		["ROOMS", "3 / 5"], ["POTIONS", "1 / 2"], ["TORCHES", "0 / 2"], ["FIGHTS", "2"],
-		["THE RELIQUARY", "carried out"]])
+		["LOOT", "0 / 6"], ["THE RELIQUARY", "carried out"]])
 	assert_eq(script.hurt_line("barely marked"), "Barely marked.")
 	assert_eq(script.hurt_line(""), "")
 
@@ -670,7 +681,7 @@ func test_a_loss_greys_the_diamond_and_an_extraction_lights_it() -> void:
 		func(n: Node) -> bool: return n is ChromeDiamond)[0]
 	assert_eq(diamond.color, Palette.EMBER)
 	assert_eq((page.find_child("Hurt", true, false) as Label).text, "Bloodied.")
-	assert_eq(page.find_child("Ledger", true, false).get_child_count(), 5)
+	assert_eq(page.find_child("Ledger", true, false).get_child_count(), 6)
 	Table.scene["ending"] = _ending_report("PARTY_LOST")
 	Table.scene_changed.emit()
 	await wait_frames(1)
@@ -2390,6 +2401,16 @@ func test_a_door_tag_names_the_room_beyond_once_it_is_known() -> void:
 	said = tag.words(Table.exit_by_id("door-north"))
 	assert_eq(said["caption"], "to somewhere unseen · click to cross",
 		"a room never stood in keeps its name")
+
+
+func test_a_door_tag_to_an_unnamed_room_says_unseen_instead_of_erroring() -> void:
+	# A generated room is unnamed until dressed, and arrives as null (playtest 2026-12-17).
+	var scene := _two_rooms(true)
+	scene["rooms"].back()["name"] = null
+	Table.set_scene(scene)
+	var tag: GDScript = load("res://chrome/door_tag.gd")
+	var said: Dictionary = tag.words(Table.exit_by_id("door-north"))
+	assert_eq(said["caption"], "to somewhere unseen · click to cross")
 
 
 func test_the_way_out_tag_says_leaving_ends_the_delve() -> void:

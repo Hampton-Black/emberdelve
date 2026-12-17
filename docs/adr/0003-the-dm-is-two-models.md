@@ -130,7 +130,7 @@ for different reasons.
 
 ## Related
 
-`AGENTS.md` § Models. ADR-0004,
+`../notes/models.md`. ADR-0004,
 ADR-0005 on why an empty screen is the thing `low` is buying. ADR-0008 on how the pick was
 made. `../milestones/m2-evaluation.md`,
 `../milestones/m3-evaluation.md`.

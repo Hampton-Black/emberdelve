@@ -42,7 +42,10 @@ public final class SiteDumper {
                         .append(occupant.disposition()).append('\n');
             }
             for (var prop : room.props()) {
-                if (prop.hidden()) {
+                if (room.isHeld(prop)) {
+                    out.append("  hidden ").append(prop.id()).append(" in ")
+                            .append(prop.host()).append('\n');
+                } else if (prop.hidden()) {
                     out.append("  hidden ").append(prop.id()).append(" behind ")
                             .append(prop.host()).append('\n');
                 }

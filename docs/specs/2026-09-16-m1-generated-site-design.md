@@ -5,15 +5,16 @@ asks has changed, because there is now an authored world to measure a made one a
 
 **Status:** Approved, 2026-11-01. Drafted 2026-09-16; the six review questions are settled in §15,
 and the sections they touched say so. Five more, raised while scoping step 2 (`emberdelve-m1s.1`),
-and the fires revision after the 2026-12-12 play sessions, are settled in §16. Supersedes
-`docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` for M1's outstanding half and
-retires `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` (§12 says what lifts from it).
+and the fires revision after the 2026-12-12 play sessions, are settled in §16. The alcove cache
+(§7f) is settled in §17. Supersedes
+`docs/specs/2026-08-20-m1-procedural-generation-design.md` for M1's outstanding half and
+retires `docs/archive/plans/2026-08-21-m1-dungeon-navigation.md` (§12 says what lifts from it).
 Builds on M3's traversal spine and M4's delve. The single-room generator that merged under the
 2026-08-20 spec (`dm.generate`) is its starting point, not a thing to rewrite.
 
-Where this document and `docs/superpowers/specs/2026-09-10-m4-delve-design.md` disagree about what
+Where this document and `docs/specs/2026-09-10-m4-delve-design.md` disagree about what
 a site must contain, **M4 §14 wins**. That section and
-`docs/superpowers/specs/2026-09-13-m4-site-as-generator-input.md` are the specification. This
+`docs/specs/2026-09-13-m4-site-as-generator-input.md` are the specification. This
 document describes how to meet it.
 
 Section numbers are this document's unless named otherwise (*M4 §5a*, *M3 §5b*).
@@ -373,6 +374,46 @@ The dress pass writes `lit` and `moved` (§8b).
 So a brighter `to` is never wasted and never contradicts a dead torch, and the generator may write
 one freely.
 
+### 7f. Every generated alcove holds a cache
+
+`emberdelve-0sg`, settled 2026-12-14 (§17). Before this, `dress-room.md` forced an alcove's Found
+text to be an empty recess, because loot that exists only in words cannot be taken, never reaches
+the ending, and repeats M2's copper key. The bead records that without the rule, 46–69 of 100
+Found texts promised strongboxes, keys and coins. Now the board holds what the words promise.
+
+- **What it is.** One prop, id `cache`, in every generated alcove: a `SCENERY` prop with the
+  `coin_bag` appearance (KayKit's `Bag_Coins`) and the `take` action. Existing type, new look: no
+  new `PropType`. It is not solid, so the alcove square stays walkable.
+- **Where it is.** On the alcove's own square, hidden, with `host` naming the alcove. An alcove's
+  host is what hides it; a held prop's host is the alcove it lies in. `RoomDefinition.isHeld` and
+  `heldIn` read that. It is added after `SpatialValidator`, whose one-prop-to-a-square rule it is
+  the single exception to, and it draws nothing from the seed, so every seed keeps its layout.
+- **How it is found.** With the alcove, never alone. Revealing the alcove reveals the cache: two
+  `PropRevealed` events, alcove first. Replay applies each logged event and reveals nothing extra,
+  the same split `contains` already uses for a creature in a sarcophagus. `reveal_prop`'s enum
+  leaves the cache out, and the dispatcher refuses it. Once visible, `take_prop` offers it like
+  any takeable, and taking it is a `PropTaken`. No new event; the log schema is unchanged.
+- **What the narrator reads.** Under `## Hidden`, the cache rides on its alcove's line ("In it,
+  `cache`, which can be taken: …"), never as a secret of its own. Once found it is listed with
+  everything else the player can see.
+- **What the dress pass writes.** The alcove's `description` names what lies in it, and the cache
+  gets one sentence of its own under `props`: what it is, never what it is worth. The prompt still
+  forbids loot anywhere else.
+- **Optional, always.** Nothing needs a cache to progress, and nothing counts against a party that
+  leaves one.
+- **Generated sites only** (§17, Q1). The authored five keep their alcoves as they are written:
+  they are the fixed point the fight fixture replays in.
+
+`SiteRules` allows a cache rather than requiring one, because the authored alcoves hold none: a
+held prop must be hidden, takeable, not solid, on its alcove's square, never the reliquary, and one
+to an alcove. That every generated alcove holds exactly one is `SiteContentsTest`'s, over a
+thousand seeds.
+
+**The ending ledger counts loot** (§17, Q2). `EndingReport` gains `lootTaken` and `lootInSite`:
+every takeable in the site but the reliquary, so the hoard's gold chest and each cache. The page
+reads `Loot  2 / 6` under `Fights`. A count, never a value: a value is an economy, and the game has
+nothing to spend it on. Before this the ledger said nothing about the gold chest either.
+
 ---
 
 ## 8. The dress pass writes the site's words
@@ -658,3 +699,13 @@ This supersedes §7e's direction table, §15 Q5, the half of `emberdelve-4f9` th
 sconces never light, so it needs new `lit` / `moved` copy or no fires object. *Settled the same
 day:* the chapel starts `TORCHLIT`, tended, and ALERT puts it out. It is
 `emberdelve-ujz`, which blocks `m1s.1`.
+
+## 17. Questions settled 2026-12-14, the alcove cache
+
+Raised by `emberdelve-0sg`, after the M1 gate. Settled one at a time with Hampton; §7f carries
+them.
+
+| # | Question | Settled |
+|---|---|---|
+| 1 | Do the authored rooms' alcoves get a cache too? | **Generated only.** The authored five are the fixed point the fight fixture replays in; changing what is in them is its own decision. Their alcoves still describe things in words that cannot be taken. |
+| 2 | Does the ending ledger show a value or just found? | **A count.** One line, loot taken of loot in the site, the hoard's gold chest included. A value would be an economy the game does not have. |

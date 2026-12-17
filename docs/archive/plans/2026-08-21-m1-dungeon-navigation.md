@@ -2,7 +2,7 @@
 
 > **Unpaused 2026-08-23** after the Godot parity gate. Java tasks stand as written. **Client tasks in this plan are written against React + Three.js and must be re-planned against Godot before anyone starts them.** Wire mirrors are GDScript readers under `godot/`, not `client/src/types.ts`.
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Archived 2026-12-14.** A plan from the older superpowers workflow, kept as history. Do not execute it: work now comes from beads and the specs in `docs/specs/` (ADR-0014).
 
 **Goal:** Descend three rooms into a freshly seeded dungeon — walk through a door, arrive somewhere else, come back and find it as you left it — with nothing the narrator says contradicting what is on the board.
 
@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- **Spec:** `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md`. Where this plan and the spec disagree, the spec wins.
-- **Predecessor:** `docs/superpowers/plans/2026-08-20-m1-room-generation.md`, which is complete and merged. This plan is the second half of the same milestone.
+- **Spec:** `docs/specs/2026-08-20-m1-procedural-generation-design.md`. Where this plan and the spec disagree, the spec wins.
+- **Predecessor:** `docs/archive/plans/2026-08-20-m1-room-generation.md`, which is complete and merged. This plan is the second half of the same milestone.
 - **Invariant #1 — the server is authoritative.** The client never computes a roll, a hit, a legal move, or a death.
 - **Invariant #2 — no singleton player.** `List<PartyMember>`, always. Every action carries an `actorId`.
 - **Invariant #3 — game state never lives in a Control or Node3D.** It lives in `Table`.
