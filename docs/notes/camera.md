@@ -26,3 +26,10 @@ turns. Leaving combat restores the exploration view unless the player chose a ne
 
 Camera motion re-evaluates the last WorldView pointer as a hover. Leaving the view, losing
 window focus or opening a modal cancels the drag. No camera gesture sends a command.
+
+## Area spells
+
+When Table has armed an area spell, `World.pick_at` uses the intersection with the current
+room floor even when a figure overlaps the aim. `BoardOverlay.intent` still requires an aim
+in the server response. Hover and click use the same square. Disarming restores figure-first
+picking for attacks and targeted spells.

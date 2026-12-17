@@ -98,3 +98,20 @@ orthographic views and 76.55 px in perspective. The last two frames across the p
 switch at 30 fps moved the top of that unit by under 0.1 window pixels. This is one point
 in one room. The comparison used Java-generated positions and preview combat.
 [ADR-0016](../adr/0016-bounded-orbit-keeps-a-tactical-view.md) records the decision.
+
+## Integrated camera checks, 2026-12-17
+
+The hybrid client on this branch rendered the crypt at 1440 × 810 and seed 158's depth-2
+and hoard at 1200 × 900. The harness mounted Chrome, fed the same Java scenes to Table,
+sent a right drag and wheel input, then entered and left combat at 30 fps. The initial
+vertical unit measured 76.55 px in the crypt. Every sampled move corner, foot and bar top fell inside
+the usable rectangle. The crypt had 448 samples, depth-2 had 296 and the hoard had 492. No outbound intents were recorded. These were fixture transitions, independent
+of the played gate.
+
+Before the area fix the three rooms each previewed only seven of eight Burning Hands aims
+at square centres on the first diagonal. The hoard regression also reproduced the wrong
+cone when the golem intercepted a ray. With area aiming tied to the floor, the full-HUD
+sweep checked all eight centres in each of seven rooms from four corners at both sizes.
+All 448 previews matched the ordered footprint squares from the server. All centres were
+inside the HUD opening. The live HUD regression in `test_chrome.gd` also checks the
+outbound cast coordinates and ordinary figure picking after disarming.

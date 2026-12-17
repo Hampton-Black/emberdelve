@@ -3203,3 +3203,61 @@ func test_still_pointer_reprojects_when_the_camera_turns_and_clears_on_exit() ->
 	view.mouse_exited.emit()
 	assert_false(hover.visible)
 	assert_true(Net.outbound.is_empty())
+
+
+func test_area_aims_use_the_floor_behind_the_golem_through_the_live_hud() -> void:
+	# Seed 158 hoard. The centres of (6,4) and (6,2) can hit the golem at
+	# (7,3). All three cones contain six squares, so compare the actual tiles.
+	var room := CRYPT.duplicate(true)
+	room.merge({"roomId": "hoard", "width": 15, "height": 13, "mode": "COMBAT"}, true)
+	room.entities = [
+		{"id": "wizard", "kind": "wizard", "name": "Corwin", "x": 6, "y": 3,
+			"hp": 20, "maxHp": 20, "isPlayerControlled": true},
+		{"id": "brute", "kind": "brute", "name": "Brakk", "x": 7, "y": 3,
+			"hp": 16, "maxHp": 16, "isPlayerControlled": false}]
+	room.combat = _combat_view()
+	room.combat.order[0].entityId = "wizard"
+	room.combat.order[1].entityId = "brute"
+	room.combat.activeId = "wizard"
+	room.combat.legalTargets = ["brute"]
+	var cones := [
+		{"aim": {"x": 6, "y": 4}, "squares": [{"x": 6, "y": 4}, {"x": 5, "y": 5},
+			{"x": 6, "y": 5}, {"x": 7, "y": 5}, {"x": 5, "y": 6}, {"x": 6, "y": 6}]},
+		{"aim": {"x": 6, "y": 2}, "squares": [{"x": 6, "y": 2}, {"x": 6, "y": 1},
+			{"x": 7, "y": 1}, {"x": 5, "y": 0}, {"x": 6, "y": 0}, {"x": 7, "y": 0}]},
+		{"aim": {"x": 7, "y": 3}, "squares": [{"x": 7, "y": 3}, {"x": 8, "y": 2},
+			{"x": 8, "y": 3}, {"x": 8, "y": 4}, {"x": 9, "y": 3}, {"x": 9, "y": 4}]}]
+	Table.started = true
+	Table.set_scene(SceneFixtures.scene(room))
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var view: Control = chrome.get_node("%WorldView")
+	var world: World = view.get_node("SubViewport/World")
+	var footprint := world.get_node("Overlay/Footprint")
+	var brute := world.get_node("Tokens/brute") as Token
+	for corner in 4:
+		world.rig.rotate_by(1)
+		for cone in cones:
+			Table.arm_shove("AREA:BURNING_HANDS")
+			Net.dispatch({"type": "footprints", "spell": "BURNING_HANDS", "footprints": cones})
+			world.rig._process(1.0)
+			var motion := InputEventMouseMotion.new()
+			var cell: Dictionary = cone.aim
+			motion.position = world.rig.unproject_position(world.grid_to_world("hoard", cell.x, cell.y))
+			view.gui_input.emit(motion)
+			assert_eq(footprint.get_child_count(), cone.squares.size())
+			for i in footprint.get_child_count():
+				var s: Dictionary = cone.squares[i]
+				assert_eq(world.world_to_grid(footprint.get_child(i).position), Vector2i(s.x, s.y))
+			var click := InputEventMouseButton.new()
+			click.position = motion.position
+			click.pressed = true
+			click.button_index = MOUSE_BUTTON_LEFT
+			Net.outbound.clear()
+			view.gui_input.emit(click)
+			assert_eq(Net.outbound.size(), 1)
+			if not Net.outbound.is_empty():
+				assert_eq(Net.outbound[0], {"type": "castArea", "actorId": "wizard",
+					"spell": "BURNING_HANDS", "x": cell.x, "y": cell.y})
+			var body := world.rig.unproject_position(brute.body_point())
+			assert_eq(world.pick_at(body).entity_id, "brute")

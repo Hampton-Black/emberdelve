@@ -714,7 +714,8 @@ func viewport_from_window(window_pos: Vector2) -> Vector2:
 
 ## What is under the pointer: a figure if the ray touches one, otherwise the
 ## floor square it lands on. Tokens first — an isometric ray through a figure's
-## head meets the floor a square or two behind it.
+## head meets the floor a square or two behind it. An armed area spell
+## explicitly targets the floor. Use that same ray for preview and cast.
 func pick_at(viewport_pos: Vector2) -> Dictionary:
 	var nothing := {"entity_id": "", "target_id": "", "square": null}
 	var cam := rig
@@ -730,7 +731,7 @@ func pick_at(viewport_pos: Vector2) -> Dictionary:
 	var best_id := ""
 	var best_t := INF
 	var holder := get_node_or_null("Tokens") as Node3D
-	if holder != null:
+	if holder != null and not Table.shove_mode.begins_with("AREA:"):
 		for child in holder.get_children():
 			var token := child as Token
 			if token == null or token.dead or not token.is_visible_in_tree():
