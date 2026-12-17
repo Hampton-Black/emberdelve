@@ -1496,3 +1496,31 @@ func test_a_dead_creatures_square_is_floor_again() -> void:
 	var world := _world_tree()
 	_commit_pick(world, "", Vector2i(8, 6))
 	assert_eq(Net.outbound.size(), 1, "a body is the server's to refuse, as before")
+
+
+func test_diagonal_monsters_pick_each_body_in_both_modes_from_every_corner() -> void:
+	# Seed 118 depth and 318242053 depth. One body projects above the other.
+	for kind in ["skeleton", "wolf"]:
+		var view := CRYPT.duplicate(true)
+		var pos := Vector2i(4, 6) if kind == "skeleton" else Vector2i(5, 9)
+		view.entities = [KEEPER.duplicate()]
+		view.entities[0].merge({"x": pos.x, "y": pos.y}, true)
+		for offset in [Vector2i.RIGHT, Vector2i.DOWN]:
+			view.entities.append({"id": kind if offset.x else kind + "-2", "kind": kind,
+				"x": pos.x + offset.x, "y": pos.y + offset.y, "hp": 7, "maxHp": 7,
+				"isPlayerControlled": false})
+		var world := _world_with_scene(SceneFixtures.scene(view)) as World
+		for mode in ["EXPLORATION", "COMBAT"]:
+			world.rig.settle(mode)
+			for corner in 4:
+				for id in [kind, kind + "-2"]:
+					var token := world.get_node("Tokens/" + id) as Token
+					for height in [0.15, 0.28, 0.49]:
+						var at := world.rig.unproject_position(token.global_position + Vector3.UP * height)
+						var hit := world.pick_at(at)
+						assert_eq(hit.entity_id, id, "%s corner %d" % [mode, corner])
+						assert_eq(hit.square, world.world_to_grid(token.position))
+				var free := world.grid_to_world(view.roomId, pos.x + 2, pos.y)
+				assert_eq(world.pick_at(world.rig.unproject_position(free)).square, pos + Vector2i(2, 0))
+				world.rig.rotate_by(1)
+				world.rig._process(1.0)

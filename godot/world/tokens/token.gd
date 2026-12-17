@@ -205,7 +205,7 @@ var _tween: Tween
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
 var _height := PARTY_HEIGHT
-var _bar_height := PARTY_HEIGHT + 0.3
+var _flight_lift := 0.0
 var _torch_attach: BoneAttachment3D
 var _champion_body: MeshInstance3D
 var _torch_out := false
@@ -237,6 +237,19 @@ func body_point() -> Vector3:
 	# Keep the sightline low enough for the public bookcase to fade beside a tall figure.
 	var rise := _height * (0.15 if prone else 0.35)
 	return global_position + Vector3.UP * minf(rise, 0.28)
+
+
+## Round the shoulders and crown. A box's upper corners steal clicks on a
+## visible figure one diagonal behind, especially on short creatures.
+func pick_distance(origin: Vector3, end: Vector3) -> float:
+	var radius := clampf(_height * 0.32, 0.30, 0.4)
+	var top := _height + _flight_lift - 0.04
+	var inset := minf(radius, top * 0.5)
+	var closest := Geometry3D.get_closest_points_between_segments(origin, end,
+		global_position + Vector3.UP * inset, global_position + Vector3.UP * (top - inset))
+	if closest[0].distance_squared_to(closest[1]) > radius * radius:
+		return INF
+	return origin.distance_to(closest[0])
 
 
 func slide_to(square: Vector2i) -> void:
@@ -363,7 +376,7 @@ func set_conditions(kinds: Array) -> void:
 		add_child(label)
 	if label != null:
 		label.text = caption
-		label.position.y = _bar_height + 0.2
+		label.position.y = _height + _flight_lift + 0.5
 		label.visible = not caption.is_empty()
 	var held := false
 	for kind in kinds:
@@ -481,10 +494,10 @@ func _mount_figure(kind: String) -> void:
 	var spec := model_spec(kind)
 	_height = float(spec.get("height", 1.15))
 	# The bat flies above its fitted rest bounds. Leave room for the upstroke.
-	_bar_height = _height + (0.85 if kind == "bat" else 0.3)
+	_flight_lift = 0.55 if kind == "bat" else 0.0
 	var bar := get_node_or_null("Bar") as Node3D
 	if bar:
-		bar.position.y = _bar_height
+		bar.position.y = _height + _flight_lift + 0.3
 	if _carries_light:
 		_mount_carried_light()
 	if spec.is_empty() or not ResourceLoader.exists(String(spec["path"])):

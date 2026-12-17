@@ -28,3 +28,9 @@ model do not animate in lockstep.
 The hobgoblin's axe tilts up 14° at the grip so the lower edge clears the floor during
 the chop. `test_optional_art.gd` checks the equipped mesh vertices through each attack
 in the full build. See the [melee captures and measurements](../evidence/m55-figure-scale.md#melee-at-the-adopted-scale).
+
+`Token.pick_distance` tests a rounded body around the vertical centre line. Its
+height follows the fitted figure and flight offset, with 0.04 units trimmed at
+the crown. Its radius is 32% of fitted height, clamped to 0.30–0.40 units.
+`World.pick_at` prefers the nearer living body and returns its server square.
+Bars and weapons have no pick shape.

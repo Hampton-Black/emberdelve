@@ -692,9 +692,9 @@ func pick_at(viewport_pos: Vector2) -> Dictionary:
 	if holder != null:
 		for child in holder.get_children():
 			var token := child as Token
-			if token == null or token.dead:
+			if token == null or token.dead or not token.is_visible_in_tree():
 				continue
-			var t := _ray_aabb_t(origin, dir, _token_aabb(token))
+			var t := token.pick_distance(origin, origin + dir * cam.far)
 			if t < best_t:
 				best_t = t
 				best_id = String(token.name)
@@ -906,11 +906,6 @@ func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
 			get_viewport().set_input_as_handled()
 	else:
 		overlay.set_hover(hover_square, hover_kind)
-
-
-func _token_aabb(token: Token) -> AABB:
-	var p := token.global_position
-	return AABB(Vector3(p.x - 0.4, 0.0, p.z - 0.4), Vector3(0.8, 1.2, 0.8))
 
 
 func _ray_aabb_t(origin: Vector3, dir: Vector3, aabb: AABB) -> float:
