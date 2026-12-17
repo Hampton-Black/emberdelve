@@ -12,5 +12,6 @@ to change; if you change a number here, measure it again and say how.
 | [combat.md](combat.md) | `CombatEngine`, `CombatView`, the overlay, health bars, the roll log |
 | [dice-and-sound.md](dice-and-sound.md) | `godot/dice/`, `godot/audio/`, the dice tray, anything gated on a roll |
 | [characters.md](characters.md) | `godot/world/tokens/`, `godot/world/kits/`, a figure or kit swap |
+| [room-interiors.md](room-interiors.md) | Generated prop placement, floor alignment and wear in `room.gd` |
 
 Playtest observations go in `docs/playtest-findings.md` until they harden into a rule or a note.

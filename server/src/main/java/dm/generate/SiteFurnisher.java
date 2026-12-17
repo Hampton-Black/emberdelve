@@ -263,7 +263,7 @@ final class SiteFurnisher {
         for (int x = 1; x < room.shape().width() - 1; x++) {
             for (int y = 1; y < room.shape().height() - 1; y++) {
                 var square = new Square(x, y);
-                if (!reserved.contains(square) && solidAt(props, square) == null
+                if (!reserved.contains(square) && !occupied(props, square)
                         && !square.equals(room.arrival())) {
                     open.add(square);
                 }
@@ -334,7 +334,7 @@ final class SiteFurnisher {
         for (int x = 1; x < room.shape().width() - 1; x++) {
             for (int y = 1; y < room.shape().height() - 1; y++) {
                 var square = new Square(x, y);
-                if (reserved.contains(square) || solidAt(props, square) != null) {
+                if (reserved.contains(square) || occupied(props, square)) {
                     continue;
                 }
                 int distance = chebyshev(square, room.arrival());
@@ -349,11 +349,10 @@ final class SiteFurnisher {
 
     // ---- Squares --------------------------------------------------------------------------
 
-    private static Prop solidAt(List<Prop> props, Square square) {
-        return props.stream()
-                .filter(p -> p.x() == square.x() && p.y() == square.y())
-                .filter(p -> p.type().blocksMovement())
-                .findFirst().orElse(null);
+    /** Do not put a figure on top of visible scenery, even when it is walkable. */
+    private static boolean occupied(List<Prop> props, Square square) {
+        return props.stream().anyMatch(p -> p.x() == square.x() && p.y() == square.y()
+                && (!p.hidden() || p.type().blocksMovement()));
     }
 
     private static boolean free(Square square, Set<Square> reserved, List<Prop> props) {

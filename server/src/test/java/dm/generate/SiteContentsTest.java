@@ -65,6 +65,52 @@ class SiteContentsTest {
     }
 
     @Test
+    void tiledEntranceKeepsOneCandleGroupBesideTheTomb() {
+        var site = GENERATOR.generate(318242053);
+        assertEquals(site.rooms(), GENERATOR.generate(318242053).rooms());
+        var entrance = site.room("entrance");
+        var candles = entrance.props().stream().filter(p -> p.appearance().equals("candles")).toList();
+        assertEquals(1, candles.size());
+        var group = candles.getFirst();
+        var tomb = entrance.prop("sarcophagus-0");
+        assertEquals(7, tomb.x());
+        assertEquals(11, tomb.y());
+        assertEquals(1, Math.abs(tomb.x() - group.x()));
+        assertEquals(tomb.y(), group.y());
+        assertTrue(group.actions().isEmpty());
+    }
+
+    @Test
+    void decorationsHaveRoomBesideTheirFocusAndLeaveSpawnsClear() {
+        for (var site : SITES) {
+            for (var room : site.rooms()) {
+                var spawn = room.startPositions().skeletonSpawn();
+                for (var p : room.props()) {
+                    if (p.hidden()) continue;
+                    var where = site.seed() + " " + room.roomId() + " " + p.id();
+                    if (p.appearance().startsWith("coffin") || p.type() == PropType.RUBBLE) {
+                        assertTrue(p.x() == 0 || p.y() == 0 || p.x() == room.width() - 1
+                                || p.y() == room.height() - 1, where);
+                    }
+                    if (p.type() == PropType.RUBBLE) {
+                        assertFalse(room.exits().stream().anyMatch(e -> Math.abs(e.x() - p.x()) <= 1
+                                && Math.abs(e.y() - p.y()) <= 1), where);
+                    }
+                    if (p.type() != PropType.SCENERY) continue;
+                    assertFalse(spawn.x() == p.x() && spawn.y() == p.y(), where);
+                    assertFalse(room.occupants().stream().anyMatch(o -> o.x() == p.x() && o.y() == p.y()), where);
+                    if (p.appearance().startsWith("candles") || p.appearance().equals("plaque_candles")) {
+                        assertTrue(room.props().stream().anyMatch(f -> !f.hidden()
+                                && (f.type() == PropType.SARCOPHAGUS || f.type() == PropType.STATUE
+                                || f.appearance().startsWith("shrine") || f.appearance().startsWith("coffin"))
+                                && Math.abs(f.x() - p.x()) + Math.abs(f.y() - p.y()) == 1), where);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     @DisplayName("every room has a hidden alcove behind a visible, solid host within two squares")
     void everyRoomHasASecret() {
         for (var site : SITES) {
