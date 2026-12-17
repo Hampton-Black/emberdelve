@@ -13,7 +13,7 @@ Reply with JSON and nothing else. No preamble, no code fence, no commentary.
   "secrets": {
     "secret-id": {
       "revealHint": "what a careful look near its host notices, one sentence, without giving it away",
-      "description": "the empty recess once found, one sentence"
+      "description": "the recess once found, and what lies in it, one sentence"
     }
   },
   "fires": {
@@ -31,8 +31,10 @@ Rules:
   thrown away and asked for again. Leave out a section you are told to leave out.
 - **A secret is hidden behind or beside its host.** Its hint points at the host, not at the
   secret: a seam, a draught, a wrong shadow — never "a recess" or "a hollow" outright.
-- **A secret is an empty or bare recess.** Its description never holds an object: no coin, key,
-  relic, box, tool or anything else that could be taken. Nothing in it can be picked up.
+- **A secret holds what you are told it holds, and nothing else.** When it holds something that
+  can be taken, its description names that thing plainly and its id goes under "props" with one
+  sentence of its own: what it is, never what it is worth. When it holds nothing, it is a bare
+  recess: no coin, key, relic, box, tool or anything else that could be taken.
 - **A sign says something is there, never what or how many.** Scraping, a draught that smells
   of dust, a scatter of bone. Never a number, never a name. One thing must not read as many:
   no "several", no "many", no "things" unless you are told there is more than one.

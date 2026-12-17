@@ -45,6 +45,8 @@ final class SiteFurnisher {
     static final String RELIQUARY = EndingReport.OBJECTIVE_NAME;
     static final String GREED_PRIZE = "gold-chest";
     static final String ALCOVE = "alcove";
+    static final String CACHE = "cache";
+    static final String CACHE_APPEARANCE = "coin_bag";
 
     private SiteFurnisher() {
     }
@@ -81,6 +83,9 @@ final class SiteFurnisher {
             if (!SpatialValidator.check(room.shape(), props, room.arrival()).isEmpty()) {
                 return null;
             }
+            // After the check, which allows one prop to a square: the cache shares the
+            // alcove's. It is not solid, so it changes nothing the check measures (§7f).
+            props.add(cache(alcove.prop()));
             var spawn = spawnAwayFrom(room, props);
             if (spawn == null) {
                 return null;
@@ -134,6 +139,15 @@ final class SiteFurnisher {
     }
 
     // ---- Secrets (§7b) --------------------------------------------------------------------
+
+    /**
+     * What lies in the alcove: a takeable, hidden on the alcove's own square and found with it
+     * (§7f). Draws nothing from the seed, so every site keeps the layout it had without one.
+     */
+    static Prop cache(Prop alcove) {
+        return new Prop(CACHE, PropType.SCENERY, alcove.x(), alcove.y(), alcove.rotation(), true,
+                List.of("take"), CACHE_APPEARANCE);
+    }
 
     private record Alcove(Prop prop, String host) {
     }
@@ -292,7 +306,7 @@ final class SiteFurnisher {
         var definitions = props.stream()
                 .map(p -> new RoomDefinition.PropDefinition(p.id(), p.type(), p.x(), p.y(),
                         p.rotation(), p.hidden(), null, null, null, p.actions(), p.appearance(),
-                        p.hidden() ? host : null))
+                        hostOf(p, host)))
                 .toList();
         return new RoomDefinition(room.node().roomId(), null, room.shape().width(),
                 room.shape().height(), room.shape().floorType(), room.shape().wallType(),
@@ -302,6 +316,14 @@ final class SiteFurnisher {
                         new RoomDefinition.Point(spawn.x(), spawn.y())),
                 new RoomDefinition.DmNotes(null, null, null, null, null), fires, occupants,
                 room.node().role());
+    }
+
+    /** An alcove's host is what hides it; the cache's is the alcove it lies in (§7f). */
+    private static String hostOf(Prop prop, String alcoveHost) {
+        if (!prop.hidden()) {
+            return null;
+        }
+        return CACHE.equals(prop.id()) ? ALCOVE : alcoveHost;
     }
 
     /** The open square farthest from the arrival, so a hostile is something walked toward. */

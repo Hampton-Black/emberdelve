@@ -631,3 +631,142 @@ func _combat() -> Dictionary:
 		"activeId": "fighter", "round": 1, "movementRemaining": 6, "actionAvailable": true,
 		"legalMoves": [{"x": 3, "y": 2}], "legalTargets": [],
 	}
+
+
+# ---- emberdelve-hwn: walking into a fight narrates the room first, then opens the fight
+
+
+func _crossed_into_a_fight() -> Dictionary:
+	var fighting := CRYPT.duplicate(true)
+	fighting["mode"] = "COMBAT"
+	fighting["entities"].append(SKELETON)
+	fighting["combat"] = _combat()
+	Net.outbound.clear()
+	Table.cross_exit("door-north")
+	Table.set_scene(SceneFixtures.scene(fighting))
+	return fighting
+
+
+func test_a_crossing_into_a_fight_is_held_as_exploration_while_the_room_is_said() -> void:
+	_crossed_into_a_fight()
+	assert_eq(Table.mode, "EXPLORATION")
+	assert_null(Table.scene.get("combat", null))
+	assert_null(Table.combat_beat)
+	assert_true(Table.combat_held())
+	assert_eq(Table.entity("skeleton")["name"], "Vessk", "the foe is in the room to be described")
+
+
+func test_the_held_fight_opens_with_its_ceremony_after_the_last_word() -> void:
+	_crossed_into_a_fight()
+	watch_signals(Table)
+	Table.append_narration({"speakerId": "narrator", "text": "Two shapes rise from the dark."})
+	Table.end_narration()
+	await wait_frames(3)
+	assert_false(Table.combat_held())
+	assert_eq(Table.mode, "COMBAT")
+	assert_not_null(Table.combat_beat)
+	assert_signal_emitted(Table, "combat_opened")
+	var types := Net.outbound.map(func(m: Dictionary) -> String: return String(m.get("type", "")))
+	assert_eq(types, ["enterExit", "spoken"], "the server is told the room has been said")
+	await _ceremony_over()
+
+
+func test_combat_diffs_during_the_hold_update_the_held_fight_not_the_board() -> void:
+	_crossed_into_a_fight()
+	var later := _combat()
+	later["round"] = 2
+	Table.apply_diffs([{"kind": "CombatChanged", "combat": later}])
+	await wait_frames(2)
+	assert_null(Table.scene.get("combat", null))
+	Table.end_narration()
+	await wait_frames(3)
+	assert_eq(int(Table.scene["combat"]["round"]), 2)
+	await _ceremony_over()
+
+
+## The ceremony holds the shared Clock open; the next test must not start inside it.
+func _ceremony_over() -> void:
+	await wait_seconds(Table.CEREMONY_MS / 1000.0 + 0.2)
+
+
+func test_a_crossing_with_no_fight_holds_nothing_and_still_says_spoken() -> void:
+	Net.outbound.clear()
+	Table.cross_exit("door-north")
+	Table.set_scene(SceneFixtures.scene(CRYPT))
+	assert_false(Table.combat_held())
+	Table.end_narration()
+	await wait_frames(3)
+	assert_eq(Table.mode, "EXPLORATION")
+	assert_eq(String(Net.outbound.back().get("type", "")), "spoken")
+
+
+func test_a_fight_already_on_the_board_is_not_held_by_a_reconnect() -> void:
+	var fighting := CRYPT.duplicate(true)
+	fighting["mode"] = "COMBAT"
+	fighting["combat"] = _combat()
+	Table.set_scene(SceneFixtures.scene(fighting))
+	assert_false(Table.combat_held())
+	assert_eq(Table.mode, "COMBAT")
+
+
+# ---- emberdelve-3zf: the Shield window starts when the panel shows
+
+
+func _offer(id: String, timeout_ms: int) -> Dictionary:
+	return {"type": "reactionPrompt", "promptId": id, "reactorId": "fighter",
+		"attackerId": "skeleton", "spell": "SHIELD", "timeoutMs": timeout_ms,
+		"attack": {"request": {"dice": "1d20", "modifier": 5, "advantage": "NORMAL",
+			"purpose": "ATTACK", "actorId": "skeleton", "targetId": "fighter",
+			"dc": 17, "skill": null}, "faces": [13], "total": 18, "outcome": "HIT"}}
+
+
+func test_a_shield_offer_behind_the_voice_still_gets_its_whole_window() -> void:
+	# A line still being said holds the offer back for longer than its whole window.
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Table.append_narration({"speakerId": "narrator", "text": "The room, at length."})
+	await wait_frames(2)
+	assert_eq(voice.spoken, ["The room, at length."], "the line is in the air")
+	Net.outbound.clear()
+	Table._on_reaction_prompt(_offer("late", 300))
+	await wait_seconds(0.5)
+	assert_true(Table.reaction.is_empty(), "not shown while the line is in the air")
+	assert_eq(Net.outbound.size(), 0)
+	voice.release()
+	var waited := 0.0
+	while Net.outbound.is_empty() and waited < 3.0:
+		await wait_process_frames(1)
+		waited += get_process_delta_time()
+	assert_eq(String(Net.outbound[0].get("type", "")), "reactionShown")
+	assert_eq(Table.reaction.get("promptId"), "late", "the window had not run out behind the voice")
+	assert_eq(int(Table.reaction["timeoutMs"]), 300, "the whole window, from the panel")
+	Table.answer_reaction(false)
+	Clock.use_backend(VoiceBackend.new())
+
+
+func test_an_offer_dropped_by_a_new_turn_is_declined_at_once() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Table.append_narration({"speakerId": "narrator", "text": "The room, at length."})
+	await wait_frames(2)
+	Net.outbound.clear()
+	Table._on_reaction_prompt(_offer("dropped", 8000))
+	Clock.silence()
+	await wait_frames(2)
+	var types := Net.outbound.map(func(m: Dictionary) -> String: return String(m.get("type", "")))
+	assert_eq(types, ["react"])
+	assert_false(bool(Net.outbound[0].get("take", true)))
+	assert_true(Table.reaction.is_empty())
+	voice.release()
+	Clock.use_backend(VoiceBackend.new())
+
+
+func test_a_shown_offer_tells_the_server_and_keeps_its_full_window() -> void:
+	Net.outbound.clear()
+	Table._on_reaction_prompt(_offer("now", 8000))
+	await wait_seconds(Tumble.reveal_at(1) / 1000.0 + 0.2)
+	assert_eq(Table.reaction.get("promptId"), "now")
+	assert_eq(int(Table.reaction["timeoutMs"]), 8000, "counted from the panel, not the wire")
+	var types := Net.outbound.map(func(m: Dictionary) -> String: return String(m.get("type", "")))
+	assert_eq(types, ["reactionShown"])
+	Table.answer_reaction(false)

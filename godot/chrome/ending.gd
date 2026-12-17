@@ -332,6 +332,8 @@ static func ledger(report: Dictionary) -> Array:
 		["TORCHES", "%d / %d" % [
 			int(report.get("torchesUsed", 0)), int(report.get("torchesBrought", 0))]],
 		["FIGHTS", str(int(report.get("fights", 0)))],
+		# A count, never a value: the hoard's prize and each alcove's cache (M1 spec §7f).
+		["LOOT", "%d / %d" % [int(report.get("lootTaken", 0)), int(report.get("lootInSite", 0))]],
 		["THE %s" % _objective(report).to_upper(), fate],
 	]
 

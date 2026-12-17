@@ -30,6 +30,7 @@
   "cobweb":             {"type": "SCENERY",   "kit": "dungeon_props",     "file": "Cobweb",             "height": 0.6,  "footprint": 0.7},
   "cobweb2":            {"type": "SCENERY",   "kit": "dungeon_props",     "file": "Cobweb2",            "height": 0.6,  "footprint": 0.7},
   "banner":             {"type": "SCENERY",   "kit": "dungeon_props",     "file": "Banner_wall",        "height": 1.4,  "footprint": 0.5},
+  "coin_bag":           {"type": "SCENERY",   "kit": "dungeon_props",     "file": "Bag_Coins",          "height": 0.3,  "footprint": 0.35},
   "candles":            {"type": "SCENERY",   "kit": "ruins",             "file": "Candles_1",          "height": 0.35, "footprint": 0.4},
   "candles2":           {"type": "SCENERY",   "kit": "ruins",             "file": "Candles_2",          "height": 0.35, "footprint": 0.4},
   "plaque":             {"type": "SCENERY",   "kit": "kaykit_halloween",  "file": "plaque",             "height": 0.5,  "footprint": 0.5},
