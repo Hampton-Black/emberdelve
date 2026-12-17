@@ -68,8 +68,8 @@ Settled in review. Do not silently revisit these; reopen one with a new ADR.
 | Area | Decision |
 |---|---|
 | Client | Godot 4.7 desktop client (ADR-0006). The web client is gone |
-| Look | Stylized isometric 3D at native resolution: KayKit-class meshes, linear filtering, real lights. Not pixel art, not 2D sprites |
-| Camera | Four fixed isometric corners, 90° snap on Q/E. Never free orbit: it breaks the isometric read and grid picking |
+| Look | Stylized 3D at native resolution with KayKit-class meshes, linear filtering and real lights. Keep figures and the combat grid legible. |
+| Camera | Bounded perspective orbit and wheel zoom in exploration. Four orthographic isometric corners in combat. Q/E and quiet-bar buttons recover diagonals. ADR-0016 |
 | Assets | KayKit: Adventurers Knight, Skeletons Warrior, the Dungeon kit, and for M6 KayKit hex and nature pieces. Each kit in its own folder (`docs/notes/characters.md`) |
 | LLM provider | Venice.ai, OpenAI-compatible, one key (ADR-0007) |
 | The DM | Two models: tools on `DM_MODEL_TOOLS`, prose on `DM_MODEL_PROSE`, dress on `DM_MODEL_DRESS`. Config strings, never literals (ADR-0003) |

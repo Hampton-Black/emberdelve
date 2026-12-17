@@ -1,6 +1,6 @@
 # M5.5 camera review with the integrated HUD, 2026-12-17
 
-**Decision pending, emberdelve-m55.1.** The playable view stays at four fixed
+**Initial study, emberdelve-m55.1.** See the follow-up decision below. The playable view stays at four fixed
 isometric corners. The review question is whether to accept proposed ADR-0016
 for a bounded perspective orbit with wheel zoom and Q/E to recover the diagonal.
 The experiment kept the four bearings and the existing camera controls.
@@ -88,3 +88,13 @@ Seven rooms, two window shapes, three views, four bearings and three HUD states
 gave 504 captures. The local viewer is `server/build/reports/camera/index.html`.
 These are settled stills. Dragging, wheel input, moving HUD transitions and
 perspective-aware occlusion remain untested. No camera rule has changed.
+
+## Follow-up decision, 2026-12-17
+
+Hampton chose option 4 for integrated playtesting after trying orbit, zoom and combat
+transitions in a second offline study on f90b7a8. At 1440 × 810 the same vertical unit in
+the crypt measured 61.24 px in the original view, 76.55 and 85.73 px in the two closer
+orthographic views and 76.55 px in perspective. The last two frames across the projection
+switch at 30 fps moved the top of that unit by under 0.1 window pixels. This is one point
+in one room. The comparison used Java-generated positions and preview combat.
+[ADR-0016](../adr/0016-bounded-orbit-keeps-a-tactical-view.md) records the decision.

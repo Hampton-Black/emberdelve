@@ -4,14 +4,15 @@ Where Emberdelve stands, what each milestone settled, and what comes next. **Upd
 gate passes, a milestone starts, or a phase merges.** Work items live in beads (`bd ready`); this
 file names the epics, not the tasks.
 
-*Last updated 2026-12-16.*
+*Last updated 2026-12-17.*
 
 ## Now
 
 **M5.5, world presentation, is open:** epic `emberdelve-m55`, *does the dungeon feel like a place?*
 (the camera, the walls and the dungeon's surroundings). Its spec,
-`docs/specs/2026-12-16-m55-world-presentation-design.md`, is named by its beads and not yet in the
-repo.
+`docs/specs/2026-12-16-m55-world-presentation-design.md`, records the camera chosen for integrated
+playtesting on 2026-12-17. Exploration uses perspective and combat returns to orthographic
+([ADR-0016](adr/0016-bounded-orbit-keeps-a-tactical-view.md)). The played gate is open.
 
 **M6, the overworld, follows.** Chosen by Hampton on 2026-12-16 and approved the same day:
 `docs/specs/2026-12-16-m6-overworld-design.md`, epic `emberdelve-m6o`. Its server phases do not wait
