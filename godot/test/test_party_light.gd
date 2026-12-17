@@ -190,6 +190,9 @@ func _emission_count(token: Node) -> int:
 		var count: int = inst.mesh.get_surface_count() if inst.mesh else 0
 		for i in count:
 			var mat: Material = inst.get_active_material(i)
+			if mat is ShaderMaterial and mat.shader == Token.CHAMPION_SHADER:
+				if mat.get_shader_parameter("paint") != null and mat.get_shader_parameter("self_lit") > 0.0:
+					n += 1
 			if mat is BaseMaterial3D and (mat as BaseMaterial3D).emission_enabled \
 					and (mat as BaseMaterial3D).emission_energy_multiplier > 0.0:
 				n += 1
