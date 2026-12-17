@@ -183,7 +183,7 @@ func _darken(root: Node) -> void:
 
 
 ## Start patches at the perimeter. Favour the stone beneath visible rubble, then pillar
-## bases. Neither a revealed secret nor a removed treasure changes these anchors.
+## bases and work surfaces. Revealing secrets and taking treasure leave these anchors intact.
 static func _wear(view: Dictionary, size: Vector2i) -> Dictionary:
 	var clear := {}
 	for door in view.get("exits", []):
@@ -193,7 +193,7 @@ static func _wear(view: Dictionary, size: Vector2i) -> Dictionary:
 				clear[at + Vector2i(dx, dy)] = true
 	var anchors := {}
 	for prop in view.get("props", []):
-		if prop.get("type") in ["RUBBLE", "PILLAR"] and not prop.get("hidden", false):
+		if prop.get("type") in ["RUBBLE", "PILLAR", "FURNITURE"] and not prop.get("hidden", false):
 			anchors[Vector2i(int(prop.x), int(prop.y))] = 2 if prop.type == "RUBBLE" else 1
 
 	var bounds := Rect2i(Vector2i.ZERO, size)
@@ -233,7 +233,28 @@ static func _wear(view: Dictionary, size: Vector2i) -> Dictionary:
 	return worn
 
 
+## Set the long stone lid inside a narrow band of darker flags. Only the visible
+## sarcophagus fixes the pattern, so picking up a chest cannot change the paving.
+static func _tomb_border(view: Dictionary, size: Vector2i) -> Dictionary:
+	var border := {}
+	for prop in view.get("props", []):
+		if prop.get("type") != "SARCOPHAGUS" or prop.get("hidden", false):
+			continue
+		var centre := Vector2i(int(prop.x), int(prop.y))
+		var extent := Vector2i(1, 2) if int(prop.get("rotation", 0)) % 180 == 0 else Vector2i(2, 1)
+		var band := Rect2i(centre - extent, extent * 2 + Vector2i.ONE)
+		if not Rect2i(Vector2i.ZERO, size).grow(-1).encloses(band):
+			continue
+		for y in range(band.position.y, band.end.y):
+			for x in range(band.position.x, band.end.x):
+				if not band.grow(-1).has_point(Vector2i(x, y)):
+					border[Vector2i(x, y)] = true
+	return border
+
+
 func _build_floor(view: Dictionary, size: Vector2i) -> void:
+	var border := _tomb_border(view, size)
+	var slate := {}
 	var worn := _wear(view, size)
 	var holder: Node3D = _ensure_group("Floor")
 
@@ -244,11 +265,27 @@ func _build_floor(view: Dictionary, size: Vector2i) -> void:
 			if Vector2i(gx, gy) in worn:
 				path += "_broken_A" if (hashed & 256) == 0 else "_broken_B"
 			var tile := _instance_piece(path, {"fill_square": true})
+			if Vector2i(gx, gy) in border:
+				_set_slate(tile, slate)
 			tile.set_meta("floor_variant", path)
 			tile.name = "floor_%s" % path.get_file()
 			tile.rotation.y = float((hashed >> 16) % 4) * (PI / 2.0)
 			tile.position = _to_world(_room_id, gx, gy, size) - Vector3.UP * FLAG_SURFACE * tile.scale.y
 			holder.add_child(tile)
+
+
+## Override the instance only. The imported material is shared with ordinary paving.
+func _set_slate(tile: Node3D, slate: Dictionary) -> void:
+	for mesh in _meshes(tile):
+		for i in _surface_count(mesh):
+			var original := mesh.get_active_material(i) as BaseMaterial3D
+			if original == null:
+				continue
+			if not slate.has(original):
+				var stone := original.duplicate() as BaseMaterial3D
+				stone.albedo_color *= Color(0.67, 0.71, 0.78)
+				slate[original] = stone
+			mesh.set_surface_override_material(i, slate[original])
 
 
 ## `openings` are exits, in the wire shape — {x, y, direction}. The segment an exit stands in

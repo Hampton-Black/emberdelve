@@ -88,7 +88,7 @@ public final class PropPlacer {
                 var look = entry.appearances().isEmpty()
                         ? Appearances.defaultFor(type) : random.pick(entry.appearances());
                 if (isCoffin(look) && !onWall(shape, square)) continue;
-                if (look.equals("candles") || look.equals("candles2") || look.equals("plaque_candles")) {
+                if (isCandleGroup(look)) {
                     // Use the drawn wall position to pick a side, without drawing again and
                     // changing the rest of the site just to move a candle.
                     square = candles(shape, taken, partyStart, placed, square, look.equals("plaque_candles"));
@@ -103,13 +103,17 @@ public final class PropPlacer {
         return List.copyOf(placed);
     }
 
+    static boolean isCandleGroup(String look) {
+        return look.equals("candles") || look.equals("candles2") || look.equals("plaque_candles");
+    }
+
     private static boolean isCoffin(String look) {
         return look.equals("coffin") || look.equals("coffin_decorated");
     }
 
     /** A tomb or shrine takes precedence over a statue or coffin. Leave the tomb's ends open. */
-    private static Square candles(RoomShape shape, Set<Square> taken, Square start,
-                                  List<Prop> placed, Square drawn, boolean plaque) {
+    static Square candles(RoomShape shape, Set<Square> taken, Square start,
+                           List<Prop> placed, Square drawn, boolean plaque) {
         var primary = new ArrayList<Square>();
         var secondary = new ArrayList<Square>();
         for (var focus : placed) {
@@ -121,8 +125,9 @@ public final class PropPlacer {
                 continue;
             }
             var options = tomb || shrine ? primary : secondary;
+            boolean northSouth = focus.rotation() % 180 == 0;
             for (var direction : Direction.values()) {
-                if (tomb && direction.dx() == 0) continue;
+                if (tomb && (northSouth ? direction.dx() == 0 : direction.dy() == 0)) continue;
                 var at = new Square(focus.x() + direction.dx(), focus.y() + direction.dy());
                 if (inside(shape, at) && !taken.contains(at) && !at.equals(start)
                         && (!plaque || onWall(shape, at))) {
@@ -298,6 +303,10 @@ public final class PropPlacer {
         if (affinityOf(type) == Affinity.AXIS_FAR) {
             return partyStart.y() < shape.height() / 2 ? 0 : 180;
         }
+        return onWall(shape, square) ? wallFacing(shape, square) : random.pick(List.of(0, 90, 180, 270));
+    }
+
+    static int wallFacing(RoomShape shape, Square square) {
         if (square.y() == 0) {
             return 0;
         }
@@ -307,13 +316,10 @@ public final class PropPlacer {
         if (square.y() == shape.height() - 1) {
             return 180;
         }
-        if (square.x() == shape.width() - 1) {
-            return 90;
-        }
-        return random.pick(List.of(0, 90, 180, 270));
+        return 90;
     }
 
-    private static boolean onWall(RoomShape shape, Square square) {
+    static boolean onWall(RoomShape shape, Square square) {
         return square.x() == 0 || square.y() == 0
                 || square.x() == shape.width() - 1 || square.y() == shape.height() - 1;
     }

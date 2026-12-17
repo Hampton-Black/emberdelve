@@ -159,6 +159,36 @@ func test_wear_groups_at_damaged_edges_and_survives_a_crossing() -> void:
 		assert_eq(_paving(room), before)
 
 
+func test_tomb_border_follows_the_lid_and_leaves_shared_stone_alone() -> void:
+	var room := Room.new()
+	add_child_autofree(room)
+	var view := CRYPT.duplicate(true)
+	var tomb := {"type": "SARCOPHAGUS", "x": 6, "y": 6, "rotation": 0}
+	view.props = [tomb, {"type": "CONTAINER", "x": 1, "y": 1, "actions": ["take"]}]
+	var size := Vector2i(12, 12)
+	var border := RoomScript._tomb_border(view, size)
+	assert_eq(border.size(), 12)
+	assert_has(border, Vector2i(6, 4))
+	assert_false(border.has(Vector2i(4, 6)))
+	assert_false(border.has(Vector2i(6, 6)))
+	room.build(view, "crypt")
+	for tile in room.get_node("Floor").get_children():
+		var at := Grid.to_square(tile.position, size)
+		var mesh := room._meshes(tile).front() as MeshInstance3D
+		assert_eq(mesh.get_surface_override_material(0) != null, at in border, str(at))
+	view.props.pop_back()
+	assert_eq(RoomScript._tomb_border(view, size), border)
+	tomb.rotation = 90
+	border = RoomScript._tomb_border(view, size)
+	assert_has(border, Vector2i(4, 6))
+	assert_false(border.has(Vector2i(6, 4)))
+	tomb.hidden = true
+	assert_true(RoomScript._tomb_border(view, size).is_empty())
+	tomb.hidden = false
+	tomb.x = 1
+	assert_true(RoomScript._tomb_border(view, size).is_empty())
+
+
 func _paving(room: Room) -> Dictionary:
 	var result := {}
 	for tile in room.get_node("Floor").get_children():

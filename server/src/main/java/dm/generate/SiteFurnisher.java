@@ -73,8 +73,8 @@ final class SiteFurnisher {
                 return null;
             }
 
-            props = new ArrayList<>(PropPlacer.place(random, kit, room.shape(), room.arrival(),
-                    reserved, props));
+            var drawn = PropPlacer.place(random, kit, room.shape(), room.arrival(), reserved, props);
+            props = new ArrayList<>(RoomComposition.arrange(room, drawn));
             var alcove = alcove(random, room, reserved, props);
             if (alcove == null) {
                 return null;
@@ -182,14 +182,15 @@ final class SiteFurnisher {
                                 || !inside(room, square) || !free(square, reserved, props)) {
                             continue;
                         }
-                        if (best == null || (onWall(room, square) && !onWall(room, best))) {
+                        if (best == null || (PropPlacer.onWall(room.shape(), square)
+                                && !PropPlacer.onWall(room.shape(), best))) {
                             best = square;
                         }
                     }
                 }
                 if (best != null) {
                     var prop = new Prop(ALCOVE, PropType.ALCOVE, best.x(), best.y(),
-                            onWall(room, best) ? wallFacing(room, best)
+                            PropPlacer.onWall(room.shape(), best) ? PropPlacer.wallFacing(room.shape(), best)
                                     : awayFrom(host, best), true, List.of(), "");
                     return new Alcove(prop, host.id());
                 }
@@ -365,32 +366,12 @@ final class SiteFurnisher {
                 && square.x() < room.shape().width() && square.y() < room.shape().height();
     }
 
-    private static boolean onWall(SiteGenerator.PlacedRoom room, Square square) {
-        return square.x() == 0 || square.y() == 0
-                || square.x() == room.shape().width() - 1
-                || square.y() == room.shape().height() - 1;
-    }
-
     private static int chebyshev(Square a, Square b) {
         return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.y() - b.y()));
     }
 
-    /** Facing as {@code PropPlacer} turns a thing against a wall: south 0, east 90, north 180, west 270. */
-    private static int wallFacing(SiteGenerator.PlacedRoom room, Square square) {
-        if (square.y() == 0) {
-            return 0;
-        }
-        if (square.x() == 0) {
-            return 270;
-        }
-        if (square.y() == room.shape().height() - 1) {
-            return 180;
-        }
-        return 90;
-    }
-
     /** A thing one square in from a wall faces into the room, its back to the nearest wall. */
-    private static int facingInto(SiteGenerator.PlacedRoom room, Square square) {
+    static int facingInto(SiteGenerator.PlacedRoom room, Square square) {
         int w = room.shape().width();
         int h = room.shape().height();
         int toSouth = square.y();
