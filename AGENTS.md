@@ -465,6 +465,15 @@ streaming prose call.
   (the opening, a typed turn) waits on the lock, because dropping it would silently swallow
   something they did. Narration the *engine* generated gives up, because a swing narrated ten
   seconds late is worse than one not narrated at all. Dropped beats are logged.
+- **Walking into a fight narrates the room first** (playtest 2026-12-17, `emberdelve-hwn`). A
+  crossing that starts combat arrives as a scene already in combat; the client holds that fight
+  back as exploration until the arrival's last word is spoken, then opens it with the ceremony.
+  The server's first enemy turn after any DM turn waits for the client's `spoken` (60s backstop),
+  so the creature no longer swings under the description of the room it is standing in.
+- **A reaction's window starts when its panel shows, not when it is sent** (`emberdelve-3zf`).
+  The panel queues behind the voice; counted from the wire, Shield's 8s ran out unseen twice in
+  one fight. The client sends `reactionShown`, the server's 8s start there (45s backstop), and an
+  offer dropped by a new turn is declined at once.
 - **The debug bar and `end turn` are locked while the DM speaks.** Starting a fight halfway through
   the opening sentence is a state the game cannot otherwise reach, and it produced exactly the
   collision the lock now refuses.
