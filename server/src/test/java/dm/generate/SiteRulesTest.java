@@ -292,6 +292,61 @@ class SiteRulesTest {
                         : p).toList())), "no greed prize");
     }
 
+    // ---- What lies in an alcove (§7f) ------------------------------------------------------
+
+    /** A cache in the vault niche, at (0,5). Each argument is the one way it can be wrong. */
+    private static PropDefinition cache(String id, PropType type, int x, boolean hidden,
+                                        List<String> actions, String appearance) {
+        return new PropDefinition(id, type, x, 5, 0, hidden, "d", null, null, actions,
+                appearance, "niche");
+    }
+
+    private static PropDefinition cache() {
+        return cache("cache", PropType.SCENERY, 0, true, List.of("take"), "coin_bag");
+    }
+
+    private static List<RoomDefinition> vaultWith(PropDefinition... added) {
+        return with("vault", v -> props(v, ps -> {
+            ps.addAll(List.of(added));
+            return ps;
+        }));
+    }
+
+    @Test
+    void anAlcoveMayHoldACache() {
+        assertEquals(List.of(), SiteRules.check(vaultWith(cache())));
+    }
+
+    @Test
+    void aCacheIsHidden() {
+        assertViolates(vaultWith(cache("cache", PropType.SCENERY, 0, false, List.of("take"),
+                "coin_bag")), "but is not hidden");
+    }
+
+    @Test
+    void aCacheCanBeTaken() {
+        assertViolates(vaultWith(cache("cache", PropType.SCENERY, 0, true, List.of(),
+                "coin_bag")), "cannot be taken");
+    }
+
+    @Test
+    void aCacheIsNotSolid() {
+        assertViolates(vaultWith(cache("cache", PropType.CONTAINER, 0, true, List.of("take"),
+                "bag")), "is a solid CONTAINER");
+    }
+
+    @Test
+    void aCacheIsOnItsAlcovesSquare() {
+        assertViolates(vaultWith(cache("cache", PropType.SCENERY, 1, true, List.of("take"),
+                "coin_bag")), "is not on niche's square");
+    }
+
+    @Test
+    void anAlcoveHoldsAtMostOneThing() {
+        assertViolates(vaultWith(cache(), cache("purse", PropType.SCENERY, 0, true,
+                List.of("take"), "coin_bag")), "holds 2 things");
+    }
+
     @Test
     void noBruteInTheObjective() {
         assertViolates(with("chapel", c -> occupants(c, List.of(brute(7, 8)))),

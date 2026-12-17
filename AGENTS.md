@@ -48,7 +48,8 @@ Each one is expensive to unwind. They are not style preferences.
    an `actorId`.
 3. **Game state never lives in a Control or Node3D.** It lives in `Table`; chrome and world both
    subscribe. Breaking this rebuilds the world on a chrome redraw.
-4. **The 3D world is one scene, created once.**
+4. **Each 3D world is created once:** the dungeon, and from M6 phase 4 the region map (M6 spec
+   §8 Q7). Neither is rebuilt on a chrome redraw or a crossing; one is shown at a time.
 5. **`RollResult.faces` is a `List<Integer>`.** Never collapse it to a total: the UI animates each
    die, and crits key off the natural d20.
 6. **Roll results are logged as events.** Never replay by re-rolling from a seed.
@@ -72,7 +73,7 @@ Settled in review. Do not silently revisit these; reopen one with a new ADR.
 | Client | Godot 4.7 desktop client (ADR-0006). The web client is gone |
 | Look | Stylized isometric 3D at native resolution: KayKit-class meshes, linear filtering, real lights. Not pixel art, not 2D sprites |
 | Camera | Four fixed isometric corners, 90° snap on Q/E. Never free orbit: it breaks the isometric read and grid picking |
-| Assets | KayKit: Adventurers Knight, Skeletons Warrior, the Dungeon kit. Each kit in its own folder (`docs/notes/characters.md`) |
+| Assets | KayKit: Adventurers Knight, Skeletons Warrior, the Dungeon kit, and for M6 KayKit hex and nature pieces. Each kit in its own folder (`docs/notes/characters.md`) |
 | LLM provider | Venice.ai, OpenAI-compatible, one key (ADR-0007) |
 | The DM | Two models: tools on `DM_MODEL_TOOLS`, prose on `DM_MODEL_PROSE`, dress on `DM_MODEL_DRESS`. Config strings, never literals (ADR-0003) |
 | Narration | A text channel with inline `[[speaker]]` markers, not a tool (ADR-0004). The parser decides who speaks (ADR-0015) |
@@ -108,7 +109,7 @@ Reasoning, disqualifications and the numbers: `docs/notes/models.md`.
 |---|---|
 | Rooms | A generated five-room site per delve. The authored five (`content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, `vault.json`) behind `--site authored` |
 | Party | `List<PartyMember>` containing one member |
-| Numbers | Every stat block, theme, clock tick, DC and combat rule is in `docs/game/rulebook.md`, the source of truth. A figure there and its content file change in the same commit |
+| Numbers | Every stat block, theme, clock tick, DC, combat rule and region figure is in `docs/game/rulebook.md`, the source of truth. A figure there and its content file change in the same commit |
 | Voices | Voice IDs in config, chosen by entity **kind** |
 | System prompt | `prompts/dm.md`, loaded at boot |
 | Errors | No recovery: log, and surface a visible error toast |
@@ -116,7 +117,8 @@ Reasoning, disqualifications and the numbers: `docs/notes/models.md`.
 Retired at the M2 gate and **not to be restored:** `GameRepository`, in-memory event lists,
 an uncompacted transcript (the window is `WINDOW_TURNS = 6` plus an engine-owned projection).
 **Still deliberately absent:** Postgres, resume from a log, snapshotting, schema migrations, party
-splits, and fleeing (exits are illegal in combat).
+splits, and fleeing (exits are illegal in combat). M6 adds getting lost, supplies, towns, shops and
+an economy to the list (its spec §6).
 
 ## LLM tools — exactly these eleven, and the stance pass's one
 
@@ -152,7 +154,8 @@ These are the things most likely to eat a week.
   you, not the long tail (design §17 risk 7).
 - **Do not tune lighting and post-processing for more than one evening.** Timebox it.
 - **Do not generate past the authored site's shape.** Five rooms, a tree, one objective,
-  `SiteRules`. A sixth room, a second objective or a new prop type is a design change.
+  `SiteRules`. A sixth room, a second objective or a new prop type is a design change. A region's
+  shape is M6's (37 hexes, three sites, `RegionRules`); a fourth site is a design change too.
 - **Do not build save/load.** Sessions are written for replay; nothing resumes from one.
 - **Do not optimize, and do not generalize** past what the current milestone needs.
 - **Do not build a character sheet UI.** HP and AC as text is enough.

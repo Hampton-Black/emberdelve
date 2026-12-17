@@ -29,8 +29,9 @@ A delve ends one of three ways (`Ending`):
 | `EXTRACTED_WITHOUT` | The party leaves by the way out without it |
 | `PARTY_LOST` | No hero is left standing |
 
-The ledger counts rooms entered of five, potions and torches used of those brought, fights, and
-where the reliquary ended up.
+The ledger counts rooms entered of five, potions and torches used of those brought, fights, loot
+taken of loot in the site (the caches and the hoard's gold, a count and never a value), and where
+the reliquary ended up.
 
 ## The site
 
@@ -40,6 +41,8 @@ Five rooms in a tree (`SiteRules`). One room per role: `ENTRANCE`, `PASSAGE`, `O
 - The objective room is one or two crossings from the entrance. It is empty, or holds a small
   fight in about one site in three; never the brute.
 - The hoard holds the brute and the greed prize (gold), deeper than the objective.
+- Every generated alcove (a secret) holds a cache, a coin bag the hero can take once it is found
+  (`SiteFurnisher`). The authored five have none.
 - At most 3 occupied rooms counting the hoard (`MAX_OCCUPIED_ROOMS`), 3 skeleton slots of
   monsters (`MAX_SKELETONS`), 1 brute (`MAX_BRUTES`).
 - Doors are never locked. Exits are illegal in combat: nobody in the party flees.
@@ -167,6 +170,18 @@ SRD 5.2.1 stat blocks, proficiency +2 (`content/entities/`).
 | giant spider | 14 | 26 | +5, 1d8+3 + 2d6 poison | 30 | Web; debug bar only |
 | ogre | 11 | 68 | +6, 2d8+4; javelin 2d6+4 | 40 | Debug bar only |
 | owlbear | 13 | 59 | +7, 2d8+5 | 40 | Multiattack; debug bar only |
+
+## The region (M6, not built yet)
+
+Settled in the M6 spec (`docs/specs/2026-12-16-m6-overworld-design.md` §3); these figures become
+true as its phases land.
+
+- **Region**, from M6 phase 1: a generated hex region per session, 37 hexes (the start and three
+  rings), three generated sites (two known at the start, one found on the road), a safe start hex
+  with no services, `RegionRules` checked on every one. Hardcoded lore names one required site;
+  the `WATCH` clock is its deadline.
+- **Road fight**, from M6 phase 3: a one-room outdoor clearing from the room generator, KayKit
+  ground and a solid edge that never reads as an exit.
 
 ## Session length
 

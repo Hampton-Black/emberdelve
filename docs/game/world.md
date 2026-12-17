@@ -20,8 +20,9 @@ the house style, proposed for Hampton to keep, change or cut.
 - A place is named in four words at most, with a made-up name of a person or place in it; never
   Sunken, Vault, Ossuary or Reliquary (enforced).
 - Doors open. Nothing is locked, barred or stuck; the cost is what is behind the door (enforced).
-- Nothing of value lies loose. Most chests, urns and coffins are empty or rotted. A secret is an
-  empty recess (enforced).
+- Nothing of value lies loose. Most chests, urns and coffins are empty or rotted. A secret is a
+  recess that holds only what the generator put there: a coin bag in an alcove, or nothing
+  (enforced).
 - Fire is scarce and goes one way. A room's fires, once out, stay out (`LightingPreset`; enforced).
 
 **Who is down there**

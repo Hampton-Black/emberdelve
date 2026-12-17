@@ -9,6 +9,9 @@ import java.util.List;
  * {@link SceneState} and {@link Diff.DelveEnded}. Spec §9, §10.
  *
  * <p>{@code hurt} is omitted on {@link Ending#PARTY_LOST}.
+ *
+ * <p>{@code lootTaken} of {@code lootInSite} counts every takeable in the site but the
+ * objective: the hoard's prize and each alcove's cache. A count, never a value (M1 §7f, §17).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record EndingReport(
@@ -24,7 +27,9 @@ public record EndingReport(
         int torchesBrought,
         int fights,
         ObjectiveFate objective,
-        String hurt
+        String hurt,
+        int lootTaken,
+        int lootInSite
 ) {
     public static final String OBJECTIVE_NAME = "reliquary";
 }

@@ -52,6 +52,9 @@ Not made yet: hit, cast, ranged attack, dodge, interact.
 | KayKit Halloween | Bones, gates and grave props | `world/kits/kaykit_halloween/` |
 | Ruins | Broken masonry | `world/kits/ruins/` |
 
+Props are mapped to kit files in `server/src/main/resources/content/appearances.json`; the
+alcove cache is `coin_bag`, the dungeon props' `Bag_Coins`.
+
 Licences: `world/kits/LICENSES.md` and `art/public-assets.txt`. No outdoor kit yet.
 
 ## Sound

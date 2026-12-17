@@ -246,6 +246,15 @@ func preserve_life(actor_id: String) -> void:
 func react(actor_id: String, prompt_id: String, take: bool) -> void:
 	send({"type": "react", "actorId": actor_id, "promptId": prompt_id, "take": take})
 
+## The reaction panel is on screen: the server's answer window starts now (emberdelve-3zf).
+func reaction_shown(prompt_id: String) -> void:
+	send({"type": "reactionShown", "promptId": prompt_id})
+
+## The voice has reached the end of a DM turn. A fight that turn left on the enemy's initiative
+## starts on this, not under the narration (emberdelve-hwn).
+func spoken() -> void:
+	send({"type": "spoken"})
+
 func use_item(actor_id: String, item: String) -> void:
 	send({"type": "useItem", "actorId": actor_id, "item": item})
 

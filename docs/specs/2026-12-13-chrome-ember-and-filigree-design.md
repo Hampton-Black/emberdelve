@@ -510,7 +510,7 @@ applied: `ChromeFonts.ui` carries no tracking.
   Alegreya italic 30: light ink for an extraction, muted `#9c8a6c` for a loss, with the lintel's
   ember diamond beside it lit on an extraction and grey on a loss.
 - A gold rule at 30%, then the ledger as rows, label left in Cinzel 12 dim gold and value right in
-  Cinzel 15 bone: ROOMS 3 / 5, POTIONS 1 / 2, TORCHES 0 / 1, FIGHTS 2, and the objective row
+  Cinzel 15 bone: ROOMS 3 / 5, POTIONS 1 / 2, TORCHES 0 / 1, FIGHTS 2, LOOT 2 / 6 (M1 spec §7f, a count and never a value), and the objective row
   (THE RELIQUARY · carried out). The hurt line, when there is one, sits under them in Alegreya
   italic 16, muted. Every value is the `EndingReport`'s; the client adds up nothing.
 - **DESCEND AGAIN** as a gold-keyed button (Enter), turning to "Laying out the site…" with the

@@ -30,7 +30,11 @@ public final class DressReport {
             }
             for (var prop : room.props()) {
                 var words = d.propDescriptions().get(prop.id());
-                if (prop.hidden()) {
+                if (room.isHeld(prop)) {
+                    sb.append("- **In `").append(prop.host()).append("`, `").append(prop.id())
+                            .append("`:** ")
+                            .append(words == null ? "*(not described)*" : words).append("\n");
+                } else if (prop.hidden()) {
                     sb.append("- **Secret `").append(prop.id()).append("`** behind `")
                             .append(prop.host()).append("`. Hint: ")
                             .append(d.revealHints().get(prop.id())).append(" Found: ")

@@ -235,12 +235,24 @@ public final class SiteDresser {
             sb.append("\n");
         }
 
-        var secrets = room.props().stream().filter(RoomDefinition.PropDefinition::hidden).toList();
+        var secrets = room.props().stream()
+                .filter(RoomDefinition.PropDefinition::hidden)
+                .filter(p -> !room.isHeld(p))
+                .toList();
         sb.append("\nHidden, for \"secrets\":\n");
         for (var secret : secrets) {
             sb.append("- ").append(secret.id()).append(" (an alcove) at ").append(secret.x())
-                    .append(",").append(secret.y()).append(", behind ").append(secret.host())
-                    .append("\n");
+                    .append(",").append(secret.y()).append(", behind ").append(secret.host());
+            var held = room.heldIn(secret.id());
+            if (held.isEmpty()) {
+                sb.append(", holding nothing");
+            }
+            for (var item : held) {
+                sb.append(", holding ").append(item.id()).append(" (")
+                        .append(item.appearance().replace('_', ' '))
+                        .append(") — can be taken; describe it under \"props\"");
+            }
+            sb.append("\n");
         }
 
         if (room.fires() != null) {
@@ -357,7 +369,10 @@ public final class SiteDresser {
 
         var hints = new LinkedHashMap<String, String>();
         var secrets = node.path("secrets");
-        for (var secret : room.props().stream().filter(RoomDefinition.PropDefinition::hidden).toList()) {
+        for (var secret : room.props().stream()
+                .filter(RoomDefinition.PropDefinition::hidden)
+                .filter(p -> !room.isHeld(p))
+                .toList()) {
             var entry = secrets.path(secret.id());
             hints.put(secret.id(), required(entry, "revealHint"));
             descriptions.put(secret.id(), required(entry, "description"));

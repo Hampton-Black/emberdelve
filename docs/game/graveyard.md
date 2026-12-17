@@ -18,7 +18,7 @@ rest). The order of what is next is `docs/roadmap.md`. This page is everything e
 | Terrain from the generator's room templates | M5 phase 5 (`emberdelve-m5c.30`) | It has its own spec; encounter depth is its seam |
 | Rogue hiding | M5 spec | Cover exists (terrain) |
 | Environmental stunts: kick the brazier, cut the rope | M5 spec | Terrain exists |
-| Passive perception | M6 spec review (`emberdelve-pp4`, on the M6 branch) | Its own spec |
+| Passive perception | M6 spec review (`emberdelve-pp4`) | Its own spec |
 | Fleeing, for the party | AGENTS.md, deliberately absent | Exits stop being illegal in combat |
 | Party splits | AGENTS.md, deliberately absent | A party of more than one |
 | Character sheet, inventory screen, a UI redesign | Hampton's notebook list, 2026-12-16 | Inventory exists as objects (design §16) |
