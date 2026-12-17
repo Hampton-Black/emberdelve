@@ -311,7 +311,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	assert_not_null(world.get_node_or_null("Tokens"), "Task 19 hangs tokens here")
 	assert_not_null(world.get_node_or_null("Overlay"), "Task 20 hangs the click overlay here")
 	var cam: Camera3D = world.get_node("Camera3D")
-	assert_eq(cam.projection, Camera3D.PROJECTION_ORTHOGONAL)
+	assert_eq(cam.projection, Camera3D.PROJECTION_PERSPECTIVE)
 
 	assert_eq(chrome.get_node_or_null("Overlay/Log"), null,
 		"the log left the overlay; it lives in the chin")
@@ -3131,3 +3131,75 @@ func test_combat_fits_the_server_choices_between_the_plate_and_lower_panels() ->
 		var at := rig.unproject_position(tile)
 		assert_true(rig.usable_rect.has_point(at), str(at))
 		assert_eq(world.pick_at(at).square, Vector2i(cell.x, cell.y))
+
+
+func test_camera_gestures_cancel_on_exit_and_respect_the_journal_prompt_and_text() -> void:
+	Table.started = true
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var view: SubViewportContainer = chrome.get_node("%WorldView")
+	var rig: CameraRig = view.get_node("SubViewport/World/Camera3D")
+	var wheel := InputEventMouseButton.new()
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.position = view.size / 2
+	view.gui_input.emit(wheel)
+	assert_gt(rig._wanted_zoom, 1.25)
+	var drag := InputEventMouseButton.new()
+	drag.pressed = true
+	drag.button_index = MOUSE_BUTTON_RIGHT
+	drag.position = wheel.position
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(80, 5)
+	motion.position = wheel.position + motion.relative
+	motion.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	view.gui_input.emit(drag)
+	view.gui_input.emit(motion)
+	var turned := rig._angles
+	assert_lt(turned.x, PI / 4)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = wheel.position + Vector2(170, 0)
+	view.gui_input.emit(click)
+	view.mouse_exited.emit()
+	view.gui_input.emit(motion)
+	assert_eq(rig._angles, turned)
+	for panel in [chrome.get_node("%JournalPanel"), chrome.get_node("%ReactionPanel")]:
+		view.gui_input.emit(drag)
+		panel.show()
+		view.gui_input.emit(wheel)
+		view.gui_input.emit(motion)
+		panel.hide()
+		view.gui_input.emit(motion)
+		assert_eq(rig._angles, turned)
+		assert_almost_eq(rig._wanted_zoom, 1.25 * 1.085, 0.0001)
+	chrome.get_node("%InputBox").grab_focus()
+	var e := InputEventKey.new()
+	e.keycode = KEY_E
+	e.pressed = true
+	chrome._unhandled_input(e)
+	assert_eq(rig.corner, 0)
+	assert_true(Net.outbound.is_empty())
+
+
+func test_still_pointer_reprojects_when_the_camera_turns_and_clears_on_exit() -> void:
+	Table.started = true
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var view: SubViewportContainer = chrome.get_node("%WorldView")
+	var world: World = view.get_node("SubViewport/World")
+	var hover: MeshInstance3D = world.get_node("Overlay/Hover")
+	var motion := InputEventMouseMotion.new()
+	motion.position = world.rig.unproject_position(world.grid_to_world("crypt", 4, 2))
+	view.gui_input.emit(motion)
+	assert_true(hover.visible)
+	var before := hover.position
+	world.rig.rotate_by(1)
+	world.rig._process(1.0)
+	assert_true(hover.visible)
+	assert_ne(hover.position, before)
+	assert_eq(world.world_to_grid(hover.position), world.pick_at(motion.position).square)
+	view.mouse_exited.emit()
+	assert_false(hover.visible)
+	assert_true(Net.outbound.is_empty())

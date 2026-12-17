@@ -642,14 +642,18 @@ func _bracket_fits(face: Vector3, at: Vector2i, exits: Array) -> bool:
 
 
 ## Keep light sources fixed when the visible bracket goes down with the wall.
-func set_wall_view(floor_rect: Rect2, eye: Vector3) -> void:
+## WallBay.cut uses ratios, so a perspective ray needs no normalization.
+## Look from each wall plane to the eye, or along the parallel combat rays.
+func set_wall_view(floor_rect: Rect2, eye: Vector3, perspective := false) -> void:
 	for bay: WallBay in $Walls.get_children():
-		bay.set_view(floor_rect, eye)
+		bay.set_view(floor_rect, eye - bay.position if perspective else eye)
 	for pier: WallBay in $Corners.get_children():
-		pier.set_view(floor_rect, eye)
+		pier.set_view(floor_rect, eye - pier.position if perspective else eye)
 	for torch: Node3D in $Torches.get_children():
 		var plane := torch.position - torch.basis.z * TORCH_INSET
-		var amount := WallBay.cut(plane, absf(torch.basis.x.x) > 0.5, 1.0, floor_rect, eye)
+		plane.y = 0.0
+		var ray := eye - plane if perspective else eye
+		var amount := WallBay.cut(plane, absf(torch.basis.x.x) > 0.5, 1.0, floor_rect, ray)
 		var fixture := torch.get_node("Fixture") as Node3D
 		fixture.scale = Vector3.ONE * maxf(0.001, 1.0 - amount)
 		fixture.position.y = -WALL_TORCH_Y * amount

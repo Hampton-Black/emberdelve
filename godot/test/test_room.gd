@@ -1088,24 +1088,32 @@ func test_foreground_returns_and_brackets_follow_the_floor_through_a_turn() -> v
 	var neighbour := world.get_node("Neighbours/gallery")
 	var lights := _omni_count(room)
 	var rig := world.rig
-	for corner in 4:
-		rig.rotate_by(1)
-		for tick in 12:
-			rig._process(CameraRig.ROTATION_SECONDS / 12.0)
-			world._process(CameraRig.ROTATION_SECONDS / 12.0)
-			var eye := rig.global_basis.z
-			var pixel := rig.unproject_position(fighter.body_point())
-			assert_eq(world.pick_at(pixel).entity_id, "fighter")
-			for side in [room, neighbour]:
-				for bay: WallBay in side.get_node("Walls").get_children():
-					var bounds := world._visual_aabb(bay)
-					assert_null(bounds.intersects_ray(fighter.body_point(), eye),
-						"stone at %s hides the fighter" % bay.position)
-		for torch: Node3D in room.get_node("Torches").get_children():
-			var near := torch.basis.z.dot(rig.global_basis.z) < 0.0
-			assert_eq(torch.get_node("Fixture").visible, not near)
-		assert_eq(_omni_count(room), lights)
-		assert_eq(_omni_count(neighbour), 0)
+	for mode in ["EXPLORATION", "COMBAT"]:
+		rig.settle(mode)
+		for corner in 4:
+			rig.rotate_by(1)
+			for tick in 12:
+				rig._process(CameraRig.ROTATION_SECONDS / 12.0)
+				world._process(CameraRig.ROTATION_SECONDS / 12.0)
+				var eye := rig.global_basis.z
+				if mode == "EXPLORATION":
+					eye = fighter.body_point().direction_to(rig.global_position)
+				var pixel := rig.unproject_position(fighter.body_point())
+				assert_eq(world.pick_at(pixel).entity_id, "fighter")
+				for side in [room, neighbour]:
+					for bay: WallBay in side.get_node("Walls").get_children():
+						var bounds := world._visual_aabb(bay)
+						assert_null(bounds.intersects_ray(fighter.body_point(), eye),
+							"stone at %s hides the fighter" % bay.position)
+			for torch: Node3D in room.get_node("Torches").get_children():
+				var ray := rig.global_basis.z
+				if mode == "EXPLORATION":
+					var plane := torch.position - torch.basis.z * Room.TORCH_INSET
+					ray = rig.global_position - plane
+				var near := torch.basis.z.dot(ray) < 0.0
+				assert_eq(torch.get_node("Fixture").visible, not near)
+			assert_eq(_omni_count(room), lights)
+			assert_eq(_omni_count(neighbour), 0)
 
 
 ## Geometry only. Sweep rays at the proposed pitch limits without changing
@@ -1127,3 +1135,24 @@ func test_a_neighbours_return_clears_the_figure_at_both_pitch_limits() -> void:
 					var bounds := world._visual_aabb(bay)
 					assert_null(bounds.intersects_ray(body, eye),
 						"pitch %s bearing %s wall %s" % [degrees, bearing, bay.position])
+
+
+func test_side_wall_cut_uses_the_eye_position_as_the_party_walks_in_perspective() -> void:
+	var world := _world_tree() as World
+	var rig := world.rig
+	var east: WallBay
+	for bay: WallBay in world.get_node("Room/Walls").get_children():
+		if bay.position.x > 5.9 and absf(bay.position.z) < 3:
+			east = bay
+	assert_not_null(east)
+	if not east:
+		return
+	rig.orbit(Vector2(80, 0))
+	rig.follow(Vector3(-5, 0, 0))
+	rig.settle("EXPLORATION")
+	world._update_wall_view()
+	assert_almost_eq(east.scale.y, 1.0, 0.001, "eye inside the east wall")
+	rig.follow(Vector3(5, 0, 0))
+	rig.settle("EXPLORATION")
+	world._update_wall_view()
+	assert_almost_eq(east.scale.y, WallBay.BASE / WallBay.HEIGHT, 0.001, "eye beyond the east wall")

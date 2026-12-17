@@ -1,7 +1,7 @@
 # M5.5 camera review with the integrated HUD, 2026-12-17
 
-**Initial study, emberdelve-m55.1.** See the follow-up decision below. The playable view stays at four fixed
-isometric corners. The review question is whether to accept proposed ADR-0016
+**Initial study, emberdelve-m55.1.** See the follow-up decision below. The original study kept four fixed
+isometric corners. The review question was whether to accept proposed ADR-0016
 for a bounded perspective orbit with wheel zoom and Q/E to recover the diagonal.
 The experiment kept the four bearings and the existing camera controls.
 
@@ -87,7 +87,7 @@ fighter alone. Combat used the fighter for movement and the wizard for aiming.
 Seven rooms, two window shapes, three views, four bearings and three HUD states
 gave 504 captures. The local viewer is `server/build/reports/camera/index.html`.
 These are settled stills. Dragging, wheel input, moving HUD transitions and
-perspective-aware occlusion remain untested. No camera rule has changed.
+perspective-aware occlusion were outside that study.
 
 ## Follow-up decision, 2026-12-17
 

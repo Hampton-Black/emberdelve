@@ -77,7 +77,8 @@ leaves the adjacent floor available. The server still decides whether the
 party can cross.
 
 `WallBay.cut` measures how far the camera ray from the active floor can reach
-at wall height. As the view turns, spans in that path lower to a 0.28-unit
+at wall height. During exploration each bay and torch uses its direction to the eye.
+Combat uses parallel rays. As the view turns, spans in that path lower to a 0.28-unit
 base, including perpendicular returns in neighbouring rooms. Windows, banners,
 insets and caps move with the stone. The visible torch brackets recede while
 their lights stay put. Brackets skip doors and decorated bays. Up to ten fires
@@ -90,8 +91,8 @@ examples and the remaining camera checks.
 ## Figures behind tall props
 
 `World` caches the fitted world bounds of each `MeshProp` at least 0.9 units tall.
-Each frame it traces from each visible living token's lower body toward the orthographic
-camera. `Token.body_point` caps the ray origin at 0.28 units above the token base so a
+Each frame it traces from each visible living token's lower body toward the eye in
+perspective or along the common view axis in orthographic combat. `Token.body_point` caps the ray origin at 0.28 units above the token base so a
 bookcase still fades in front of a taller figure. The ray follows the figure during a
 slide and the camera during a turn. A room
 change sets the fade immediately. The bounds include empty space inside irregular

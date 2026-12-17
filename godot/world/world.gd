@@ -34,6 +34,7 @@ var _origins: Dictionary = {}
 var _sizes: Dictionary = {}
 
 var _last_eye := Vector3.ZERO
+var _last_perspective := false
 ## Static world-space bounds, including any foreground props in visited rooms.
 var _tall_props: Dictionary[MeshProp, AABB] = {}
 
@@ -68,15 +69,17 @@ func _process(delta: float) -> void:
 func _update_wall_view(force := false) -> void:
 	if rig == null or not _sizes.has(_room_id):
 		return
-	var eye := rig.global_basis.z
-	if not force and eye.is_equal_approx(_last_eye):
+	var perspective := rig.projection == Camera3D.PROJECTION_PERSPECTIVE
+	var eye := rig.global_position if perspective else rig.global_basis.z
+	if not force and perspective == _last_perspective and eye.is_equal_approx(_last_eye):
 		return
 	_last_eye = eye
+	_last_perspective = perspective
 	var floor_rect := current_floor_rect()
 	for view in Table.scene.get("rooms", []):
 		var room := _node_for_room(String(view.roomId))
 		if room != null:
-			room.set_wall_view(floor_rect, eye)
+			room.set_wall_view(floor_rect, eye, perspective)
 
 
 func current_floor_rect() -> Rect2:
@@ -85,8 +88,8 @@ func current_floor_rect() -> Rect2:
 	return Rect2(Vector2(centre.x, centre.z) - size * 0.5, size)
 
 
-## Orthographic rays are parallel. Trace back from the moving figures toward the
-## actual camera, including between corners. Only the obstructing instance fades.
+## Perspective rays converge at the eye. In combat they run parallel.
+## Test each figure against the actual projection throughout the transition.
 func _update_prop_fades(delta: float) -> void:
 	if rig == null or _tall_props.is_empty():
 		return
@@ -98,11 +101,13 @@ func _update_prop_fades(delta: float) -> void:
 		var token := child as Token
 		if token != null and not token.dead and token.is_visible_in_tree():
 			bodies.append(token.body_point())
-	var toward_camera := rig.global_basis.z
 	for prop in _tall_props:
 		var bounds := _tall_props[prop]
 		var blocking := false
 		for body in bodies:
+			var toward_camera := rig.global_basis.z
+			if rig.projection == Camera3D.PROJECTION_PERSPECTIVE:
+				toward_camera = body.direction_to(rig.global_position)
 			if bounds.intersects_ray(body, toward_camera) != null:
 				blocking = true
 				break
@@ -179,6 +184,8 @@ func _size_of(room_id: String) -> Vector2i:
 ## to tell sites apart: every generated site has an `entrance`, and a delve that ended on its stair
 ## used to come back to `entrance` and keep the last site's rooms on screen.
 func _on_site_reset() -> void:
+	if rig:
+		rig.reset_view()
 	_room_id = ""
 	_origins.clear()
 	_sizes.clear()
@@ -917,6 +924,14 @@ func _report_target(action: Dictionary) -> void:
 	target_hovered.emit(id, entity_screen_point(id) if not id.is_empty() else Vector2.ZERO)
 
 
+func clear_hover() -> void:
+	_report_door({})
+	_report_target({})
+	var overlay := get_node_or_null("Overlay")
+	if overlay:
+		overlay.set_hover()
+
+
 func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
 	if Table.combat_held():
 		return
@@ -946,7 +961,7 @@ func _ray_aabb_t(origin: Vector3, dir: Vector3, aabb: AABB) -> float:
 	var min_p := aabb.position
 	var max_p := aabb.end
 	var tmin := 0.0
-	var tmax := 500.0
+	var tmax := INF
 	for i in 3:
 		var o: float = origin[i]
 		var d: float = dir[i]

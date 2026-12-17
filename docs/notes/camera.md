@@ -10,3 +10,19 @@ CameraRig. For an area spell the union of its aims and footprints replaces the m
 The rig projects these bounds onto its right and down axes. It preserves the original room
 framing where possible, increasing the span only when necessary and shifting enough to clear
 the HUD. Hover does not change the set. All pointer coordinates stay local to WorldView.
+
+## Exploration and combat
+
+Right drag rotates around the party. Elevation ranges from 25° to 58°. The wheel, trackpad
+scroll or pinch adjusts magnification from 1× to 1.85×. Start at 1.25× with a vertical
+field of view of 25°. Q/E and the quiet bar turn to the next diagonal in that direction
+and restore the isometric pitch. A crossing preserves the view. A fresh site resets it.
+
+The 1.1 s combat transition fits inside the 1.2 s opening ceremony. When starting off a
+diagonal, spend the first 0.32 s aligning the view. Narrow the field of view as the eye backs
+away, maintaining the interpolated vertical span at the focus plane. Switch to parallel
+rays when the tangent of half the field of view drops below 0.0005. Combat accepts quarter
+turns. Leaving combat restores the exploration view unless the player chose a new diagonal.
+
+Camera motion re-evaluates the last WorldView pointer as a hover. Leaving the view, losing
+window focus or opening a modal cancels the drag. No camera gesture sends a command.

@@ -1524,3 +1524,37 @@ func test_diagonal_monsters_pick_each_body_in_both_modes_from_every_corner() -> 
 				assert_eq(world.pick_at(world.rig.unproject_position(free)).square, pos + Vector2i(2, 0))
 				world.rig.rotate_by(1)
 				world.rig._process(1.0)
+
+
+func test_picks_at_orbit_limits_and_through_the_tactical_pullback() -> void:
+	var scene := SceneFixtures.scene(DOORWAY)
+	scene.entities[0].y = 9
+	var world := _world_with_scene(scene) as World
+	var rig := world.rig
+	var token := world.get_node("Tokens/fighter") as Token
+	var door: WallBay
+	for bay in world.get_node("Room/Walls").get_children():
+		if bay.has_meta("exit_id"):
+			door = bay
+	var floor_at := world.grid_to_world("crypt", 7, 9)
+	for motion in [Vector2(130, -300), Vector2(-83, 400)]:
+		rig.orbit(motion)
+		for i in 4:
+			rig.zoom_by(signf(motion.y) * 3)
+		rig._process(2.0)
+		world._update_wall_view(true)
+		assert_eq(world.pick_at(rig.unproject_position(token.body_point())).entity_id, "fighter")
+		assert_eq(world.pick_at(rig.unproject_position(floor_at)).square, Vector2i(7, 9))
+		assert_eq(world.pick_at(rig.unproject_position(door.leaf_bounds().get_center())).target_id, "door-north")
+	var angles := rig._angles
+	var zoom := rig._zoom
+	Table.set_scene(_crossed())
+	Table.set_scene(scene)
+	assert_eq(rig._angles, angles)
+	assert_eq(rig._zoom, zoom)
+	rig.frame("COMBAT")
+	for i in 36:
+		rig._process(1.0 / 30.0)
+		assert_eq(world.pick_at(rig.unproject_position(floor_at)).square, Vector2i(7, 9))
+	assert_eq(rig.projection, Camera3D.PROJECTION_ORTHOGONAL)
+	assert_true(Net.outbound.is_empty())
