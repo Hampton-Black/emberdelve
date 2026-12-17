@@ -34,6 +34,9 @@ var _room_id := ""
 var _origins: Dictionary = {}
 var _sizes: Dictionary = {}
 
+## Static world-space bounds, including any foreground props in visited rooms.
+var _tall_props: Dictionary[MeshProp, AABB] = {}
+
 
 func _ready() -> void:
 	rig = get_node_or_null("Camera3D") as CameraRigScript
@@ -53,9 +56,34 @@ func _ready() -> void:
 	_update_party_light()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_fit_world_viewport()
 	_update_party_light()
+	_update_prop_fades(delta)
+
+
+## Orthographic rays are parallel. Trace back from the moving figures toward the
+## actual camera, including between corners. Only the obstructing instance fades.
+func _update_prop_fades(delta: float) -> void:
+	if rig == null or _tall_props.is_empty():
+		return
+	var holder := get_node_or_null("Tokens")
+	if holder == null:
+		return
+	var bodies: Array[Vector3] = []
+	for child in holder.get_children():
+		var token := child as Token
+		if token != null and not token.dead and token.is_visible_in_tree():
+			bodies.append(token.body_point())
+	var toward_camera := rig.global_basis.z
+	for prop in _tall_props:
+		var bounds := _tall_props[prop]
+		var blocking := false
+		for body in bodies:
+			if bounds.intersects_ray(body, toward_camera) != null:
+				blocking = true
+				break
+		prop.fade_for_figure(blocking, delta)
 
 
 func register_room(room_id: String, size: Vector2i, origin: Vector3) -> void:
@@ -149,6 +177,7 @@ func _on_scene_changed() -> void:
 		_follow_party()
 		if rig:
 			rig.settle(Table.mode)
+			_update_prop_fades(MeshProp.FADE_SECONDS)
 		_refresh_overlay()
 		return
 	_sync_tokens()
@@ -263,6 +292,8 @@ func _on_prop_removed(prop_id: String) -> void:
 		return
 	var node := holder.get_node_or_null(NodePath(prop_id))
 	if node != null:
+		if node is MeshProp:
+			_tall_props.erase(node)
 		holder.remove_child(node)
 		node.free()
 
@@ -321,6 +352,7 @@ func _markers_of(room_id: String) -> Node3D:
 ## it guards is a secret drawn on the floor of a room the player has never walked into, and the
 ## props holder is nowhere `_darken` can reach.
 func _rebuild_props() -> void:
+	_tall_props.clear()
 	var holder := get_node_or_null("Props") as Node3D
 	if holder == null:
 		return
@@ -352,8 +384,12 @@ func _instance_prop(prop: Dictionary, room_id: String) -> void:
 		return
 	if bool(prop.get("hidden", false)):
 		return
-	PropPlace.into(holder, prop, room_id,
+	var node := PropPlace.into(holder, prop, room_id,
 		grid_to_world(room_id, int(prop.get("x", 0)), int(prop.get("y", 0))))
+	if node is MeshProp:
+		var bounds := _visual_aabb(node)
+		if bounds.size.y >= MeshProp.TALL_HEIGHT:
+			_tall_props[node as MeshProp] = bounds
 
 
 func _props_of(room_id: String) -> Node3D:

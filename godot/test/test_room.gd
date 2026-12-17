@@ -933,3 +933,86 @@ func test_shrine_rug_clears_doors_and_sits_under_the_overlay() -> void:
 	view.exits = [{"direction": "SOUTH", "x": 5, "y": 0, "id": "door"}]
 	room.build(view, "crypt")
 	assert_eq(room.get_node("Textiles").get_child_count(), 0)
+
+
+# Seed 158, hoard. With the fighter at (6,3), corner four used to show only a pillar.
+# The same sightline in reverse hides the skeleton on the other side of the aisle.
+func test_only_the_foreground_prop_fades_and_picking_stays_on_the_figure() -> void:
+	var view := CRYPT.duplicate(true)
+	view.roomId = "hoard"
+	view.width = 15
+	view.height = 13
+	view.originX = 20
+	view.originZ = -12
+	view.entities[0].merge({"x": 6, "y": 3}, true)
+	view.entities.append({"id": "enemy", "kind": "skeleton", "x": 8, "y": 3,
+		"hp": 13, "maxHp": 13, "isPlayerControlled": false})
+	view.props = [
+		{"id": "shaft", "type": "PILLAR", "appearance": "pillar_decorated", "x": 5, "y": 2},
+		{"id": "stag", "type": "STATUE", "appearance": "stag", "x": 9, "y": 2},
+		{"id": "other", "type": "PILLAR", "appearance": "pillar_decorated", "x": 5, "y": 10}]
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var props := world.get_node("Props/hoard")
+	var pillar := MeshProp.meshes(props.get_node("shaft")).front() as MeshInstance3D
+	var statue := MeshProp.meshes(props.get_node("stag")).front() as MeshInstance3D
+	var other := MeshProp.meshes(props.get_node("other")).front() as MeshInstance3D
+	var rig := world.rig
+	for mode in ["EXPLORATION", "COMBAT"]:
+		rig.settle(mode)
+		for corner in 4:
+			world._process(0.5)
+			assert_eq(_fade_amount(pillar) > 0.5, corner == 3, mode + " pillar " + str(corner))
+			assert_eq(_fade_amount(statue) > 0.5, corner == 0, mode + " statue " + str(corner))
+			assert_eq(_fade_amount(other), 0.0)
+			for id in ["fighter", "enemy"]:
+				var token := world.get_node("Tokens/" + id) as Token
+				var pixel := rig.unproject_position(token.body_point())
+				assert_eq(world.pick_at(pixel).entity_id, id)
+			var floor_pixel := rig.unproject_position(world.grid_to_world("hoard", 7, 3))
+			assert_eq(world.pick_at(floor_pixel).square, Vector2i(7, 3))
+			rig.rotate_by(1)
+			rig._process(1.0)
+
+
+func _fade_amount(mesh: MeshInstance3D) -> float:
+	var mat := mesh.get_surface_override_material(0) as ShaderMaterial
+	return float(mat.get_shader_parameter("fade")) if mat != null else 0.0
+
+
+func test_foreground_follows_the_moving_figure_and_restores_the_bookcase() -> void:
+	var view := CRYPT.duplicate(true)
+	view.props = [{"id": "shelf", "type": "FURNITURE", "appearance": "bookcase", "x": 3, "y": 1}]
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var shelf := MeshProp.meshes(world.get_node("Props/crypt/shelf")).front() as MeshInstance3D
+	var fighter := world.get_node("Tokens/fighter") as Token
+	assert_gt(_fade_amount(shelf), 0.5, "already clear on the first frame")
+	var start := fighter.position
+	fighter.position = world.grid_to_world("crypt", 2, 4)
+	world._process(MeshProp.FADE_SECONDS * 0.5)
+	assert_between(_fade_amount(shelf), 0.1, 0.6)
+	world._process(0.5)
+	assert_null(shelf.get_surface_override_material(0))
+	fighter.position = start
+	world._process(0.5)
+	assert_gt(_fade_amount(shelf), 0.5)
+	fighter.set_hp(0, 12)
+	world._process(0.5)
+	assert_null(shelf.get_surface_override_material(0))
+	world._on_prop_removed("shelf")
+	world._process(0.5)
+	assert_false(world.has_node("Props/crypt/shelf"))
+
+
+func test_prop_between_camera_corners_fades_only_during_the_turn() -> void:
+	var view := CRYPT.duplicate(true)
+	view.props = [{"id": "shaft", "type": "PILLAR", "x": 3, "y": 2}]
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var pillar := MeshProp.meshes(world.get_node("Props/crypt/shaft")).front() as MeshInstance3D
+	assert_eq(_fade_amount(pillar), 0.0)
+	world.rig.rotate_by(1)
+	world.rig._process(CameraRig.ROTATION_SECONDS * 0.5)
+	world._process(MeshProp.FADE_SECONDS)
+	assert_gt(_fade_amount(pillar), 0.5)
+	world.rig._process(CameraRig.ROTATION_SECONDS * 0.5)
+	world._process(MeshProp.FADE_SECONDS)
+	assert_eq(_fade_amount(pillar), 0.0)

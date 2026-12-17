@@ -59,6 +59,20 @@ Weeds replace some worn perimeter flags around stores and shrines. Without the
 private subset, darker stone replaces timber, broken flags replace weedy ones,
 and ordinary walls or shelves stand in for the inset panels. Textiles are omitted.
 
+## Figures behind tall props
+
+`World` caches the fitted world bounds of each `MeshProp` at least 0.9 units tall.
+Each frame it traces from each visible living token's lower body toward the orthographic
+camera. The ray follows the figure during a slide and the camera during a turn. A room
+change sets the fade immediately. The bounds include empty space inside irregular
+silhouettes, so a narrow statue can fade a little early.
+
+`MeshProp` fades the obstructing instance over 90 ms. `foreground.gdshader` keeps the
+bottom 0.23 units solid and blends to 18% opacity at 0.48 units. The full mesh still
+casts its shadow. When the view clears, the original surface materials return. This
+changes only the view. Picking, server line of sight and movement use the same geometry
+and rules as before. See the [rendered checks](../evidence/m55-room-composition.md#foreground-props).
+
 ## Floor geometry
 
 `Room._build_floor` uses the public KayKit `floor_tile_small` and its two broken variants.

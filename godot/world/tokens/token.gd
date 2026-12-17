@@ -227,6 +227,11 @@ func configure(entity: Dictionary) -> void:
 	face_towards(1.0, 1.0)
 
 
+## A point on the lower body for the camera, below the weapon and health bar.
+func body_point() -> Vector3:
+	return global_position + Vector3.UP * _height * (0.15 if prone else 0.35)
+
+
 func slide_to(square: Vector2i) -> void:
 	var world := _host_world()
 	if world == null:

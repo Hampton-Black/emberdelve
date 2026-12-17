@@ -16,7 +16,53 @@ extends Node3D
 
 const Appearances := preload("res://world/appearances.gd")
 
+const TALL_HEIGHT := 0.9
+const FADE_SECONDS := 0.09
+const MAX_FADE := 0.82
+
 @export var kind: String = ""
+
+
+var _fade := 0.0
+var _surfaces: Array[ForegroundSurface] = []
+
+
+## A surface override belongs to one prop. The kit's material can also be in use
+## on another pillar in the same shot. Restore the exact original when clear.
+class ForegroundSurface:
+	var mesh: MeshInstance3D
+	var index: int
+	var original: Material
+	var faded := ShaderMaterial.new()
+
+	func _init(instance: MeshInstance3D, surface: int, ground_y: float) -> void:
+		mesh = instance
+		index = surface
+		original = mesh.get_surface_override_material(index)
+		var base := mesh.get_active_material(index) as BaseMaterial3D
+		faded.shader = preload("res://world/props/foreground.gdshader")
+		faded.set_shader_parameter("ground_y", ground_y)
+		if base:
+			faded.set_shader_parameter("albedo_texture", base.albedo_texture)
+			faded.set_shader_parameter("tint", base.albedo_color)
+			faded.set_shader_parameter("roughness", base.roughness)
+
+
+func fade_for_figure(blocking: bool, delta: float) -> void:
+	var target := MAX_FADE if blocking else 0.0
+	if _fade == target:
+		return
+	if _surfaces.is_empty():
+		for mesh in meshes(self):
+			for i in _surface_count(mesh):
+				_surfaces.append(ForegroundSurface.new(mesh, i, global_position.y))
+	_fade = move_toward(_fade, target, MAX_FADE * delta / FADE_SECONDS)
+	for surface in _surfaces:
+		if _fade == 0.0:
+			surface.mesh.set_surface_override_material(surface.index, surface.original)
+		else:
+			surface.faded.set_shader_parameter("fade", _fade)
+			surface.mesh.set_surface_override_material(surface.index, surface.faded)
 
 
 func configure(prop: Dictionary, _room_id: String) -> void:

@@ -45,5 +45,24 @@ Picking alone missed an obstruction in the first draft. In 158's hoard, corner f
 a pillar at (5,3) hid the fighter at (6,4). The wider spacing moved it to (5,2).
 The bottom right view shows the corrected angle. Moving the fighter one more
 square to (6,3) reproduced the obstruction at the new pillar position. The
-[third and fourth corners](m55-pillar-occlusion.jpg) show this remaining issue,
-tracked in `emberdelve-m55.11`.
+[third and fourth corners](m55-pillar-occlusion.jpg) show the obstruction before
+`emberdelve-m55.11`.
+
+## Foreground props
+
+The [comparison](m55-foreground.jpg) shows the old view on the left and the fade on
+the right. The first two rows show the fighter and skeleton behind decorated pillars
+in 158's hoard. The last two show each figure behind the stag in 118's depth.
+The base marks the prop's square even with movement or Burning Hands on the floor.
+
+For each generated room, the Java engine loaded that room first with its original
+exits. The fighter and a test skeleton stood at (6,3) and (8,3), then exchanged
+places. A third room, 158's depth, used (2,1) and (2,3) by a bookcase and a stag.
+The fighter had a test grant of Burning Hands aimed at the intervening square.
+
+Godot 4.7.2 captured all four corners in exploration, movement and spell targeting
+at 1440 × 810, giving 72 offline views per build without the live HUD or narration.
+With and without the private assets, `World.pick_at` returned the intended figure
+at 144 of 144 projected body points, the intervening square 72 of 72 times and
+the intended exit or prize at 96 of 96 projected centres. The move counts (64–122)
+and spell footprints (3–6 squares) matched the original build in each setup.
