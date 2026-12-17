@@ -215,8 +215,34 @@ public record RoomDefinition(
                 .anyMatch(p -> p.x() == x && p.y() == y && p.type().blocksMovement());
     }
 
-    /** The ids the {@code reveal_prop} tool is allowed to name right now — a closed set. */
+    /**
+     * The ids the {@code reveal_prop} tool is allowed to name right now — a closed set. A prop
+     * held in an alcove is not one of them: it is found with the alcove, never on its own
+     * (M1 §7f).
+     */
     public List<String> hiddenPropIds() {
-        return props.stream().filter(PropDefinition::hidden).map(PropDefinition::id).toList();
+        return props.stream()
+                .filter(PropDefinition::hidden)
+                .filter(p -> !isHeld(p))
+                .map(PropDefinition::id)
+                .toList();
+    }
+
+    /**
+     * Whether this prop sits inside one of this room's alcoves: its {@code host} names an
+     * {@code ALCOVE} here. An alcove's own host is the visible thing a player searches; a held
+     * prop's host is the alcove it lies in (M1 §7f).
+     */
+    public boolean isHeld(PropDefinition prop) {
+        var host = prop.host();
+        return host != null && !host.isBlank() && props.stream()
+                .anyMatch(p -> p.id().equals(host) && p.type() == PropType.ALCOVE);
+    }
+
+    /** The props lying inside this alcove, revealed when it is (M1 §7f). */
+    public List<PropDefinition> heldIn(String alcoveId) {
+        return props.stream()
+                .filter(p -> alcoveId.equals(p.host()) && isHeld(p))
+                .toList();
     }
 }
