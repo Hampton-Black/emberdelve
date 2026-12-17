@@ -7,6 +7,12 @@ server/build/
 server/.gradle/
 *.class
 
+# Eclipse / Java language server
+server/bin/
+server/.classpath
+server/.project
+server/.settings/
+
 # Node
 client/node_modules/
 client/dist/
