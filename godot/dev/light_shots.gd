@@ -62,7 +62,7 @@ func _run() -> void:
 	view["mode"] = "EXPLORATION"
 	view["combat"] = null
 	view["blocked"] = []
-	# A figure in the room is not decoration. AGENTS.md: tokens carry a faint emissive of their own
+	# A figure in the room is not decoration. docs/notes/characters.md: tokens carry a faint emissive of their own
 	# albedo, which is the thing that makes a darker ambient survivable — judging the light with an
 	# empty floor would judge the wrong picture.
 	view["entities"] = [{

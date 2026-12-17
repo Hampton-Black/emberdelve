@@ -3,7 +3,7 @@
 **Gate question: can you lose a delve, and does losing it sting?**
 
 **Status:** Approved 2026-09-12, written 2026-09-10. Successor to
-`docs/superpowers/specs/2026-09-05-m3-traversal-design.md`. Builds on M2's spine and M3's rooms, and
+`docs/specs/2026-09-05-m3-traversal-design.md`. Builds on M2's spine and M3's rooms, and
 amends M3 in two places, each named where it happens: a room's lighting becomes folded state (§7c),
 and a crossing narrates (§8d).
 

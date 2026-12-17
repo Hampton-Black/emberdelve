@@ -41,7 +41,7 @@ func test_a_zero_die_roll_does_not_go_backwards() -> void:
 	assert_eq(Tumble.reveal_at(0), 1460)
 
 
-# --- Which rolls get thrown. Purpose decides, never who rolled (AGENTS.md §Dice).
+# --- Which rolls get thrown. Purpose decides, never who rolled (docs/notes/dice-and-sound.md).
 
 func test_attacks_saves_and_skill_checks_are_dramatic() -> void:
 	assert_true(Tumble.is_dramatic(_roll("ATTACK", [14])))

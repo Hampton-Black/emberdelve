@@ -33,4 +33,4 @@ never as literals in code.
 
 ## Related
 
-`AGENTS.md` § Locked decisions, § Models, § Secrets. ADR-0003, ADR-0008.
+`AGENTS.md` § Locked decisions, § Secrets; `../notes/models.md`. ADR-0003, ADR-0008.

@@ -1,6 +1,6 @@
 # M1 Room Generation Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **Archived 2026-12-14.** A plan from the older superpowers workflow, kept as history. Do not execute it: work now comes from beads and the specs in `docs/specs/` (ADR-0014).
 
 **Goal:** Boot the game into a procedurally generated, LLM-dressed room and play M0's loop in it, with every generated room validated for spatial legality before it reaches a client.
 
@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- **Spec:** `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md`. Where this plan and the spec disagree, the spec wins.
+- **Spec:** `docs/specs/2026-08-20-m1-procedural-generation-design.md`. Where this plan and the spec disagree, the spec wins.
 - **Invariant #1 — the server is authoritative.** The client never computes a roll, a hit, a legal move, or a death.
 - **Invariant #7 — all LLM-facing enums are closed and validated server-side.** No free-form string from the model reaches the engine.
 - **Invariant #9 — modern Java only.** Records, sealed interfaces, pattern matching, virtual threads. No Spring, no `AbstractXFactory`, no mutable POJOs with getters and setters.

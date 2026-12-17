@@ -1,7 +1,8 @@
 # Issue tracker: Beads (`bd`)
 
-Issues, PRDs and wayfinder maps for this repo live in **beads**, a local Dolt database under
-`.beads/`. Use the `bd` CLI for all operations.
+Work for this repo lives in **beads**, a local Dolt database under `.beads/`: epics, tasks, bugs
+and wayfinder maps. Decisions live in specs (`docs/specs/`), not in beads and not in plan documents
+(ADR-0014). Use the `bd` CLI for all operations, except in a session that has no `bd` (below).
 
 This repo has a GitHub remote, but **GitHub Issues is not the tracker.** Never run `gh issue`
 in place of `bd`. If a skill's instructions name `gh issue`, substitute the `bd` equivalent
@@ -35,10 +36,21 @@ Never run `bd edit` — it opens `$EDITOR` and blocks the session. Use `bd updat
 
 ## When a skill says "publish to the issue tracker"
 
-`bd create`. Use `--type=epic` for a PRD or a feature that will get children, `--type=task`
-for the implementation issues under it, `--type=bug` for a defect found in QA. Attach the
-acceptance criteria with `--acceptance="..."` and the reasoning with `--design="..."` — both
-are checked by `bd lint` and `--validate`.
+`bd create`. Use `--type=task` for an implementation issue, `--type=bug` for a defect found in
+play or QA, `--type=chore` for upkeep. Attach the acceptance criteria with `--acceptance="..."` and
+the reasoning with `--design="..."`; both are checked by `bd lint` and `--validate`.
+
+**A PRD is a spec plus an epic, not an issue body.** When `/grill-with-docs`, `/wayfinder` or any
+skill produces a PRD or milestone design, write it as a spec in `docs/specs/` (format in
+`docs/specs/README.md`), then `bd create --type=epic` with the gate question as the title, the
+spec's path in the description, and the gate as `--acceptance`. Phases become child beads when they
+start, each naming the spec section that decides it. Never write a separate plan file.
+
+## When a skill says "implement" or "pick up the next task"
+
+`/implement` works from a bead id. `bd show <id>`, read the spec section it names, claim it, and
+build to its acceptance criteria. If the bead is too vague to build from, the fix is to the bead
+or the spec (`bd update <id> --design=...`), not a new plan document.
 
 ## When a skill says "fetch the relevant ticket"
 
@@ -81,5 +93,26 @@ to search it. Do not create `MEMORY.md` files in this repo.
 ## Sync
 
 The database is local. `bd dolt push` / `bd dolt pull` sync it over `refs/dolt/data` on the git
-remote; `.beads/issues.jsonl` is a passive export, not the source of truth — never hand-edit it.
-Under the conservative agent profile in `AGENTS.md`, an agent does not push without being asked.
+remote; `.beads/issues.jsonl` is a passive export, not the source of truth. Where `bd` is
+installed, never hand-edit it. Under the conservative agent profile in `AGENTS.md`, an agent does
+not push without being asked.
+
+## Sessions without `bd` (cloud agents)
+
+Some sessions, such as cloud agents, cannot install `bd`. There, and only there
+(`command -v bd` finds nothing), edit `.beads/issues.jsonl` directly under these rules. Hampton
+imports the file into the database on his machine and syncs it from there.
+
+- **One issue per line**, a single JSON object, no pretty-printing. Never delete a line and never
+  reorder the file.
+- **New issue:** append a line at the end. Copy the field shape of an existing open issue
+  (`_type`, `id`, `title`, `description`, `acceptance_criteria`, `status`, `priority`,
+  `issue_type`, `created_at`, `updated_at`, `labels`, and the three counts at `0`). The id is
+  `emberdelve-` plus three lowercase letters or digits that no line already uses; a child is
+  `<parent>.<n>` with a `parent-child` entry under `dependencies`. Times are UTC ISO-8601 with `Z`.
+- **Changing an issue:** edit only the fields that change, and set `updated_at`. Closing sets
+  `status`, `closed_at` and `close_reason`; close only what the user asked you to close, or work
+  whose acceptance criteria you met and checked.
+- **Never touch** `.beads/interactions.jsonl`, the Dolt files, or `.beads/config.yaml`.
+- **Say what you changed.** List every id you added or edited in your report and commit message,
+  so the import can be checked.

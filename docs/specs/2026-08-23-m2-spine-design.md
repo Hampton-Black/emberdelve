@@ -1,8 +1,8 @@
 # M2 — The spine: event log, projection, replay
 
 **Status:** Design approved, pre-implementation
-**Companion to:** `../../milestones/m0-evaluation.md` (the faults this closes) and
-`docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` (the milestone this
+**Companion to:** `../milestones/m0-evaluation.md` (the faults this closes) and
+`docs/specs/2026-08-20-m1-procedural-generation-design.md` (the milestone this
 interrupts)
 
 ---
@@ -475,7 +475,7 @@ Capture the session, trim it, check it in, and it fails until it does not. Play,
 - **`ai-dm-system-design.md` §14** put persistence at M5 and the event log with it. Superseded, for
   the reasons in §2. §14 has now been reordered twice and should be read as a record of early
   intent rather than a plan.
-- **`docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` is stale in both halves.** Its
+- **`docs/archive/plans/2026-08-21-m1-dungeon-navigation.md` is stale in both halves.** Its
   header already says the client tasks need re-planning against Godot. The Java half is stale too:
   *"`GameRepository` becomes room-scoped, one `RoomState` per room"* has no referent once
   `GameRepository` is retired. Its `LayoutGenerator`, `ExitPlacer`, and `SpatialValidator` tasks

@@ -72,7 +72,7 @@ loop. Judge M0 on steps 1–8.
 
 | Component | M0 form |
 |---|---|
-| Renderer | Three.js, orthographic camera, low-res target upscaled nearest-neighbor. **Superseded for the Godot client (2026-08-23):** stylized isometric 3D at native resolution — `../superpowers/specs/2026-08-21-godot-client-design.md` |
+| Renderer | Three.js, orthographic camera, low-res target upscaled nearest-neighbor. **Superseded for the Godot client (2026-08-23):** stylized isometric 3D at native resolution — `../specs/2026-08-21-godot-client-design.md` |
 | Room | One hand-authored room, loaded from a JSON file |
 | Party | **A list containing exactly one** level-1 fighter with fixed stats |
 | Monster | One goblin, fixed stats |
@@ -347,3 +347,32 @@ Written down because they are the things most likely to eat week two.
 - **Do not generalize.** Every abstraction written in M0 is written against a sample size of one and
   will be wrong.
 - **Do not build a character sheet UI.** HP and AC as text is sufficient.
+
+---
+
+## Appendix: amendments agreed during M0
+
+Moved here from `AGENTS.md` on 2026-12-14. The plan was the spec; these are the amendments made to
+it while M0 was built. Code comments that say "see the M0 amendments" point here.
+
+The plan is the spec; these are the agreed amendments to it.
+
+- **Four tools, not five.** `narrate` was removed — narration goes through the text channel so it
+  streams from the first token. Remaining: `roll_check`, `reveal_prop`, `spawn_entity`, `start_combat`.
+- **`Prop` gains `id` and `hidden`**; `type` is a closed enum. Without this `reveal_prop` cannot
+  address anything.
+- **`Diff` gains `PropRevealed`.** Without it a revealed prop never reaches the client.
+- **Acceptance script step 3** exercises `reveal_prop`, so the player's first input produces a
+  visible world change rather than narration alone.
+- **`RollRequest` gains `Optional<Skill> skill`.** Without it the event log records that
+  *something* was tested but not what, and the dice tray can only say "SKILL CHECK 22 vs DC 15".
+- **`Diff` gains `CombatChanged`, and `SceneState` gains `mode` and `combat`.** The client cannot
+  be told "it is your turn" without also being told what that turn permits. Coarse on purpose —
+  see *Combat* below.
+- **`Entity` gains `initiativeModifier`.** DEX is the only ability score the engine consults; the
+  rest stay on the content definition. Without it every initiative roll is a coin flip between
+  two flat d20s, and a tie is broken by nothing.
+- **T10 includes `SkeletonAi`,** which the plan's table lists under T11. Its deliverable is "a full
+  fight is playable with **zero AI involvement**", and a skeleton that cannot act is a punching bag,
+  not a fight. The monster logic has no model in it, so it belongs on the near side of that line.
+  T11 is now exactly one thing: the narration call.

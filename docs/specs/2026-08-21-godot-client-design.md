@@ -1,9 +1,9 @@
 # Godot desktop client
 
 **Status:** **Shipped 2026-08-23.** Human parity gate passed (Task 22); `client/` deleted. Look: stylized isometric 3D at native resolution (see §2 *Look*).
-**Companion to:** `../../milestones/m0-evaluation.md` (the feel that must survive), `../../milestones/m0-build-plan.md`
+**Companion to:** `../milestones/m0-evaluation.md` (the feel that must survive), `../milestones/m0-build-plan.md`
 (invariants), `AGENTS.md` (presentation numbers), `docs/ai-dm-system-design.md` (long-range stack)
-**Supersedes:** `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md` §8b
+**Supersedes:** `docs/specs/2026-08-20-m1-procedural-generation-design.md` §8b
 ("Three.js stays for M1"). Procedural generation remains server-side; the client that renders
 `SceneState` becomes Godot after the parity gate below.
 
@@ -64,7 +64,7 @@ The Java server stays the DM. Godot becomes the table.
 | Keeping a web client after parity | Dual-client is a bridge, not a product |
 | Hybrid webview (Godot 3D + React chrome) | Two UI stacks, still not a normal app |
 | Rewriting M1 procgen | Server still emits `SceneState`; Godot renders whatever arrives |
-| **The M1 dungeon-navigation plan** | Paused, not cancelled. `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md` is written against "React 19 + Three.js on the client" and none of its Java is built yet. Building room-to-room navigation twice is the one cost this pivot can definitely avoid. Its client-side tasks are re-planned against Godot after §10 |
+| **The M1 dungeon-navigation plan** | Paused, not cancelled. `docs/archive/plans/2026-08-21-m1-dungeon-navigation.md` is written against "React 19 + Three.js on the client" and none of its Java is built yet. Building room-to-room navigation twice is the one cost this pivot can definitely avoid. Its client-side tasks are re-planned against Godot after §10 |
 
 ---
 
@@ -94,7 +94,8 @@ Game facts live in Table. World, Chrome, and SFX subscribe. Putting HP, mode, or
 a Control node's locals is the same bug invariant #3 exists to prevent.
 
 Feel findings port as **numbers**, not as Three.js or React code. The authoritative list is
-`AGENTS.md` (dice, impact, ceremony, token scale, audio layers). If a Godot scene disagrees with
+`AGENTS.md` (dice, impact, ceremony, token scale, audio layers; since 2026-12-14 in
+`docs/notes/dice-and-sound.md` and `docs/notes/characters.md`). If a Godot scene disagrees with
 those numbers, the numbers win until a played session replaces them.
 
 ---

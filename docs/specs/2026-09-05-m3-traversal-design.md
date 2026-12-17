@@ -2,7 +2,7 @@
 
 **Gate question: is a room a place you can leave and come back to?**
 
-Approved 2026-09-05. Successor to `docs/superpowers/specs/2026-08-23-m2-spine-design.md`, which
+Approved 2026-09-05. Successor to `docs/specs/2026-08-23-m2-spine-design.md`, which
 this builds directly on and does not amend.
 
 M1's own question — *can the world be made rather than authored* — stays open, and stays with the
@@ -32,7 +32,7 @@ crypt as though it had never seen it.
 
 ## 2. Why traversal before the generator
 
-The old plan, `docs/superpowers/plans/2026-08-21-m1-dungeon-navigation.md`, did both halves at
+The old plan, `docs/archive/plans/2026-08-21-m1-dungeon-navigation.md`, did both halves at
 once: seeded `DungeonLayout`, exits cut into generated walls, per-room dressing, and traversal, in
 fourteen tasks. It is stale in both halves — its client tasks are React and Three.js, and its Java
 tasks are built around a `GameRepository` deleted at the M2 gate.
@@ -79,7 +79,7 @@ than inventing traversal and generation together and finding out which one broke
 - **Fleeing.** Exits are not legal in combat. Walking out of a fight would strand an initiative
   order in a room nobody is standing in, and designing retreat is a rules milestone.
 - **Prefetch.** Inherited unchanged from M1 §3 — throughout this document "M1" means
-  `docs/superpowers/specs/2026-08-20-m1-procedural-generation-design.md`. The dress pass is
+  `docs/specs/2026-08-20-m1-procedural-generation-design.md`. The dress pass is
   covered by arrival narration, and a threshold that visibly hangs is the signal to revisit.
 - **Postgres, resume, snapshots.** Still absent, still deliberate. M2 §3.
 
@@ -425,7 +425,7 @@ Java record, per the standing rule.
 
 ## 10. The gate
 
-A played session and an offline replay, written up as `../../milestones/m3-evaluation.md` and signed, in the
+A played session and an offline replay, written up as `../milestones/m3-evaluation.md` and signed, in the
 shape M0 and M2 used.
 
 Mechanical criteria alone would not do. Four of the things most likely to go wrong here are
@@ -540,7 +540,7 @@ exists.
 8. The second authored room.
 9. `grid_to_world` room-aware; the dark neighbour; the wire's neighbour outline.
 10. Capture a multi-room session, add the replay fixture, play the gate, write
-    `../../milestones/m3-evaluation.md`.
+    `../milestones/m3-evaluation.md`.
 
 Steps 1–4 are invisible to a player and are most of the risk. Step 5 is the first one that can be
 walked.

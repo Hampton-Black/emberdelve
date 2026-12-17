@@ -37,4 +37,4 @@ orbit.
 
 ## Related
 
-`AGENTS.md` § Locked decisions, § Characters. Invariants #3 and #4.
+`AGENTS.md` § Locked decisions; `../notes/characters.md`. Invariants #3 and #4.

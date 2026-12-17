@@ -3,7 +3,7 @@
 **Status:** **Approved 2026-12-16**, with the review answers in §12 folded in. Drafted
 2026-12-13 in Claude Design (revision 2: palette, top-right bar, combat party frame, action bar,
 quick choices, frameless input, set-dressing ring). Epic: `emberdelve-chr`.
-**Amends:** `docs/superpowers/specs/2026-08-22-chrome-direction-design.md` (the "chrome spec"). Where the two disagree,
+**Amends:** `docs/specs/2026-08-22-chrome-direction-design.md` (the "chrome spec"). Where the two disagree,
 **this document wins for how the chrome looks and which regions exist in which mode.** The chrome
 spec still wins on everything about timing, the die, `Clock`, and the wire, and every one of its
 invariants (§14) stands. The reversals are listed in §2.
@@ -306,7 +306,7 @@ in player-voice colour.
 
 **"The DM considers…"** (three ember diamonds breathing, 22 px italic) shows **only if no roll is
 thrown within 600 ms of the turn being sent**. That is exactly the tool-free turn, which
-`AGENTS.md` records as 12% of turns. When a die is thrown, the die is the cover (ADR-0005). The
+`docs/playtest-findings.md` records as 12% of turns. When a die is thrown, the die is the cover (ADR-0005). The
 line leaves on the first committed narration line. This is presentation only and touches no
 DM-path latency.
 
