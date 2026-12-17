@@ -96,3 +96,27 @@ func test_unknown_appearance_does_not_instance_a_placeholder() -> void:
 	assert_eq(node.get_child_count(), 0,
 		"a missing appearance must not draw a silent placeholder")
 	assert_eq(String(node.get_meta("mesh_path", "")), "")
+
+
+func test_optional_room_looks_fit_the_same_square_with_a_public_fallback() -> void:
+	var appear = load(APPEARANCES)
+	var full := DirAccess.dir_exists_absolute("res://premium/runtime/environment")
+	if OS.get_environment("EMBERDELVE_REQUIRE_PREMIUM") == "1":
+		assert_true(full, "Expected the environment runtime subset")
+	for spec in appear.all():
+		if not spec.has("premium"):
+			continue
+		var public_spec: Dictionary = spec.duplicate()
+		public_spec.erase("premium")
+		var fallback: String = appear.mesh_path(public_spec)
+		assert_true(ResourceLoader.exists(appear.res_path(public_spec)), spec.id)
+		var expected: String = "premium/" + spec.premium if full else fallback
+		assert_eq(appear.mesh_path(spec), expected, spec.id)
+		var node := MeshProp.new()
+		add_child_autofree(node)
+		node.configure({"appearance": spec.id}, "test")
+		assert_eq(node.get_meta("mesh_path", ""), expected, spec.id)
+		var box := MeshProp.aabb_of(node)
+		assert_almost_eq(box.position.y, 0.0, 0.0001, spec.id)
+		assert_gt(box.size.y, 0.0, spec.id)
+		assert_lte(maxf(box.size.x, box.size.z), float(spec.footprint) + 0.0001, spec.id)

@@ -1,3 +1,4 @@
+fc2685446fccb411da5f2ee34a80ea82fe5c8708  docs/evidence/m55-kaykit-interiors.jpg
 84bd7528bb093c3152a88d76419aed5d8d5dee8b  godot/dev/bat_v1/Bat_v1.glb
 ee14636b2a64947059919c0c2e1959988b65e353  godot/dev/bat_v1/Bat_v1_Bat_albedo.jpg
 25a733a5abb55ddac1c40681a40586a545b2988b  godot/dev/ghoul_v2/Ghoul_v2.glb

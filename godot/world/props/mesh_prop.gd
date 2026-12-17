@@ -29,7 +29,8 @@ func configure(prop: Dictionary, _room_id: String) -> void:
 		spec = Appearances.default_for(type)
 	if spec.is_empty():
 		return
-	var mesh := make(Appearances.mesh_path(spec), float(spec["height"]), float(spec["footprint"]))
+	var path := Appearances.mesh_path(spec)
+	var mesh := make(path, float(spec["height"]), float(spec["footprint"]))
 	if mesh == null:
 		return
 	for child in get_children():
@@ -37,7 +38,7 @@ func configure(prop: Dictionary, _room_id: String) -> void:
 		child.free()
 	mesh.name = "Mesh"
 	add_child(mesh)
-	set_meta("mesh_path", Appearances.mesh_path(spec))
+	set_meta("mesh_path", path)
 
 
 static func make(path: String, height: float, footprint: float) -> Node3D:
@@ -54,15 +55,7 @@ static func make(path: String, height: float, footprint: float) -> Node3D:
 
 
 static func res_path(path: String) -> String:
-	if path.begins_with("kaykit_dungeon/"):
-		return "res://world/kits/kaykit_dungeon/%s.gltf" % path.trim_prefix("kaykit_dungeon/")
-	if path.begins_with("kaykit_halloween/"):
-		return "res://world/kits/kaykit_halloween/%s.gltf" % path.trim_prefix("kaykit_halloween/")
-	if path.begins_with("ruins/"):
-		return "res://world/kits/ruins/%s.glb" % path.trim_prefix("ruins/")
-	if path.begins_with("dungeon/"):
-		return "res://world/kits/dungeon_props/%s.glb" % path.trim_prefix("dungeon/")
-	return ""
+	return Appearances.resource_for(path)
 
 
 static func fit(piece: Node3D, height: float, footprint: float) -> void:

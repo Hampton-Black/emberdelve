@@ -37,12 +37,37 @@ Candle groups follow their hosts. If a group of candles cannot be seated again o
 rearrangement disconnects the floor, the room keeps the original draw. The standalone
 room generator and authored room definitions skip this pass.
 
-## What Godot draws
+## Optional KayKit dressing
+
+The server draws `crate_stack`, `barrel_stack`, `tool_bucket`, `skull_candle` and
+`rubble_overgrown` from the same closed appearance catalog as the existing looks.
+The six furniture entries in `ruins.json` repeat bookcase and chair deliberately.
+Each keeps its one-third share and the two tables split the last third. Keeping the
+first three entries in the same order also preserves which draw goes against a wall.
+
+`appearances.json` pairs the public kit and file with an optional `premium` mesh.
+`Appearances.optional_mesh` looks in `premium/runtime/environment` at load time.
+The private models are visual alternatives for the same props. Neither version adds
+a target, light, inventory item or blocked square.
+
+`Room._feature` uses the visible tomb, shrine or work furniture to place details.
+The wall behind it can carry patterned banners and inset candles or shelves. Doors,
+covered segments and torch positions take priority. The boards under a work area
+are five tiles by three, or three by three if a door is close. A shrine can have a
+three-by-two rug. Both treatments skip the doorway and its immediate neighbours.
+Weeds replace some worn perimeter flags around stores and shrines. Without the
+private subset, darker stone replaces timber, broken flags replace weedy ones,
+and ordinary walls or shelves stand in for the inset panels. Textiles are omitted.
+
+## Floor geometry
 
 `Room._build_floor` uses the public KayKit `floor_tile_small` and its two broken variants.
 All three span two model units on each horizontal axis. Their main stone faces are at
 Y = 0.05 in the glTF vertex data. Scaling by 0.5 and translating by −0.025 puts that plane
 at world Y = 0. The regression in `test_room.gd` allows 0.0001 world units for rounding.
+The timber and weedy flags also have their walking surface at 0.05 in the mesh.
+Weedy tiles use a Y scale of 0.16 so their highest tips at 0.195 stay below
+`BoardOverlay.OVERLAY_Y` (0.03). The textile is 0.004 world units thick.
 Check the stone faces before admitting a new mesh. The highest vertex can be a rock or wick.
 
 `Room._wear` ranks perimeter squares beside visible rubble first, then pillars and furniture,
@@ -59,3 +84,18 @@ See the [three-site composition comparison](../evidence/m55-room-composition.md)
 The floor comparison seeds are `318242053` (tiled crypt), `9` (cracked ruins) and `15` (stone
 ruins). For each one, run `./gradlew run --args='--generate 318242053'` in `server/` with
 the chosen seed. Inspect the entrance from all four corners and again on return.
+
+
+[KayKit comparison](../evidence/m55-kaykit-interiors.jpg) shows `0b5c0ae` on the left
+and the full set on the right. Rows show the store in 118 depth, the shrine in 158
+depth-2 and the tomb in 318242053 objective. These are offline Godot captures with
+the exploration camera and the same fighter position in each pair.
+
+For `emberdelve-m55.12`, comparing generated room JSON after removing only the
+appearance field found no other differences across 1,010 rooms (seeds 1–200,
+15265905 and 318242053). In the 15 rooms of the three comparison sites, four had
+plank floors, four had rugs and nine had weedy perimeter flags. The full and public
+views both restored the same room details on return. At all four combat corners,
+`World.pick_at` returned the expected IDs for 120 character projections and 132
+exit and prize projections per configuration. These checks use a scripted fight
+and the same offline setup as the [composition review](../evidence/m55-room-composition.md).

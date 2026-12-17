@@ -870,3 +870,66 @@ func test_crossing_back_finds_the_room_you_left_where_you_left_it() -> void:
 	assert_eq(_omni_count(gallery), 0, "and its fires out")
 	assert_eq(world.room_origin("gallery"), Vector3(0.0, 0.0, -14.0),
 		"two crossings and nothing has moved")
+
+
+func test_store_floor_and_wall_details_stay_with_the_table_on_return() -> void:
+	var view := CRYPT.duplicate(true)
+	var table := {"id": "bench", "appearance": "table_small", "x": 5, "y": 10, "rotation": 180}
+	view.props = [{"id": "shelf", "appearance": "bookcase", "x": 3, "y": 11, "rotation": 180},
+		table, {"id": "rubble", "type": "RUBBLE", "x": 0, "y": 5},
+		{"id": "secret", "type": "SARCOPHAGUS", "hidden": true, "x": 7, "y": 7}]
+	var size := Vector2i(12, 12)
+	var feature := RoomScript._feature(view)
+	assert_eq(feature.at, Vector2i(5, 10))
+	assert_eq(RoomScript._boards(feature, view, size), Rect2i(3, 9, 5, 3))
+	var room := Room.new()
+	add_child_autofree(room)
+	room.build(view, "crypt")
+	var full := DirAccess.dir_exists_absolute("res://premium/runtime/environment")
+	var boards := 0
+	var weeds := 0
+	for tile in room.get_node("Floor").get_children():
+		var path := String(tile.get_meta("floor_variant"))
+		var at := Grid.to_square(tile.position, size)
+		if "floor_wood_" in path:
+			boards += 1
+			assert_eq(tile.rotation.y, 0.0)
+		if "_weeds_" in path:
+			weeds += 1
+			assert_false(Rect2i(1, 1, 10, 10).has_point(at))
+		var box := MeshProp.aabb_of(tile)
+		assert_almost_eq(box.size.x, 1.0, 0.0001)
+		assert_almost_eq(box.size.z, 1.0, 0.0001)
+		assert_lt(box.end.y, BoardOverlay.OVERLAY_Y)
+		assert_almost_eq((tile.transform * Vector3(0, 0.05, 0)).y, 0.0, 0.0001)
+	assert_eq(boards, 15 if full else 0)
+	assert_eq(weeds > 0, full)
+	var shelf := "wall_inset_shelves_decoratedA" if full else "wall_shelves"
+	assert_gt(int(_wall_mix(room).get(shelf, 0)), 0)
+	view.props.reverse()
+	assert_eq(RoomScript._feature(view), feature)
+	view.exits = [{"direction": "NORTH", "x": 5, "y": 11, "id": "door"}]
+	assert_false(RoomScript._boards(feature, view, size).has_area())
+	room.build(view, "crypt")
+	assert_eq(int(_wall_mix(room).get("wall_doorway", 0)), 1)
+	assert_eq(int(_wall_mix(room).get(shelf, 0)), 0)
+
+
+func test_shrine_rug_clears_doors_and_sits_under_the_overlay() -> void:
+	var view := CRYPT.duplicate(true)
+	var room := Room.new()
+	add_child_autofree(room)
+	var full := DirAccess.dir_exists_absolute("res://premium/runtime/environment")
+	for angle in [0, 90, 180, 270]:
+		view.props = [{"appearance": "shrine", "x": 5, "y": 5, "rotation": angle}]
+		room.build(view, "crypt")
+		var textiles := room.get_node("Textiles")
+		assert_eq(textiles.get_child_count(), 1 if full else 0)
+		if full:
+			var box := MeshProp.aabb_of(textiles)
+			assert_gt(box.end.y, 0.0)
+			assert_lt(box.end.y, BoardOverlay.OVERLAY_Y)
+	view.props = [{"appearance": "shrine", "x": 4, "y": 0, "rotation": 0}]
+	view.exits = [{"direction": "SOUTH", "x": 5, "y": 0, "id": "door"}]
+	room.build(view, "crypt")
+	assert_eq(room.get_node("Textiles").get_child_count(), 0)

@@ -45,14 +45,33 @@ static func default_for(type: String) -> Dictionary:
 	return spec_for(ids[0])
 
 
+## The catalog always names a public model. Only imported runtime scenes may replace it.
+static func optional_mesh(piece: String, fallback: String) -> String:
+	if not piece.is_empty() and ResourceLoader.exists(premium_path(piece)):
+		return "premium/" + piece
+	return fallback
+
+
+static func premium_path(piece: String) -> String:
+	return "res://premium/runtime/environment/%s.gltf" % piece
+
+
 static func res_path(spec: Dictionary) -> String:
-	var kit := String(spec.get("kit", ""))
-	var file := String(spec.get("file", ""))
-	if kit.is_empty() or file.is_empty():
-		return ""
-	if kit.begins_with("kaykit_"):
-		return "res://world/kits/%s/%s.gltf" % [kit, file]
-	return "res://world/kits/%s/%s.glb" % [kit, file]
+	return resource_for(mesh_path(spec))
+
+
+static func resource_for(path: String) -> String:
+	if path.begins_with("premium/"):
+		return premium_path(path.trim_prefix("premium/"))
+	if path.begins_with("kaykit_dungeon/"):
+		return "res://world/kits/kaykit_dungeon/%s.gltf" % path.trim_prefix("kaykit_dungeon/")
+	if path.begins_with("kaykit_halloween/"):
+		return "res://world/kits/kaykit_halloween/%s.gltf" % path.trim_prefix("kaykit_halloween/")
+	if path.begins_with("ruins/"):
+		return "res://world/kits/ruins/%s.glb" % path.trim_prefix("ruins/")
+	if path.begins_with("dungeon/"):
+		return "res://world/kits/dungeon_props/%s.glb" % path.trim_prefix("dungeon/")
+	return ""
 
 
 static func mesh_path(spec: Dictionary) -> String:
@@ -61,7 +80,7 @@ static func mesh_path(spec: Dictionary) -> String:
 	if kit.is_empty() or file.is_empty():
 		return ""
 	var prefix := "dungeon" if kit == "dungeon_props" else kit
-	return "%s/%s" % [prefix, file]
+	return optional_mesh(spec.get("premium", ""), "%s/%s" % [prefix, file])
 
 
 static func _with_id(id: String) -> Dictionary:

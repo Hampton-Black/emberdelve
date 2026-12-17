@@ -67,7 +67,9 @@ const WALL_VARIANTS_CARVED: Array[Dictionary] = [
 ## target and the thing you can see one object rather than two.
 const WALL_DOORWAY := "kaykit_dungeon/wall_doorway"
 
-## Only these three KayKit meshes share the two-unit flag and its walking plane.
+const Appearances := preload("res://world/appearances.gd")
+
+## All floor variants share the two-unit flag and its walking plane.
 ## The top of decoration (candles, stones) is not the top of the paving.
 const FLAG := "kaykit_dungeon/floor_tile_small"
 const FLAG_SURFACE := 0.05
@@ -136,14 +138,16 @@ func build(view: Dictionary, current_room_id: String) -> void:
 	var level := level_for(view, current_room_id)
 	var party_is_here := _room_id == current_room_id
 	_clear(_ensure_group("Floor"))
+	_clear(_ensure_group("Textiles"))
 	_clear(_ensure_group("Walls"))
 	_clear(_ensure_group("Torches"))
 	var size := Vector2i(int(view.get("width", 0)), int(view.get("height", 0)))
 	if size.x <= 0 or size.y <= 0:
 		return
-	_build_floor(view, size)
-	_build_walls(_room_id, size, String(view.get("wallType", "STONE")),
-		view.get("exits", []), view.get("coveredWalls", []), party_is_here)
+	var feature := _feature(view)
+	_build_floor(view, size, feature)
+	_build_rug(view, size, feature)
+	_build_walls(view, size, feature, party_is_here)
 	if level != Level.BLACK:
 		_build_wall_torches(size, String(view.get("lighting", "TORCHLIT")), level == Level.LIT)
 	if level == Level.BLACK:
@@ -252,24 +256,127 @@ static func _tomb_border(view: Dictionary, size: Vector2i) -> Dictionary:
 	return border
 
 
-func _build_floor(view: Dictionary, size: Vector2i) -> void:
+## The same permanent landmark anchors the flooring and the stretch of wall behind it.
+## Rotation is the wall at a furnishing's back. A tomb faces the entry instead.
+static func _feature(view: Dictionary) -> Dictionary:
+	var selected := {}
+	var best := 0
+	var kind := ""
+	for p in view.get("props", []):
+		if p.get("hidden", false) or not p.get("actions", []).is_empty():
+			continue
+		var rank: int
+		var candidate: String
+		if p.get("type") == "SARCOPHAGUS":
+			candidate = "tomb"
+			rank = 4
+		elif p.get("appearance") in ["shrine", "shrine_candles"]:
+			candidate = "shrine"
+			rank = 3
+		elif p.get("appearance") in ["table_small", "table_big", "chair", "bookcase"]:
+			candidate = "store"
+			rank = 1 if p.appearance == "bookcase" else 2
+		else:
+			continue
+		if rank < best:
+			continue
+		if rank == best and String(p.get("id", "")) >= String(selected.get("id", "")):
+			continue
+		best = rank
+		selected = p
+		kind = candidate
+	if selected.is_empty():
+		return {}
+	var angle := posmod(int(selected.get("rotation", 0)) + (180 if kind == "tomb" else 0), 360)
+	return {"kind": kind,
+		"at": Vector2i(int(selected.x), int(selected.y)),
+		"wall": ["SOUTH", "EAST", "NORTH", "WEST"][angle / 90]}
+
+
+static func _near_exit(patch: Rect2i, view: Dictionary) -> bool:
+	for door in view.get("exits", []):
+		if patch.grow(1).has_point(Vector2i(int(door.x), int(door.y))):
+			return true
+	return false
+
+
+## A short run of boards under a store, with the grain parallel to the wall.
+## Try a narrower patch beside a door. Never follow a removable container.
+static func _boards(feature: Dictionary, view: Dictionary, size: Vector2i) -> Rect2i:
+	if feature.get("kind") != "store":
+		return Rect2i()
+	var at: Vector2i = feature.at
+	for radius in [2, 1]:
+		var patch: Rect2i
+		if feature.wall in ["NORTH", "SOUTH"]:
+			var y := size.y - 3 if feature.wall == "NORTH" else 0
+			patch = Rect2i(at.x - radius, y, 2 * radius + 1, 3)
+		else:
+			var x := size.x - 3 if feature.wall == "EAST" else 0
+			patch = Rect2i(x, at.y - radius, 3, 2 * radius + 1)
+		if patch.has_point(at) and not _near_exit(patch, view):
+			return patch.intersection(Rect2i(Vector2i.ZERO, size))
+	return Rect2i()
+
+
+## A three-by-two textile lies just above stone and below the combat overlay.
+func _build_rug(view: Dictionary, size: Vector2i, feature: Dictionary) -> void:
+	if feature.get("kind") != "shrine":
+		return
+	var path := Appearances.optional_mesh("furniture/rug_rectangle_stripes_B", "")
+	if path.is_empty():
+		return
+	var inward: Vector2i = {"NORTH": Vector2i.UP, "SOUTH": Vector2i.DOWN,
+		"EAST": Vector2i.LEFT, "WEST": Vector2i.RIGHT}[feature.wall]
+	var first: Vector2i = feature.at + inward
+	var side := Vector2i(inward.y, inward.x).abs()
+	var patch := Rect2i(first.min(first + inward) - side, Vector2i.ONE + inward.abs() + 2 * side)
+	if not Rect2i(Vector2i.ZERO, size).encloses(patch) or _near_exit(patch, view):
+		return
+	var rug := _instance_piece(path, {"prop": true})
+	rug.scale = Vector3(0.96, 0.04, 0.96)
+	rug.rotation.y = PI / 2.0 if inward.x != 0 else 0.0
+	var last := first + inward
+	rug.position = _to_world(_room_id, first.x, first.y, size).lerp(
+		_to_world(_room_id, last.x, last.y, size), 0.5)
+	_ensure_group("Textiles").add_child(rug)
+
+
+func _build_floor(view: Dictionary, size: Vector2i, feature: Dictionary) -> void:
+	var boards := _boards(feature, view, size)
+	var grain := PI / 2.0 if feature.get("wall") in ["EAST", "WEST"] else 0.0
+	var overgrown: bool = feature.get("kind") in ["store", "shrine"]
 	var border := _tomb_border(view, size)
 	var slate := {}
 	var worn := _wear(view, size)
+	var interior := Rect2i(Vector2i.ZERO, size).grow(-1)
 	var holder: Node3D = _ensure_group("Floor")
 
 	for gy in size.y:
 		for gx in size.x:
 			var hashed := hash32("%s:floor:%d,%d" % [_room_id, gx, gy])
 			var path := FLAG
-			if Vector2i(gx, gy) in worn:
-				path += "_broken_A" if (hashed & 256) == 0 else "_broken_B"
+			var at := Vector2i(gx, gy)
+			var turn := float((hashed >> 16) % 4) * (PI / 2.0)
+			if boards.has_point(at):
+				var dark := not boards.grow(-1).has_point(at)
+				var plank := "floor_wood_small_dark" if dark else "floor_wood_small"
+				path = Appearances.optional_mesh("dungeon/" + plank, FLAG)
+				turn = grain
+			elif at in worn:
+				var variant := "A" if (hashed & 256) == 0 else "B"
+				path += "_broken_" + variant
+				if overgrown and not interior.has_point(at):
+					path = Appearances.optional_mesh("dungeon/floor_tile_small_weeds_" + variant, path)
 			var tile := _instance_piece(path, {"fill_square": true})
-			if Vector2i(gx, gy) in border:
+			# The weeds rise above the slab. Keep their tips below the move overlay.
+			if "_weeds_" in path:
+				tile.scale.y = 0.16
+			if at in border or (boards.has_point(at) and path == FLAG):
 				_set_slate(tile, slate)
 			tile.set_meta("floor_variant", path)
 			tile.name = "floor_%s" % path.get_file()
-			tile.rotation.y = float((hashed >> 16) % 4) * (PI / 2.0)
+			tile.rotation.y = turn
 			tile.position = _to_world(_room_id, gx, gy, size) - Vector3.UP * FLAG_SURFACE * tile.scale.y
 			holder.add_child(tile)
 
@@ -309,8 +416,10 @@ func _set_slate(tile: Node3D, slate: Dictionary) -> void:
 ## current room's walls (`World._target_under`) — so hanging it anywhere else is a door you can
 ## see and cannot open. A room that is not current draws nothing at its own exits and leaves the
 ## opening as an opening, which is also what the far side of a doorway should look like.
-func _build_walls(room_id: String, size: Vector2i, wall_type: String,
-		openings: Array, covered: Array, hangs_doors: bool) -> void:
+func _build_walls(view: Dictionary, size: Vector2i, feature: Dictionary, hangs_doors: bool) -> void:
+	var openings: Array = view.get("exits", [])
+	var covered: Array = view.get("coveredWalls", [])
+	var wall_type: String = view.get("wallType", "STONE")
 	var width := size.x
 	var height := size.y
 	var half_w := float(width) / 2.0
@@ -352,8 +461,44 @@ func _build_walls(room_id: String, size: Vector2i, wall_type: String,
 			continue
 		if _is_covered(covered, placement):
 			continue
-		var hashed := hash32("%s:wall:%d" % [room_id, i])
-		_add_wall_segment(holder, _pick(variants, hashed, total), placement)
+		var hashed := hash32("%s:wall:%d" % [_room_id, i])
+		if not _feature_wall(holder, placement, feature, openings):
+			_add_wall_segment(holder, _pick(variants, hashed, total), placement)
+
+
+## Use the centre of the run for inset shelves or votives and the shoulders for cloth.
+## Always leave space for brackets, including after a lighting change.
+func _feature_wall(holder: Node3D, placement: Dictionary, feature: Dictionary, exits: Array) -> bool:
+	if feature.get("wall") != placement.dir:
+		return false
+	var at: Vector2i = placement.square
+	var focus: Vector2i = feature.at
+	var horizontal: bool = placement.dir in ["NORTH", "SOUTH"]
+	var along := at.x if horizontal else at.y
+	var offset := absi(along - (focus.x if horizontal else focus.y))
+	if offset > 3:
+		return false
+	for spacing: int in TORCH_SPACING.values():
+		if spacing > 0 and along % spacing == 0:
+			return false
+	for door in exits:
+		if at.distance_squared_to(Vector2i(int(door.x), int(door.y))) <= 2:
+			return false
+	if offset <= 1:
+		var store: bool = feature.kind == "store"
+		var inset := "wall_inset_shelves_decoratedA" if store else "wall_inset_candles"
+		var fallback := "kaykit_dungeon/wall_shelves" if store else "kaykit_dungeon/wall"
+		_add_wall_segment(holder, {"path": Appearances.optional_mesh("dungeon/" + inset, fallback)}, placement)
+		return true
+	var pattern: String = {"store": "C_green", "shrine": "B_blue", "tomb": "A_red"}[feature.kind]
+	var cloth := Appearances.optional_mesh("dungeon/banner_pattern" + pattern, "")
+	if cloth.is_empty():
+		return false
+	var wall := _add_wall_segment(holder, {"path": "kaykit_dungeon/wall"}, placement)
+	var banner := _instance_piece(cloth, {"prop": true})
+	banner.position.z = 0.13
+	wall.add_child(banner)
+	return true
 
 
 ## Whether a room nearer the entrance already draws this exact segment.
@@ -586,6 +731,8 @@ func _load_packed(path: String) -> PackedScene:
 
 
 func _res_path(path: String) -> String:
+	if path.begins_with("premium/"):
+		return Appearances.premium_path(path.trim_prefix("premium/"))
 	if path.begins_with("kaykit_dungeon/"):
 		return "res://world/kits/kaykit_dungeon/%s.gltf" % path.trim_prefix("kaykit_dungeon/")
 	if path.begins_with("kaykit_halloween/"):

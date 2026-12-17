@@ -10,6 +10,9 @@ Module column before wiring a new prop: the packs do not agree on scale.
 | `kaykit_dungeon/` | KayKit Dungeon Pack 1.1 FREE | Kay Lousberg | CC0 1.0 | **4 units = 1 square** (measured off `wall.gltf` AABB 4×4×1) |
 | `kaykit_halloween/` | KayKit Halloween Bits 1.0 FREE | Kay Lousberg | CC0 1.0 | **1 unit ≈ 1 metre**; props fitted from AABB |
 | `characters/kaykit_adventurers/` | KayKit Adventurers 2.0 FREE | Kay Lousberg | CC0 1.0 | Knight |
+| `premium/runtime/environment/dungeon/` | KayKit Dungeon Pack 1.1 (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | 4-unit walls, 2-unit flags, props fitted from AABB |
+| `premium/runtime/environment/halloween/` | KayKit Halloween Bits 1.0 (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | Skull candle fitted from AABB |
+| `premium/runtime/environment/furniture/` | KayKit Furniture Bits 1.0 (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | 3 × 2 rug |
 | `premium/runtime/characters/kaykit_adventurers/` | KayKit Adventurers 2.0 (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | Rogue, Rogue_Hooded, Mage |
 | `premium/runtime/characters/kaykit_cleric/` | KayKit Mystery Monthly Series 6, Sep 2025 Cleric (Complete KayKit Collection v8) | Kay Lousberg | CC0 1.0 | Cleric; same 23-joint Rig_Medium as the adventurers |
 | `characters/kaykit_skeletons/` | KayKit Skeletons 1.1 FREE | Kay Lousberg | CC0 1.0 | Skeleton_Warrior; fitted to ~0.68 |

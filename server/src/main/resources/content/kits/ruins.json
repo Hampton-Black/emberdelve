@@ -38,7 +38,11 @@
         "pot2",
         "pot3",
         "crate",
-        "barrel"
+        "barrel",
+        "barrel2",
+        "crate_stack",
+        "barrel_stack",
+        "tool_bucket"
       ]
     },
     {
@@ -49,7 +53,10 @@
       "appearances": [
         "bookcase",
         "chair",
-        "table_small"
+        "table_small",
+        "bookcase",
+        "chair",
+        "table_big"
       ]
     },
     {
@@ -69,7 +76,8 @@
       "unique": false,
       "appearances": [
         "rubble_half",
-        "rubble_large"
+        "rubble_large",
+        "rubble_overgrown"
       ]
     },
     {
