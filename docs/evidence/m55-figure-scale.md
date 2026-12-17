@@ -63,4 +63,43 @@ For 1,010 generated rooms (seeds 1–200, 15265905 and 318242053), applying
 `CameraRig._combat_half_height` at a 16:9 diagonal with two extra squares on
 each axis predicted a median 9.9% reduction in projected figure height. This is
 the ratio of the original to enlarged combat framing for each room. Exploration
-keeps its fixed half-height. No room dimensions or production model sizes changed.
+keeps its fixed half-height. The comparison left room dimensions and production sizes unchanged.
+
+## Melee at the adopted scale
+
+`emberdelve-m55.16` adopts the +25% column with one exception. The skeleton golem
+stands 1.35 units tall, 35% taller than the player. The grid and camera stay the same.
+
+![Golem attacks in two hoards, the fighter chopping at a skeleton and the hobgoblin swinging its axe](m55-strikes.jpg)
+
+The offline capture used the same inspection squares as the comparison. Godot played
+the fighter and first opponent's strikes at 30 fps from all four corners of the two
+hoards, the objective and the depth rooms from seeds 5, 118 and 318242053. It repeated
+seed 158's hoard with public art. All 56 strikes returned to idle. The columns show
+frames 0, 14, 18 (20 for the chops) and 26. The poses illustrate the swing, independent
+of damage timing.
+
+In both exploration and combat, the fighter and brute were selectable at their
+projected body points in every view. All 136 picks matched the earlier +25% trial,
+including eight picks that selected the nearer of two monsters (`emberdelve-m55.14`).
+
+A separate sweep advanced each of the 17 figures through an attack at intervals of
+at most 1/60 second. For each of the eight equipped figures it measured the mounted
+weapon vertices in world space relative to the centre of the attacker's square.
+The hobgoblin axe went 0.042 units below the floor. Tilting it 14° about the grip
+gave 0.035 units of clearance, the smallest margin after adjustment.
+
+| Weapon | Minimum height | Maximum forward reach | Maximum sideways reach |
+| --- | ---: | ---: | ---: |
+| Fighter axe | 0.180 | 0.519 | 0.351 |
+| Golem axe | 0.238 | 1.190 | 0.856 |
+| Hobgoblin axe | 0.035 | 0.624 | 0.302 |
+
+The fighter's chop can fall short of a slim opponent. The golem's slash crosses
+the side of its square and can overlap the fighter in projection.
+
+For a separate wall check in seed 158's hoard, the client placed the brute at
+(0,6) facing the fighter at (0,5) and hid the movement overlay. The axe crosses
+the west edge of the square from 0.63 to 1.44 seconds. The upright wall hides the
+blade in corners one and two. Turning to corners three and four lowers the wall
+and reveals the swing. `emberdelve-m55.17` tracks both contact issues.

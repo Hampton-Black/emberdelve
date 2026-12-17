@@ -91,7 +91,9 @@ examples and the remaining camera checks.
 
 `World` caches the fitted world bounds of each `MeshProp` at least 0.9 units tall.
 Each frame it traces from each visible living token's lower body toward the orthographic
-camera. The ray follows the figure during a slide and the camera during a turn. A room
+camera. `Token.body_point` caps the ray origin at 0.28 units above the token base so a
+bookcase still fades in front of a taller figure. The ray follows the figure during a
+slide and the camera during a turn. A room
 change sets the fade immediately. The bounds include empty space inside irregular
 silhouettes, so a narrow statue can fade a little early.
 

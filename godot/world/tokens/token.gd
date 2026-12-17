@@ -27,60 +27,64 @@ const CARRIED_LIGHT_RANGE := 2.6
 const CARRIED_LIGHT_ENERGY := 0.9
 const CARRIED_LIGHT_COLOR := Color(1.0, 0.62, 0.3)
 
+## Fitted world heights. One square is one unit. The public brute shares
+## the warrior mesh but keeps the golem's stature on the board.
+const PARTY_HEIGHT := 1.0
+const GOLEM_HEIGHT := 1.35
 const MODELS := {
 	"fighter": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
-		"height": 0.8,
+		"height": PARTY_HEIGHT,
 	},
 	# The tinted Knight is the free fallback; the KayKit Rogue is in OPTIONAL_MODELS.
 	"rogue": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
-		"height": 0.8,
+		"height": PARTY_HEIGHT,
 		"tint": Color(0.55, 0.62, 0.78),
 	},
 	# The casters' free fallback, the tinted Knight: warm white for the cleric, violet for the
 	# wizard. KayKit's Mage and Cleric are in OPTIONAL_MODELS.
 	"cleric": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
-		"height": 0.8,
+		"height": PARTY_HEIGHT,
 		"tint": Color(0.92, 0.86, 0.66),
 	},
 	"wizard": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
-		"height": 0.8,
+		"height": PARTY_HEIGHT,
 		"tint": Color(0.62, 0.5, 0.82),
 	},
 	"skeleton": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.68,
+		"height": 0.85,
 	},
 	"brute": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.68,
+		"height": GOLEM_HEIGHT,
 	},
 	# The M5 roster on its own figures (PR 11): the humanoids are fitted to Rig_Medium and play
 	# the shared clips; the beasts carry their own clips at the scale they were made at.
-	"ghoul": {"path": "res://dev/ghoul_v2/Ghoul_v2.glb", "height": 0.8},
-	"zombie": {"path": "res://dev/zombie_v2/Zombie_v2.glb", "height": 0.68},
-	"goblin": {"path": "res://dev/goblin_v2/Goblin_v2.glb", "height": 0.52},
+	"ghoul": {"path": "res://dev/ghoul_v2/Ghoul_v2.glb", "height": 1.0},
+	"zombie": {"path": "res://dev/zombie_v2/Zombie_v2.glb", "height": 0.85},
+	"goblin": {"path": "res://dev/goblin_v2/Goblin_v2.glb", "height": 0.65},
 	# Free stand-ins for the two premium KayKit orcs (OPTIONAL_MODELS) in a plain clone.
 	"hobgoblin": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.72,
+		"height": 0.9,
 		"tint": Color(0.82, 0.52, 0.4),
 	},
 	"ogre": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 1.0,
+		"height": 1.25,
 		"tint": Color(0.7, 0.6, 0.45),
 	},
-	"rat": {"path": "res://dev/rat_v2/Rat_v2.glb", "height": 0.38},
-	"wolf": {"path": "res://dev/wolf_v2/Wolf_v2.glb", "height": 0.5},
-	"bat": {"path": "res://dev/bat_v1/Bat_v1.glb", "height": 0.48},
+	"rat": {"path": "res://dev/rat_v2/Rat_v2.glb", "height": 0.475},
+	"wolf": {"path": "res://dev/wolf_v2/Wolf_v2.glb", "height": 0.625},
+	"bat": {"path": "res://dev/bat_v1/Bat_v1.glb", "height": 0.6},
 	# The ooze's shell is the "Gel" surface, drawn with GEL_SHADER (see _gel).
-	"ooze": {"path": "res://dev/ooze_v1/Ooze_v1.glb", "height": 0.73},
-	"spider": {"path": "res://dev/spider_v1/Widow_v1.glb", "height": 0.48},
-	"owlbear": {"path": "res://dev/owlbear_v2/Owlbear_refined.glb", "height": 1.0},
+	"ooze": {"path": "res://dev/ooze_v1/Ooze_v1.glb", "height": 0.9125},
+	"spider": {"path": "res://dev/spider_v1/Widow_v1.glb", "height": 0.6},
+	"owlbear": {"path": "res://dev/owlbear_v2/Owlbear_refined.glb", "height": 1.25},
 }
 
 const CLIPS := {
@@ -165,13 +169,13 @@ const PREMIUM := "res://premium/runtime/characters/"
 const CHAMPION := "res://premium/runtime/studies/champion_fighter_v2/Champion_grip.glb"
 const CHAMPION_SHADER := preload("res://world/tokens/champion.gdshader")
 const OPTIONAL_MODELS := {
-	"fighter": {"path": CHAMPION, "height": 0.8},
-	"rogue": {"path": PREMIUM + "kaykit_adventurers/Rogue.glb", "height": 0.8},
-	"wizard": {"path": PREMIUM + "kaykit_adventurers/Mage.glb", "height": 0.8},
-	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": 0.8},
-	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.75},
-	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.1},
-	"brute": {"path": PREMIUM + "kaykit_skeletons/Skeleton_Golem.glb", "height": 0.95},
+	"fighter": {"path": CHAMPION, "height": PARTY_HEIGHT},
+	"rogue": {"path": PREMIUM + "kaykit_adventurers/Rogue.glb", "height": PARTY_HEIGHT},
+	"wizard": {"path": PREMIUM + "kaykit_adventurers/Mage.glb", "height": PARTY_HEIGHT},
+	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": PARTY_HEIGHT},
+	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.9375},
+	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.375},
+	"brute": {"path": PREMIUM + "kaykit_skeletons/Skeleton_Golem.glb", "height": GOLEM_HEIGHT},
 }
 ## Optional figures on KayKit's Rig_Large: they need LARGE_CLIPS as well as their mesh.
 const LARGE_KINDS := ["ogre", "brute"]
@@ -200,7 +204,7 @@ var _swipes := SwipeOrder.new()
 var _tween: Tween
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
-var _height := 0.8
+var _height := PARTY_HEIGHT
 var _torch_attach: BoneAttachment3D
 var _champion_body: MeshInstance3D
 var _torch_out := false
@@ -229,7 +233,9 @@ func configure(entity: Dictionary) -> void:
 
 ## A point on the lower body for the camera, below the weapon and health bar.
 func body_point() -> Vector3:
-	return global_position + Vector3.UP * _height * (0.15 if prone else 0.35)
+	# Keep the sightline low enough for the public bookcase to fade beside a tall figure.
+	var rise := _height * (0.15 if prone else 0.35)
+	return global_position + Vector3.UP * minf(rise, 0.28)
 
 
 func slide_to(square: Vector2i) -> void:
@@ -764,10 +770,13 @@ static func mount_weapon(model: Node3D, kind: String) -> BoneAttachment3D:
 	skel.add_child(attach)
 	mesh_root.name = "Mesh"
 	if kind == "fighter":
-		# Match the closed palm and the axe's world size in the v2 comparison.
+		# Fit the axe to the champion's closed palm at its in-game height.
 		var slot := skel.get_bone_global_rest(skel.find_bone("handslot.r"))
 		mesh_root.position = slot.affine_inverse() * Vector3(-0.835, 1.049, 0.01)
-		mesh_root.scale = Vector3.ONE * (0.28 / model.scale.x)
+		mesh_root.scale = Vector3.ONE * (0.35 / model.scale.x)
+	elif kind == "hobgoblin":
+		# Tip the wide axe head up around the grip so the chop clears the floor.
+		mesh_root.rotate_z(deg_to_rad(14.0))
 	attach.add_child(mesh_root)
 	return attach
 

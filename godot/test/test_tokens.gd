@@ -508,3 +508,33 @@ func test_the_ooze_shell_is_drawn_as_gel() -> void:
 			if mi.get_surface_override_material(i) is ShaderMaterial:
 				gels += 1
 	assert_eq(gels, 1, "one Gel surface reads the screen")
+
+
+func test_the_party_is_one_unit_tall_and_the_golem_towers_over_it() -> void:
+	for kind in ["fighter", "rogue", "wizard", "cleric"]:
+		assert_eq(Token.model_spec(kind).height, 1.0, kind)
+	assert_eq(Token.model_spec("skeleton").height, 0.85)
+	assert_eq(Token.model_spec("goblin").height, 0.65)
+	assert_eq(Token.model_spec("wolf").height, 0.625)
+	var golem := Token.model_spec("brute")
+	assert_eq(golem.height, 1.35)
+	assert_lt(golem.height, WallBay.LEAF_HEIGHT)
+
+
+func test_the_golem_and_fighter_keep_their_feet_and_bars_on_their_own_square() -> void:
+	var view := CRYPT.duplicate(true)
+	view.entities.append({"id": "brute", "kind": "brute", "x": 3, "y": 2,
+		"hp": 16, "maxHp": 16, "isPlayerControlled": false})
+	Table.set_scene(SceneFixtures.scene(view))
+	var world := _world_tree() as World
+	for id in ["fighter", "brute"]:
+		var token := _token(world, id) as Token
+		var height := 1.0 if id == "fighter" else 1.35
+		assert_almost_eq(token.get_node("Bar").position.y, height + 0.3, 0.001)
+		assert_almost_eq(token.body_point().y, 0.28, 0.001)
+		assert_eq(token.position, world.grid_to_world("crypt", 2 if id == "fighter" else 3, 2))
+		for corner in 4:
+			var pixel := world.rig.unproject_position(token.body_point())
+			assert_eq(world.pick_at(pixel).entity_id, id)
+			world.rig.rotate_by(1)
+			world.rig._process(1.0)

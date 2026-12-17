@@ -43,6 +43,40 @@ func test_fighter_equips_slim_champion_or_falls_back_to_knight() -> void:
 			assert_eq(gloves.get_blend_shape_value(gloves.find_blend_shape_by_name(grip)), float(clip != "die"))
 
 
+func test_equipped_attacks_clear_the_floor_and_return_to_idle() -> void:
+	if not DirAccess.dir_exists_absolute("res://premium/runtime"):
+		pass_test("Weapons are only present in the full build")
+		return
+	for kind in Token.WEAPONS:
+		var token := preload("res://world/tokens/token.tscn").instantiate() as Token
+		add_child_autofree(token)
+		token.configure({"id": kind, "kind": kind, "hp": 12, "maxHp": 12,
+			"isPlayerControlled": kind in ["fighter", "rogue", "cleric", "wizard"]})
+		var weapon := token.find_child("Weapon", true, false)
+		assert_not_null(weapon, kind)
+		if weapon == null:
+			continue
+		var player := token._player
+		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		player.advance(0.3)
+		token.swing()
+		assert_eq(token._current, Token.RIGHT_ATTACK, kind)
+		# Rotated bounding boxes include empty corners beyond the blade.
+		var lowest := INF
+		var meshes := MeshProp.meshes(weapon)
+		for frame in ceili(player.current_animation_length * 30.0) + 1:
+			player.advance(0.0 if frame == 0 else 1.0 / 30.0)
+			await get_tree().process_frame
+			for part in meshes:
+				var pose := part.global_transform
+				for surface in part.mesh.get_surface_count():
+					for vertex in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+						lowest = minf(lowest, (pose * vertex).y)
+		assert_between(lowest, 0.0, token._height, kind)
+		player.advance(0.05)
+		assert_eq(token._current, "idle", kind)
+
+
 func test_every_lineup_slot_has_a_body_and_motion() -> void:
 	for kind in LINEUP.CAST:
 		var path := LINEUP.model_path(kind)

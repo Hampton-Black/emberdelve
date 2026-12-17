@@ -9,7 +9,7 @@ void fragment() {
 }
 
 void light() {
-	// The party light is only 0.15 units above the crown. Compress each
+	// The party light is close to the crown. Compress each
 	// channel before applying the paint so the silver streak stays distinct.
 	vec3 incident = LIGHT_COLOR * (ATTENUATION / PI);
 	vec3 softened = incident / (1.0 + incident / 1.65);
