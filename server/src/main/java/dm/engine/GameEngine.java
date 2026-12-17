@@ -793,7 +793,9 @@ public final class GameEngine {
         var props = visited ? visiblePropsOf(structure, state().revealedIn(roomId)) : List.<Prop>of();
         var origin = rooms.origins().get(roomId);
 
-        return new RoomView(roomId, structure.name(), structure.width(), structure.height(), structure.floorType(),
+        // The name is the dressed one: a generated room's structure is unnamed until the dress
+        // pass names it, and the structure's null left the lintel blank and broke the door tag.
+        return new RoomView(roomId, room(roomId).name(), structure.width(), structure.height(), structure.floorType(),
                 structure.wallType(),
                 state().lightingIn(roomId).orElse(structure.lighting()),
                 props, structure.exits(),

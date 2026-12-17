@@ -2403,6 +2403,16 @@ func test_a_door_tag_names_the_room_beyond_once_it_is_known() -> void:
 		"a room never stood in keeps its name")
 
 
+func test_a_door_tag_to_an_unnamed_room_says_unseen_instead_of_erroring() -> void:
+	# A generated room is unnamed until dressed, and arrives as null (playtest 2026-12-17).
+	var scene := _two_rooms(true)
+	scene["rooms"].back()["name"] = null
+	Table.set_scene(scene)
+	var tag: GDScript = load("res://chrome/door_tag.gd")
+	var said: Dictionary = tag.words(Table.exit_by_id("door-north"))
+	assert_eq(said["caption"], "to somewhere unseen · click to cross")
+
+
 func test_the_way_out_tag_says_leaving_ends_the_delve() -> void:
 	Table.set_scene(_two_rooms(true))
 	var tag: GDScript = load("res://chrome/door_tag.gd")

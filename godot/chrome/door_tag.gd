@@ -59,7 +59,10 @@ static func words(exit: Dictionary) -> Dictionary:
 	if bool(exit.get("wayOut", false)):
 		return {"title": WAY_OUT, "caption": ENDS_IT}
 	var to := Table.room_by_id(String(exit.get("toRoomId", "")))
-	var where: String = String(to.get("name", "")) if bool(to.get("visited", false)) else UNSEEN
+	# A room the server has not named arrives as null, not as a missing key, and String(null)
+	# is an error rather than "".
+	var named: Variant = to.get("name")
+	var where: String = String(named) if named != null and bool(to.get("visited", false)) else UNSEEN
 	if where.is_empty():
 		where = UNSEEN
 	var facing := String(exit.get("direction", "")).to_upper()
