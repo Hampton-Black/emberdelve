@@ -103,3 +103,39 @@ For a separate wall check in seed 158's hoard, the client placed the brute at
 the west edge of the square from 0.63 to 1.44 seconds. The upright wall hides the
 blade in corners one and two. Turning to corners three and four lowers the wall
 and reveals the swing. `emberdelve-m55.17` tracks both contact issues.
+
+## Combat polish after the scale change
+
+![Fighter impact, golem recovery against the west wall and bat flight before and after the fixes](m55-combat-polish.jpg)
+
+These checks reused the generated rooms and inspection squares above, with the same
+fixed camera. The fighter comparison uses the nearest old frame (233 ms) and the new
+220 ms impact frame. The golem row compares the follow-through at 833 and 367 ms.
+
+**Contact (`emberdelve-m55.17`).** In seed 158's hoard the client sampled eight mounted
+weapons at 60 fps including the exact damage cue. Each swung straight and diagonally
+in the open, both ways along the west wall, away from the wall and diagonally away
+from it. Across 48 swings the nearest weapon vertex at impact was within 0.184 units
+of the target square centre in the floor plane. The smallest clearance was 0.021
+units from the nominal inside wall face and 0.036 from the floor. The golem's axe
+cleared that wall by 0.069 units in the original problem pose. These measurements
+cover the wall plane and floor. Individual wall ornaments and freestanding props
+can still intersect a weapon.
+
+The full build replayed both attackers from all four corners in six rooms and
+the separate west wall case. All 56 attacks returned to idle. The poses used
+`World._on_strike` and manual playback, with the time of impact taken from
+`Token.IMPACT_SECONDS`. No combat rules or square positions changed.
+
+**Flight (`emberdelve-m55.15`).** At (5,4) in seed 158's depth room, the highest
+rendered bat pixel within the width of the bar cleared its lower edge by at least
+four pixels. The test used the isolated silhouette at 1440 × 810, all four corners,
+and idle, walk and bite poses at 30 fps.
+
+**Picking (`emberdelve-m55.14`).** Both builds returned the intended ID on all
+176 projected body points in the original nine encounters. In seed 118's depth
+room and seed 318242053's depth room, no pixel in the isolated, equipped skeleton
+or wolf masks picked the other monster. The masks include extremities outside the
+pick volume. A click there can still resolve to the floor. The regression test
+checks three heights on each body and a nearby floor square from all four corners
+in exploration and combat.

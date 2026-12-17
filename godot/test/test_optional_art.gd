@@ -43,40 +43,6 @@ func test_fighter_equips_slim_champion_or_falls_back_to_knight() -> void:
 			assert_eq(gloves.get_blend_shape_value(gloves.find_blend_shape_by_name(grip)), float(clip != "die"))
 
 
-func test_equipped_attacks_clear_the_floor_and_return_to_idle() -> void:
-	if not DirAccess.dir_exists_absolute("res://premium/runtime"):
-		pass_test("Weapons are only present in the full build")
-		return
-	for kind in Token.WEAPONS:
-		var token := preload("res://world/tokens/token.tscn").instantiate() as Token
-		add_child_autofree(token)
-		token.configure({"id": kind, "kind": kind, "hp": 12, "maxHp": 12,
-			"isPlayerControlled": kind in ["fighter", "rogue", "cleric", "wizard"]})
-		var weapon := token.find_child("Weapon", true, false)
-		assert_not_null(weapon, kind)
-		if weapon == null:
-			continue
-		var player := token._player
-		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		player.advance(0.3)
-		token.swing()
-		assert_eq(token._current, Token.RIGHT_ATTACK, kind)
-		# Rotated bounding boxes include empty corners beyond the blade.
-		var lowest := INF
-		var meshes := MeshProp.meshes(weapon)
-		for frame in ceili(player.current_animation_length * 30.0) + 1:
-			player.advance(0.0 if frame == 0 else 1.0 / 30.0)
-			await get_tree().process_frame
-			for part in meshes:
-				var pose := part.global_transform
-				for surface in part.mesh.get_surface_count():
-					for vertex in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-						lowest = minf(lowest, (pose * vertex).y)
-		assert_between(lowest, 0.0, token._height, kind)
-		player.advance(0.05)
-		assert_eq(token._current, "idle", kind)
-
-
 func test_every_lineup_slot_has_a_body_and_motion() -> void:
 	for kind in LINEUP.CAST:
 		var path := LINEUP.model_path(kind)
@@ -93,3 +59,64 @@ func test_every_lineup_slot_has_a_body_and_motion() -> void:
 		assert_eq(equipped != null, available, kind)
 		body.free()
 		token.free()
+
+
+func test_equipped_strikes_reach_on_the_damage_beat_and_clear_the_wall_and_floor() -> void:
+	if not DirAccess.dir_exists_absolute("res://premium/runtime"):
+		pass_test("Weapons are only present in the full build")
+		return
+	# Seed 158 hoard, down the west wall with the axe on the wall side.
+	Table.reset()
+	var view := {"roomId": "hoard", "width": 15, "height": 13, "mode": "EXPLORATION",
+		"floorType": "STONE", "wallType": "CARVED", "lighting": "DIM", "props": [],
+		"entities": [{"id": "target", "kind": "fighter", "x": 0, "y": 5,
+			"hp": 28, "maxHp": 28, "isPlayerControlled": true}]}
+	Table.set_scene(preload("res://test/scene_fixtures.gd").scene(view))
+	var world := preload("res://world/world.tscn").instantiate() as World
+	add_child_autofree(world)
+	var target := world.get_node("Tokens/target") as Token
+	var wall := world.current_floor_rect().position.x + WallBay.DEPTH * 0.5
+	for kind in Token.WEAPONS:
+		world._instance_token({"id": kind, "kind": kind, "x": 0, "y": 6,
+			"hp": 12, "maxHp": 12, "isPlayerControlled": kind in ["fighter", "rogue", "cleric", "wizard"]})
+		var actor := world.get_node("Tokens/" + kind) as Token
+		var weapon := actor.find_child("Weapon", true, false)
+		assert_not_null(weapon, kind)
+		if weapon == null:
+			continue
+		var player := actor._player
+		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		player.advance(0.3)
+		var origin := actor.global_position
+		world._on_strike(kind, "target", true, 0)
+		assert_eq(actor._current, Token.RIGHT_ATTACK, kind)
+		# Rotated bounds include empty corners beyond the blade.
+		var meshes := MeshProp.meshes(weapon)
+		var gap := INF
+		var lowest := INF
+		var contact := INF
+		var impact_frame := roundi(Token.IMPACT_SECONDS * 60.0)
+		for frame in ceili(player.current_animation_length * 60.0):
+			var at := Token.IMPACT_SECONDS if frame == impact_frame else frame / 60.0
+			player.advance(at - player.current_animation_position)
+			await get_tree().process_frame
+			for part in meshes:
+				var pose := part.global_transform
+				for surface in part.mesh.get_surface_count():
+					for v in part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+						var point: Vector3 = pose * v
+						gap = minf(gap, point.x - wall)
+						lowest = minf(lowest, point.y)
+						if frame == impact_frame:
+							var offset := point - target.global_position
+							contact = minf(contact, Vector2(offset.x, offset.z).length())
+		assert_lt(contact, 0.20, kind + " reaches the target square centre at impact")
+		assert_gt(gap, 0.0, kind + " clears the inside face of the wall")
+		assert_between(lowest, 0.0, actor._height, kind)
+		assert_eq(actor.global_position, origin)
+		player.advance(0.1)
+		player.advance(0.3)
+		assert_eq(actor._current, "idle", kind)
+		assert_almost_eq(actor.get_node("Pivot/Figure").rotation.y, 0.0, 0.001)
+		actor.free()
+	Table.reset()

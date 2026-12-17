@@ -98,7 +98,7 @@ const CLIPS := {
 	},
 	"attack-melee-right": {
 		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_CombatMelee.glb",
-		"clip": "Melee_1H_Attack_Chop", "loop": false,
+		"clip": "Melee_1H_Attack_Chop", "loop": false, "contact": 20.0 / 30.0,
 	},
 	"die": {
 		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_General.glb",
@@ -141,7 +141,7 @@ const LARGE_CLIPS := {
 	},
 	"attack-melee-right": {
 		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_CombatMelee.glb",
-		"clip": "Melee_1H_Slash", "loop": false,
+		"clip": "Melee_1H_Slash", "loop": false, "contact": 0.58,
 	},
 	"die": {
 		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_General.glb",
@@ -206,6 +206,7 @@ var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
 var _height := PARTY_HEIGHT
 var _flight_lift := 0.0
+var _strike_distance := 0.0
 var _torch_attach: BoneAttachment3D
 var _champion_body: MeshInstance3D
 var _torch_out := false
@@ -275,13 +276,50 @@ func slide_to(square: Vector2i) -> void:
 			_play("idle"))
 
 
-func swing() -> void:
+func swing(distance := 0.0) -> void:
 	if _player == null or not _player.has_animation(RIGHT_ATTACK):
 		return
+	_strike_distance = distance
 	var attack := _swipes.next() if _player.has_animation(LEFT_ATTACK) else RIGHT_ATTACK
 	_player.stop()
 	_player.play(attack, CROSSFADE_SECONDS * 0.25)
 	_current = attack
+
+
+## Move the equipped figure within its stance. The token, bar, light and
+## server square stay put. Drive the pose from the clip so interruptions and
+## manual playback also restore the stance.
+func _pose_weapon(figure: Node3D, world: World, large: bool) -> void:
+	# Allow for the inside face of the wall and the weapon in guard.
+	var guard := 0.49 if large else 0.44
+	var room := world.current_floor_rect().grow(-WallBay.DEPTH * 0.5 - guard)
+	var at := Vector2(global_position.x, global_position.z)
+	var shift := at.clamp(room.position, room.end) - at
+	var pivot := figure.get_parent() as Node3D
+	figure.position = pivot.global_basis.inverse() * Vector3(shift.x, 0.0, shift.y)
+	figure.rotation.y = 0.0
+	if _player.current_animation != RIGHT_ATTACK:
+		return
+	var t := _player.current_animation_position
+	# The large rig finishes its slash on local -X. Turn back into the
+	# room if the wall on that side would swallow the axe.
+	if large and figure.position.x > 0.1:
+		var turn := smoothstep(0.20, 0.32, t) * (1.0 - smoothstep(0.77, 0.86, t))
+		figure.rotation.y = turn * deg_to_rad(62.0)
+	# A distant attack uses the same clip without stepping off its square.
+	if _strike_distance <= 0.0 or _strike_distance > sqrt(2.0) + 0.001:
+		return
+	# The slash reaches 1.2 units on its own. Turning into the chop brings
+	# the axe onto the centre line at 0.59. Step the remaining distance.
+	var weight := smoothstep(0.04, IMPACT_SECONDS, t) * (1.0 - smoothstep(IMPACT_SECONDS, 0.46, t))
+	if large:
+		figure.position.z += weight * maxf(0.0, _strike_distance - 1.2)
+	else:
+		# Keep the guard offset until the raised weapon swings forward.
+		var extend := smoothstep(0.17, IMPACT_SECONDS, t) * (1.0 - smoothstep(IMPACT_SECONDS, 0.32, t))
+		figure.position *= 1.0 - extend
+		figure.position.z += weight * clampf(_strike_distance - 0.59, 0.0, 0.77)
+		figure.rotation.y = weight * deg_to_rad(23.0)
 
 
 func set_hp(next_hp: int, next_max: int) -> void:
@@ -529,6 +567,9 @@ func _mount_figure(kind: String) -> void:
 	var equipment := mount_weapon(model, kind)
 	if equipment:
 		_mark_party_layer(equipment)
+		var world := _host_world()
+		if world != null:
+			_player.mixer_applied.connect(_pose_weapon.bind(figure, world, kind in LARGE_KINDS))
 
 
 ## The game clips a figure brings itself, named as the game names them. A creature off the
@@ -580,9 +621,22 @@ static func _build_library(clips: Dictionary) -> AnimationLibrary:
 		var anim := _steal(String(spec["path"]), String(spec["clip"]))
 		if anim == null:
 			continue
+		if spec.has("contact"):
+			_time_strike(anim, spec.contact)
 		anim.loop_mode = Animation.LOOP_LINEAR if bool(spec["loop"]) else Animation.LOOP_NONE
 		library.add_animation(String(game_name), anim)
 	return library
+
+
+## Compress the wind-up of the copied KayKit clips to meet the existing
+## sound and HP cue. Let the heavier slash take longer to settle.
+static func _time_strike(anim: Animation, contact: float) -> void:
+	for track in anim.get_track_count():
+		for key in anim.track_get_key_count(track):
+			var t := anim.track_get_key_time(track, key)
+			var at := t * IMPACT_SECONDS / contact if t <= contact else IMPACT_SECONDS + (t - contact) * 0.65
+			anim.track_set_key_time(track, key, at)
+	anim.length = IMPACT_SECONDS + (anim.length - contact) * 0.65
 
 
 static func _steal(from_path: String, clip: String) -> Animation:

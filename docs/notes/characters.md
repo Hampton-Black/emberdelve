@@ -34,3 +34,11 @@ height follows the fitted figure and flight offset, with 0.04 units trimmed at
 the crown. Its radius is 32% of fitted height, clamped to 0.30–0.40 units.
 `World.pick_at` prefers the nearer living body and returns its server square.
 Bars and weapons have no pick shape.
+
+`Token._time_strike` retimes the shared KayKit chop and slash copies to the 220 ms
+impact used for sound, health drain and the start of a fall. Creature-specific
+clips keep their own timing. In the full build, `Token._pose_weapon` uses the
+animation playhead to move the equipped figure into an adjacent strike. It reserves
+space inside the room for the weapon and turns the large rig's follow-through away
+from the wall. The token stays on its server square. See the
+[combat comparisons](../evidence/m55-figure-scale.md#combat-polish-after-the-scale-change).

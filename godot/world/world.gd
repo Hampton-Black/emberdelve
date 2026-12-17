@@ -70,13 +70,17 @@ func _update_wall_view(force := false) -> void:
 	if not force and eye.is_equal_approx(_last_eye):
 		return
 	_last_eye = eye
-	var centre := room_origin(_room_id)
-	var size := Vector2(_size_of(_room_id))
-	var floor_rect := Rect2(Vector2(centre.x, centre.z) - size * 0.5, size)
+	var floor_rect := current_floor_rect()
 	for view in Table.scene.get("rooms", []):
 		var room := _node_for_room(String(view.roomId))
 		if room != null:
 			room.set_wall_view(floor_rect, eye)
+
+
+func current_floor_rect() -> Rect2:
+	var centre := room_origin(_room_id)
+	var size := Vector2(_size_of(_room_id))
+	return Rect2(Vector2(centre.x, centre.z) - size * 0.5, size)
 
 
 ## Orthographic rays are parallel. Trace back from the moving figures toward the
@@ -516,10 +520,9 @@ func _on_strike(actor_id: String, target_id: String, _connected: bool, _at: int)
 	if actor == null:
 		return
 	var target := _token_node(target_id)
-	if target:
-		var delta: Vector3 = target.global_position - actor.global_position
-		actor.face_towards(delta.x, delta.z)
-	actor.swing()
+	var offset := target.global_position - actor.global_position if target else Vector3.ZERO
+	actor.face_towards(offset.x, offset.z)
+	actor.swing(offset.length())
 
 
 func _set_bars_visible(in_combat: bool) -> void:
