@@ -46,7 +46,8 @@ Each one is expensive to unwind. They are not style preferences.
    an `actorId`.
 3. **Game state never lives in a Control or Node3D.** It lives in `Table`; chrome and world both
    subscribe. Breaking this rebuilds the world on a chrome redraw.
-4. **The 3D world is one scene, created once.**
+4. **Each 3D world is created once:** the dungeon, and from M6 phase 4 the region map (M6 spec
+   §8 Q7). Neither is rebuilt on a chrome redraw or a crossing; one is shown at a time.
 5. **`RollResult.faces` is a `List<Integer>`.** Never collapse it to a total: the UI animates each
    die, and crits key off the natural d20.
 6. **Roll results are logged as events.** Never replay by re-rolling from a seed.
@@ -69,7 +70,7 @@ Settled in review. Do not silently revisit these; reopen one with a new ADR.
 | Client | Godot 4.7 desktop client (ADR-0006). The web client is gone |
 | Look | Stylized isometric 3D at native resolution: KayKit-class meshes, linear filtering, real lights. Not pixel art, not 2D sprites |
 | Camera | Four fixed isometric corners, 90° snap on Q/E. Never free orbit: it breaks the isometric read and grid picking |
-| Assets | KayKit: Adventurers Knight, Skeletons Warrior, the Dungeon kit. Each kit in its own folder (`docs/notes/characters.md`) |
+| Assets | KayKit: Adventurers Knight, Skeletons Warrior, the Dungeon kit, and for M6 KayKit hex and nature pieces. Each kit in its own folder (`docs/notes/characters.md`) |
 | LLM provider | Venice.ai, OpenAI-compatible, one key (ADR-0007) |
 | The DM | Two models: tools on `DM_MODEL_TOOLS`, prose on `DM_MODEL_PROSE`, dress on `DM_MODEL_DRESS`. Config strings, never literals (ADR-0003) |
 | Narration | A text channel with inline `[[speaker]]` markers, not a tool (ADR-0004). The parser decides who speaks (ADR-0015) |
@@ -105,6 +106,8 @@ Reasoning, disqualifications and the numbers: `docs/notes/models.md`.
 |---|---|
 | Rooms | A generated five-room site per delve. The authored five (`content/rooms/crypt.json`, `gallery.json`, `chapel.json`, `undercroft.json`, `vault.json`) behind `--site authored` |
 | Occupants | One theme a generated site (`Theme`, M5): undead (skeletons, zombies), goblins (goblins, a hobgoblin for two slots) or beasts (one kind a room: wolves, giant bats, giant rats), within the skeleton budget. The hoard's brute is the skeleton golem. Ghoul, ooze, spider, ogre and owlbear are debug bar only |
+| Region | From M6 phase 1: a generated hex region per session, 37 hexes (the start and three rings), three generated sites (two known at the start, one found on the road), a safe start hex with no services, `RegionRules` checked on every one. Hardcoded lore names one required site; the `WATCH` clock is its deadline (M6 spec §3) |
+| Road fight | From M6 phase 3: a one-room outdoor clearing from the room generator, KayKit ground and a solid edge that never reads as an exit |
 | Party | `List<PartyMember>` containing one member |
 | Fighter | Level 3 Champion (M5 phase 3a): AC 17, HP 28, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
 | Rogue | Level 3 Thief, picked on the title screen: AC 14, HP 24, speed 30ft, DEX 16 (+3); +5 to hit and 1d6+3 piercing, finesse. Features arrive with `m5c.17` |
@@ -121,7 +124,8 @@ Reasoning, disqualifications and the numbers: `docs/notes/models.md`.
 M5 changed the cast rows as its phases landed (its spec §13); the table stands as of its gate. Retired at the M2 gate and **not to be restored:** `GameRepository`, in-memory event lists,
 an uncompacted transcript (the window is `WINDOW_TURNS = 6` plus an engine-owned projection).
 **Still deliberately absent:** Postgres, resume from a log, snapshotting, schema migrations, party
-splits, and fleeing (exits are illegal in combat).
+splits, and fleeing (exits are illegal in combat). M6 adds getting lost, supplies, towns, shops and
+an economy to the list (its spec §6).
 
 ## LLM tools — exactly these eleven, and the stance pass's one
 
@@ -157,7 +161,8 @@ These are the things most likely to eat a week.
   you, not the long tail (design §17 risk 7).
 - **Do not tune lighting and post-processing for more than one evening.** Timebox it.
 - **Do not generate past the authored site's shape.** Five rooms, a tree, one objective,
-  `SiteRules`. A sixth room, a second objective or a new prop type is a design change.
+  `SiteRules`. A sixth room, a second objective or a new prop type is a design change. A region's
+  shape is M6's (37 hexes, three sites, `RegionRules`); a fourth site is a design change too.
 - **Do not build save/load.** Sessions are written for replay; nothing resumes from one.
 - **Do not optimize, and do not generalize** past what the current milestone needs.
 - **Do not build a character sheet UI.** HP and AC as text is enough.
