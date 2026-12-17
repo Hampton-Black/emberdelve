@@ -59,6 +59,34 @@ Weeds replace some worn perimeter flags around stores and shrines. Without the
 private subset, darker stone replaces timber, broken flags replace weedy ones,
 and ordinary walls or shelves stand in for the inset panels. Textiles are omitted.
 
+## Taller walls and doorways
+
+`Room._build_walls` packs each owned run into two-square KayKit bays. The wall
+mesh measures 4 × 4 × 1 in the kit and 2 × 2 × 0.5 in the world. The camera
+uses the two-unit height for combat fit. The floor and figure scales stay fixed.
+Each exit takes its original square. Where both neighbouring squares have stone,
+the surround takes another half square on each side. Plain masonry fills short
+returns, a narrow lintel fits close exits and a post closes each corner where
+the room owns both ends.
+
+`coveredWalls` decides ownership before packing. The stone owner draws the
+frame. Only the active room hangs the one-square-wide, 1.375-unit-high leaf
+and its brass threshold, including on an entirely covered side (ADR-0010).
+`World._target_under` checks those two shapes separately. A click on the trim
+leaves the adjacent floor available. The server still decides whether the
+party can cross.
+
+`WallBay.cut` measures how far the camera ray from the active floor can reach
+at wall height. As the view turns, spans in that path lower to a 0.28-unit
+base, including perpendicular returns in neighbouring rooms. Windows, banners,
+insets and caps move with the stone. The visible torch brackets recede while
+their lights stay put. Brackets skip doors and decorated bays. Up to ten fires
+are distributed around the remaining mounts. The cut is applied at room entry
+and refreshed after a change of lighting.
+
+See the [fixed-camera comparison](../evidence/m55-taller-walls.md) for generated
+examples and the remaining camera checks.
+
 ## Figures behind tall props
 
 `World` caches the fitted world bounds of each `MeshProp` at least 0.9 units tall.

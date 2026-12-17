@@ -344,7 +344,7 @@ func test_carved_walls_differ_from_stone_in_geometry() -> void:
 	Table.set_scene(SceneFixtures.scene(carved))
 	var carved_mix := _wall_mix(_room())
 
-	assert_gt(stone_mix["total"], 0)
+	assert_gt(stone_mix["total"], 0.0)
 	assert_eq(stone_mix["total"], carved_mix["total"], "same perimeter, different faces")
 	assert_ne(_mix_signature(stone_mix), _mix_signature(carved_mix),
 		"CARVED is not STONE under another name")
@@ -423,7 +423,7 @@ func test_the_only_hole_in_the_wall_is_the_way_out() -> void:
 
 	assert_eq(int(mix.get("wall_gated", 0)), 0, "a barred gate is a way out that is not one")
 	assert_eq(int(mix.get("wall_doorway", 0)), 1, "one doorway, and it is the exit")
-	assert_eq(int(mix["total"]), 48, "cutting the doorway does not drop a segment")
+	assert_eq(mix["total"], 48.0, "cutting the doorway does not drop a segment")
 
 
 func test_a_room_with_no_exits_has_no_doorway_at_all() -> void:
@@ -513,7 +513,7 @@ func test_a_neighbour_gives_up_the_segments_the_server_named_and_no_others() -> 
 	var mix := _wall_mix(neighbour)
 	assert_eq(int(mix.get("wall_doorway", 0)), 0,
 		"the room you are standing in hangs the door; the room beyond leaves it alone")
-	assert_eq(int(mix["total"]), 2 * (10 + 16) - 10,
+	assert_eq(mix["total"], 42.0,
 		"ten segments given up — the run the crypt covers, its own doorway among them")
 
 	# And nothing of the neighbour stands on the shared plane at all. The gallery is north of
@@ -585,7 +585,8 @@ func _wall_mix(room: Node) -> Dictionary:
 		else:
 			key = String(child.name)
 		counts[key] = int(counts.get(key, 0)) + 1
-		counts["total"] = int(counts["total"]) + 1
+		# Total is length in squares. The surround leaves a one-square opening.
+		counts["total"] += child.width - (1.0 if key == "frame" else 0.0)
 	return counts
 
 
@@ -667,18 +668,19 @@ func _two_rooms(current: String, unseen: Array = []) -> Dictionary:
 	}
 
 
-## Every wall segment of a room standing on one plane, given by its position along the other
-## axis. A north or south wall is a constant z and a run along x; an east or west wall is the
-## other way round — same comparison, so one helper takes which axis holds the plane.
+## Probe both halves of every square. Returns can end half a square from
+## the seam. Each half must be covered exactly once, except at an open leaf.
 func _segments_on_plane(room: Node, axis: Vector3.Axis, plane: float) -> Array:
 	var found: Array = []
-	var holder: Node = room.get_node_or_null("Walls")
-	if holder == null:
-		return found
-	for child in holder.get_children():
-		var at := (child as Node3D).position
-		if absf(at[axis] - plane) < 0.001:
-			found.append(at.x if axis == Vector3.AXIS_Z else at.z)
+	for bay: WallBay in room.get_node("Walls").get_children():
+		if not is_equal_approx(bay.position[axis], plane):
+			continue
+		var mid := bay.position.x if axis == Vector3.AXIS_Z else bay.position.z
+		for half in int(bay.width * 2):
+			var probe := mid - bay.width * 0.5 + 0.25 + half * 0.5
+			if bay.get_meta("wall_variant") == "frame" and absf(probe - mid) < 0.5:
+				continue
+			found.append(probe)
 	found.sort()
 	return found
 
@@ -727,7 +729,7 @@ func test_the_wall_between_two_rooms_the_party_is_in_neither_of_is_still_there()
 	var seam: Array = _segments_on_plane(middle, Vector3.AXIS_X, 6.0) \
 		+ _segments_on_plane(far, Vector3.AXIS_X, 6.0)
 	seam.sort()
-	assert_eq(seam, [-1.5, 0.5, 1.5] as Array,
+	assert_eq(seam, [-1.75, -1.25, 0.25, 0.75, 1.25, 1.75] as Array,
 		"the middle room draws its east wall; only its own doorway's square is an opening")
 
 
@@ -744,11 +746,11 @@ func test_a_neighbour_keeps_the_perimeter_that_overhangs_the_shared_run() -> voi
 		return
 
 	var on_the_seam := _segments_on_plane(crypt, Vector3.AXIS_Z, -6.0)
-	assert_true(-5.5 in on_the_seam, "no hole at the crypt's north-west corner")
-	assert_true(5.5 in on_the_seam, "no hole at the crypt's north-east corner")
-	assert_eq(on_the_seam.size(), 11,
+	assert_true(-5.75 in on_the_seam, "no hole at the crypt's north-west corner")
+	assert_true(5.75 in on_the_seam, "no hole at the crypt's north-east corner")
+	assert_eq(on_the_seam.size(), 22,
 		"the whole north run but the door's own square, which the gallery hangs")
-	assert_eq(int(_wall_mix(crypt)["total"]), 2 * (12 + 12) - 1,
+	assert_eq(_wall_mix(crypt)["total"], 47.0,
 		"nothing else of the crypt's perimeter is given up")
 
 
@@ -773,7 +775,7 @@ func test_the_shared_plane_carries_one_set_of_stone_and_one_door() -> void:
 			assert_false(seen.has(x),
 				"two segments at x=%s on the shared plane, standing in the %s" % [x, current])
 			seen[x] = true
-		assert_eq(seam.size(), 12, "the crypt's whole north run, once, standing in the " + current)
+		assert_eq(seam.size(), 24, "the crypt's whole north run, once, standing in the " + current)
 		assert_eq(int(_wall_mix(here).get("wall_doorway", 0))
 			+ int(_wall_mix(there).get("wall_doorway", 0)), 1,
 			"one door hangs in the opening, standing in the " + current)
@@ -1016,3 +1018,112 @@ func test_prop_between_camera_corners_fades_only_during_the_turn() -> void:
 	world.rig._process(CameraRig.ROTATION_SECONDS * 0.5)
 	world._process(MeshProp.FADE_SECONDS)
 	assert_eq(_fade_amount(pillar), 0.0)
+
+
+func test_odd_wall_with_close_doors_and_partial_cover_keeps_every_half_square() -> void:
+	var view := CRYPT.duplicate(true)
+	view.width = 11
+	view.exits = [
+		{"id": "one", "direction": "NORTH", "x": 2, "y": 11},
+		{"id": "two", "direction": "NORTH", "x": 3, "y": 11},
+		{"id": "three", "direction": "NORTH", "x": 9, "y": 11}]
+	view.coveredWalls = [{"direction": "NORTH", "x": 5, "y": 11}]
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var room := world.get_node("Room")
+	var seam := _segments_on_plane(room, Vector3.AXIS_Z, -6.0)
+	var expected := []
+	for i in 22:
+		if i not in [10, 11]:
+			expected.append(-5.25 + i * 0.5)
+	assert_eq(seam, expected)
+	for exit in view.exits:
+		var at := world.grid_to_world("crypt", exit.x, exit.y) + Vector3.FORWARD * 0.5
+		var pick := world.pick_at(world.rig.unproject_position(at + Vector3.UP * 0.6))
+		assert_eq(pick.target_id, exit.id)
+
+
+func test_turn_and_crossing_keep_the_shared_leaf_and_floor_separate() -> void:
+	var world := _world_with_scene(_two_rooms("crypt")) as World
+	var rig := world.rig
+	for current in ["crypt", "gallery", "crypt"]:
+		Table.set_scene(_two_rooms(current))
+		var door := _segment_named(world.get_node("Room"), "wall_doorway") as WallBay
+		var north: bool = current == "crypt"
+		var owner := world.get_node("Room" if north else "Neighbours/crypt")
+		var frame := _segment_named(owner, "frame") as WallBay
+		assert_eq(frame.width, 2.0)
+		assert_eq(frame.position, door.position)
+		var id := "door-north" if north else "door-south"
+		var square := Vector2i(6, 11) if north else Vector2i(5, 0)
+		for corner in 4:
+			var near := (rig.global_basis.z.z < 0.0) == north
+			assert_almost_eq(frame.scale.y * WallBay.HEIGHT,
+				WallBay.BASE if near else WallBay.HEIGHT, 0.001)
+			assert_almost_eq(door.scale.y, frame.scale.y, 0.001)
+			var aim := door.position + Vector3.UP * (0.14 if near else 0.68)
+			assert_eq(world.pick_at(rig.unproject_position(aim)).target_id, id)
+			for dx in [-1, 0, 1]:
+				var tile := square + Vector2i(dx, 0)
+				var centre := world.grid_to_world(current, tile.x, tile.y)
+				var pick := world.pick_at(rig.unproject_position(centre))
+				assert_eq(pick.square, tile)
+				assert_eq(pick.target_id, "", "%s corner %s tile %s" % [current, corner, tile])
+			if not near:
+				var lintel := door.position + Vector3.UP * 1.82
+				assert_eq(world.pick_at(rig.unproject_position(lintel)).target_id, "")
+			rig.rotate_by(1)
+			for tick in 8:
+				rig._process(CameraRig.ROTATION_SECONDS / 8.0)
+				world._process(CameraRig.ROTATION_SECONDS / 8.0)
+				assert_almost_eq(door.scale.y, frame.scale.y, 0.001)
+
+
+func test_foreground_returns_and_brackets_follow_the_floor_through_a_turn() -> void:
+	var scene := _two_rooms("crypt", ["gallery"])
+	scene.entities = CRYPT.entities.duplicate(true)
+	scene.entities[0].merge({"x": 1, "y": 11}, true)
+	var world := _world_with_scene(scene) as World
+	var fighter := world.get_node("Tokens/fighter") as Token
+	var room := world.get_node("Room")
+	var neighbour := world.get_node("Neighbours/gallery")
+	var lights := _omni_count(room)
+	var rig := world.rig
+	for corner in 4:
+		rig.rotate_by(1)
+		for tick in 12:
+			rig._process(CameraRig.ROTATION_SECONDS / 12.0)
+			world._process(CameraRig.ROTATION_SECONDS / 12.0)
+			var eye := rig.global_basis.z
+			var pixel := rig.unproject_position(fighter.body_point())
+			assert_eq(world.pick_at(pixel).entity_id, "fighter")
+			for side in [room, neighbour]:
+				for bay: WallBay in side.get_node("Walls").get_children():
+					var bounds := world._visual_aabb(bay)
+					assert_null(bounds.intersects_ray(fighter.body_point(), eye),
+						"stone at %s hides the fighter" % bay.position)
+		for torch: Node3D in room.get_node("Torches").get_children():
+			var near := torch.basis.z.dot(rig.global_basis.z) < 0.0
+			assert_eq(torch.get_node("Fixture").visible, not near)
+		assert_eq(_omni_count(room), lights)
+		assert_eq(_omni_count(neighbour), 0)
+
+
+## Geometry only. Sweep rays at the proposed pitch limits without changing
+## CameraRig or assuming that the future HUD and perspective picks pass.
+func test_a_neighbours_return_clears_the_figure_at_both_pitch_limits() -> void:
+	var world := _world_with_scene(_two_rooms("crypt")) as World
+	var rooms := [world.get_node("Room"), world.get_node("Neighbours/gallery")]
+	var floor_rect := Rect2(-6, -6, 12, 12)
+	var body := world.grid_to_world("crypt", 1, 11) + Vector3.UP * 0.28
+	for degrees in [25, 58]:
+		var pitch := deg_to_rad(degrees)
+		for bearing in range(0, 360, 5):
+			var eye := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, deg_to_rad(bearing))
+			for room: Room in rooms:
+				room.set_wall_view(floor_rect, eye)
+				for bay: WallBay in room.get_node("Walls").get_children():
+					if bay.position.distance_to(body) > 6.0:
+						continue
+					var bounds := world._visual_aabb(bay)
+					assert_null(bounds.intersects_ray(body, eye),
+						"pitch %s bearing %s wall %s" % [degrees, bearing, bay.position])

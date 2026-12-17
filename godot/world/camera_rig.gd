@@ -24,8 +24,6 @@ const FOLLOW_SECONDS := 0.34
 const FOLLOW_SLACK := 1.4
 const ROOM_MARGIN := 0.7
 
-const WALL_UNIT := 1.0
-
 var corner := 0
 var half_height := EXPLORATION_HALF_HEIGHT
 
@@ -154,7 +152,7 @@ func _combat_half_height() -> float:
 	var half_span_up := 0.0
 	for cx in [-x, x]:
 		for cz in [-z, z]:
-			for cy in [0.0, WALL_UNIT]:
+			for cy in [0.0, WallBay.HEIGHT]:
 				var c := Vector3(cx, cy, cz)
 				half_span_right = maxf(half_span_right, absf(c.dot(right)))
 				half_span_up = maxf(half_span_up, absf(c.dot(up)))

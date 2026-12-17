@@ -13,7 +13,6 @@ extends Node3D
 
 const CameraRigScript := preload("res://world/camera_rig.gd")
 const TOKEN_SCENE := preload("res://world/tokens/token.tscn")
-const MarkerGlyph := preload("res://world/marker.gd")
 
 ## Player-controlled tokens sit on this layer so the party's OmniLight can light them
 ## without they themselves shadowing it. Membership is isPlayerControlled, never "fighter".
@@ -34,6 +33,7 @@ var _room_id := ""
 var _origins: Dictionary = {}
 var _sizes: Dictionary = {}
 
+var _last_eye := Vector3.ZERO
 ## Static world-space bounds, including any foreground props in visited rooms.
 var _tall_props: Dictionary[MeshProp, AABB] = {}
 
@@ -60,6 +60,23 @@ func _process(delta: float) -> void:
 	_fit_world_viewport()
 	_update_party_light()
 	_update_prop_fades(delta)
+	_update_wall_view()
+
+
+func _update_wall_view(force := false) -> void:
+	if rig == null or not _sizes.has(_room_id):
+		return
+	var eye := rig.global_basis.z
+	if not force and eye.is_equal_approx(_last_eye):
+		return
+	_last_eye = eye
+	var centre := room_origin(_room_id)
+	var size := Vector2(_size_of(_room_id))
+	var floor_rect := Rect2(Vector2(centre.x, centre.z) - size * 0.5, size)
+	for view in Table.scene.get("rooms", []):
+		var room := _node_for_room(String(view.roomId))
+		if room != null:
+			room.set_wall_view(floor_rect, eye)
 
 
 ## Orthographic rays are parallel. Trace back from the moving figures toward the
@@ -178,6 +195,7 @@ func _on_scene_changed() -> void:
 		if rig:
 			rig.settle(Table.mode)
 			_update_prop_fades(MeshProp.FADE_SECONDS)
+			_update_wall_view(true)
 		_refresh_overlay()
 		return
 	_sync_tokens()
@@ -202,6 +220,7 @@ func _on_room_lighting_changed(room_id: String) -> void:
 	var node := _node_for_room(room_id)
 	if node != null:
 		node.rebuild_fires(view, _room_id)
+		_update_wall_view(true)
 	_snap_brazier_fires(room_id)
 	var lighting := get_node_or_null("Room/Lighting")
 	if lighting != null and lighting.has_method("apply"):
@@ -738,12 +757,11 @@ func _target_under(origin: Vector3, dir: Vector3, floor_t: float) -> String:
 	var walls := get_node_or_null("Room/Walls") as Node3D
 	if walls != null:
 		for child in walls.get_children():
-			if not (child is Node3D) or not child.has_meta("exit_id"):
+			if not (child is WallBay) or not child.has_meta("exit_id"):
 				continue
-			var box := _visual_aabb(child as Node3D)
-			if box.size == Vector3.ZERO:
-				continue
-			var t := _ray_aabb_t(origin, dir, box)
+			var door := child as WallBay
+			var t := minf(_ray_aabb_t(origin, dir, door.leaf_bounds()),
+				_ray_aabb_t(origin, dir, door.threshold_bounds()))
 			if t < best_t:
 				best_t = t
 				best_id = String(child.get_meta("exit_id"))

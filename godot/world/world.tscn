@@ -37,6 +37,7 @@ tonemap_mode = 3
 script = ExtResource("1_world")
 
 [node name="Camera3D" type="Camera3D" parent="."]
+process_priority = -1
 projection = 1
 current = true
 size = 10.8
