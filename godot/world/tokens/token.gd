@@ -205,6 +205,7 @@ var _tween: Tween
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
 var _height := PARTY_HEIGHT
+var _bar_height := PARTY_HEIGHT + 0.3
 var _torch_attach: BoneAttachment3D
 var _champion_body: MeshInstance3D
 var _torch_out := false
@@ -362,7 +363,7 @@ func set_conditions(kinds: Array) -> void:
 		add_child(label)
 	if label != null:
 		label.text = caption
-		label.position.y = _height + 0.5
+		label.position.y = _bar_height + 0.2
 		label.visible = not caption.is_empty()
 	var held := false
 	for kind in kinds:
@@ -479,9 +480,11 @@ func _mount_figure(kind: String) -> void:
 		return
 	var spec := model_spec(kind)
 	_height = float(spec.get("height", 1.15))
+	# The bat flies above its fitted rest bounds. Leave room for the upstroke.
+	_bar_height = _height + (0.85 if kind == "bat" else 0.3)
 	var bar := get_node_or_null("Bar") as Node3D
 	if bar:
-		bar.position.y = _height + 0.3
+		bar.position.y = _bar_height
 	if _carries_light:
 		_mount_carried_light()
 	if spec.is_empty() or not ResourceLoader.exists(String(spec["path"])):

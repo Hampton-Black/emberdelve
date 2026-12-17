@@ -69,6 +69,11 @@ and the moment enemies went red that made one colour mean two things — a short
 trouble, a long red bar was a healthy skeleton. One meaning per colour. If the danger signal turns
 out to be too quiet, the fix is a pulse, not a hue.
 
+`Token` places the bar 0.30 units above a grounded figure's fitted height. Bats need
+0.85 units to clear their flight poses. The condition caption follows the bar. At
+1440 × 810 in seed 158's depth room, the minimum gap below the bar was about five
+pixels across four corners, sampling idle, flight and bite at 30 fps.
+
 **The roll log names who rolled.** Names come from `scene.entities` (the server is the authority on
 what a creature is called); the colour comes from the `VOICE` table, so a creature reads the same
 whether it is speaking or rolling. Laid out as a grid rather than wrapping flex, so the log scans

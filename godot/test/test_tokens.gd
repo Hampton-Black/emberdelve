@@ -538,3 +538,33 @@ func test_the_golem_and_fighter_keep_their_feet_and_bars_on_their_own_square() -
 			assert_eq(world.pick_at(pixel).entity_id, id)
 			world.rig.rotate_by(1)
 			world.rig._process(1.0)
+
+
+func test_bat_bar_clears_both_wing_tips_through_flight_and_attack() -> void:
+	var view := CRYPT.duplicate(true)
+	view.entities.append({"id": "bat", "kind": "bat", "x": 5, "y": 4,
+		"hp": 4, "maxHp": 4, "isPlayerControlled": false})
+	Table.set_scene(SceneFixtures.scene(view))
+	var world := _world_tree() as World
+	var bat := _token(world, "bat") as Token
+	bat.face_towards(-1, 0)
+	bat.set_conditions(["PRONE"])
+	var bar := bat.get_node("Bar") as Node3D
+	var backing := bar.get_node("Backing") as MeshInstance3D
+	var skel := bat.find_child("Skeleton3D", true, false) as Skeleton3D
+	var player := bat._player
+	assert_almost_eq(bat.get_node("Conditions").position.y, bar.position.y + 0.2, 0.001)
+	for corner in 4:
+		var up := world.rig.global_basis.y
+		var bottom := up.dot(bar.global_position) - backing.get_aabb().size.y / 2.0
+		for clip in ["idle", "walk", Token.RIGHT_ATTACK]:
+			player.play(clip, 0.0)
+			var gap := INF
+			for frame in ceili(player.current_animation_length * 30):
+				player.seek(frame / 30.0, true)
+				for wing in ["Tip.L", "Tip.R"]:
+					var tip := skel.get_bone_global_pose(skel.find_bone(wing)).origin
+					gap = minf(gap, bottom - up.dot(skel.global_transform * tip))
+			assert_gt(gap, 0.08, "%s at corner %d" % [clip, corner])
+		world.rig.rotate_by(1)
+		world.rig._process(1.0)
