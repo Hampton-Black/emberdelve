@@ -130,9 +130,13 @@ neighbours. Place dressing only beyond its exposed edges. Fill outside corners o
 inside corners clear and remove overlapping decoration when another room appears. Never ask
 for hidden layouts. A missing room is no evidence of a passage.
 
-Start with dark bedrock falling away into depth. Compare a cistern or buried vault in the same
-view before making a second family. Vary pieces deterministically by stable world edge, position
-and kit, independent of draw order. Rebuild affected edges on a footprint change, clear on a
+The [matched comparison](../evidence/m55-surroundings.md) and the 2026-12-17 playtest
+support keeping all three treatments. Choose one backdrop per generated site from its seed
+on an independent stream. Keep the Abyss, Buried Crypt or Sunken Vault through crossings,
+backtracking and replay. Consecutive sites may draw the same treatment. The authored crypt
+uses the Abyss. These are visual variations outside the floor. They convey no terrain
+or information about occupants. Vary pieces by stable world edge, position and kit,
+independent of draw order. Rebuild affected edges on a footprint change, clear on a
 new site, and keep unchanged edges stable on backtracking. A camera turn changes visibility,
 never which rock was chosen.
 

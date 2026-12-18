@@ -5,17 +5,24 @@ import dm.content.RoomDefinition;
 import dm.engine.ClockDraw;
 import dm.engine.GameEngine;
 import dm.engine.NameDraw;
+import dm.engine.Rooms;
 import dm.engine.ScriptedDiceRoller;
+import dm.engine.Site;
+import dm.model.Backdrop;
 import dm.model.Entity;
 import dm.model.LightingPreset;
 import dm.model.PropType;
 import dm.model.RoomRole;
 import dm.state.EventLog;
+import dm.wire.Json;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,6 +41,46 @@ class SiteContentsTest {
             out.add(GENERATOR.generate(seed));
         }
         return out;
+    }
+
+    @Test
+    void everyThemeCanDrawEveryBackdropAndReplayKeepsTheChoice() {
+        var draws = new EnumMap<Theme, EnumSet<Backdrop>>(Theme.class);
+        for (var site : SITES) {
+            var rooms = site.toRooms();
+            draws.computeIfAbsent(Theme.draw(site.seed()), t -> EnumSet.noneOf(Backdrop.class))
+                    .add(rooms.backdrop());
+            var replay = Rooms.site(rooms.seed(), rooms.structureOnly());
+            assertEquals(rooms.backdrop(), replay.backdrop());
+        }
+        for (var theme : Theme.values()) {
+            assertEquals(EnumSet.allOf(Backdrop.class), draws.get(theme));
+        }
+    }
+
+    @Test
+    void sceneryBelongsToTheSiteAcrossCrossingsAndRestarts() {
+        var authored = Rooms.authored(CONTENT, "crypt", "gallery", "chapel", "undercroft", "vault");
+        var engine = new GameEngine(CONTENT, new EventLog(), new ScriptedDiceRoller(10), authored);
+        engine.start();
+        assertEquals(Backdrop.ABYSS, engine.scene().backdrop());
+        // Pin the seed mapping independently of enum order and the current generator.
+        var examples = Map.of(1, Backdrop.BURIED_CRYPT, 3, Backdrop.SUNKEN_VAULT, 4, Backdrop.ABYSS);
+        for (int seed : List.of(1, 3, 4)) {
+            var site = SITES.get(seed);
+            var look = examples.get(seed);
+            engine.restart(Site.undressed(site.toRooms()));
+            var wire = Json.MAPPER.valueToTree(engine.scene());
+            assertEquals(look.name(), wire.path("backdrop").asText());
+            assertFalse(wire.has("seed"));
+            var exit = site.room("entrance").exits().stream()
+                    .filter(e -> !e.wayOut()).findFirst().orElseThrow();
+            engine.crossExit(exit.id());
+            assertEquals(exit.toRoomId(), engine.scene().roomId());
+            assertEquals(look, engine.scene().backdrop());
+            engine.restart();
+            assertEquals(look, engine.scene().backdrop());
+        }
     }
 
     @Test

@@ -2,6 +2,22 @@
 
 [Reimport evidence](../evidence/m55-crypt-kit.md) · [Existing wall family](room-interiors.md#taller-walls-and-doorways) · [Asset handling](../../art/ASSET_PIPELINE.md)
 
+## One backdrop per site
+
+`Rooms` derives `Backdrop` from the seed in `SiteLaidOut`. Zero, including
+the authored site, uses `ABYSS`. Other seeds use an independent `GenRandom`
+stream with three equally weighted entries. The same seed keeps the same
+choice through room changes and retries. Choices may repeat across delves.
+`SceneState.backdrop` sends only the enum. No extra event or seed field is
+needed. `--dump 1`, `--dump 3` and `--dump 4` show `BURIED_CRYPT`,
+`SUNKEN_VAULT` and `ABYSS` respectively.
+
+Counting `SiteGenerator.generate(seed).toRooms().backdrop()` for seeds
+0 through 999 gave 370 Abyss, 336 Buried Crypt and 294 Sunken Vault.
+`SiteContentsTest` exercises all nine pairs of occupant theme and backdrop.
+The local comparison preview consumes the choice. In-game placement still
+depends on the authored ring and generated edge work.
+
 ## Sockets
 
 One Blender unit becomes one Godot square. Work at unit scale in Blender with

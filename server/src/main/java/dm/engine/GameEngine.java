@@ -618,8 +618,8 @@ public final class GameEngine {
         var known = knownRoomIds(here);
         var roomViews = known.stream().map(this::roomView).toList();
 
-        return new SceneState(here.roomId(), roomViews, entities, blocked, state().mode(),
-                combat.view(), state().consumableCount(Consumable.POTION),
+        return new SceneState(here.roomId(), rooms.backdrop(), roomViews, entities, blocked,
+                state().mode(), combat.view(), state().consumableCount(Consumable.POTION),
                 state().consumableCount(Consumable.TORCH),
                 state().consumableCount(Consumable.ROPE), canSpendTorch(), canRest(),
                 partyLight(), state().holdingObjective(),

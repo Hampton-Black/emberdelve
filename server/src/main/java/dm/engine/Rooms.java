@@ -2,6 +2,8 @@ package dm.engine;
 
 import dm.content.ContentLoader;
 import dm.content.RoomDefinition;
+import dm.generate.GenRandom;
+import dm.model.Backdrop;
 import dm.model.Direction;
 import dm.model.RoomOrigin;
 import dm.model.RoomOutline;
@@ -32,6 +34,7 @@ public final class Rooms {
     private final Map<String, RoomDefinition> byId;
     /** What {@code --generate} and {@code --dump} reproduce on this build. Zero when authored. */
     private final long seed;
+    private final Backdrop backdrop;
 
     private Rooms(Map<String, RoomDefinition> byId) {
         this(byId, 0L);
@@ -39,6 +42,10 @@ public final class Rooms {
 
     private Rooms(Map<String, RoomDefinition> byId, long seed) {
         this.seed = seed;
+        // Independent of layout, inhabitants and retries. Replay rebuilds Rooms from
+        // SiteLaidOut with this same seed. Authored rooms use the zero-seed look.
+        this.backdrop = seed == 0 ? Backdrop.ABYSS : new GenRandom(seed * 1_000_003L + 73)
+                .pick(List.of(Backdrop.ABYSS, Backdrop.BURIED_CRYPT, Backdrop.SUNKEN_VAULT));
         if (byId.isEmpty()) {
             throw new IllegalArgumentException("A session needs at least one room");
         }
@@ -75,6 +82,10 @@ public final class Rooms {
 
     public long seed() {
         return seed;
+    }
+
+    public Backdrop backdrop() {
+        return backdrop;
     }
 
     /** Every room, entrance first. */
