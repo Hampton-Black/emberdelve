@@ -13,6 +13,17 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## Exploration movement
 
+**2026-12-18 · Long walks felt slow.** In [Corwin's delve](evidence/m55/20261218-161124-7e7ba74b.jsonl)
+16 of 40 exploration moves spanned at least four squares. The median straight-line distance
+between recorded endpoints was 3.16 squares. Redirects and detours change what the player
+actually sees. In a separate Godot comparison on that seed, the wizard covered (9, 7) to
+(2, 7) in 210 frames with `Walking_A` and 105 frames with either `Running_A` or `Running_B`
+at 30 fps. The comparison let the move finish. In play Hampton redirected it after about a
+second. Hampton chose Running A (`emberdelve-0oi`). On the same seed with scripted
+dice the fighter walked two squares, ran four, then ran in combat. The skeleton
+finished its run on frame 412, the attack die appeared on that frame and the swing
+began on frame 475 (`emberdelve-rcf`).
+
 **2026-12-18 · Floor clicks looked like teleports.** Hampton reported that exploration
 moves ended almost immediately. The long click in
 [`tiled-entrance.jsonl`](../server/src/test/resources/sessions/tiled-entrance.jsonl)
@@ -22,6 +33,27 @@ A second click redirected the fighter mid-stride. The walk from (7, 10) to (7, 1
 went around the sarcophagus in 121 frames.
 
 ## M5.5 camera playtest
+
+**2026-12-18 · Jornev Trench-Grave Below Hallow.** At `3d625d2`, Hampton played
+[seed 732734247](evidence/m55/20261218-161124-7e7ba74b.jsonl) as Corwin. He said the exploration
+camera and subtle backdrop “definitely felt more like a place I went into rather than
+a diorama.” He explored all five rooms, crossed back through the entrance, aimed Burning
+Hands and Shatter at Brakk and escaped with the reliquary and gold chest. The server
+refused one move onto the hoard pillar at (2, 5) after the chest pickup. Hampton confirmed
+he clicked the pillar accidentally and the refusal was correct. This is one site toward
+`emberdelve-m55.6`.
+
+The bookshelf Investigation succeeded with 15 against DC 10. Reconcile anchored the
+unfinished tally to the bookcase and put a SIGIL on the same square. Hampton noticed
+the purple marker and inspected it (lines 17–34). On the return the narrator remembered
+the empty spot where the reliquary had stood and the fox from the opening. The narrator
+also treated Corwin as a companion during a solo rest (line 82, `emberdelve-isc`) and
+ended an arrival sentence on “scimitar low and” (line 225, `emberdelve-ft9`).
+The return lines total 273 characters. `SentenceCap` can stop at a word break near
+`DmService.RETURN_MAX_CHARS` (280). The original stream is unavailable. This session
+records `glm-5-3-flash-uncensored` for prose. Hampton had not noticed the perspective
+slip with Opus 5.5 and suggested comparing quality and cost across played sessions.
+The discovery epic `emberdelve-iqn` takes the unfinished tally as its example.
 
 **2026-12-17 · Surroundings in motion.** Hampton liked the added depth while
 orbiting in exploration. The backdrops looked a little strange in the orthographic
