@@ -15,8 +15,35 @@ needed. `--dump 1`, `--dump 3` and `--dump 4` show `BURIED_CRYPT`,
 Counting `SiteGenerator.generate(seed).toRooms().backdrop()` for seeds
 0 through 999 gave 370 Abyss, 336 Buried Crypt and 294 Sunken Vault.
 `SiteContentsTest` exercises all nine pairs of occupant theme and backdrop.
-The standalone preview uses that choice. In-game placement still depends
-on the authored ring and generated edge work.
+The game and the standalone comparison use the same renderer.
+See the [matched in-game views](../evidence/m55-live-backdrops.md).
+
+## Surroundings in World
+
+`World/Backdrop` owns scenery below and beyond the drawn floors. It takes the
+rectangles of **all** supplied rooms, including black neighbours, sorted by
+world position. It never uses exits, occupants or covered walls. A span is
+exposed if the next square out lies outside the union. Exactly one occupied
+quadrant at a corner gets a cap. The shared wall and its door stay with
+`Room`. Dressing has no light, shadow caster, navigation or pick target.
+
+`world/surroundings/backdrop.gd` keys a socket by twice its world midpoint
+and its side. `edge.glb` sits just below the floor, with a basalt or scree
+shoulder whose variation comes from the socket, crypt kit and site look.
+Chains, roots and standing ruins need an entire clear strip beyond the
+socket. Revealing a floor can remove a distant anchor while keeping the
+stone lip. `scenery.gd` batches outlying fragments in four-square patches.
+Only changed patches are replaced. A site reset drops the previous layer's
+contents even when the first room has the same name and dimensions.
+
+`World._update_wall_view` passes the actual camera projection to the ring.
+The same `WallBay.cut` sweep lowers tall ruins with their feet fixed.
+Unshaded stone, mist and water fade to one colour at eight squares. They
+also dim near other rooms and follow the current lighting preset. Water
+samples depth and colour already rendered in this viewport. Reflections
+end at the screen edge. The water and the rocks are visual only.
+
+## Standalone controls
 
 After importing the Godot project, run `python3 art/tools/preview_backdrops.py`
 from the repository root or open `art/tools/m55-backdrops.command` on macOS.

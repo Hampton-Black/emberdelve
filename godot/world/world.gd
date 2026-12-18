@@ -12,6 +12,7 @@ extends Node3D
 ## you is still where you left it. How much of each one is drawn is `Room.level_for`.
 
 const CameraRigScript := preload("res://world/camera_rig.gd")
+const Backdrop := preload("res://world/surroundings/backdrop.gd")
 const TOKEN_SCENE := preload("res://world/tokens/token.tscn")
 
 ## Player-controlled tokens sit on this layer so the party's OmniLight can light them
@@ -26,6 +27,7 @@ const PARTY_LOOK := {
 }
 
 var rig: CameraRigScript
+@onready var backdrop := get_node_or_null("Backdrop") as Backdrop
 var _room_id := ""
 ## Where each room sits in world space, and how big it is — absolute positions in the server's
 ## world frame, not offsets from wherever the party happens to be. Invariant #4 is untouched:
@@ -76,6 +78,8 @@ func _update_wall_view(force := false) -> void:
 	_last_eye = eye
 	_last_perspective = perspective
 	var floor_rect := current_floor_rect()
+	if backdrop:
+		backdrop.set_view(floor_rect, eye, perspective)
 	for view in Table.scene.get("rooms", []):
 		var room := _node_for_room(String(view.roomId))
 		if room != null:
@@ -184,6 +188,8 @@ func _size_of(room_id: String) -> Vector2i:
 ## to tell sites apart: every generated site has an `entrance`, and a delve that ended on its stair
 ## used to come back to `entrance` and keep the last site's rooms on screen.
 func _on_site_reset() -> void:
+	if backdrop:
+		backdrop.clear()
 	if rig:
 		rig.reset_view()
 	_room_id = ""
@@ -194,6 +200,11 @@ func _on_site_reset() -> void:
 func _on_scene_changed() -> void:
 	var room_id := String(Table.scene.get("roomId", ""))
 	_register_rooms()
+	if backdrop:
+		var changed := backdrop.sync(Table.scene.get("rooms", []), Table.scene.get("backdrop", "ABYSS"))
+		if changed and room_id == _room_id:
+			_update_wall_view(true)
+		backdrop.set_lighting(Table.room())
 	# A new room (a crossing, hello, reconnect, restart into a different id) snaps. The same room
 	# emitting scene_changed is a token moving or a lid opening — follow, do not settle,
 	# or the combat ceremony's pull-back never plays. Props rebuild on roomId only;
@@ -262,6 +273,8 @@ func _on_room_lighting_changed(room_id: String) -> void:
 	var node := _node_for_room(room_id)
 	if node != null:
 		node.rebuild_fires(view, _room_id)
+		if backdrop and room_id == _room_id:
+			backdrop.set_lighting(view)
 		_update_wall_view(true)
 	_snap_brazier_fires(room_id)
 	var lighting := get_node_or_null("Room/Lighting")

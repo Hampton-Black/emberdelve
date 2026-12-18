@@ -35,7 +35,6 @@ elevation with a 25° field of view. Exploration uses the game camera
 at 1.25× zoom. Combat shows a staged fighter and skeleton encounter
 with the orthographic camera and the server's movement overlay.
 
-The gallery is a local review artifact. The temporary Godot meshes and
-shaders only appear in these previews. The Blender kit, reimport checks
-and live changes to the visible footprint remain separate work. No
-surroundings family has been selected.
+The gallery is a local review artifact. This comparison preceded the
+[Blender kit](m55-crypt-kit.md) and [in-game integration](m55-live-backdrops.md).
+All three treatments now appear in the game, one per site.
