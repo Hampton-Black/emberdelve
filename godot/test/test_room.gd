@@ -1156,3 +1156,64 @@ func test_side_wall_cut_uses_the_eye_position_as_the_party_walks_in_perspective(
 	rig.settle("EXPLORATION")
 	world._update_wall_view()
 	assert_almost_eq(east.scale.y, WallBay.BASE / WallBay.HEIGHT, 0.001, "eye beyond the east wall")
+
+
+func test_shared_door_and_floor_stay_separate_through_a_full_perspective_orbit() -> void:
+	var world := _world_with_scene(_two_rooms("crypt")) as World
+	var rig := world.rig
+	for current in ["crypt", "gallery", "crypt"]:
+		var scene := _two_rooms(current)
+		var north: bool = current == "crypt"
+		var square := Vector2i(6, 11) if north else Vector2i(5, 0)
+		scene.entities = CRYPT.entities.duplicate(true)
+		scene.entities[0].merge({"x": square.x - 4, "y": square.y}, true)
+		Table.set_scene(scene)
+		var fighter := world.get_node("Tokens/fighter") as Token
+		var room := world.get_node("Room")
+		var neighbour := world.get_node("Neighbours/gallery" if north else "Neighbours/crypt")
+		var door := _segment_named(room, "wall_doorway") as WallBay
+		var frame := _segment_named(room if north else neighbour, "frame") as WallBay
+		var id := "door-north" if north else "door-south"
+		var exits := []
+		for side in [room, neighbour]:
+			for bay in side.get_node("Walls").get_children():
+				if bay.has_meta("exit_id"):
+					exits.append(bay.get_meta("exit_id"))
+		assert_eq(exits, [id])
+		for tilt in [-1, 1]:
+			rig.orbit(Vector2(0, tilt * 500))
+			for zoom in [-1, 1]:
+				for i in 4:
+					rig.zoom_by(zoom * 3)
+				rig._process(2.0)
+				var lowest := 1.0
+				var highest := 0.0
+				var errors := {}
+				for step in 72:
+					rig.orbit(Vector2(-deg_to_rad(5) / 0.006, 0))
+					rig._process(1.0 / 30.0)
+					world._update_wall_view()
+					lowest = minf(lowest, door.scale.y)
+					highest = maxf(highest, door.scale.y)
+					if not is_equal_approx(door.scale.y, frame.scale.y):
+						errors["frame"] = step
+					var aim := door.leaf_bounds() if door.scale.y > 0.5 else door.threshold_bounds()
+					if world.pick_at(rig.unproject_position(aim.get_center())).target_id != id:
+						errors["exit"] = step
+					for dx in [-1, 0, 1]:
+						var tile := square + Vector2i(dx, 0)
+						var at := world.grid_to_world(current, tile.x, tile.y)
+						var pick := world.pick_at(rig.unproject_position(at))
+						if pick.square != tile or not pick.target_id.is_empty():
+							errors["floor %s" % dx] = step
+					var body := fighter.body_point()
+					if world.pick_at(rig.unproject_position(body)).entity_id != "fighter":
+						errors["figure"] = step
+					var ray := body.direction_to(rig.global_position)
+					for side in [room, neighbour]:
+						for bay: WallBay in side.get_node("Walls").get_children():
+							if bay.position.distance_to(body) < 6.0 and world._visual_aabb(bay).intersects_ray(body, ray) != null:
+								errors["wall %s" % bay.position] = step
+				assert_almost_eq(lowest, WallBay.BASE / WallBay.HEIGHT, 0.001)
+				assert_almost_eq(highest, 1.0, 0.001)
+				assert_eq(errors, {}, "%s tilt %s zoom %s" % [current, tilt, zoom])

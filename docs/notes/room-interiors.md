@@ -74,7 +74,8 @@ frame. Only the active room hangs the one-square-wide, 1.375-unit-high leaf
 and its brass threshold, including on an entirely covered side (ADR-0010).
 `World._target_under` checks those two shapes separately. A click on the trim
 leaves the adjacent floor available. The server still decides whether the
-party can cross.
+party can cross. At shallow pitch the brass sill shortens with the camera ray.
+Its projected reach stays below half a tile so it leaves floor centres clear.
 
 `WallBay.cut` measures how far the camera ray from the active floor can reach
 at wall height. During exploration each bay and torch uses its direction to the eye.
@@ -85,8 +86,8 @@ their lights stay put. Brackets skip doors and decorated bays. Up to ten fires
 are distributed around the remaining mounts. The cut is applied at room entry
 and refreshed after a change of lighting.
 
-See the [fixed-camera comparison](../evidence/m55-taller-walls.md) for generated
-examples and the remaining camera checks.
+See the [wall comparison and perspective follow-up](../evidence/m55-taller-walls.md) for generated
+examples and the orbit checks.
 
 ## Figures behind tall props
 

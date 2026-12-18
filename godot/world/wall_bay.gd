@@ -47,7 +47,11 @@ func set_view(floor_rect: Rect2, eye: Vector3) -> void:
 		# Slide the low cue to the outer lip. Even looking straight down the
 		# doorway, the centre of its floor square stays clear.
 		threshold.position.z = -SILL_DEPTH * 0.5 * amount
-		threshold.scale.y = lerpf(0.28, 1.0, amount) / scale.y
+		# At low pitch the brass cap can hide the centre of the first tile.
+		# Limit its projected reach into the room to less than half a square.
+		var toward := maxf(0.0, -basis.z.dot(eye))
+		var cap := minf(1.0, 0.44 * eye.y / (maxf(toward, 0.001) * SILL.size.y))
+		threshold.scale.y = lerpf(0.28, cap, amount) / scale.y
 
 
 ## The brass-capped threshold remains visible from either side. The lintel and

@@ -39,7 +39,21 @@ A fighter beside the shared wall stays clear of wall bounds through 48 samples
 of a full Q/E turn. Separate geometry checks trace rays every 5° at 25° and
 58° from a body point beside the gallery return.
 
-The playable camera retains its fixed isometric pitch and four corners.
-The live orbit, pitch limits and perspective picking still depend on the
-camera decision and implementation in `emberdelve-m55.1` and `emberdelve-m55.2`.
+## Option 4 follow-up, 2026-12-17
+
+At 25° the raised brass cap could intercept a ray to a floor centre. The new
+regression in `test_room.gd` reproduced it on both sides of the shared doorway.
+`WallBay.set_view` now limits the cap's reach into the room to 0.44 squares.
+
+A Godot 4.7.2 run at 1200 × 900 passed right drags and wheel input through
+WorldView in the integrated HUD. The two-room fixture went from crypt to
+gallery and back with the fighter against the shared edge, four squares
+beside the door. Each stop covered full rotations at 25° and 58° at both
+1× and 1.85× zoom. At 5° intervals the script projected world points through
+the active camera and called World.pick_at, including points beyond the
+viewport. All 864 leaf or sill centres, 864 fighter body points and 2,592
+floor centres (the door square and both neighbours) returned the expected
+IDs or squares. The camera gestures sent no commands. The headless test also
+checks wall occlusion, frame and leaf alignment, and recovery to full height.
+
 The separate case of a missing stone owner on the wire remains `emberdelve-xgg.9`.
