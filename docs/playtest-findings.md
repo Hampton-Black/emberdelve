@@ -11,6 +11,25 @@ here: a finding that needs doing gets a bead, and its id goes on the line.
 New findings go at the top of the section they belong to, with the date and the session file that
 shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth keeping).
 
+## M5.5 camera playtest
+
+**2026-12-17 · Surroundings in motion.** Hampton liked the added depth while
+orbiting in exploration. The backdrops looked a little strange in the orthographic
+screenshots. The live [surroundings preview](evidence/m55-surroundings.md) covered
+the Abyss, Buried Crypt and Sunken Vault. Sessions included seed `769585918`
+(`20261218-032335-38ab45d7.jsonl`), `39850017` (`20261218-033748-708376a3.jsonl`)
+and `246339379` (`20261218-034307-dbfeb175.jsonl`). The client handled backdrop
+selection and camera movement locally. Hampton suggested trying quiet sounds,
+small movements and particles later. Those ideas are tracked in `emberdelve-b6t`.
+
+**2026-12-17 · Keep option 4 for now.** Hampton reported that the transition into
+orthographic combat felt good after playing with perspective exploration. The local
+playtest logs under `server/build/reports/camera/zoom/sessions/` recorded one fight and
+two area casts on seed `948922094` (`20261217-214029-66a27ea9.jsonl`) and four fights on
+seed `980636947` (`20261217-214413-d2373a67.jsonl`). Camera motion itself is local to
+the client. This feedback covers the [hybrid camera](notes/camera.md). The surroundings
+still need their own playtest after exterior dressing lands.
+
 ## Since fixed — kept because the reasoning survives the fix
 
 **2026-12-17 · Steps and candles across the entrance.** Seed `318242053` had one candle
