@@ -11,6 +11,16 @@ here: a finding that needs doing gets a bead, and its id goes on the line.
 New findings go at the top of the section they belong to, with the date and the session file that
 shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth keeping).
 
+## Exploration movement
+
+**2026-12-18 · Floor clicks looked like teleports.** Hampton reported that exploration
+moves ended almost immediately. The long click in
+[`tiled-entrance.jsonl`](../server/src/test/resources/sessions/tiled-entrance.jsonl)
+used the combat slide, capped at 0.75 seconds. After `emberdelve-qg2`, a live Godot
+run on the same seed (`318242053`) took 85 frames at 30 fps from (12, 1) to (10, 3).
+A second click redirected the fighter mid-stride. The walk from (7, 10) to (7, 12)
+went around the sarcophagus in 121 frames.
+
 ## M5.5 camera playtest
 
 **2026-12-17 · Surroundings in motion.** Hampton liked the added depth while

@@ -568,3 +568,86 @@ func test_bat_bar_clears_both_wing_tips_through_flight_and_attack() -> void:
 			assert_gt(gap, 0.08, "%s at corner %d" % [clip, corner])
 		world.rig.rotate_by(1)
 		world.rig._process(1.0)
+
+
+func _walk_delta(to: Vector2i, seconds: float, via: Array = []) -> void:
+	var actor := Table.entity("fighter")
+	Table._apply_now([{"kind": "EntityMoved", "entityId": "fighter",
+		"fromX": actor.x, "fromY": actor.y, "x": to.x, "y": to.y,
+		"walk": {"secondsPerUnit": seconds, "via": via}}])
+
+
+func test_exploration_walk_keeps_pace_and_camera_through_a_redraw() -> void:
+	var world := _world_tree() as World
+	var fighter := _token(world, "fighter") as Token
+	var start := fighter.position
+	var goal := world.grid_to_world("crypt", 5, 6)
+	_walk_delta(Vector2i(5, 6), 1.0)
+	assert_eq(Table.entity("fighter").x, 5)
+	assert_eq(fighter.position, start)
+	assert_eq(_player(fighter).current_animation, "walk")
+	assert_eq(world.rig._follow_point, start)
+	fighter._advance_walk(1.0)
+	assert_almost_eq(fighter.position.distance_to(start), 1.0, 0.0001)
+	Table.scene_changed.emit()
+	assert_eq(world.rig._follow_point, fighter.position)
+	fighter._advance_walk(2.0)
+	assert_almost_eq(fighter.position.distance_to(goal), 2.0, 0.0001)
+	assert_true(fighter.walking())
+	fighter._advance_walk(2.01)
+	assert_eq(fighter.position, goal)
+	assert_false(fighter.walking())
+	assert_eq(_player(fighter).current_animation, "idle")
+	assert_almost_eq(_player(fighter).get_playing_speed(), 1.0, 0.001)
+
+
+func test_walk_turns_at_server_bends_and_retargets_from_the_rendered_point() -> void:
+	var world := _world_tree() as World
+	var fighter := _token(world, "fighter") as Token
+	var start := fighter.position
+	_walk_delta(Vector2i(7, 4), 0.5, [{"x": 2, "y": 4}])
+	fighter._advance_walk(1.25)
+	var turn := world.grid_to_world("crypt", 2, 4)
+	assert_eq(fighter.position, turn + Vector3.RIGHT * 0.5)
+	var here := fighter.position
+	_walk_delta(Vector2i(2, 2), 0.5)
+	assert_eq(fighter.position, here)
+	fighter._advance_walk(0.25)
+	assert_almost_eq(fighter.position.distance_to(here), 0.5, 0.0001)
+	fighter._advance_walk(1.0)
+	assert_eq(fighter.position, start)
+	assert_false(fighter.walking())
+
+
+func test_walk_one_square_then_restart_drops_the_old_walker() -> void:
+	var world := _world_tree() as World
+	var fighter := _token(world, "fighter") as Token
+	_walk_delta(Vector2i(3, 2), 1.0)
+	fighter._advance_walk(0.5)
+	assert_true(fighter.walking())
+	fighter._advance_walk(0.5)
+	assert_false(fighter.walking())
+	assert_eq(fighter.position, world.grid_to_world("crypt", 3, 2))
+	_walk_delta(Vector2i(10, 2), 1.0)
+	fighter._advance_walk(0.2)
+	Table.expect_restart()
+	Table.set_scene(SceneFixtures.scene(CRYPT))
+	assert_false(is_instance_valid(fighter))
+	var fresh := _token(world, "fighter") as Token
+	assert_false(fresh.walking())
+	assert_eq(fresh.position, world.grid_to_world("crypt", 2, 2))
+
+
+func test_opening_combat_replaces_a_walk_with_the_short_combat_slide() -> void:
+	var world := _world_tree() as World
+	var fighter := _token(world, "fighter") as Token
+	_walk_delta(Vector2i(10, 2), 1.0)
+	fighter._advance_walk(0.5)
+	var fighting := Table.scene.duplicate(true)
+	fighting.mode = "COMBAT"
+	Table.set_scene(fighting)
+	assert_false(fighter.walking())
+	assert_true(fighter._tween.is_running())
+	fighter._tween.custom_step(0.8)
+	assert_eq(fighter.position, world.grid_to_world("crypt", 10, 2))
+	assert_eq(_player(fighter).current_animation, "idle")

@@ -263,7 +263,9 @@ func commit(action: Dictionary) -> void:
 	match String(action.get("kind", "")):
 		"move", "blocked":
 			var at: Vector2i = action["square"]
-			Net.move_to(String(action["actor_id"]), at.x, at.y)
+			var actor := String(action["actor_id"])
+			var world := _host()
+			Net.move_to(actor, at.x, at.y, world.walking_square(actor) if world else null)
 		"attack":
 			Net.attack(String(action["actor_id"]), String(action["target_id"]))
 		"shove":

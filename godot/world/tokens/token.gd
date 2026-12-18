@@ -9,6 +9,9 @@ const DRAIN_SECONDS := 0.34
 const BAR_WIDTH := 0.72
 const BAR_HEIGHT := 0.085
 const CROSSFADE_SECONDS := 0.2
+# Three footfalls per second at the party's normal exploration pace.
+const STEP_LENGTH := 1.0 / 3.0
+const TURN_SPEED := 5.0 * PI
 ## Knocked down (M5 phase 1): the figure tips onto its back. A tilt, not a clip — the kit has no
 ## lying-down loop, and a dead figure already owns Death_A. Short of flat so it does not sink.
 const PRONE_TILT := 1.35
@@ -202,6 +205,10 @@ var _player: AnimationPlayer
 var _current := ""
 var _swipes := SwipeOrder.new()
 var _tween: Tween
+var _walk_points: Array[Vector3] = []
+var _walk_square := Vector2i.ZERO
+var _seconds_per_unit := 1.0
+var _distance_to_step := 0.0
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
 var _height := PARTY_HEIGHT
@@ -251,6 +258,69 @@ func pick_distance(origin: Vector3, end: Vector3) -> float:
 	if closest[0].distance_squared_to(closest[1]) > radius * radius:
 		return INF
 	return origin.distance_to(closest[0])
+
+
+## Only the path being drawn lives here. Table already holds the approved
+## destination. Keep the stride phase on a redirect, even within one tile.
+func walking() -> bool:
+	return not _walk_points.is_empty()
+
+
+func walking_to(square: Vector2i) -> bool:
+	return walking() and _walk_square == square
+
+
+func walk_to(square: Vector2i, walk: Dictionary) -> void:
+	var world := _host_world()
+	if world == null or dead or walking_to(square):
+		return
+	if _tween:
+		_tween.kill()
+		_tween = null
+	if not walking():
+		_distance_to_step = 0.06
+	_walk_square = square
+	_walk_points.clear()
+	for bend in walk.get("via", []):
+		_walk_points.append(world.grid_to_world(world.current_room_id(), int(bend.x), int(bend.y)))
+	_walk_points.append(world.grid_to_world(world.current_room_id(), square.x, square.y))
+	_seconds_per_unit = float(walk.secondsPerUnit)
+	if _seconds_per_unit <= 0 or position.is_equal_approx(_walk_points.back()):
+		position = _walk_points.back()
+		stop_walk()
+		return
+	var rate := 1.0
+	if _player and _player.has_animation("walk"):
+		rate = _player.get_animation("walk").length / (2.0 * STEP_LENGTH * _seconds_per_unit)
+	_play("walk", rate)
+
+
+func stop_walk() -> void:
+	_walk_points.clear()
+	if not dead and _current == "walk":
+		_play("idle")
+
+
+func _advance_walk(delta: float) -> void:
+	var remaining := delta / _seconds_per_unit
+	while remaining > 0 and walking():
+		var offset := _walk_points[0] - position
+		var distance := offset.length()
+		var travel := minf(remaining, distance)
+		if distance > 0.0001:
+			var pivot := get_node("Pivot") as Node3D
+			var heading := atan2(offset.x, offset.z)
+			pivot.rotation.y = rotate_toward(pivot.rotation.y, heading, TURN_SPEED * travel * _seconds_per_unit)
+		position = position.move_toward(_walk_points.front(), travel)
+		remaining -= travel
+		_distance_to_step -= travel
+		if _distance_to_step <= 0:
+			Sfx.play("step", 0.42)
+			_distance_to_step = STEP_LENGTH - fposmod(-_distance_to_step, STEP_LENGTH)
+		if travel >= distance:
+			position = _walk_points.pop_front()
+	if not walking():
+		stop_walk()
 
 
 func slide_to(square: Vector2i) -> void:
@@ -333,6 +403,9 @@ func set_hp(next_hp: int, next_max: int) -> void:
 	max_hp = next_max
 	if next_hp <= 0 and not dead:
 		dead = true
+		if walking():
+			position = _walk_points.back()
+			stop_walk()
 		_dying = IMPACT_SECONDS if hurt else 0.0
 		if _dying <= 0.0:
 			_drop()
@@ -453,6 +526,8 @@ func face_towards(dx: float, dz: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if walking():
+		_advance_walk(delta)
 	if _dying > 0.0:
 		_dying -= delta
 		if _dying <= 0.0:
@@ -476,7 +551,7 @@ func _on_animation_finished(anim_name: StringName) -> void:
 		_play("idle")
 
 
-func _play(clip: String) -> void:
+func _play(clip: String, rate := 1.0) -> void:
 	if _player == null or not _player.has_animation(clip):
 		return
 	if _current == clip:
@@ -485,7 +560,7 @@ func _play(clip: String) -> void:
 		var skel := _champion_body.get_parent()
 		_champion_body.set("blend_shapes/GripRight", float(clip != "die" and skel.has_node("Weapon/Mesh")))
 		_champion_body.set("blend_shapes/GripLeft", float(clip != "die" and skel.has_node("CarriedTorch/Mesh")))
-	_player.play(clip, CROSSFADE_SECONDS)
+	_player.play(clip, CROSSFADE_SECONDS, rate)
 	_current = clip
 
 

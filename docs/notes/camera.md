@@ -18,6 +18,9 @@ scroll or pinch adjusts magnification from 1× to 1.85×. Start at 1.25× with a
 field of view of 25°. Q/E and the quiet bar turn to the next diagonal in that direction
 and restore the isometric pitch. A crossing preserves the view. A fresh site resets it.
 
+During an exploration walk, `World._follow_party` tracks the figure's rendered position
+each frame. This keeps the camera with the party even when Table already holds the destination.
+
 The 1.1 s combat transition fits inside the 1.2 s opening ceremony. When starting off a
 diagonal, spend the first 0.32 s aligning the view. Narrow the field of view as the eye backs
 away, maintaining the interpolated vertical span at the focus plane. Switch to parallel

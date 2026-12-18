@@ -24,6 +24,18 @@ KayKit adventurers are skinned; the skeleton kit is the same clip set on a diffe
 Godot's glTF import gives every instance its own `AnimationPlayer`, so two tokens of one
 model do not animate in lockstep.
 
+For an exploration click, `GameEngine.moveTo` records one `EntityMoved` event at the
+approved destination. The outgoing diff adds `walk.secondsPerUnit` and any turns in
+`walk.via`. `ExplorationWalk` treats the actor's speed as feet per six seconds. At 30 feet
+the figure walks one five-foot square per second, measured along the actual path.
+Visible blocking props and living figures cause detours. If they completely cut off the
+destination, the figure walks straight there because exploration checks only the endpoint.
+
+`Token` plays the walk loop at three footfalls per world unit. A second click preserves the
+stride and redirects from the figure's current position. The optional `moveTo.displayed`
+square helps the server choose the bends and has no effect on the recorded move. If combat
+opens during the walk, `World` finishes the move with the usual short combat slide.
+
 `Token.mount_weapon` fits the Champion axe to the closed palm with a world scale of 0.35.
 The hobgoblin's axe tilts up 14° at the grip so the lower edge clears the floor during
 the chop. `test_optional_art.gd` checks the equipped mesh vertices through each attack

@@ -168,8 +168,11 @@ func restart() -> void:
 func free_text(actor_id: String, text: String) -> void:
 	send({"type": "freeText", "actorId": actor_id, "text": text})
 
-func move_to(actor_id: String, x: int, y: int) -> void:
-	send({"type": "moveTo", "actorId": actor_id, "x": x, "y": y})
+func move_to(actor_id: String, x: int, y: int, displayed: Variant = null) -> void:
+	var request := {"type": "moveTo", "actorId": actor_id, "x": x, "y": y}
+	if displayed is Vector2i:
+		request["displayed"] = {"x": displayed.x, "y": displayed.y}
+	send(request)
 
 func enter_exit(exit_id: String) -> void:
 	send({"type": "enterExit", "exitId": exit_id})

@@ -50,6 +50,7 @@ func _ready() -> void:
 	Table.mode_changed.connect(_on_mode_changed)
 	Table.entity_added.connect(_on_entity_added)
 	Table.entity_moved.connect(_on_entity_moved)
+	Table.exploration_walk.connect(_on_exploration_walk)
 	Table.entity_died.connect(_on_entity_died)
 	Table.strike.connect(_on_strike)
 	Table.room_lighting_changed.connect(_on_room_lighting_changed)
@@ -63,6 +64,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_fit_world_viewport()
+	if rig and Table.mode == "EXPLORATION":
+		_follow_party()
 	_update_party_light()
 	_update_prop_fades(delta)
 	_update_wall_view()
@@ -511,7 +514,12 @@ func _sync_tokens() -> void:
 			continue
 		token.set_hp(int(entity.get("hp", 0)), int(entity.get("maxHp", 1)))
 		var want := Vector2i(int(entity.get("x", 0)), int(entity.get("y", 0)))
-		if world_to_grid(token.position) != want:
+		if token.walking():
+			if Table.mode == "EXPLORATION" and token.walking_to(want):
+				continue
+			token.stop_walk()
+			token.slide_to(want)
+		elif world_to_grid(token.position) != want:
 			token.slide_to(want)
 	for child in holder.get_children():
 		if not live.has(String(child.name)):
@@ -552,6 +560,19 @@ func _instance_token(entity: Dictionary) -> void:
 
 func _on_entity_added(entity: Dictionary) -> void:
 	_instance_token(entity)
+
+
+## A redirect starts visually at the figure, even when Table is already
+## several squares ahead. This hint only affects the server's animation path.
+func walking_square(actor: String) -> Variant:
+	var token := _token_node(actor)
+	return world_to_grid(token.position) if token and token.walking() else null
+
+
+func _on_exploration_walk(entity_id: String, to: Vector2i, walk: Dictionary) -> void:
+	var token := _token_node(entity_id)
+	if token and Table.mode == "EXPLORATION":
+		token.walk_to(to, walk)
 
 
 func _on_entity_moved(entity_id: String, _from: Vector2i, to: Vector2i) -> void:
@@ -599,7 +620,11 @@ func _follow_party() -> void:
 	var count := 0
 	for e in Table.scene.get("entities", []):
 		if bool(e.get("isPlayerControlled", false)):
-			centre += grid_to_world(_room_id, int(e["x"]), int(e["y"]))
+			var token := _token_node(String(e.id))
+			if token and token.walking():
+				centre += token.position
+			else:
+				centre += grid_to_world(_room_id, int(e["x"]), int(e["y"]))
 			count += 1
 	if count == 0:
 		return

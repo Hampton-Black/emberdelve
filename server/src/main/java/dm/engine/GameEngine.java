@@ -964,6 +964,12 @@ public final class GameEngine {
      * whatever the player clicked.
      */
     public void moveTo(String actorId, int x, int y, CombatSink sink) {
+        moveTo(actorId, x, y, sink, Optional.empty());
+    }
+
+    /** A second click can arrive while the model is still en route. Its displayed square
+     * affects only the visual bends, never the actor, legality, origin or destination. */
+    public void moveTo(String actorId, int x, int y, CombatSink sink, Optional<Square> displayed) {
         requireOpen();
         if (combat.isActive()) {
             combat.moveTo(actorId, x, y, sink);
@@ -994,9 +1000,24 @@ public final class GameEngine {
 
         // Zero movement spent: outside a fight there is no budget to spend. The field exists so
         // a fight's remaining movement folds out of the log instead of living in a field.
+        var walk = explorationWalk(entity, new Square(x, y), displayed);
         log.append(new Event.EntityMoved(Instant.now(), actorId,
                 entity.x(), entity.y(), x, y, 0));
-        sink.diffs(List.of(new Diff.EntityMoved(actorId, entity.x(), entity.y(), x, y)));
+        sink.diffs(List.of(new Diff.EntityMoved(actorId, entity.x(), entity.y(), x, y, walk)));
+    }
+
+    private Diff.Walk explorationWalk(Entity actor, Square to, Optional<Square> displayed) {
+        var obstacles = new LinkedHashSet<Square>();
+        // Only visible furniture can influence a detour. A hidden prop must not give itself away.
+        visiblePropsOf(room(), state().revealedHere()).stream()
+                .filter(p -> p.type().blocksMovement())
+                .forEach(p -> obstacles.add(new Square(p.x(), p.y())));
+        state().entitiesHere().stream().filter(e -> e.isAlive() && !e.id().equals(actor.id()))
+                .forEach(e -> obstacles.add(new Square(e.x(), e.y())));
+        var from = displayed.filter(p -> isInBounds(p.x(), p.y()) && !obstacles.contains(p))
+                .orElse(new Square(actor.x(), actor.y()));
+        return ExplorationWalk.describe(actor.speedFeet(), from, to, room().width(), room().height(),
+                obstacles);
     }
 
     public List<Diff> revealProp(String propId) {
