@@ -158,6 +158,25 @@ class SiteContentsTest {
     }
 
     @Test
+    void foxVigilSearchHasAWallBehindTheRecess() {
+        // 20261218-172932-044c3c6d: the chair at (8,14) had a free-standing niche at (7,14).
+        var study = GENERATOR.generate(159595563).room("depth-2");
+        assertWallRecess(study);
+    }
+
+    private static void assertWallRecess(RoomDefinition room) {
+        var alcove = room.prop(SiteFurnisher.ALCOVE);
+        boolean supported = switch (alcove.rotation()) {
+            case 0 -> alcove.y() == 0;
+            case 90 -> alcove.x() == room.width() - 1;
+            case 180 -> alcove.y() == room.height() - 1;
+            case 270 -> alcove.x() == 0;
+            default -> false;
+        };
+        assertTrue(supported, () -> room.roomId() + " unsupported " + alcove);
+    }
+
+    @Test
     @DisplayName("every room has a hidden alcove behind a visible, solid host within two squares")
     void everyRoomHasASecret() {
         for (var site : SITES) {
@@ -168,6 +187,7 @@ class SiteContentsTest {
                 assertEquals(1, hidden.size(), "seed " + site.seed() + " " + room.roomId());
                 var alcove = hidden.getFirst();
                 assertEquals(PropType.ALCOVE, alcove.type());
+                assertWallRecess(room);
                 var host = room.prop(alcove.host());
                 assertFalse(host.hidden());
                 assertTrue(host.type().blocksMovement());

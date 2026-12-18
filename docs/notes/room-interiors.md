@@ -17,6 +17,18 @@ checks reachability with `SpatialValidator`, exit access with `SiteGenerator.exi
 and the whole site with `SiteRules`. A fresh generation can differ from an older build at the
 same seed. Replay uses the recorded `SiteLaidOut`.
 
+## Hidden caches
+
+After composition, `SiteFurnisher.alcove` checks free perimeter squares one step
+from each searchable host, then two. It rejects the layout if none fit.
+`PropPlacer.wallFacing` puts the back against the stone. The hint names the host.
+The recess and `cache` share a square and rotation. The server sends both on reveal.
+
+`PropPlace` seats the bag on the sill at `Alcove.CACHE_SEAT`. The bag is a separate
+pick target. The frame lowers with the wall while the sill and bag stay visible.
+Taking the bag leaves the empty recess, including on return. A DM marker on
+the same square is a separate interaction with its own lifetime.
+
 ## How a generated site groups the draw
 
 `RoomComposition.arrange` runs in `SiteFurnisher` before the alcove, spawns and occupants.

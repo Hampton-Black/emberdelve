@@ -100,6 +100,51 @@ func test_a_reveal_instances_the_prop() -> void:
 	assert_eq(_props(world).get_child_count(), 5)
 
 
+# The Fox Vigil, seed 159595563. A SIGIL shares the pickup square.
+func test_search_reveals_a_pickable_bag_on_the_sill_and_leaves_it_empty_on_return() -> void:
+	var study := CRYPT.duplicate(true)
+	study.height = 16
+	study.props = []
+	study.entities[0].merge({"x": 7, "y": 13}, true)
+	Table.set_scene(SceneFixtures.scene(study))
+	var world := _world_tree() as World
+	assert_null(_prop(world, "alcove"))
+	assert_null(_prop(world, "cache"))
+	Table._apply_now([
+		{"kind": "PropRevealed", "prop": {"id": "alcove", "type": "ALCOVE",
+			"x": 6, "y": 15, "rotation": 180, "actions": []}},
+		{"kind": "PropRevealed", "prop": {"id": "cache", "type": "SCENERY",
+			"x": 6, "y": 15, "rotation": 180, "appearance": "coin_bag", "actions": ["take"]}},
+		{"kind": "MarkerPlaced", "marker": {"id": "sign", "tag": "SIGIL", "x": 6, "y": 15}},
+	])
+	var niche := _prop(world, "alcove")
+	var bag := _prop(world, "cache")
+	var seat := world._visual_aabb(niche.get_node("Sill"))
+	var loot := world._visual_aabb(bag)
+	assert_almost_eq(loot.position.y, seat.end.y, 0.0001)
+	assert_almost_eq(loot.get_center().z, seat.get_center().z, 0.0001)
+	assert_almost_eq(seat.position.z, world.current_floor_rect().position.y + Room.WALL_DEPTH / 2, 0.0001)
+	for mode in ["EXPLORATION", "COMBAT"]:
+		world.rig.settle(mode)
+		for corner in 4:
+			world._update_wall_view(true)
+			assert_eq(niche.get_node("Inner").visible, world.rig.global_basis.z.z > 0)
+			var pixel := world.rig.unproject_position(loot.get_center())
+			assert_eq(world.pick_at(pixel).target_id, "cache")
+			world.rig.rotate_by(1)
+			world.rig._process(1.0)
+
+	Table._apply_now([{"kind": "PropRemoved", "propId": "cache"}])
+	assert_null(_prop(world, "cache"))
+	assert_same(_prop(world, "alcove"), niche)
+	var returning := Table.scene.duplicate(true)
+	study.roomId = "hall"
+	Table.set_scene(SceneFixtures.scene(study))
+	Table.set_scene(returning)
+	assert_not_null(_prop(world, "alcove"))
+	assert_null(_prop(world, "cache"))
+
+
 func test_props_sit_at_grid_to_world() -> void:
 	var world := _world_tree()
 	var tomb := _prop(world, "tomb")

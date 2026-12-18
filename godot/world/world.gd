@@ -11,6 +11,8 @@ extends Node3D
 ## dungeon: the origin table is never cleared and no room is ever re-centred, so the room behind
 ## you is still where you left it. How much of each one is drawn is `Room.level_for`.
 
+signal wall_view_changed(floor_rect: Rect2, eye: Vector3, perspective: bool)
+
 const CameraRigScript := preload("res://world/camera_rig.gd")
 const Backdrop := preload("res://world/surroundings/backdrop.gd")
 const TOKEN_SCENE := preload("res://world/tokens/token.tscn")
@@ -87,6 +89,7 @@ func _update_wall_view(force := false) -> void:
 		var room := _node_for_room(String(view.roomId))
 		if room != null:
 			room.set_wall_view(floor_rect, eye, perspective)
+	wall_view_changed.emit(floor_rect, eye, perspective)
 
 
 func current_floor_rect() -> Rect2:
@@ -369,6 +372,8 @@ func _rebuild_rooms() -> void:
 ## the current room's hidden props, so the diff channel is current-room-scoped by convention.
 func _on_prop_revealed(prop: Dictionary) -> void:
 	_instance_prop(prop, _room_id)
+	if prop.get("type") == "ALCOVE":
+		_update_wall_view(true)
 
 
 func _on_prop_removed(prop_id: String) -> void:
@@ -471,6 +476,8 @@ func _instance_prop(prop: Dictionary, room_id: String) -> void:
 		return
 	var node := PropPlace.into(holder, prop, room_id,
 		grid_to_world(room_id, int(prop.get("x", 0)), int(prop.get("y", 0))))
+	if node is PropPlace.Alcove:
+		wall_view_changed.connect(node.set_wall_view)
 	if node is MeshProp:
 		var bounds := _visual_aabb(node)
 		if bounds.size.y >= MeshProp.TALL_HEIGHT:

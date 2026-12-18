@@ -153,9 +153,8 @@ final class SiteFurnisher {
     }
 
     /**
-     * A hidden alcove beside a host: against a wall where one is in reach, directly behind the
-     * thing a player would search. Takeable hosts are a last resort, because a host carried off
-     * leaves a hint pointing at nothing.
+     * A recess needs a wall. Try the remaining hosts and then the second ring before
+     * rejecting the room. Prefer permanent hosts so the hint survives a pickup.
      */
     private static Alcove alcove(GenRandom random, SiteGenerator.PlacedRoom room,
                                  Set<Square> reserved, List<Prop> props) {
@@ -174,25 +173,18 @@ final class SiteFurnisher {
 
         for (int reach = 1; reach <= SiteRules.MAX_HOST_DISTANCE; reach++) {
             for (var host : shuffled) {
-                Square best = null;
                 for (int dx = -reach; dx <= reach; dx++) {
                     for (int dy = -reach; dy <= reach; dy++) {
                         var square = new Square(host.x() + dx, host.y() + dy);
                         if (Math.max(Math.abs(dx), Math.abs(dy)) != reach
-                                || !inside(room, square) || !free(square, reserved, props)) {
+                                || !inside(room, square) || !PropPlacer.onWall(room.shape(), square)
+                                || !free(square, reserved, props)) {
                             continue;
                         }
-                        if (best == null || (PropPlacer.onWall(room.shape(), square)
-                                && !PropPlacer.onWall(room.shape(), best))) {
-                            best = square;
-                        }
+                        var prop = new Prop(ALCOVE, PropType.ALCOVE, square.x(), square.y(),
+                                PropPlacer.wallFacing(room.shape(), square), true, List.of(), "");
+                        return new Alcove(prop, host.id());
                     }
-                }
-                if (best != null) {
-                    var prop = new Prop(ALCOVE, PropType.ALCOVE, best.x(), best.y(),
-                            PropPlacer.onWall(room.shape(), best) ? PropPlacer.wallFacing(room.shape(), best)
-                                    : awayFrom(host, best), true, List.of(), "");
-                    return new Alcove(prop, host.id());
                 }
             }
         }
@@ -386,15 +378,5 @@ final class SiteFurnisher {
             return Direction.NORTH.facing();
         }
         return nearest == toWest ? Direction.WEST.facing() : Direction.EAST.facing();
-    }
-
-    /** Back to the host: the alcove opens away from what hides it. */
-    private static int awayFrom(Prop host, Square at) {
-        int dx = Integer.signum(at.x() - host.x());
-        int dy = Integer.signum(at.y() - host.y());
-        if (Math.abs(dx) >= Math.abs(dy) && dx != 0) {
-            return dx > 0 ? Direction.WEST.facing() : Direction.EAST.facing();
-        }
-        return dy > 0 ? Direction.SOUTH.facing() : Direction.NORTH.facing();
     }
 }
