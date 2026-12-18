@@ -32,6 +32,9 @@ M5's spec is `docs/specs/2026-12-12-m5-combat-rules-design.md`, its evaluation
 
 - **The look and new settings:** Blender tile sketches and a village and mine pass, on branch
   `claude/project-thread-week88` (`tools/blender/README.md` there). No spec yet.
+- **Jev, a decision model, on the stance pass:** a trial, not a milestone. Client, request
+  formats and the `stanceTrial` harness are built and wait on an API key
+  ([spec](specs/2026-12-18-jev-decision-trial-design.md), epic `emberdelve-jev`).
 - **Playtest leftovers:** standalone beads, `bd list --status=open`. Findings without work are in
   `docs/playtest-findings.md`.
 

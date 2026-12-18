@@ -207,6 +207,17 @@ public final class DmService {
         this.stancePrompt = prompt;
     }
 
+    private dm.decide.JevStances jevStances;
+
+    /**
+     * {@code DM_STANCES=jev}: a decision model answers the stance pass instead of the tools model
+     * (a trial, {@code docs/specs/2026-12-18-jev-decision-trial-design.md}). Same deadline, same
+     * fallback to role defaults, the same {@code StanceSet} recorded by the caller.
+     */
+    public void stancesBy(dm.decide.JevStances jev) {
+        this.jevStances = jev;
+    }
+
     /**
      * One tools-model call for the enemy round about to run (M5 spec §8): a stance per monster,
      * from closed enums. Empty on a miss — no prompt, the deadline passed, the call failed or
@@ -214,6 +225,9 @@ public final class DmService {
      * logged; what was played is the caller's {@code StanceSet}.
      */
     public Optional<List<dm.model.StanceChoice>> chooseStances(java.time.Duration deadline) {
+        if (jevStances != null) {
+            return jevStances.choose(engine, deadline);
+        }
         if (stancePrompt == null) {
             return Optional.empty();
         }
