@@ -981,6 +981,17 @@ func _fade_amount(mesh: MeshInstance3D) -> float:
 	return float(mat.get_shader_parameter("fade")) if mat != null else 0.0
 
 
+func test_default_perspective_reaches_the_shorter_public_bookcase_even_with_premium_installed() -> void:
+	var world := _world_with_scene(SceneFixtures.scene(CRYPT)) as World
+	var spec := RoomScript.Appearances.spec_for("bookcase")
+	var shelf := MeshProp.make("%s/%s" % [spec.kit, spec.file], spec.height, spec.footprint)
+	add_child_autofree(shelf)
+	shelf.position += world.grid_to_world("crypt", 3, 1)
+	var body := (world.get_node("Tokens/fighter") as Token).body_point()
+	var bounds := MeshProp.aabb_of(shelf)
+	assert_not_null(bounds.intersects_ray(body, body.direction_to(world.rig.global_position)))
+
+
 func test_foreground_follows_the_moving_figure_and_restores_the_bookcase() -> void:
 	var view := CRYPT.duplicate(true)
 	view.props = [{"id": "shelf", "type": "FURNITURE", "appearance": "bookcase", "x": 3, "y": 1}]

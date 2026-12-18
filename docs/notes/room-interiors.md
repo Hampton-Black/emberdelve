@@ -93,8 +93,8 @@ examples and the orbit checks.
 
 `World` caches the fitted world bounds of each `MeshProp` at least 0.9 units tall.
 Each frame it traces from each visible living token's lower body toward the eye in
-perspective or along the common view axis in orthographic combat. `Token.body_point` caps the ray origin at 0.28 units above the token base so a
-bookcase still fades in front of a taller figure. The ray follows the figure during a
+perspective or along the common view axis in orthographic combat. `Token.body_point` caps the ray origin at 0.25 units above the token base so a
+public bookcase still fades at the default exploration zoom. The ray follows the figure during a
 slide and the camera during a turn. A room
 change sets the fade immediately. The bounds include empty space inside irregular
 silhouettes, so a narrow statue can fade a little early.

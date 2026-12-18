@@ -237,7 +237,7 @@ func configure(entity: Dictionary) -> void:
 func body_point() -> Vector3:
 	# Keep the sightline low enough for the public bookcase to fade beside a tall figure.
 	var rise := _height * (0.15 if prone else 0.35)
-	return global_position + Vector3.UP * minf(rise, 0.28)
+	return global_position + Vector3.UP * minf(rise, 0.25)
 
 
 ## Round the shoulders and crown. A box's upper corners steal clicks on a

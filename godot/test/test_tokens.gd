@@ -531,7 +531,7 @@ func test_the_golem_and_fighter_keep_their_feet_and_bars_on_their_own_square() -
 		var token := _token(world, id) as Token
 		var height := 1.0 if id == "fighter" else 1.35
 		assert_almost_eq(token.get_node("Bar").position.y, height + 0.3, 0.001)
-		assert_almost_eq(token.body_point().y, 0.28, 0.001)
+		assert_almost_eq(token.body_point().y, 0.25, 0.001)
 		assert_eq(token.position, world.grid_to_world("crypt", 2 if id == "fighter" else 3, 2))
 		for corner in 4:
 			var pixel := world.rig.unproject_position(token.body_point())
