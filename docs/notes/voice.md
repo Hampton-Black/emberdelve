@@ -8,8 +8,9 @@ Narration is spoken through an **ordered queue** (`godot/autoload/clock.gd`): on
 time, strictly in arrival order, because two sentences talking over each other is the worst thing
 a spoken DM can do. A new turn silences whatever is left from the last one.
 
-Ordering against the dice is not handled there — it is inherited, because the queue is fed from
-`Table`, which calls `Clock.hold` for a dramatic roll.
+`Table` calls `Clock.hold` for a dramatic roll. During combat `World` calls
+`Clock.hold_for_motion` as a figure starts to move. The queue waits until that figure stops
+or leaves the scene, even with voice disabled. Exploration travel leaves the queue free.
 
 **The voice also paces the transcript.** The model streams a whole turn in about three seconds
 and the voice takes twenty to say it, so text appended on arrival has the player speed-reading

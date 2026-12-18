@@ -6,7 +6,8 @@ plate and the higher of the action bar and chin, inset by 14 WorldView pixels on
 Exploration gets the full view. CameraRig eases to the combat destination with the flip.
 
 World passes figure positions, bar heights and corners of server-supplied move squares to
-CameraRig. For an area spell the union of its aims and footprints replaces the move squares.
+CameraRig. During combat travel it includes the remaining route so the moving figure stays
+in view. For an area spell the union of its aims and footprints replaces the move squares.
 The rig projects these bounds onto its right and down axes. It preserves the original room
 framing where possible, increasing the span only when necessary and shifting enough to clear
 the HUD. Hover does not change the set. All pointer coordinates stay local to WorldView.

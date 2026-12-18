@@ -50,8 +50,7 @@ public final class WsHandler {
      *
      * <p>This is the server spending real time on pacing, which looks like a layering violation
      * and is not: the beat between "it reaches you" and "it hits you" is the DM's, not the
-     * renderer's. It happens to be long enough to cover the client's longest combat slide.
-     * Exploration walks run independently of this beat.
+     * renderer's. The client also holds the reveal queue until the moving figure arrives.
      */
     private static final long BEAT_MS = 750;
 

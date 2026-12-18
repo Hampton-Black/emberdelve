@@ -35,7 +35,7 @@ func _ready() -> void:
 
 func _send(typed: String) -> void:
 	var line := typed.strip_edges()
-	if line.is_empty() or not Table.connected or Table.awaiting_dm or their_round():
+	if line.is_empty() or not Table.connected or Table.actions_held() or their_round():
 		return
 	clear()
 	# Local echo first, so the keypress is acknowledged inside 100ms with no model in the path.
@@ -56,7 +56,7 @@ func _relock() -> void:
 	var over := Table.scene.get("ending") is Dictionary
 	var theirs := their_round()
 	visible = not over
-	editable = Table.connected and Table.started and not Table.awaiting_dm and not over \
+	editable = Table.connected and Table.started and not Table.actions_held() and not over \
 		and not theirs
 	if Table.awaiting_dm:
 		placeholder_text = FLOOR_HELD
@@ -65,7 +65,7 @@ func _relock() -> void:
 	else:
 		placeholder_text = OPEN_VEIL if _veil else OPEN_CHIN
 	# Locked, the row stays in view at 55%: the player can see where the floor will come back.
-	modulate.a = 0.55 if (Table.awaiting_dm or theirs) and not over else 1.0
+	modulate.a = 0.55 if (Table.actions_held() or theirs) and not over else 1.0
 
 
 ## The two dresses (spec §6.2, §6.4). Veiled, the input is only words over the room: no box, the

@@ -1,6 +1,7 @@
 package dm.engine;
 
 import dm.content.ContentLoader;
+import dm.model.Diff;
 import dm.model.Event;
 import dm.model.Square;
 import dm.state.EventLog;
@@ -102,7 +103,8 @@ class CombatSeamTest {
         // Phase 1: the skeleton answers with an opportunity attack. 2 (+3 = 5 vs AC 16) misses.
         var fixture = fighterBesideSkeleton(20, 1, 2);
 
-        fixture.combat().moveTo("fighter", 6, 2, new CombatSink.Buffer());
+        var sink = new CombatSink.Buffer();
+        fixture.combat().moveTo("fighter", 6, 2, sink);
 
         var leaves = fixture.opened().stream()
                 .filter(Window.LeavesReach.class::isInstance)
@@ -123,6 +125,35 @@ class CombatSeamTest {
         var moved = (Event.EntityMoved) events.getLast();
         assertEquals(new Square(6, 2), new Square(moved.x(), moved.y()));
         assertEquals(3, moved.movementSpent());
+        var travel = sink.collectedDiffs().stream().filter(Diff.EntityMoved.class::isInstance)
+                .map(Diff.EntityMoved.class::cast).findFirst().orElseThrow();
+        assertEquals(1.0, travel.walk().secondsPerUnit());
+        assertEquals(2, travel.walk().via().size());
+        assertEquals(window.to(), travel.walk().via().getFirst());
+    }
+
+    @Test
+    void monsterMovementIncludesItsPathAndPaceBeforeTheAttack() {
+        var log = new EventLog();
+        var engine = new GameEngine(ContentLoader.phaseTwo(), log, new ScriptedDiceRoller(1, 20, 2));
+        engine.start();
+        engine.spawnSkeleton(6, 6);
+        engine.combat().start(new CombatSink.Buffer());
+        var sink = new CombatSink.Buffer();
+        engine.combat().runAutomaticTurns(sink, () -> {});
+        var move = sink.collectedDiffs().stream().filter(Diff.EntityMoved.class::isInstance)
+                .map(Diff.EntityMoved.class::cast).findFirst().orElseThrow();
+        assertEquals("skeleton", move.entityId());
+        assertEquals(1.0, move.walk().secondsPerUnit());
+        assertTrue(move.walk().via().size() >= 2);
+        var here = new Square(move.fromX(), move.fromY());
+        var steps = new ArrayList<>(move.walk().via());
+        steps.add(new Square(move.x(), move.y()));
+        for (var square : steps) {
+            assertEquals(1, Math.max(Math.abs(here.x() - square.x()), Math.abs(here.y() - square.y())));
+            here = square;
+        }
+        assertEquals("skeleton", lastAttack(log).actorId());
     }
 
     @Test

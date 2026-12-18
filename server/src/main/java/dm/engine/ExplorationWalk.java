@@ -15,9 +15,7 @@ final class ExplorationWalk {
 
     static Diff.Walk describe(int speedFeet, Square from, Square to, int width, int height,
                               Set<Square> visibleObstacles) {
-        // Six seconds of walking at the actor's listed speed, five feet per world unit.
-        double secondsPerUnit = 6.0 * 5 / Math.max(5, speedFeet);
-        return new Diff.Walk(secondsPerUnit, bends(from, to, width, height, visibleObstacles));
+        return Diff.Walk.atSpeed(speedFeet, bends(from, to, width, height, visibleObstacles));
     }
 
     private static List<Square> bends(Square from, Square to, int width, int height,

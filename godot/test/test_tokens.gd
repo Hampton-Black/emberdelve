@@ -20,7 +20,7 @@ const CRYPT := {
 	"entities": [FIGHTER],
 }
 
-const CLIPS: Array[String] = ["idle", "walk", "attack-melee-right", "die"]
+const CLIPS: Array[String] = ["idle", "walk", "run", "attack-melee-right", "die"]
 const GREEN := Color(0x7f / 255.0, 0xae / 255.0, 0x56 / 255.0)
 const RED := Color(0xb8 / 255.0, 0x3a / 255.0, 0x30 / 255.0)
 
@@ -198,7 +198,7 @@ func test_health_bar_colour_is_allegiance_and_length_is_hp() -> void:
 	assert_almost_eq(foe.scale.x, 1.0, 0.001)
 
 
-func test_the_four_clips_exist_under_the_names_the_token_plays() -> void:
+func test_the_clips_exist_under_the_names_the_token_plays() -> void:
 	var world := _world_tree()
 	var fighter := _token(world, "fighter")
 	assert_not_null(fighter, "fighter")
@@ -336,7 +336,7 @@ func test_idle_and_chop_drive_the_skeleton_not_just_the_player() -> void:
 	player.advance(0.12)
 	assert_false(skel.get_bone_pose(arm).is_equal_approx(chop_before),
 		"Melee_1H_Attack_Chop must pose the Knight rig")
-	# Same four-clip library on the skeleton — the warrior is the same Rig_Medium.
+	# Same library on the skeleton — the warrior is the same Rig_Medium.
 	Table.entity_added.emit(SKELETON.duplicate())
 	var skeleton := _token(world, "skeleton")
 	assert_not_null(skeleton, "skeleton")
@@ -577,7 +577,7 @@ func _walk_delta(to: Vector2i, seconds: float, via: Array = []) -> void:
 		"walk": {"secondsPerUnit": seconds, "via": via}}])
 
 
-func test_exploration_walk_keeps_pace_and_camera_through_a_redraw() -> void:
+func test_exploration_run_keeps_pace_and_camera_through_a_redraw() -> void:
 	var world := _world_tree() as World
 	var fighter := _token(world, "fighter") as Token
 	var start := fighter.position
@@ -585,16 +585,17 @@ func test_exploration_walk_keeps_pace_and_camera_through_a_redraw() -> void:
 	_walk_delta(Vector2i(5, 6), 1.0)
 	assert_eq(Table.entity("fighter").x, 5)
 	assert_eq(fighter.position, start)
-	assert_eq(_player(fighter).current_animation, "walk")
+	assert_eq(_player(fighter).current_animation, "run")
+	assert_almost_eq(_player(fighter).get_playing_speed(), 1.6, 0.001)
 	assert_eq(world.rig._follow_point, start)
-	fighter._advance_walk(1.0)
+	fighter._advance_walk(0.5)
 	assert_almost_eq(fighter.position.distance_to(start), 1.0, 0.0001)
 	Table.scene_changed.emit()
 	assert_eq(world.rig._follow_point, fighter.position)
-	fighter._advance_walk(2.0)
+	fighter._advance_walk(1.0)
 	assert_almost_eq(fighter.position.distance_to(goal), 2.0, 0.0001)
 	assert_true(fighter.walking())
-	fighter._advance_walk(2.01)
+	fighter._advance_walk(1.01)
 	assert_eq(fighter.position, goal)
 	assert_false(fighter.walking())
 	assert_eq(_player(fighter).current_animation, "idle")
@@ -606,12 +607,13 @@ func test_walk_turns_at_server_bends_and_retargets_from_the_rendered_point() -> 
 	var fighter := _token(world, "fighter") as Token
 	var start := fighter.position
 	_walk_delta(Vector2i(7, 4), 0.5, [{"x": 2, "y": 4}])
-	fighter._advance_walk(1.25)
+	fighter._advance_walk(0.625)
 	var turn := world.grid_to_world("crypt", 2, 4)
 	assert_eq(fighter.position, turn + Vector3.RIGHT * 0.5)
 	var here := fighter.position
 	_walk_delta(Vector2i(2, 2), 0.5)
 	assert_eq(fighter.position, here)
+	assert_eq(_player(fighter).current_animation, "walk")
 	fighter._advance_walk(0.25)
 	assert_almost_eq(fighter.position.distance_to(here), 0.5, 0.0001)
 	fighter._advance_walk(1.0)
@@ -623,6 +625,7 @@ func test_walk_one_square_then_restart_drops_the_old_walker() -> void:
 	var world := _world_tree() as World
 	var fighter := _token(world, "fighter") as Token
 	_walk_delta(Vector2i(3, 2), 1.0)
+	assert_eq(_player(fighter).current_animation, "walk")
 	fighter._advance_walk(0.5)
 	assert_true(fighter.walking())
 	fighter._advance_walk(0.5)
@@ -636,6 +639,87 @@ func test_walk_one_square_then_restart_drops_the_old_walker() -> void:
 	var fresh := _token(world, "fighter") as Token
 	assert_false(fresh.walking())
 	assert_eq(fresh.position, world.grid_to_world("crypt", 2, 2))
+
+
+func test_two_diagonal_steps_walk_and_three_run() -> void:
+	var world := _world_tree() as World
+	var fighter := _token(world, "fighter") as Token
+	_walk_delta(Vector2i(4, 4), 1.0)
+	assert_eq(fighter._player.current_animation, "walk")
+	_walk_delta(Vector2i(5, 5), 1.0)
+	assert_eq(fighter._player.current_animation, "run")
+	fighter._player.advance(0.25)
+	var phase := fighter._player.current_animation_position
+	_walk_delta(Vector2i(6, 5), 1.0)
+	assert_almost_eq(fighter._player.current_animation_position, phase, 0.001)
+
+
+func test_combat_travel_holds_attacks_until_the_monster_arrives() -> void:
+	var fighting := CRYPT.duplicate(true)
+	fighting.mode = "COMBAT"
+	fighting.entities.append(SKELETON.duplicate())
+	Table.set_scene(SceneFixtures.scene(fighting))
+	var world := _world_tree() as World
+	var monster := _token(world, "skeleton") as Token
+	Table.apply_diffs([{"kind": "EntityMoved", "entityId": "skeleton",
+		"fromX": 8, "fromY": 6, "x": 4, "y": 6,
+		"walk": {"secondsPerUnit": 1.0, "via": [{"x": 7, "y": 6}, {"x": 6, "y": 6}, {"x": 5, "y": 6}]}}])
+	Clock.mark(func() -> void: Table.strike.emit("skeleton", "fighter", true, 0))
+	await wait_process_frames(2)
+	assert_true(Table.actions_held())
+	Table.scene_changed.emit()
+	monster._advance_walk(0.9)
+	await wait_process_frames(2)
+	assert_eq(monster._player.current_animation, "run")
+	monster._advance_walk(1.2)
+	await wait_process_frames(2)
+	assert_false(Table.actions_held())
+	assert_eq(monster.position, world.grid_to_world("crypt", 4, 6))
+	assert_eq(monster._player.current_animation, Token.RIGHT_ATTACK)
+
+
+func test_party_and_monsters_use_their_own_combat_gaits() -> void:
+	var fighting := CRYPT.duplicate(true)
+	fighting.mode = "COMBAT"
+	for kind in ["wolf", "bat", "brute", "goblin", "rat", "owlbear", "spider"]:
+		fighting.entities.append({"id": kind, "kind": kind, "x": 2, "y": fighting.entities.size() + 2,
+			"hp": 8, "maxHp": 8, "isPlayerControlled": false})
+	Table.set_scene(SceneFixtures.scene(fighting))
+	var world := _world_tree() as World
+	for actor in fighting.entities:
+		var token := _token(world, actor.id) as Token
+		token.walk_to(Vector2i(4, actor.y), {"secondsPerUnit": 1.0})
+		assert_eq(token._player.current_animation, "walk", actor.id)
+		token.walk_to(Vector2i(6, actor.y), {"secondsPerUnit": 1.0})
+		var clip := "walk" if actor.id in ["bat", "spider"] else "run"
+		assert_eq(token._player.current_animation, clip, actor.id)
+		assert_eq(token._player.get_animation(clip).loop_mode, Animation.LOOP_LINEAR)
+		token._advance_walk(1.0)
+		assert_eq(token.position, world.grid_to_world("crypt", 4, actor.y))
+		token._advance_walk(1.0)
+		assert_eq(token._player.current_animation, "idle")
+
+
+func test_a_restart_releases_the_combat_movement_hold() -> void:
+	var fighting := CRYPT.duplicate(true)
+	fighting.mode = "COMBAT"
+	fighting.combat = {"activeId": "fighter", "legalMoves": []}
+	Table.set_scene(SceneFixtures.scene(fighting))
+	var world := _world_tree() as World
+	var start := _token(world, "fighter").position
+	var bend := world.grid_to_world("crypt", 4, 3)
+	Table.apply_diffs([{"kind": "EntityMoved", "entityId": "fighter",
+		"fromX": 2, "fromY": 2, "x": 7, "y": 4,
+		"walk": {"secondsPerUnit": 1.0, "via": [{"x": 4, "y": 3}]}}])
+	await wait_process_frames(2)
+	assert_true(Table.actions_held())
+	assert_true(world.rig.decision_points.has(start))
+	assert_true(world.rig.decision_points.has(bend))
+	Table.expect_restart()
+	Table.set_scene(SceneFixtures.scene(CRYPT))
+	await wait_process_frames(2)
+	assert_false(Table.actions_held())
+	assert_eq(_token(world, "fighter").position, start)
 
 
 func test_opening_combat_replaces_a_walk_with_the_short_combat_slide() -> void:

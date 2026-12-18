@@ -497,9 +497,9 @@ func _sync(beat: Dictionary) -> void:
 		_light(_push, _shove_open and not combat.get("pushTargets", []).is_empty())
 		_mark_armed(_knock_down, Table.shove_mode == "KNOCK_DOWN")
 		_mark_armed(_push, Table.shove_mode == "PUSH")
-		_end.disabled = Table.awaiting_dm
-		_end.text = "…" if Table.awaiting_dm else "END TURN"
-		_end.modulate.a = 0.35 if Table.awaiting_dm else 1.0
+		_end.disabled = Table.actions_held()
+		_end.text = "…" if Table.actions_held() else "END TURN"
+		_end.modulate.a = 0.35 if Table.actions_held() else 1.0
 	_layout_slots()
 
 
@@ -657,7 +657,7 @@ func offered_verbs(combat: Dictionary) -> Array[String]:
 
 func _light(btn: Button, on: bool) -> void:
 	btn.modulate.a = 1.0 if on else 0.32
-	btn.disabled = not on or Table.awaiting_dm
+	btn.disabled = not on or Table.actions_held()
 
 
 func _mark_armed(btn: Button, armed: bool) -> void:
@@ -673,7 +673,7 @@ func _mark_armed(btn: Button, armed: bool) -> void:
 
 ## The active creature, when it is the player's and the bar is free to act for it.
 func _actor_id() -> String:
-	if Table.awaiting_dm:
+	if Table.actions_held():
 		return ""
 	var beat = Table.combat_beat
 	if beat == null or beat["closing_at"] != null:
@@ -1137,7 +1137,7 @@ func _choose_shoot() -> void:
 
 
 func _end_turn() -> void:
-	if Table.awaiting_dm:
+	if Table.actions_held():
 		return
 	var beat = Table.combat_beat
 	if beat == null or beat["closing_at"] != null:

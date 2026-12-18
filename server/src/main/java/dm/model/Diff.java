@@ -37,10 +37,15 @@ public sealed interface Diff {
 
     record EntityRemoved(String entityId) implements Diff {}
 
-    /** Optional exploration presentation. The destination stays on EntityMoved. */
+    /** Base walking pace and intermediate points for voluntary travel. */
     record Walk(double secondsPerUnit, java.util.List<Square> via) {
         public Walk {
             via = java.util.List.copyOf(via);
+        }
+
+        public static Walk atSpeed(int speedFeet, java.util.List<Square> via) {
+            // Six seconds at the actor's listed speed, five feet per world unit.
+            return new Walk(6.0 * 5 / Math.max(5, speedFeet), via);
         }
     }
 

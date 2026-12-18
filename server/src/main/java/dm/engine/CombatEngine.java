@@ -514,15 +514,20 @@ public final class CombatEngine {
         int spent = (to - from) * (held.isPresent() ? 2 : 1);
         log.append(new Event.EntityMoved(Instant.now(), moverId,
                 start.x(), start.y(), end.x(), end.y(), spent));
-        sink.diffs(List.of(new Diff.EntityMoved(moverId, start.x(), start.y(), end.x(),
-                end.y())));
+        // Keep the same path and reaction boundaries the engine just resolved. A dragged
+        // creature changes square in the same presentation beat as its grappler.
+        var mover = state().find(moverId).orElseThrow();
+        var walk = Diff.Walk.atSpeed(speed(mover) * 5, path.subList(from + 1, to));
+        var moved = new Diff.EntityMoved(moverId, start.x(), start.y(), end.x(), end.y(), walk);
         if (held.isPresent()) {
             var dragged = state().find(held.get().holderId()).orElseThrow();
             var behind = path.get(to - 1);
             log.append(new Event.Dragged(Instant.now(), dragged.id(), moverId,
                     dragged.x(), dragged.y(), behind.x(), behind.y()));
-            sink.diffs(List.of(new Diff.EntityMoved(dragged.id(), dragged.x(), dragged.y(),
+            sink.diffs(List.of(moved, new Diff.EntityMoved(dragged.id(), dragged.x(), dragged.y(),
                     behind.x(), behind.y())));
+        } else {
+            sink.diffs(List.of(moved));
         }
         loosenGrapples(sink);
     }

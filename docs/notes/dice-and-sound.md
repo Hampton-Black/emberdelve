@@ -55,8 +55,8 @@ a sting is layers a tenth of a second apart and timers smear them together.
 
 | Moment | Layers | What it is |
 |---|---|---|
-| Exploration walk | 1 per step | three footfalls per world unit, triggered as the figure travels |
-| Combat move | 4 | footfalls spread across the slide, capped at four |
+| Walk or run | 1 per step | three footfalls per world unit walking, two running |
+| Forced move | 4 | footfalls spread across the slide, capped at four |
 | Prop revealed | 2 | a catch, then a short scrape |
 | Sarcophagus opens | 5 | stone grinding, the catch letting go, the slab landing, a sub under it |
 | **Combat begins** | 4 | three drums and a sub |
@@ -77,8 +77,8 @@ a sting is layers a tenth of a second apart and timers smear them together.
   animation use, so the chop, the bar and the drop all land together instead of on the wind-up.
 - **The lid is hung off a hostile arriving**, which in M0 is the only way anything ever appears.
   If a second spawn point is ever added, this has to become a property of the prop instead.
-- **`Sfx.move_seconds` sets combat slide duration and footstep spacing.** In exploration
-  `Token._advance_walk` measures distance between steps so a redirect leaves no queued steps.
+- **`Token._advance_walk` measures distance between steps** so a redirect leaves no queued
+  steps. `Sfx.move_seconds` sets slide duration and footstep spacing for forced moves.
 
 **Kenney's fighter voiceover pack was deliberately not used.** It is an arcade announcer — "FIGHT",
 "ROUND 1", "FLAWLESS VICTORY" — which is the wrong genre for a crypt, and it would put a second

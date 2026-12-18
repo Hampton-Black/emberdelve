@@ -56,9 +56,11 @@ taken literally, and it is why M1 can add difficult terrain without touching the
   sarcophagus is impossible whether or not anyone has rolled initiative.
 - **Both metrics are Chebyshev.** Diagonals cost one square, matching `Entity.isAdjacentTo`. Two
   distance metrics in one combat system is how "why can it hit me from there" bugs start.
-- **The skeleton's turn is paced by the server** (`WsHandler.BEAT_MS`). This looks like a layering
-  violation and is not: the beat between "it reaches you" and "it hits you" is the DM's, not the
-  renderer's. `runAutomaticTurns` takes the beat as a parameter, so tests spend none of it.
+- **Combat travel follows the resolved path.** `CombatEngine.stepAlong` sends the intermediate
+  squares and the actor's current pace for each stretch between reactions. Dragged figures
+  slide in the same batch. The server retains its enemy beat (`WsHandler.BEAT_MS`).
+  `Clock.hold_for_motion` waits for the moving figure before revealing rolls, attacks or
+  subsequent moves. `Table.actions_held` keeps the player from acting on stale legal sets.
 - **Death leaves a body.** The entity stays in the repository at 0 hp, the token clamps on its
   `die` clip, and the DM's world state marks it `[dead]`. Tokens revive if the server ever reports
   hit points above zero again — dead is what the server says now, never what it once said.

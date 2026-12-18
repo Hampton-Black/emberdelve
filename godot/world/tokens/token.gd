@@ -9,8 +9,10 @@ const DRAIN_SECONDS := 0.34
 const BAR_WIDTH := 0.72
 const BAR_HEIGHT := 0.085
 const CROSSFADE_SECONDS := 0.2
-# Three footfalls per second at the party's normal exploration pace.
-const STEP_LENGTH := 1.0 / 3.0
+# At 30 ft, three footfalls per second walking and four running.
+const WALK_STEP := 1.0 / 3.0
+const RUN_STEP := 0.5
+const RUN_SPEED := 2.0
 const TURN_SPEED := 5.0 * PI
 ## Knocked down (M5 phase 1): the figure tips onto its back. A tilt, not a clip — the kit has no
 ## lying-down loop, and a dead figure already owns Death_A. Short of flat so it does not sink.
@@ -99,6 +101,10 @@ const CLIPS := {
 		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_MovementBasic.glb",
 		"clip": "Walking_A", "loop": true,
 	},
+	"run": {
+		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_MovementBasic.glb",
+		"clip": "Running_A", "loop": true,
+	},
 	"attack-melee-right": {
 		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_CombatMelee.glb",
 		"clip": "Melee_1H_Attack_Chop", "loop": false, "contact": 20.0 / 30.0,
@@ -141,6 +147,10 @@ const LARGE_CLIPS := {
 	"walk": {
 		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_MovementBasic.glb",
 		"clip": "Walking_A", "loop": true,
+	},
+	"run": {
+		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_MovementBasic.glb",
+		"clip": "Running_A", "loop": true,
 	},
 	"attack-melee-right": {
 		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_CombatMelee.glb",
@@ -207,7 +217,9 @@ var _swipes := SwipeOrder.new()
 var _tween: Tween
 var _walk_points: Array[Vector3] = []
 var _walk_square := Vector2i.ZERO
+var _combat_move := false
 var _seconds_per_unit := 1.0
+var _step_length := WALK_STEP
 var _distance_to_step := 0.0
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
@@ -266,8 +278,14 @@ func walking() -> bool:
 	return not _walk_points.is_empty()
 
 
+func remaining_route() -> PackedVector3Array:
+	var route := PackedVector3Array([position])
+	route.append_array(_walk_points)
+	return route
+
+
 func walking_to(square: Vector2i) -> bool:
-	return walking() and _walk_square == square
+	return walking() and _walk_square == square and _combat_move == (Table.mode == "COMBAT")
 
 
 func walk_to(square: Vector2i, walk: Dictionary) -> void:
@@ -277,27 +295,43 @@ func walk_to(square: Vector2i, walk: Dictionary) -> void:
 	if _tween:
 		_tween.kill()
 		_tween = null
-	if not walking():
-		_distance_to_step = 0.06
+	var continuing := walking()
+	_combat_move = Table.mode == "COMBAT"
 	_walk_square = square
 	_walk_points.clear()
 	for bend in walk.get("via", []):
 		_walk_points.append(world.grid_to_world(world.current_room_id(), int(bend.x), int(bend.y)))
 	_walk_points.append(world.grid_to_world(world.current_room_id(), square.x, square.y))
-	_seconds_per_unit = float(walk.secondsPerUnit)
+	# Count grid steps along the supplied route. A diagonal is one step,
+	# but takes its full physical distance to cover. Redirect from the figure.
+	var steps := 0.0
+	var previous := position
+	for point in _walk_points:
+		var offset := point - previous
+		steps += maxf(absf(offset.x), absf(offset.z))
+		previous = point
+	var running := steps > 2.0001
+	_seconds_per_unit = float(walk.secondsPerUnit) / (RUN_SPEED if running else 1.0)
 	if _seconds_per_unit <= 0 or position.is_equal_approx(_walk_points.back()):
 		position = _walk_points.back()
 		stop_walk()
 		return
-	var rate := 1.0
-	if _player and _player.has_animation("walk"):
-		rate = _player.get_animation("walk").length / (2.0 * STEP_LENGTH * _seconds_per_unit)
-	_play("walk", rate)
+	var stride := RUN_STEP if running else WALK_STEP
+	_distance_to_step = _distance_to_step * stride / _step_length if continuing else 0.06
+	_step_length = stride
+	# Flying and crawling rigs keep their own locomotion at the new cadence.
+	var clip := "run" if running and _player and _player.has_animation("run") else "walk"
+	if _player and _player.has_animation(clip):
+		var rate := _player.get_animation(clip).length / (2.0 * stride * _seconds_per_unit)
+		if _current == clip:
+			_player.play(clip, -1.0, rate)
+		else:
+			_play(clip, rate)
 
 
 func stop_walk() -> void:
 	_walk_points.clear()
-	if not dead and _current == "walk":
+	if not dead and _current in ["walk", "run"]:
 		_play("idle")
 
 
@@ -316,7 +350,7 @@ func _advance_walk(delta: float) -> void:
 		_distance_to_step -= travel
 		if _distance_to_step <= 0:
 			Sfx.play("step", 0.42)
-			_distance_to_step = STEP_LENGTH - fposmod(-_distance_to_step, STEP_LENGTH)
+			_distance_to_step = _step_length - fposmod(-_distance_to_step, _step_length)
 		if travel >= distance:
 			position = _walk_points.pop_front()
 	if not walking():
@@ -648,8 +682,8 @@ func _mount_figure(kind: String) -> void:
 
 
 ## The game clips a figure brings itself, named as the game names them. A creature off the
-## KayKit rigs (the wolf) ships its clips in its own GLB; these two loop, the rest play once.
-const OWN_LOOPING := ["idle", "walk"]
+## KayKit rigs (the wolf) ships its clips in its own GLB. Loop idle and locomotion.
+const OWN_LOOPING := ["idle", "walk", "run"]
 
 
 func _bind_clips(model: Node3D, kind: String) -> AnimationPlayer:

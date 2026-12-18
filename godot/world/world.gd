@@ -50,7 +50,7 @@ func _ready() -> void:
 	Table.mode_changed.connect(_on_mode_changed)
 	Table.entity_added.connect(_on_entity_added)
 	Table.entity_moved.connect(_on_entity_moved)
-	Table.exploration_walk.connect(_on_exploration_walk)
+	Table.travel_started.connect(_on_travel_started)
 	Table.entity_died.connect(_on_entity_died)
 	Table.strike.connect(_on_strike)
 	Table.room_lighting_changed.connect(_on_room_lighting_changed)
@@ -244,8 +244,16 @@ func _frame_decision() -> void:
 		for e in Table.scene.get("entities", []):
 			var base := grid_to_world(_room_id, int(e.x), int(e.y))
 			var bar := get_node_or_null("Tokens/%s/Bar" % e.id) as Node3D
+			var headroom := Vector3.UP * (bar.position.y + 0.15 if bar else 1.5)
 			points.append(base)
-			points.append(base + Vector3.UP * (bar.position.y + 0.15 if bar else 1.5))
+			points.append(base + headroom)
+			# The scene already has the destination. Keep the start and the
+			# bends in frame until the figure has crossed the floor.
+			var token := _token_node(String(e.id))
+			if token and token.walking():
+				for point in token.remaining_route():
+					points.append(point)
+					points.append(point + headroom)
 		var cells: Array = combat.get("legalMoves", [])
 		if not Table.footprints.is_empty():
 			cells = []
@@ -515,7 +523,7 @@ func _sync_tokens() -> void:
 		token.set_hp(int(entity.get("hp", 0)), int(entity.get("maxHp", 1)))
 		var want := Vector2i(int(entity.get("x", 0)), int(entity.get("y", 0)))
 		if token.walking():
-			if Table.mode == "EXPLORATION" and token.walking_to(want):
+			if token.walking_to(want):
 				continue
 			token.stop_walk()
 			token.slide_to(want)
@@ -566,13 +574,17 @@ func _on_entity_added(entity: Dictionary) -> void:
 ## several squares ahead. This hint only affects the server's animation path.
 func walking_square(actor: String) -> Variant:
 	var token := _token_node(actor)
-	return world_to_grid(token.position) if token and token.walking() else null
+	if token and token.walking():
+		return world_to_grid(token.position)
+	return null
 
 
-func _on_exploration_walk(entity_id: String, to: Vector2i, walk: Dictionary) -> void:
+func _on_travel_started(entity_id: String, to: Vector2i, walk: Dictionary) -> void:
 	var token := _token_node(entity_id)
-	if token and Table.mode == "EXPLORATION":
+	if token:
 		token.walk_to(to, walk)
+		if Table.mode == "COMBAT" and token.walking():
+			Clock.hold_for_motion(token.walking)
 
 
 func _on_entity_moved(entity_id: String, _from: Vector2i, to: Vector2i) -> void:

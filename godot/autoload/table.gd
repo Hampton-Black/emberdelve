@@ -20,7 +20,7 @@ extends Node
 signal scene_changed()
 signal mode_changed(mode: String)
 signal entity_added(entity: Dictionary)
-signal exploration_walk(entity_id: String, to: Vector2i, walk: Dictionary)
+signal travel_started(entity_id: String, to: Vector2i, walk: Dictionary)
 signal entity_moved(entity_id: String, from: Vector2i, to: Vector2i)
 signal prop_revealed(prop: Dictionary)
 signal prop_removed(prop_id: String)
@@ -84,6 +84,7 @@ func expect_restart() -> void:
 
 
 func _ready() -> void:
+	Clock.motion_finished.connect(func() -> void: scene_changed.emit())
 	Net.hello.connect(func(demo: bool, _voice: bool, has_dm: bool) -> void:
 		demo_mode = demo
 		dm_configured = has_dm)
@@ -267,7 +268,7 @@ func _apply_now(list: Array) -> void:
 					var who := String(diff["entityId"])
 					var walk = diff.get("walk")
 					if walk is Dictionary:
-						walks.append(func() -> void: exploration_walk.emit(who, to, walk))
+						walks.append(func() -> void: travel_started.emit(who, to, walk))
 					else:
 						announcements.append(func() -> void: entity_moved.emit(who, from, to))
 
@@ -438,6 +439,10 @@ var combat_beat = null
 var _paragraph_open := false
 
 var error_message := ""
+
+
+func actions_held() -> bool:
+	return awaiting_dm or Clock.in_motion()
 
 
 func _reset_talk() -> void:

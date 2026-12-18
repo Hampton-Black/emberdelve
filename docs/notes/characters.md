@@ -24,17 +24,21 @@ KayKit adventurers are skinned; the skeleton kit is the same clip set on a diffe
 Godot's glTF import gives every instance its own `AnimationPlayer`, so two tokens of one
 model do not animate in lockstep.
 
-For an exploration click, `GameEngine.moveTo` records one `EntityMoved` event at the
-approved destination. The outgoing diff adds `walk.secondsPerUnit` and any turns in
-`walk.via`. `ExplorationWalk` treats the actor's speed as feet per six seconds. At 30 feet
-the figure walks one five-foot square per second, measured along the actual path.
+In exploration and combat, `EntityMoved.walk` carries the base `secondsPerUnit` and
+intermediate points in `via`. `Diff.Walk.atSpeed` treats speed as feet per six seconds.
+At 30 feet the figure walks one five-foot square per second and runs two. `Token.walk_to`
+walks up to two grid steps along the route and runs farther moves at twice the pace.
+A diagonal counts as one step for choosing the gait. Travel time uses physical distance.
+KayKit figures use `Walking_A` and `Running_A`. The wolf, rat and owlbear loop their own
+run. Creatures without a run use their own movement loop at the faster cadence.
+
+For an exploration click, `GameEngine.moveTo` records one event at the approved destination.
 Visible blocking props and living figures cause detours. If they completely cut off the
 destination, the figure walks straight there because exploration checks only the endpoint.
 
-`Token` plays the walk loop at three footfalls per world unit. A second click preserves the
-stride and redirects from the figure's current position. The optional `moveTo.displayed`
+A second exploration click redirects from the figure's current position. The optional `moveTo.displayed`
 square helps the server choose the bends and has no effect on the recorded move. If combat
-opens during the walk, `World` finishes the move with the usual short combat slide.
+opens during travel, `World` completes the position correction with a short slide.
 
 `Token.mount_weapon` fits the Champion axe to the closed palm with a world scale of 0.35.
 The hobgoblin's axe tilts up 14° at the grip so the lower edge clears the floor during

@@ -30,6 +30,11 @@ var _retiring: Array[VoiceBackend] = []
 var _pending: Array[Dictionary] = []
 var _draining := false
 
+## A combat move can outlast the server beat. Wait for the actual figure,
+## including when dice, a reaction prompt or a second move already arrived.
+signal motion_finished()
+var _motion: Callable
+
 ## Bumped by [method silence]. The drain loop checks it before taking another line, which is how
 ## a cancelled turn stops without leaving a half-spoken sentence in the pipe.
 var _generation := 0
@@ -40,6 +45,15 @@ var _dropping := false
 
 ## A spoken line has finished in the voice. The subtitles start their fade from it.
 signal line_finished()
+
+
+func hold_for_motion(moving: Callable) -> void:
+	if _draining and not _dropping:
+		_motion = moving
+
+
+func in_motion() -> bool:
+	return _motion.is_valid() and _motion.call()
 
 
 func _ready() -> void:
@@ -134,6 +148,7 @@ func hold(ms: int, reveal: Callable) -> void:
 ## losing text from the transcript because nobody got round to saying it would be a bug.
 func silence() -> void:
 	_generation += 1
+	_motion = Callable()
 	var dropped := _pending.duplicate()
 	_pending.clear()
 	_dropping = true
@@ -170,6 +185,13 @@ func _drain() -> void:
 	while not _pending.is_empty() and mine == _generation:
 		var utterance: Dictionary = _pending.pop_front()
 		utterance["reveal"].call()
+		if not _motion.is_null():
+			while mine == _generation and in_motion():
+				await get_tree().process_frame
+			_motion = Callable()
+			if mine != _generation:
+				break
+			motion_finished.emit()
 
 		# Start the next line's synthesis before waiting on this one, so a remote voice spends
 		# its round trip during playback instead of in the gap after it. One ahead only.
