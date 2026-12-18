@@ -9,10 +9,10 @@ const DRAIN_SECONDS := 0.34
 const BAR_WIDTH := 0.72
 const BAR_HEIGHT := 0.085
 const CROSSFADE_SECONDS := 0.2
-# At 30 ft, three footfalls per second walking and four running.
+# At 30 ft, three footfalls per second walking and 4.5 running.
 const WALK_STEP := 1.0 / 3.0
 const RUN_STEP := 0.5
-const RUN_SPEED := 2.0
+const RUN_SPEED := 2.25
 const TURN_SPEED := 5.0 * PI
 ## Knocked down (M5 phase 1): the figure tips onto its back. A tilt, not a clip — the kit has no
 ## lying-down loop, and a dead figure already owns Death_A. Short of flat so it does not sink.

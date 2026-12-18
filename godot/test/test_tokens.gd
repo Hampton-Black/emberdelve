@@ -586,16 +586,16 @@ func test_exploration_run_keeps_pace_and_camera_through_a_redraw() -> void:
 	assert_eq(Table.entity("fighter").x, 5)
 	assert_eq(fighter.position, start)
 	assert_eq(_player(fighter).current_animation, "run")
-	assert_almost_eq(_player(fighter).get_playing_speed(), 1.6, 0.001)
+	assert_almost_eq(_player(fighter).get_playing_speed(), 1.8, 0.001)
 	assert_eq(world.rig._follow_point, start)
 	fighter._advance_walk(0.5)
-	assert_almost_eq(fighter.position.distance_to(start), 1.0, 0.0001)
+	assert_almost_eq(fighter.position.distance_to(start), 1.125, 0.0001)
 	Table.scene_changed.emit()
 	assert_eq(world.rig._follow_point, fighter.position)
 	fighter._advance_walk(1.0)
-	assert_almost_eq(fighter.position.distance_to(goal), 2.0, 0.0001)
+	assert_almost_eq(fighter.position.distance_to(goal), 1.625, 0.0001)
 	assert_true(fighter.walking())
-	fighter._advance_walk(1.01)
+	fighter._advance_walk(0.73)
 	assert_eq(fighter.position, goal)
 	assert_false(fighter.walking())
 	assert_eq(_player(fighter).current_animation, "idle")
@@ -607,7 +607,7 @@ func test_walk_turns_at_server_bends_and_retargets_from_the_rendered_point() -> 
 	var fighter := _token(world, "fighter") as Token
 	var start := fighter.position
 	_walk_delta(Vector2i(7, 4), 0.5, [{"x": 2, "y": 4}])
-	fighter._advance_walk(0.625)
+	fighter._advance_walk(2.5 / 4.5)
 	var turn := world.grid_to_world("crypt", 2, 4)
 	assert_eq(fighter.position, turn + Vector3.RIGHT * 0.5)
 	var here := fighter.position
@@ -695,7 +695,8 @@ func test_party_and_monsters_use_their_own_combat_gaits() -> void:
 		assert_eq(token._player.current_animation, clip, actor.id)
 		assert_eq(token._player.get_animation(clip).loop_mode, Animation.LOOP_LINEAR)
 		token._advance_walk(1.0)
-		assert_eq(token.position, world.grid_to_world("crypt", 4, actor.y))
+		var expected := world.grid_to_world("crypt", 4, actor.y) + Vector3.RIGHT * 0.25
+		assert_almost_eq(token.position, expected, Vector3.ONE * 0.0001, actor.id)
 		token._advance_walk(1.0)
 		assert_eq(token._player.current_animation, "idle")
 

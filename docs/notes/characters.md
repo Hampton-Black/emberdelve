@@ -26,8 +26,10 @@ model do not animate in lockstep.
 
 In exploration and combat, `EntityMoved.walk` carries the base `secondsPerUnit` and
 intermediate points in `via`. `Diff.Walk.atSpeed` treats speed as feet per six seconds.
-At 30 feet the figure walks one five-foot square per second and runs two. `Token.walk_to`
-walks up to two grid steps along the route and runs farther moves at twice the pace.
+At 30 feet the figure walks one five-foot square per second and runs 2.25.
+`Token.walk_to` walks routes up to two grid steps long. Longer routes use
+`Token.RUN_SPEED` (2.25 times walking pace) for the whole move. This changes
+animation and travel time only. The server still charges the same movement cost.
 A diagonal counts as one step for choosing the gait. Travel time uses physical distance.
 KayKit figures use `Walking_A` and `Running_A`. The wolf, rat and owlbear loop their own
 run. Creatures without a run use their own movement loop at the faster cadence.
