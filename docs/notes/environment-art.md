@@ -15,8 +15,16 @@ needed. `--dump 1`, `--dump 3` and `--dump 4` show `BURIED_CRYPT`,
 Counting `SiteGenerator.generate(seed).toRooms().backdrop()` for seeds
 0 through 999 gave 370 Abyss, 336 Buried Crypt and 294 Sunken Vault.
 `SiteContentsTest` exercises all nine pairs of occupant theme and backdrop.
-The local comparison preview consumes the choice. In-game placement still
-depends on the authored ring and generated edge work.
+The standalone preview uses that choice. In-game placement still depends
+on the authored ring and generated edge work.
+
+After importing the Godot project, run `python3 art/tools/preview_backdrops.py`
+from the repository root or open `art/tools/m55-backdrops.command` on macOS.
+The launcher uses JDK 25 and starts a local server with the DM and speech
+disabled. Set `JAVA_25_HOME` and `GODOT` if needed. Use `[` and `]` to cycle
+the looks, **Wide** to pull back, and **New delve** to reset the override
+and see the next site's choice. Add `--generate 3` to pin the Sunken Vault
+or `--verify` to check four site starts and exit.
 
 ## Sockets
 
