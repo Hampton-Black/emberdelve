@@ -98,6 +98,18 @@ func test_unknown_appearance_does_not_instance_a_placeholder() -> void:
 	assert_eq(String(node.get_meta("mesh_path", "")), "")
 
 
+func test_statues_tower_over_the_party_without_spilling_into_adjacent_squares() -> void:
+	# The footprint can limit the fitted height, especially for the rearing horse.
+	for id in MeshProp.Appearances.of_type("STATUE"):
+		var statue := MeshProp.new()
+		add_child_autofree(statue)
+		statue.configure({"appearance": id}, "test")
+		var box := MeshProp.aabb_of(statue)
+		assert_almost_eq(box.position.y, 0.0, 0.0001, id)
+		assert_gte(box.size.y, 1.6 * Token.PARTY_HEIGHT, id)
+		assert_lte(maxf(box.size.x, box.size.z), 1.0, id)
+
+
 func test_optional_room_looks_fit_the_same_square_with_a_public_fallback() -> void:
 	var appear = load(APPEARANCES)
 	var full := DirAccess.dir_exists_absolute("res://premium/runtime/environment")

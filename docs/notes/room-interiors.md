@@ -50,6 +50,11 @@ first three entries in the same order also preserves which draw goes against a w
 The private models are visual alternatives for the same props. Neither version adds
 a target, light, inventory item or blocked square.
 
+The fox, horse and stag stand 1.65, 1.70 and 1.90 units tall including their pedestals.
+The party stands 1.00 unit tall. `MeshProp.fit` scales each model uniformly to the
+smaller of its height and footprint limits. The rearing horse spans 0.98 units
+along its longest horizontal axis, just inside its square.
+
 `Room._feature` uses the visible tomb, shrine or work furniture to place details.
 The wall behind it can carry patterned banners and inset candles or shelves. Doors,
 covered segments and torch positions take priority. The boards under a work area
