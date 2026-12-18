@@ -8,7 +8,12 @@ extends CanvasLayer
 ## the prop instead.
 
 
+var _orbiting := false
+var _pointer: Variant = null
+
+
 func _ready() -> void:
+	process_priority = -2 # Measure the HUD before CameraRig projects this frame.
 	Table.entity_moved.connect(func(_id, from, to) -> void:
 		Sfx.footsteps(maxi(absi(to.x - from.x), absi(to.y - from.y))))
 	Table.prop_revealed.connect(func(_p) -> void: Sfx.revealed())
@@ -43,7 +48,14 @@ func _ready() -> void:
 	# already made `event.position` local to WorldView — which is SubViewport
 	# pixels while stretch is on, whether or not the playfield fills the window.
 	%WorldView.gui_input.connect(_on_world_gui_input)
+	%WorldView.mouse_exited.connect(_leave_world)
+	get_window().focus_exited.connect(_leave_world)
+	for panel in [%JournalPanel, %ReactionPanel, %CheckOverlay, $Overlay/Ending, $Overlay/Title]:
+		panel.visibility_changed.connect(_leave_world)
+	Table.site_reset.connect(_leave_world)
 	var world := get_node_or_null("%WorldView/SubViewport/World")
+	if world != null:
+		world.rig.view_changed.connect(_refresh_hover)
 	if world != null and world.has_signal("door_hovered"):
 		world.door_hovered.connect(func(id: String, at: Vector2) -> void: %DoorTag.show_for(id, at))
 	if world != null and world.has_signal("target_hovered"):
@@ -79,7 +91,50 @@ func _place_input() -> void:
 	badge.position = Vector2(Palette.px(20), Palette.px(94)) if fighting else Vector2(38, 180)
 
 
+## The viewport stays full size. The camera eases to this destination with the
+## combat flip, so the same local pixel is used for projecting and picking.
+func _process(_delta: float) -> void:
+	var world := %WorldView.get_node("SubViewport/World") as World
+	if world == null or world.rig == null:
+		return
+	var free := Rect2(Vector2.ZERO, %WorldView.size)
+	if Table.mode == "COMBAT" and %Chin.visible:
+		var top: float = %CombatChips.get_node("Plate").get_global_rect().end.y
+		var bottom := minf(%Chin.global_position.y, $Frame/ActionBar.global_position.y)
+		var origin: Vector2 = %WorldView.global_position
+		if bottom - top > 48.0:
+			free = Rect2(0, top - origin.y, free.size.x, bottom - top).grow(-14.0)
+	world.rig.usable_rect = free
+
+
+func _modal() -> bool:
+	return %JournalPanel.visible or %ReactionPanel.visible or %CheckOverlay.visible or $Overlay/Ending.visible
+
+
+func _leave_world() -> void:
+	_orbiting = false
+	_pointer = null
+	var world := get_node_or_null("%WorldView/SubViewport/World") as World
+	if world:
+		world.clear_hover()
+
+
+func _refresh_hover() -> void:
+	if _pointer != null and not _orbiting and not _modal():
+		var world := %WorldView.get_node("SubViewport/World") as World
+		world.handle_pointer(_pointer, false)
+
+
+func _input(event: InputEvent) -> void:
+	# The release may land on a panel instead of WorldView.
+	if _orbiting and event is InputEventMouseButton \
+			and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+		_orbiting = false
+
+
 func _rotate_view(steps: int) -> void:
+	if _modal():
+		return
 	var world := get_node_or_null("%WorldView/SubViewport/World")
 	if world == null or world.rig == null:
 		return
@@ -87,26 +142,46 @@ func _rotate_view(steps: int) -> void:
 
 
 func _on_world_gui_input(event: InputEvent) -> void:
-	var world := get_node_or_null("%WorldView/SubViewport/World")
-	if world == null or not world.has_method("handle_pointer"):
+	var world := %WorldView.get_node("SubViewport/World") as World
+	if _modal() or world == null:
 		return
-	if not (event is InputEventMouse):
+	if event is InputEventMagnifyGesture:
+		world.rig.zoom_by(log(event.factor) / log(1.085))
 		return
-	# Already Control-local. Do not run viewport_from_window here.
-	var viewport_pos: Vector2 = (event as InputEventMouse).position
+	if event is InputEventPanGesture:
+		world.rig.zoom_by(-event.delta.y * 0.3)
+		return
+	if not event is InputEventMouse:
+		return
+	# WorldView already gives us local pixels. Never convert them twice.
+	_pointer = event.position
 	if event is InputEventMouseMotion:
-		world.handle_pointer(viewport_pos, false)
-		return
-	if event is InputEventMouseButton:
-		var button := event as InputEventMouseButton
-		if button.button_index == MOUSE_BUTTON_LEFT:
-			world.handle_pointer(viewport_pos, button.pressed)
+		if _orbiting and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			world.rig.orbit(event.relative)
+		else:
+			_orbiting = false
+			_refresh_hover()
+	elif event is InputEventMouseButton:
+		match event.button_index:
+			MOUSE_BUTTON_RIGHT:
+				_orbiting = event.pressed and Table.mode != "COMBAT"
+				if _orbiting:
+					world.clear_hover()
+				else:
+					_refresh_hover()
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				if event.pressed:
+					var direction := 1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1
+					world.rig.zoom_by(direction * maxf(0.1, event.factor))
+			MOUSE_BUTTON_LEFT:
+				if not _orbiting and not (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+					world.handle_pointer(event.position, event.pressed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Q/E live on the window viewport so the LineEdit can keep them when it has focus.
 	# The camera itself sits inside a SubViewport and would otherwise never see a key.
-	if not (event is InputEventKey):
+	if not event is InputEventKey or _modal() or get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:

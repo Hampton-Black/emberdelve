@@ -21,8 +21,10 @@ public final class SiteDumper {
     public static String dump(SiteGenerator.GeneratedSite site) {
         var out = new StringBuilder();
         out.append("site, seed ").append(site.seed()).append('\n');
+        var rooms = site.toRooms();
+        out.append("backdrop ").append(rooms.backdrop()).append('\n');
         out.append(site.layout().dump());
-        var origins = site.toRooms().origins();
+        var origins = rooms.origins();
         for (var room : site.rooms()) {
             out.append('\n');
             var origin = origins.get(room.roomId());

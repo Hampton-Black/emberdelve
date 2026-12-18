@@ -311,7 +311,7 @@ func test_the_project_boots_into_chrome_with_an_empty_stretching_world() -> void
 	assert_not_null(world.get_node_or_null("Tokens"), "Task 19 hangs tokens here")
 	assert_not_null(world.get_node_or_null("Overlay"), "Task 20 hangs the click overlay here")
 	var cam: Camera3D = world.get_node("Camera3D")
-	assert_eq(cam.projection, Camera3D.PROJECTION_ORTHOGONAL)
+	assert_eq(cam.projection, Camera3D.PROJECTION_PERSPECTIVE)
 
 	assert_eq(chrome.get_node_or_null("Overlay/Log"), null,
 		"the log left the overlay; it lives in the chin")
@@ -3107,3 +3107,157 @@ func test_simultaneous_saves_share_one_throw_and_reveal_each_verdict() -> void:
 	await wait_seconds(Tumble.reveal_at(1) / 1000.0 + 0.2)
 	assert_eq(Table.transcript.size(), 3)
 	assert_true(overlay.get_node("Panel/Col/Outcome").is_visible_in_tree())
+
+
+func test_combat_fits_the_server_choices_between_the_plate_and_lower_panels() -> void:
+	Table.started = true
+	var scene := SceneFixtures.scene(CRYPT)
+	var chrome := load("res://chrome/chrome.tscn").instantiate() as CanvasLayer
+	add_child_autofree(chrome)
+	await wait_process_frames(4)
+	var world := chrome.get_node("%WorldView/SubViewport/World") as World
+	var rig := world.rig
+	assert_eq(rig.usable_rect.size, chrome.get_node("%WorldView").size)
+	scene.mode = "COMBAT"
+	scene.combat = _combat_view()
+	scene.combat.legalMoves = [{"x": 0, "y": 11}, {"x": 11, "y": 0}]
+	Table.set_scene(scene)
+	await wait_process_frames(4)
+	rig._process(2.0)
+	assert_gt(rig.usable_rect.position.y, 0.0)
+	assert_lt(rig.usable_rect.end.y, chrome.get_node("%Chin").global_position.y)
+	for cell in scene.combat.legalMoves:
+		var tile := world.grid_to_world("crypt", cell.x, cell.y)
+		var at := rig.unproject_position(tile)
+		assert_true(rig.usable_rect.has_point(at), str(at))
+		assert_eq(world.pick_at(at).square, Vector2i(cell.x, cell.y))
+
+
+func test_camera_gestures_cancel_on_exit_and_respect_the_journal_prompt_and_text() -> void:
+	Table.started = true
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var view: SubViewportContainer = chrome.get_node("%WorldView")
+	var rig: CameraRig = view.get_node("SubViewport/World/Camera3D")
+	var wheel := InputEventMouseButton.new()
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.position = view.size / 2
+	view.gui_input.emit(wheel)
+	assert_gt(rig._wanted_zoom, 1.25)
+	var drag := InputEventMouseButton.new()
+	drag.pressed = true
+	drag.button_index = MOUSE_BUTTON_RIGHT
+	drag.position = wheel.position
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(80, 5)
+	motion.position = wheel.position + motion.relative
+	motion.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	view.gui_input.emit(drag)
+	view.gui_input.emit(motion)
+	var turned := rig._angles
+	assert_lt(turned.x, PI / 4)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = wheel.position + Vector2(170, 0)
+	view.gui_input.emit(click)
+	view.mouse_exited.emit()
+	view.gui_input.emit(motion)
+	assert_eq(rig._angles, turned)
+	for panel in [chrome.get_node("%JournalPanel"), chrome.get_node("%ReactionPanel")]:
+		view.gui_input.emit(drag)
+		panel.show()
+		view.gui_input.emit(wheel)
+		view.gui_input.emit(motion)
+		panel.hide()
+		view.gui_input.emit(motion)
+		assert_eq(rig._angles, turned)
+		assert_almost_eq(rig._wanted_zoom, 1.25 * 1.085, 0.0001)
+	chrome.get_node("%InputBox").grab_focus()
+	var e := InputEventKey.new()
+	e.keycode = KEY_E
+	e.pressed = true
+	chrome._unhandled_input(e)
+	assert_eq(rig.corner, 0)
+	assert_true(Net.outbound.is_empty())
+
+
+func test_still_pointer_reprojects_when_the_camera_turns_and_clears_on_exit() -> void:
+	Table.started = true
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var view: SubViewportContainer = chrome.get_node("%WorldView")
+	var world: World = view.get_node("SubViewport/World")
+	var hover: MeshInstance3D = world.get_node("Overlay/Hover")
+	var motion := InputEventMouseMotion.new()
+	motion.position = world.rig.unproject_position(world.grid_to_world("crypt", 4, 2))
+	view.gui_input.emit(motion)
+	assert_true(hover.visible)
+	var before := hover.position
+	world.rig.rotate_by(1)
+	world.rig._process(1.0)
+	assert_true(hover.visible)
+	assert_ne(hover.position, before)
+	assert_eq(world.world_to_grid(hover.position), world.pick_at(motion.position).square)
+	view.mouse_exited.emit()
+	assert_false(hover.visible)
+	assert_true(Net.outbound.is_empty())
+
+
+func test_area_aims_use_the_floor_behind_the_golem_through_the_live_hud() -> void:
+	# Seed 158 hoard. The centres of (6,4) and (6,2) can hit the golem at
+	# (7,3). All three cones contain six squares, so compare the actual tiles.
+	var room := CRYPT.duplicate(true)
+	room.merge({"roomId": "hoard", "width": 15, "height": 13, "mode": "COMBAT"}, true)
+	room.entities = [
+		{"id": "wizard", "kind": "wizard", "name": "Corwin", "x": 6, "y": 3,
+			"hp": 20, "maxHp": 20, "isPlayerControlled": true},
+		{"id": "brute", "kind": "brute", "name": "Brakk", "x": 7, "y": 3,
+			"hp": 16, "maxHp": 16, "isPlayerControlled": false}]
+	room.combat = _combat_view()
+	room.combat.order[0].entityId = "wizard"
+	room.combat.order[1].entityId = "brute"
+	room.combat.activeId = "wizard"
+	room.combat.legalTargets = ["brute"]
+	var cones := [
+		{"aim": {"x": 6, "y": 4}, "squares": [{"x": 6, "y": 4}, {"x": 5, "y": 5},
+			{"x": 6, "y": 5}, {"x": 7, "y": 5}, {"x": 5, "y": 6}, {"x": 6, "y": 6}]},
+		{"aim": {"x": 6, "y": 2}, "squares": [{"x": 6, "y": 2}, {"x": 6, "y": 1},
+			{"x": 7, "y": 1}, {"x": 5, "y": 0}, {"x": 6, "y": 0}, {"x": 7, "y": 0}]},
+		{"aim": {"x": 7, "y": 3}, "squares": [{"x": 7, "y": 3}, {"x": 8, "y": 2},
+			{"x": 8, "y": 3}, {"x": 8, "y": 4}, {"x": 9, "y": 3}, {"x": 9, "y": 4}]}]
+	Table.started = true
+	Table.set_scene(SceneFixtures.scene(room))
+	var chrome := _veil_chrome()
+	await wait_process_frames(4)
+	var view: Control = chrome.get_node("%WorldView")
+	var world: World = view.get_node("SubViewport/World")
+	var footprint := world.get_node("Overlay/Footprint")
+	var brute := world.get_node("Tokens/brute") as Token
+	for corner in 4:
+		world.rig.rotate_by(1)
+		for cone in cones:
+			Table.arm_shove("AREA:BURNING_HANDS")
+			Net.dispatch({"type": "footprints", "spell": "BURNING_HANDS", "footprints": cones})
+			world.rig._process(1.0)
+			var motion := InputEventMouseMotion.new()
+			var cell: Dictionary = cone.aim
+			motion.position = world.rig.unproject_position(world.grid_to_world("hoard", cell.x, cell.y))
+			view.gui_input.emit(motion)
+			assert_eq(footprint.get_child_count(), cone.squares.size())
+			for i in footprint.get_child_count():
+				var s: Dictionary = cone.squares[i]
+				assert_eq(world.world_to_grid(footprint.get_child(i).position), Vector2i(s.x, s.y))
+			var click := InputEventMouseButton.new()
+			click.position = motion.position
+			click.pressed = true
+			click.button_index = MOUSE_BUTTON_LEFT
+			Net.outbound.clear()
+			view.gui_input.emit(click)
+			assert_eq(Net.outbound.size(), 1)
+			if not Net.outbound.is_empty():
+				assert_eq(Net.outbound[0], {"type": "castArea", "actorId": "wizard",
+					"spell": "BURNING_HANDS", "x": cell.x, "y": cell.y})
+			var body := world.rig.unproject_position(brute.body_point())
+			assert_eq(world.pick_at(body).entity_id, "brute")

@@ -20,6 +20,7 @@ extends Node
 signal scene_changed()
 signal mode_changed(mode: String)
 signal entity_added(entity: Dictionary)
+signal travel_started(entity_id: String, to: Vector2i, walk: Dictionary)
 signal entity_moved(entity_id: String, from: Vector2i, to: Vector2i)
 signal prop_revealed(prop: Dictionary)
 signal prop_removed(prop_id: String)
@@ -83,6 +84,7 @@ func expect_restart() -> void:
 
 
 func _ready() -> void:
+	Clock.motion_finished.connect(func() -> void: scene_changed.emit())
 	Net.hello.connect(func(demo: bool, _voice: bool, has_dm: bool) -> void:
 		demo_mode = demo
 		dm_configured = has_dm)
@@ -235,6 +237,7 @@ func _apply_now(list: Array) -> void:
 	var opened := false
 	var closed := false
 	var announcements: Array[Callable] = []
+	var walks: Array[Callable] = []
 
 	for diff in list:
 		match String(diff["kind"]):
@@ -263,7 +266,11 @@ func _apply_now(list: Array) -> void:
 					moving["x"] = to.x
 					moving["y"] = to.y
 					var who := String(diff["entityId"])
-					announcements.append(func() -> void: entity_moved.emit(who, from, to))
+					var walk = diff.get("walk")
+					if walk is Dictionary:
+						walks.append(func() -> void: travel_started.emit(who, to, walk))
+					else:
+						announcements.append(func() -> void: entity_moved.emit(who, from, to))
 
 			"StatChanged":
 				if String(diff["stat"]) == "hp":
@@ -350,6 +357,10 @@ func _apply_now(list: Array) -> void:
 				announcements.append(func() -> void: marker_placed.emit(placed))
 
 	_settle_combat(opened, closed)   # Task 8
+	# All facts have landed. Start the continuous walk before the general
+	# redraw can mistake its destination for a position correction.
+	for walk in walks:
+		walk.call()
 	scene_changed.emit()
 	if opened or closed:
 		mode_changed.emit(mode)
@@ -428,6 +439,10 @@ var combat_beat = null
 var _paragraph_open := false
 
 var error_message := ""
+
+
+func actions_held() -> bool:
+	return awaiting_dm or Clock.in_motion()
 
 
 func _reset_talk() -> void:

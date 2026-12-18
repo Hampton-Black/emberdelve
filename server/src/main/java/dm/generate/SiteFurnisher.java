@@ -73,8 +73,8 @@ final class SiteFurnisher {
                 return null;
             }
 
-            props = new ArrayList<>(PropPlacer.place(random, kit, room.shape(), room.arrival(),
-                    reserved, props));
+            var drawn = PropPlacer.place(random, kit, room.shape(), room.arrival(), reserved, props);
+            props = new ArrayList<>(RoomComposition.arrange(room, drawn));
             var alcove = alcove(random, room, reserved, props);
             if (alcove == null) {
                 return null;
@@ -153,9 +153,8 @@ final class SiteFurnisher {
     }
 
     /**
-     * A hidden alcove beside a host: against a wall where one is in reach, directly behind the
-     * thing a player would search. Takeable hosts are a last resort, because a host carried off
-     * leaves a hint pointing at nothing.
+     * A recess needs a wall. Try the remaining hosts and then the second ring before
+     * rejecting the room. Prefer permanent hosts so the hint survives a pickup.
      */
     private static Alcove alcove(GenRandom random, SiteGenerator.PlacedRoom room,
                                  Set<Square> reserved, List<Prop> props) {
@@ -174,24 +173,18 @@ final class SiteFurnisher {
 
         for (int reach = 1; reach <= SiteRules.MAX_HOST_DISTANCE; reach++) {
             for (var host : shuffled) {
-                Square best = null;
                 for (int dx = -reach; dx <= reach; dx++) {
                     for (int dy = -reach; dy <= reach; dy++) {
                         var square = new Square(host.x() + dx, host.y() + dy);
                         if (Math.max(Math.abs(dx), Math.abs(dy)) != reach
-                                || !inside(room, square) || !free(square, reserved, props)) {
+                                || !inside(room, square) || !PropPlacer.onWall(room.shape(), square)
+                                || !free(square, reserved, props)) {
                             continue;
                         }
-                        if (best == null || (onWall(room, square) && !onWall(room, best))) {
-                            best = square;
-                        }
+                        var prop = new Prop(ALCOVE, PropType.ALCOVE, square.x(), square.y(),
+                                PropPlacer.wallFacing(room.shape(), square), true, List.of(), "");
+                        return new Alcove(prop, host.id());
                     }
-                }
-                if (best != null) {
-                    var prop = new Prop(ALCOVE, PropType.ALCOVE, best.x(), best.y(),
-                            onWall(room, best) ? wallFacing(room, best)
-                                    : awayFrom(host, best), true, List.of(), "");
-                    return new Alcove(prop, host.id());
                 }
             }
         }
@@ -263,7 +256,7 @@ final class SiteFurnisher {
         for (int x = 1; x < room.shape().width() - 1; x++) {
             for (int y = 1; y < room.shape().height() - 1; y++) {
                 var square = new Square(x, y);
-                if (!reserved.contains(square) && solidAt(props, square) == null
+                if (!reserved.contains(square) && !occupied(props, square)
                         && !square.equals(room.arrival())) {
                     open.add(square);
                 }
@@ -334,7 +327,7 @@ final class SiteFurnisher {
         for (int x = 1; x < room.shape().width() - 1; x++) {
             for (int y = 1; y < room.shape().height() - 1; y++) {
                 var square = new Square(x, y);
-                if (reserved.contains(square) || solidAt(props, square) != null) {
+                if (reserved.contains(square) || occupied(props, square)) {
                     continue;
                 }
                 int distance = chebyshev(square, room.arrival());
@@ -349,11 +342,10 @@ final class SiteFurnisher {
 
     // ---- Squares --------------------------------------------------------------------------
 
-    private static Prop solidAt(List<Prop> props, Square square) {
-        return props.stream()
-                .filter(p -> p.x() == square.x() && p.y() == square.y())
-                .filter(p -> p.type().blocksMovement())
-                .findFirst().orElse(null);
+    /** Do not put a figure on top of visible scenery, even when it is walkable. */
+    private static boolean occupied(List<Prop> props, Square square) {
+        return props.stream().anyMatch(p -> p.x() == square.x() && p.y() == square.y()
+                && (!p.hidden() || p.type().blocksMovement()));
     }
 
     private static boolean free(Square square, Set<Square> reserved, List<Prop> props) {
@@ -366,32 +358,12 @@ final class SiteFurnisher {
                 && square.x() < room.shape().width() && square.y() < room.shape().height();
     }
 
-    private static boolean onWall(SiteGenerator.PlacedRoom room, Square square) {
-        return square.x() == 0 || square.y() == 0
-                || square.x() == room.shape().width() - 1
-                || square.y() == room.shape().height() - 1;
-    }
-
     private static int chebyshev(Square a, Square b) {
         return Math.max(Math.abs(a.x() - b.x()), Math.abs(a.y() - b.y()));
     }
 
-    /** Facing as {@code PropPlacer} turns a thing against a wall: south 0, east 90, north 180, west 270. */
-    private static int wallFacing(SiteGenerator.PlacedRoom room, Square square) {
-        if (square.y() == 0) {
-            return 0;
-        }
-        if (square.x() == 0) {
-            return 270;
-        }
-        if (square.y() == room.shape().height() - 1) {
-            return 180;
-        }
-        return 90;
-    }
-
     /** A thing one square in from a wall faces into the room, its back to the nearest wall. */
-    private static int facingInto(SiteGenerator.PlacedRoom room, Square square) {
+    static int facingInto(SiteGenerator.PlacedRoom room, Square square) {
         int w = room.shape().width();
         int h = room.shape().height();
         int toSouth = square.y();
@@ -406,15 +378,5 @@ final class SiteFurnisher {
             return Direction.NORTH.facing();
         }
         return nearest == toWest ? Direction.WEST.facing() : Direction.EAST.facing();
-    }
-
-    /** Back to the host: the alcove opens away from what hides it. */
-    private static int awayFrom(Prop host, Square at) {
-        int dx = Integer.signum(at.x() - host.x());
-        int dy = Integer.signum(at.y() - host.y());
-        if (Math.abs(dx) >= Math.abs(dy) && dx != 0) {
-            return dx > 0 ? Direction.WEST.facing() : Direction.EAST.facing();
-        }
-        return dy > 0 ? Direction.SOUTH.facing() : Direction.NORTH.facing();
     }
 }

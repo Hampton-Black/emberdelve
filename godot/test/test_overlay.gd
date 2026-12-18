@@ -1496,3 +1496,65 @@ func test_a_dead_creatures_square_is_floor_again() -> void:
 	var world := _world_tree()
 	_commit_pick(world, "", Vector2i(8, 6))
 	assert_eq(Net.outbound.size(), 1, "a body is the server's to refuse, as before")
+
+
+func test_diagonal_monsters_pick_each_body_in_both_modes_from_every_corner() -> void:
+	# Seed 118 depth and 318242053 depth. One body projects above the other.
+	for kind in ["skeleton", "wolf"]:
+		var view := CRYPT.duplicate(true)
+		var pos := Vector2i(4, 6) if kind == "skeleton" else Vector2i(5, 9)
+		view.entities = [KEEPER.duplicate()]
+		view.entities[0].merge({"x": pos.x, "y": pos.y}, true)
+		for offset in [Vector2i.RIGHT, Vector2i.DOWN]:
+			view.entities.append({"id": kind if offset.x else kind + "-2", "kind": kind,
+				"x": pos.x + offset.x, "y": pos.y + offset.y, "hp": 7, "maxHp": 7,
+				"isPlayerControlled": false})
+		var world := _world_with_scene(SceneFixtures.scene(view)) as World
+		for mode in ["EXPLORATION", "COMBAT"]:
+			world.rig.settle(mode)
+			for corner in 4:
+				for id in [kind, kind + "-2"]:
+					var token := world.get_node("Tokens/" + id) as Token
+					for height in [0.15, 0.28, 0.49]:
+						var at := world.rig.unproject_position(token.global_position + Vector3.UP * height)
+						var hit := world.pick_at(at)
+						assert_eq(hit.entity_id, id, "%s corner %d" % [mode, corner])
+						assert_eq(hit.square, world.world_to_grid(token.position))
+				var free := world.grid_to_world(view.roomId, pos.x + 2, pos.y)
+				assert_eq(world.pick_at(world.rig.unproject_position(free)).square, pos + Vector2i(2, 0))
+				world.rig.rotate_by(1)
+				world.rig._process(1.0)
+
+
+func test_picks_at_orbit_limits_and_through_the_tactical_pullback() -> void:
+	var scene := SceneFixtures.scene(DOORWAY)
+	scene.entities[0].y = 9
+	var world := _world_with_scene(scene) as World
+	var rig := world.rig
+	var token := world.get_node("Tokens/fighter") as Token
+	var door: WallBay
+	for bay in world.get_node("Room/Walls").get_children():
+		if bay.has_meta("exit_id"):
+			door = bay
+	var floor_at := world.grid_to_world("crypt", 7, 9)
+	for motion in [Vector2(130, -300), Vector2(-83, 400)]:
+		rig.orbit(motion)
+		for i in 4:
+			rig.zoom_by(signf(motion.y) * 3)
+		rig._process(2.0)
+		world._update_wall_view(true)
+		assert_eq(world.pick_at(rig.unproject_position(token.body_point())).entity_id, "fighter")
+		assert_eq(world.pick_at(rig.unproject_position(floor_at)).square, Vector2i(7, 9))
+		assert_eq(world.pick_at(rig.unproject_position(door.leaf_bounds().get_center())).target_id, "door-north")
+	var angles := rig._angles
+	var zoom := rig._zoom
+	Table.set_scene(_crossed())
+	Table.set_scene(scene)
+	assert_eq(rig._angles, angles)
+	assert_eq(rig._zoom, zoom)
+	rig.frame("COMBAT")
+	for i in 36:
+		rig._process(1.0 / 30.0)
+		assert_eq(world.pick_at(rig.unproject_position(floor_at)).square, Vector2i(7, 9))
+	assert_eq(rig.projection, Camera3D.PROJECTION_ORTHOGONAL)
+	assert_true(Net.outbound.is_empty())

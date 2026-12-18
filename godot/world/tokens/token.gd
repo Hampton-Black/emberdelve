@@ -9,6 +9,11 @@ const DRAIN_SECONDS := 0.34
 const BAR_WIDTH := 0.72
 const BAR_HEIGHT := 0.085
 const CROSSFADE_SECONDS := 0.2
+# At 30 ft, three footfalls per second walking and 4.5 running.
+const WALK_STEP := 1.0 / 3.0
+const RUN_STEP := 0.5
+const RUN_SPEED := 2.25
+const TURN_SPEED := 5.0 * PI
 ## Knocked down (M5 phase 1): the figure tips onto its back. A tilt, not a clip — the kit has no
 ## lying-down loop, and a dead figure already owns Death_A. Short of flat so it does not sink.
 const PRONE_TILT := 1.35
@@ -27,60 +32,64 @@ const CARRIED_LIGHT_RANGE := 2.6
 const CARRIED_LIGHT_ENERGY := 0.9
 const CARRIED_LIGHT_COLOR := Color(1.0, 0.62, 0.3)
 
+## Fitted world heights. One square is one unit. The public brute shares
+## the warrior mesh but keeps the golem's stature on the board.
+const PARTY_HEIGHT := 1.0
+const GOLEM_HEIGHT := 1.35
 const MODELS := {
 	"fighter": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
-		"height": 0.8,
+		"height": PARTY_HEIGHT,
 	},
 	# The tinted Knight is the free fallback; the KayKit Rogue is in OPTIONAL_MODELS.
 	"rogue": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
-		"height": 0.8,
+		"height": PARTY_HEIGHT,
 		"tint": Color(0.55, 0.62, 0.78),
 	},
 	# The casters' free fallback, the tinted Knight: warm white for the cleric, violet for the
 	# wizard. KayKit's Mage and Cleric are in OPTIONAL_MODELS.
 	"cleric": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
-		"height": 0.8,
+		"height": PARTY_HEIGHT,
 		"tint": Color(0.92, 0.86, 0.66),
 	},
 	"wizard": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
-		"height": 0.8,
+		"height": PARTY_HEIGHT,
 		"tint": Color(0.62, 0.5, 0.82),
 	},
 	"skeleton": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.68,
+		"height": 0.85,
 	},
 	"brute": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.68,
+		"height": GOLEM_HEIGHT,
 	},
 	# The M5 roster on its own figures (PR 11): the humanoids are fitted to Rig_Medium and play
 	# the shared clips; the beasts carry their own clips at the scale they were made at.
-	"ghoul": {"path": "res://dev/ghoul_v2/Ghoul_v2.glb", "height": 0.8},
-	"zombie": {"path": "res://dev/zombie_v2/Zombie_v2.glb", "height": 0.68},
-	"goblin": {"path": "res://dev/goblin_v2/Goblin_v2.glb", "height": 0.52},
+	"ghoul": {"path": "res://dev/ghoul_v2/Ghoul_v2.glb", "height": 1.0},
+	"zombie": {"path": "res://dev/zombie_v2/Zombie_v2.glb", "height": 0.85},
+	"goblin": {"path": "res://dev/goblin_v2/Goblin_v2.glb", "height": 0.65},
 	# Free stand-ins for the two premium KayKit orcs (OPTIONAL_MODELS) in a plain clone.
 	"hobgoblin": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 0.72,
+		"height": 0.9,
 		"tint": Color(0.82, 0.52, 0.4),
 	},
 	"ogre": {
 		"path": "res://world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb",
-		"height": 1.0,
+		"height": 1.25,
 		"tint": Color(0.7, 0.6, 0.45),
 	},
-	"rat": {"path": "res://dev/rat_v2/Rat_v2.glb", "height": 0.38},
-	"wolf": {"path": "res://dev/wolf_v2/Wolf_v2.glb", "height": 0.5},
-	"bat": {"path": "res://dev/bat_v1/Bat_v1.glb", "height": 0.48},
+	"rat": {"path": "res://dev/rat_v2/Rat_v2.glb", "height": 0.475},
+	"wolf": {"path": "res://dev/wolf_v2/Wolf_v2.glb", "height": 0.625},
+	"bat": {"path": "res://dev/bat_v1/Bat_v1.glb", "height": 0.6},
 	# The ooze's shell is the "Gel" surface, drawn with GEL_SHADER (see _gel).
-	"ooze": {"path": "res://dev/ooze_v1/Ooze_v1.glb", "height": 0.73},
-	"spider": {"path": "res://dev/spider_v1/Widow_v1.glb", "height": 0.48},
-	"owlbear": {"path": "res://dev/owlbear_v2/Owlbear_refined.glb", "height": 1.0},
+	"ooze": {"path": "res://dev/ooze_v1/Ooze_v1.glb", "height": 0.9125},
+	"spider": {"path": "res://dev/spider_v1/Widow_v1.glb", "height": 0.6},
+	"owlbear": {"path": "res://dev/owlbear_v2/Owlbear_refined.glb", "height": 1.25},
 }
 
 const CLIPS := {
@@ -92,9 +101,13 @@ const CLIPS := {
 		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_MovementBasic.glb",
 		"clip": "Walking_A", "loop": true,
 	},
+	"run": {
+		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_MovementBasic.glb",
+		"clip": "Running_A", "loop": true,
+	},
 	"attack-melee-right": {
 		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_CombatMelee.glb",
-		"clip": "Melee_1H_Attack_Chop", "loop": false,
+		"clip": "Melee_1H_Attack_Chop", "loop": false, "contact": 20.0 / 30.0,
 	},
 	"die": {
 		"path": "res://world/kits/characters/kaykit_animations/Rig_Medium_General.glb",
@@ -135,9 +148,13 @@ const LARGE_CLIPS := {
 		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_MovementBasic.glb",
 		"clip": "Walking_A", "loop": true,
 	},
+	"run": {
+		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_MovementBasic.glb",
+		"clip": "Running_A", "loop": true,
+	},
 	"attack-melee-right": {
 		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_CombatMelee.glb",
-		"clip": "Melee_1H_Slash", "loop": false,
+		"clip": "Melee_1H_Slash", "loop": false, "contact": 0.58,
 	},
 	"die": {
 		"path": "res://premium/runtime/characters/kaykit_animations/Rig_Large_General.glb",
@@ -165,13 +182,13 @@ const PREMIUM := "res://premium/runtime/characters/"
 const CHAMPION := "res://premium/runtime/studies/champion_fighter_v2/Champion_grip.glb"
 const CHAMPION_SHADER := preload("res://world/tokens/champion.gdshader")
 const OPTIONAL_MODELS := {
-	"fighter": {"path": CHAMPION, "height": 0.8},
-	"rogue": {"path": PREMIUM + "kaykit_adventurers/Rogue.glb", "height": 0.8},
-	"wizard": {"path": PREMIUM + "kaykit_adventurers/Mage.glb", "height": 0.8},
-	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": 0.8},
-	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.75},
-	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.1},
-	"brute": {"path": PREMIUM + "kaykit_skeletons/Skeleton_Golem.glb", "height": 0.95},
+	"fighter": {"path": CHAMPION, "height": PARTY_HEIGHT},
+	"rogue": {"path": PREMIUM + "kaykit_adventurers/Rogue.glb", "height": PARTY_HEIGHT},
+	"wizard": {"path": PREMIUM + "kaykit_adventurers/Mage.glb", "height": PARTY_HEIGHT},
+	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": PARTY_HEIGHT},
+	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.9375},
+	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.375},
+	"brute": {"path": PREMIUM + "kaykit_skeletons/Skeleton_Golem.glb", "height": GOLEM_HEIGHT},
 }
 ## Optional figures on KayKit's Rig_Large: they need LARGE_CLIPS as well as their mesh.
 const LARGE_KINDS := ["ogre", "brute"]
@@ -198,9 +215,17 @@ var _player: AnimationPlayer
 var _current := ""
 var _swipes := SwipeOrder.new()
 var _tween: Tween
+var _walk_points: Array[Vector3] = []
+var _walk_square := Vector2i.ZERO
+var _combat_move := false
+var _seconds_per_unit := 1.0
+var _step_length := WALK_STEP
+var _distance_to_step := 0.0
 var _fill: MeshInstance3D
 var _fill_mat: StandardMaterial3D
-var _height := 0.8
+var _height := PARTY_HEIGHT
+var _flight_lift := 0.0
+var _strike_distance := 0.0
 var _torch_attach: BoneAttachment3D
 var _champion_body: MeshInstance3D
 var _torch_out := false
@@ -227,6 +252,111 @@ func configure(entity: Dictionary) -> void:
 	face_towards(1.0, 1.0)
 
 
+## A point on the lower body for the camera, below the weapon and health bar.
+func body_point() -> Vector3:
+	# Keep the sightline low enough for the public bookcase to fade beside a tall figure.
+	var rise := _height * (0.15 if prone else 0.35)
+	return global_position + Vector3.UP * minf(rise, 0.25)
+
+
+## Round the shoulders and crown. A box's upper corners steal clicks on a
+## visible figure one diagonal behind, especially on short creatures.
+func pick_distance(origin: Vector3, end: Vector3) -> float:
+	var radius := clampf(_height * 0.32, 0.30, 0.4)
+	var top := _height + _flight_lift - 0.04
+	var inset := minf(radius, top * 0.5)
+	var closest := Geometry3D.get_closest_points_between_segments(origin, end,
+		global_position + Vector3.UP * inset, global_position + Vector3.UP * (top - inset))
+	if closest[0].distance_squared_to(closest[1]) > radius * radius:
+		return INF
+	return origin.distance_to(closest[0])
+
+
+## Only the path being drawn lives here. Table already holds the approved
+## destination. Keep the stride phase on a redirect, even within one tile.
+func walking() -> bool:
+	return not _walk_points.is_empty()
+
+
+func remaining_route() -> PackedVector3Array:
+	var route := PackedVector3Array([position])
+	route.append_array(_walk_points)
+	return route
+
+
+func walking_to(square: Vector2i) -> bool:
+	return walking() and _walk_square == square and _combat_move == (Table.mode == "COMBAT")
+
+
+func walk_to(square: Vector2i, walk: Dictionary) -> void:
+	var world := _host_world()
+	if world == null or dead or walking_to(square):
+		return
+	if _tween:
+		_tween.kill()
+		_tween = null
+	var continuing := walking()
+	_combat_move = Table.mode == "COMBAT"
+	_walk_square = square
+	_walk_points.clear()
+	for bend in walk.get("via", []):
+		_walk_points.append(world.grid_to_world(world.current_room_id(), int(bend.x), int(bend.y)))
+	_walk_points.append(world.grid_to_world(world.current_room_id(), square.x, square.y))
+	# Count grid steps along the supplied route. A diagonal is one step,
+	# but takes its full physical distance to cover. Redirect from the figure.
+	var steps := 0.0
+	var previous := position
+	for point in _walk_points:
+		var offset := point - previous
+		steps += maxf(absf(offset.x), absf(offset.z))
+		previous = point
+	var running := steps > 2.0001
+	_seconds_per_unit = float(walk.secondsPerUnit) / (RUN_SPEED if running else 1.0)
+	if _seconds_per_unit <= 0 or position.is_equal_approx(_walk_points.back()):
+		position = _walk_points.back()
+		stop_walk()
+		return
+	var stride := RUN_STEP if running else WALK_STEP
+	_distance_to_step = _distance_to_step * stride / _step_length if continuing else 0.06
+	_step_length = stride
+	# Flying and crawling rigs keep their own locomotion at the new cadence.
+	var clip := "run" if running and _player and _player.has_animation("run") else "walk"
+	if _player and _player.has_animation(clip):
+		var rate := _player.get_animation(clip).length / (2.0 * stride * _seconds_per_unit)
+		if _current == clip:
+			_player.play(clip, -1.0, rate)
+		else:
+			_play(clip, rate)
+
+
+func stop_walk() -> void:
+	_walk_points.clear()
+	if not dead and _current in ["walk", "run"]:
+		_play("idle")
+
+
+func _advance_walk(delta: float) -> void:
+	var remaining := delta / _seconds_per_unit
+	while remaining > 0 and walking():
+		var offset := _walk_points[0] - position
+		var distance := offset.length()
+		var travel := minf(remaining, distance)
+		if distance > 0.0001:
+			var pivot := get_node("Pivot") as Node3D
+			var heading := atan2(offset.x, offset.z)
+			pivot.rotation.y = rotate_toward(pivot.rotation.y, heading, TURN_SPEED * travel * _seconds_per_unit)
+		position = position.move_toward(_walk_points.front(), travel)
+		remaining -= travel
+		_distance_to_step -= travel
+		if _distance_to_step <= 0:
+			Sfx.play("step", 0.42)
+			_distance_to_step = _step_length - fposmod(-_distance_to_step, _step_length)
+		if travel >= distance:
+			position = _walk_points.pop_front()
+	if not walking():
+		stop_walk()
+
+
 func slide_to(square: Vector2i) -> void:
 	var world := _host_world()
 	if world == null:
@@ -250,13 +380,50 @@ func slide_to(square: Vector2i) -> void:
 			_play("idle"))
 
 
-func swing() -> void:
+func swing(distance := 0.0) -> void:
 	if _player == null or not _player.has_animation(RIGHT_ATTACK):
 		return
+	_strike_distance = distance
 	var attack := _swipes.next() if _player.has_animation(LEFT_ATTACK) else RIGHT_ATTACK
 	_player.stop()
 	_player.play(attack, CROSSFADE_SECONDS * 0.25)
 	_current = attack
+
+
+## Move the equipped figure within its stance. The token, bar, light and
+## server square stay put. Drive the pose from the clip so interruptions and
+## manual playback also restore the stance.
+func _pose_weapon(figure: Node3D, world: World, large: bool) -> void:
+	# Allow for the inside face of the wall and the weapon in guard.
+	var guard := 0.49 if large else 0.44
+	var room := world.current_floor_rect().grow(-WallBay.DEPTH * 0.5 - guard)
+	var at := Vector2(global_position.x, global_position.z)
+	var shift := at.clamp(room.position, room.end) - at
+	var pivot := figure.get_parent() as Node3D
+	figure.position = pivot.global_basis.inverse() * Vector3(shift.x, 0.0, shift.y)
+	figure.rotation.y = 0.0
+	if _player.current_animation != RIGHT_ATTACK:
+		return
+	var t := _player.current_animation_position
+	# The large rig finishes its slash on local -X. Turn back into the
+	# room if the wall on that side would swallow the axe.
+	if large and figure.position.x > 0.1:
+		var turn := smoothstep(0.20, 0.32, t) * (1.0 - smoothstep(0.77, 0.86, t))
+		figure.rotation.y = turn * deg_to_rad(62.0)
+	# A distant attack uses the same clip without stepping off its square.
+	if _strike_distance <= 0.0 or _strike_distance > sqrt(2.0) + 0.001:
+		return
+	# The slash reaches 1.2 units on its own. Turning into the chop brings
+	# the axe onto the centre line at 0.59. Step the remaining distance.
+	var weight := smoothstep(0.04, IMPACT_SECONDS, t) * (1.0 - smoothstep(IMPACT_SECONDS, 0.46, t))
+	if large:
+		figure.position.z += weight * maxf(0.0, _strike_distance - 1.2)
+	else:
+		# Keep the guard offset until the raised weapon swings forward.
+		var extend := smoothstep(0.17, IMPACT_SECONDS, t) * (1.0 - smoothstep(IMPACT_SECONDS, 0.32, t))
+		figure.position *= 1.0 - extend
+		figure.position.z += weight * clampf(_strike_distance - 0.59, 0.0, 0.77)
+		figure.rotation.y = weight * deg_to_rad(23.0)
 
 
 func set_hp(next_hp: int, next_max: int) -> void:
@@ -270,6 +437,9 @@ func set_hp(next_hp: int, next_max: int) -> void:
 	max_hp = next_max
 	if next_hp <= 0 and not dead:
 		dead = true
+		if walking():
+			position = _walk_points.back()
+			stop_walk()
 		_dying = IMPACT_SECONDS if hurt else 0.0
 		if _dying <= 0.0:
 			_drop()
@@ -351,7 +521,7 @@ func set_conditions(kinds: Array) -> void:
 		add_child(label)
 	if label != null:
 		label.text = caption
-		label.position.y = _height + 0.5
+		label.position.y = _height + _flight_lift + 0.5
 		label.visible = not caption.is_empty()
 	var held := false
 	for kind in kinds:
@@ -390,6 +560,8 @@ func face_towards(dx: float, dz: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if walking():
+		_advance_walk(delta)
 	if _dying > 0.0:
 		_dying -= delta
 		if _dying <= 0.0:
@@ -413,7 +585,7 @@ func _on_animation_finished(anim_name: StringName) -> void:
 		_play("idle")
 
 
-func _play(clip: String) -> void:
+func _play(clip: String, rate := 1.0) -> void:
 	if _player == null or not _player.has_animation(clip):
 		return
 	if _current == clip:
@@ -422,7 +594,7 @@ func _play(clip: String) -> void:
 		var skel := _champion_body.get_parent()
 		_champion_body.set("blend_shapes/GripRight", float(clip != "die" and skel.has_node("Weapon/Mesh")))
 		_champion_body.set("blend_shapes/GripLeft", float(clip != "die" and skel.has_node("CarriedTorch/Mesh")))
-	_player.play(clip, CROSSFADE_SECONDS)
+	_player.play(clip, CROSSFADE_SECONDS, rate)
 	_current = clip
 
 
@@ -468,9 +640,11 @@ func _mount_figure(kind: String) -> void:
 		return
 	var spec := model_spec(kind)
 	_height = float(spec.get("height", 1.15))
+	# The bat flies above its fitted rest bounds. Leave room for the upstroke.
+	_flight_lift = 0.55 if kind == "bat" else 0.0
 	var bar := get_node_or_null("Bar") as Node3D
 	if bar:
-		bar.position.y = _height + 0.3
+		bar.position.y = _height + _flight_lift + 0.3
 	if _carries_light:
 		_mount_carried_light()
 	if spec.is_empty() or not ResourceLoader.exists(String(spec["path"])):
@@ -502,11 +676,14 @@ func _mount_figure(kind: String) -> void:
 	var equipment := mount_weapon(model, kind)
 	if equipment:
 		_mark_party_layer(equipment)
+		var world := _host_world()
+		if world != null:
+			_player.mixer_applied.connect(_pose_weapon.bind(figure, world, kind in LARGE_KINDS))
 
 
 ## The game clips a figure brings itself, named as the game names them. A creature off the
-## KayKit rigs (the wolf) ships its clips in its own GLB; these two loop, the rest play once.
-const OWN_LOOPING := ["idle", "walk"]
+## KayKit rigs (the wolf) ships its clips in its own GLB. Loop idle and locomotion.
+const OWN_LOOPING := ["idle", "walk", "run"]
 
 
 func _bind_clips(model: Node3D, kind: String) -> AnimationPlayer:
@@ -553,9 +730,22 @@ static func _build_library(clips: Dictionary) -> AnimationLibrary:
 		var anim := _steal(String(spec["path"]), String(spec["clip"]))
 		if anim == null:
 			continue
+		if spec.has("contact"):
+			_time_strike(anim, spec.contact)
 		anim.loop_mode = Animation.LOOP_LINEAR if bool(spec["loop"]) else Animation.LOOP_NONE
 		library.add_animation(String(game_name), anim)
 	return library
+
+
+## Compress the wind-up of the copied KayKit clips to meet the existing
+## sound and HP cue. Let the heavier slash take longer to settle.
+static func _time_strike(anim: Animation, contact: float) -> void:
+	for track in anim.get_track_count():
+		for key in anim.track_get_key_count(track):
+			var t := anim.track_get_key_time(track, key)
+			var at := t * IMPACT_SECONDS / contact if t <= contact else IMPACT_SECONDS + (t - contact) * 0.65
+			anim.track_set_key_time(track, key, at)
+	anim.length = IMPACT_SECONDS + (anim.length - contact) * 0.65
 
 
 static func _steal(from_path: String, clip: String) -> Animation:
@@ -759,10 +949,13 @@ static func mount_weapon(model: Node3D, kind: String) -> BoneAttachment3D:
 	skel.add_child(attach)
 	mesh_root.name = "Mesh"
 	if kind == "fighter":
-		# Match the closed palm and the axe's world size in the v2 comparison.
+		# Fit the axe to the champion's closed palm at its in-game height.
 		var slot := skel.get_bone_global_rest(skel.find_bone("handslot.r"))
 		mesh_root.position = slot.affine_inverse() * Vector3(-0.835, 1.049, 0.01)
-		mesh_root.scale = Vector3.ONE * (0.28 / model.scale.x)
+		mesh_root.scale = Vector3.ONE * (0.35 / model.scale.x)
+	elif kind == "hobgoblin":
+		# Tip the wide axe head up around the grip so the chop clears the floor.
+		mesh_root.rotate_z(deg_to_rad(14.0))
 	attach.add_child(mesh_root)
 	return attach
 

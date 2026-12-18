@@ -1,10 +1,11 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://world/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://world/camera_rig.gd" id="2_cam"]
 [ext_resource type="Script" path="res://world/room.gd" id="4_room"]
 [ext_resource type="Script" path="res://world/lighting.gd" id="5_light"]
 [ext_resource type="Script" path="res://world/overlay.gd" id="6_overlay"]
+[ext_resource type="Script" path="res://world/surroundings/backdrop.gd" id="7_backdrop"]
 
 [sub_resource type="Environment" id="EnvTorchlit"]
 background_mode = 1
@@ -36,7 +37,11 @@ tonemap_mode = 3
 [node name="World" type="Node3D"]
 script = ExtResource("1_world")
 
+[node name="Backdrop" type="Node3D" parent="."]
+script = ExtResource("7_backdrop")
+
 [node name="Camera3D" type="Camera3D" parent="."]
+process_priority = -1
 projection = 1
 current = true
 size = 10.8

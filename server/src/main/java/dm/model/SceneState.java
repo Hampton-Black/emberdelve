@@ -15,6 +15,7 @@ import java.util.List;
  */
 public record SceneState(
         String roomId,
+        Backdrop backdrop,
         List<RoomView> rooms,
         List<EntityView> entities,
         /**

@@ -2,11 +2,13 @@ package dm.generate;
 
 import dm.content.KitDefinition;
 import dm.model.Appearances;
+import dm.model.Direction;
 import dm.model.Prop;
 import dm.model.PropType;
 import dm.model.Square;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -75,29 +77,67 @@ public final class PropPlacer {
         already.forEach(p -> taken.add(new Square(p.x(), p.y())));
 
         for (var entry : kit.props()) {
+            var type = entry.type();
             int max = entry.unique() ? Math.min(1, entry.maxCount()) : entry.maxCount();
             int count = random.between(entry.minCount(), max);
 
             for (int i = 0; i < count; i++) {
-                var square = choose(random, shape, taken, partyStart, entry.type(), placed);
-                if (square == null) {
-                    continue;
+                var square = choose(random, shape, taken, partyStart, type, placed);
+                if (square == null) continue;
+                int rotation = facing(random, shape, square, partyStart, type);
+                var look = entry.appearances().isEmpty()
+                        ? Appearances.defaultFor(type) : random.pick(entry.appearances());
+                if (isCoffin(look) && !onWall(shape, square)) continue;
+                if (isCandleGroup(look)) {
+                    // Use the drawn wall position to pick a side, without drawing again and
+                    // changing the rest of the site just to move a candle.
+                    square = candles(shape, taken, partyStart, placed, square, look.equals("plaque_candles"));
+                    if (square == null) continue;
+                    rotation = onWall(shape, square) ? facing(random, shape, square, partyStart, type) : 0;
                 }
                 taken.add(square);
-                placed.add(new Prop(
-                        uniqueId(placed, entry.type().name().toLowerCase() + "-" + i),
-                        entry.type(),
-                        square.x(),
-                        square.y(),
-                        facing(random, shape, square, partyStart, entry.type()),
-                        false,
-                        java.util.List.of(),
-                        entry.appearances().isEmpty()
-                                ? Appearances.defaultFor(entry.type())
-                                : random.pick(entry.appearances())));
+                placed.add(new Prop(uniqueId(placed, type.name().toLowerCase() + "-" + i),
+                        type, square.x(), square.y(), rotation, false, List.of(), look));
             }
         }
         return List.copyOf(placed);
+    }
+
+    static boolean isCandleGroup(String look) {
+        return look.equals("candles") || look.equals("candles2") || look.equals("plaque_candles");
+    }
+
+    private static boolean isCoffin(String look) {
+        return look.equals("coffin") || look.equals("coffin_decorated");
+    }
+
+    /** A tomb or shrine takes precedence over a statue or coffin. Leave the tomb's ends open. */
+    static Square candles(RoomShape shape, Set<Square> taken, Square start,
+                           List<Prop> placed, Square drawn, boolean plaque) {
+        var primary = new ArrayList<Square>();
+        var secondary = new ArrayList<Square>();
+        for (var focus : placed) {
+            if (focus.hidden()) continue;
+            boolean tomb = focus.type() == PropType.SARCOPHAGUS;
+            boolean shrine = focus.appearance().equals("shrine")
+                    || focus.appearance().equals("shrine_candles");
+            if (!tomb && !shrine && focus.type() != PropType.STATUE && !isCoffin(focus.appearance())) {
+                continue;
+            }
+            var options = tomb || shrine ? primary : secondary;
+            boolean northSouth = focus.rotation() % 180 == 0;
+            for (var direction : Direction.values()) {
+                if (tomb && (northSouth ? direction.dx() == 0 : direction.dy() == 0)) continue;
+                var at = new Square(focus.x() + direction.dx(), focus.y() + direction.dy());
+                if (inside(shape, at) && !taken.contains(at) && !at.equals(start)
+                        && (!plaque || onWall(shape, at))) {
+                    options.add(at);
+                }
+            }
+        }
+        var choices = primary.isEmpty() ? secondary : primary;
+        return choices.stream().min(Comparator.comparingInt(at ->
+                Math.max(Math.abs(at.x() - drawn.x()), Math.abs(at.y() - drawn.y())))).orElse(null);
     }
 
     private static String uniqueId(List<Prop> placed, String id) {
@@ -113,20 +153,17 @@ public final class PropPlacer {
     }
 
     /**
-     * A free square that satisfies the type's affinity, or any free square if none does.
-     *
-     * <p>The fallback matters in small rooms, where the wall ring can fill up. A prop in a
-     * slightly wrong place beats a prop that silently never appeared — and the kit's minimum
-     * counts are a promise the generator has to keep.
+     * In tight rooms, required furniture can fall back to open space. Skip edge clutter
+     * instead of putting it in the aisle. Keep the paving around each door free of rubble.
      */
     private static Square choose(GenRandom random, RoomShape shape, Set<Square> taken,
                                  Square partyStart, PropType type, List<Prop> placed) {
-        var preferred = free(candidates(shape, partyStart, type, placed), taken, partyStart, type);
+        var preferred = free(candidates(shape, partyStart, type, placed), taken, partyStart);
         var square = firstWalkable(random, shape, partyStart, type, placed, preferred);
-        if (square != null) {
+        if (square != null || type == PropType.RUBBLE || type == PropType.SCENERY) {
             return square;
         }
-        var anywhere = free(allSquares(shape), taken, partyStart, type);
+        var anywhere = free(allSquares(shape), taken, partyStart);
         return firstWalkable(random, shape, partyStart, type, placed, anywhere);
     }
 
@@ -151,6 +188,12 @@ public final class PropPlacer {
         int start = random.between(0, options.size() - 1);
         for (int i = 0; i < options.size(); i++) {
             var candidate = options.get((start + i) % options.size());
+            // Skip a bad edge after the draw, so an already suitable pile stays put.
+            if (type == PropType.RUBBLE && (!onWall(shape, candidate)
+                    || placed.stream().anyMatch(p -> p.type() == PropType.DOOR
+                    && Math.abs(p.x() - candidate.x()) <= 1 && Math.abs(p.y() - candidate.y()) <= 1))) {
+                continue;
+            }
             if (!type.blocksMovement()) {
                 return candidate;
             }
@@ -163,16 +206,14 @@ public final class PropPlacer {
         return null;
     }
 
-    private static List<Square> free(List<Square> squares, Set<Square> taken, Square partyStart,
-                                     PropType type) {
+    private static List<Square> free(List<Square> squares, Set<Square> taken, Square partyStart) {
         var out = new ArrayList<Square>();
         for (var square : squares) {
             if (taken.contains(square)) {
                 continue;
             }
-            // A player who spawns inside a pillar is a bug the renderer shows and the engine
-            // does not. Things you can walk through may share the square.
-            if (square.equals(partyStart) && type.blocksMovement()) {
+            // Keep the arrival clear even of walkable scenery.
+            if (square.equals(partyStart)) {
                 continue;
             }
             out.add(square);
@@ -262,6 +303,10 @@ public final class PropPlacer {
         if (affinityOf(type) == Affinity.AXIS_FAR) {
             return partyStart.y() < shape.height() / 2 ? 0 : 180;
         }
+        return onWall(shape, square) ? wallFacing(shape, square) : random.pick(List.of(0, 90, 180, 270));
+    }
+
+    static int wallFacing(RoomShape shape, Square square) {
         if (square.y() == 0) {
             return 0;
         }
@@ -271,13 +316,10 @@ public final class PropPlacer {
         if (square.y() == shape.height() - 1) {
             return 180;
         }
-        if (square.x() == shape.width() - 1) {
-            return 90;
-        }
-        return random.pick(List.of(0, 90, 180, 270));
+        return 90;
     }
 
-    private static boolean onWall(RoomShape shape, Square square) {
+    static boolean onWall(RoomShape shape, Square square) {
         return square.x() == 0 || square.y() == 0
                 || square.x() == shape.width() - 1 || square.y() == shape.height() - 1;
     }

@@ -23,6 +23,7 @@ the decision, not the component.
 | [0013](0013-scarcity-is-the-engines-not-the-narrators.md) | Scarcity is the engine's, not the narrator's | Proposed |
 | [0014](0014-specs-and-beads-replace-plan-documents.md) | Specs and beads replace plan documents | Accepted 2026-12-14 |
 | [0015](0015-the-parser-decides-who-speaks.md) | The parser decides who speaks, not the model | Accepted 2026-12-14 |
+| [0016](0016-bounded-orbit-keeps-a-tactical-view.md) | Orbit in perspective while exploring and fight in orthographic | Accepted 2026-12-18 |
 
 0001–0008 were back-filled on 2026-09-06 from decisions already recorded in `AGENTS.md`; 0015 was
 back-filled on 2026-12-14 when `AGENTS.md` was cut down. Where an ADR and `AGENTS.md` disagree,

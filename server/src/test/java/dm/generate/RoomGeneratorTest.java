@@ -37,6 +37,11 @@ class RoomGeneratorTest {
             var room = GENERATOR.generate("crypt", seed);
 
             assertNotEquals(room.partyStart(), room.skeletonSpawn(), "seed " + seed);
+            for (var prop : room.props()) {
+                var at = new dm.model.Square(prop.x(), prop.y());
+                assertNotEquals(room.partyStart(), at);
+                assertNotEquals(room.skeletonSpawn(), at);
+            }
         }
     }
 

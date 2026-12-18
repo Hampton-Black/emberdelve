@@ -37,6 +37,13 @@ class ReplayRunnerTest {
             Path.of("src/test/resources/sessions/crypt-fight.jsonl");
 
     @Test
+    void playedTiledEntranceStillReplays() {
+        var result = ReplayRunner.replay(Path.of("src/test/resources/sessions/tiled-entrance.jsonl"));
+        assertTrue(result.matched(), result.firstDivergence());
+        assertTrue(result.compared() > 0);
+    }
+
+    @Test
     @DisplayName("a recorded fight replays to the same events it produced the first time")
     void recordedSessionReplays() throws Exception {
         var result = ReplayRunner.replay(SESSION);

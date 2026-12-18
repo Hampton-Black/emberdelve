@@ -5,17 +5,24 @@ import dm.content.RoomDefinition;
 import dm.engine.ClockDraw;
 import dm.engine.GameEngine;
 import dm.engine.NameDraw;
+import dm.engine.Rooms;
 import dm.engine.ScriptedDiceRoller;
+import dm.engine.Site;
+import dm.model.Backdrop;
 import dm.model.Entity;
 import dm.model.LightingPreset;
 import dm.model.PropType;
 import dm.model.RoomRole;
 import dm.state.EventLog;
+import dm.wire.Json;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,6 +41,46 @@ class SiteContentsTest {
             out.add(GENERATOR.generate(seed));
         }
         return out;
+    }
+
+    @Test
+    void everyThemeCanDrawEveryBackdropAndReplayKeepsTheChoice() {
+        var draws = new EnumMap<Theme, EnumSet<Backdrop>>(Theme.class);
+        for (var site : SITES) {
+            var rooms = site.toRooms();
+            draws.computeIfAbsent(Theme.draw(site.seed()), t -> EnumSet.noneOf(Backdrop.class))
+                    .add(rooms.backdrop());
+            var replay = Rooms.site(rooms.seed(), rooms.structureOnly());
+            assertEquals(rooms.backdrop(), replay.backdrop());
+        }
+        for (var theme : Theme.values()) {
+            assertEquals(EnumSet.allOf(Backdrop.class), draws.get(theme));
+        }
+    }
+
+    @Test
+    void sceneryBelongsToTheSiteAcrossCrossingsAndRestarts() {
+        var authored = Rooms.authored(CONTENT, "crypt", "gallery", "chapel", "undercroft", "vault");
+        var engine = new GameEngine(CONTENT, new EventLog(), new ScriptedDiceRoller(10), authored);
+        engine.start();
+        assertEquals(Backdrop.ABYSS, engine.scene().backdrop());
+        // Pin the seed mapping independently of enum order and the current generator.
+        var examples = Map.of(1, Backdrop.BURIED_CRYPT, 3, Backdrop.SUNKEN_VAULT, 4, Backdrop.ABYSS);
+        for (int seed : List.of(1, 3, 4)) {
+            var site = SITES.get(seed);
+            var look = examples.get(seed);
+            engine.restart(Site.undressed(site.toRooms()));
+            var wire = Json.MAPPER.valueToTree(engine.scene());
+            assertEquals(look.name(), wire.path("backdrop").asText());
+            assertFalse(wire.has("seed"));
+            var exit = site.room("entrance").exits().stream()
+                    .filter(e -> !e.wayOut()).findFirst().orElseThrow();
+            engine.crossExit(exit.id());
+            assertEquals(exit.toRoomId(), engine.scene().roomId());
+            assertEquals(look, engine.scene().backdrop());
+            engine.restart();
+            assertEquals(look, engine.scene().backdrop());
+        }
     }
 
     @Test
@@ -65,6 +112,71 @@ class SiteContentsTest {
     }
 
     @Test
+    void tiledEntranceKeepsOneCandleGroupBesideTheTomb() {
+        var site = GENERATOR.generate(318242053);
+        assertEquals(site.rooms(), GENERATOR.generate(318242053).rooms());
+        var entrance = site.room("entrance");
+        var candles = entrance.props().stream().filter(p -> p.appearance().equals("candles")).toList();
+        assertEquals(1, candles.size());
+        var group = candles.getFirst();
+        var tomb = entrance.prop("sarcophagus-0");
+        assertEquals(7, tomb.x());
+        assertEquals(11, tomb.y());
+        assertEquals(1, Math.abs(tomb.x() - group.x()));
+        assertEquals(tomb.y(), group.y());
+        assertTrue(group.actions().isEmpty());
+    }
+
+    @Test
+    void decorationsHaveRoomBesideTheirFocusAndLeaveSpawnsClear() {
+        for (var site : SITES) {
+            for (var room : site.rooms()) {
+                var spawn = room.startPositions().skeletonSpawn();
+                for (var p : room.props()) {
+                    if (p.hidden()) continue;
+                    var where = site.seed() + " " + room.roomId() + " " + p.id();
+                    if (p.appearance().startsWith("coffin") || p.type() == PropType.RUBBLE) {
+                        assertTrue(p.x() == 0 || p.y() == 0 || p.x() == room.width() - 1
+                                || p.y() == room.height() - 1, where);
+                    }
+                    if (p.type() == PropType.RUBBLE) {
+                        assertFalse(room.exits().stream().anyMatch(e -> Math.abs(e.x() - p.x()) <= 1
+                                && Math.abs(e.y() - p.y()) <= 1), where);
+                    }
+                    if (p.type() != PropType.SCENERY) continue;
+                    assertFalse(spawn.x() == p.x() && spawn.y() == p.y(), where);
+                    assertFalse(room.occupants().stream().anyMatch(o -> o.x() == p.x() && o.y() == p.y()), where);
+                    if (p.appearance().startsWith("candles") || p.appearance().equals("plaque_candles")) {
+                        assertTrue(room.props().stream().anyMatch(f -> !f.hidden()
+                                && (f.type() == PropType.SARCOPHAGUS || f.type() == PropType.STATUE
+                                || f.appearance().startsWith("shrine") || f.appearance().startsWith("coffin"))
+                                && Math.abs(f.x() - p.x()) + Math.abs(f.y() - p.y()) == 1), where);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void foxVigilSearchHasAWallBehindTheRecess() {
+        // 20261218-172932-044c3c6d: the chair at (8,14) had a free-standing niche at (7,14).
+        var study = GENERATOR.generate(159595563).room("depth-2");
+        assertWallRecess(study);
+    }
+
+    private static void assertWallRecess(RoomDefinition room) {
+        var alcove = room.prop(SiteFurnisher.ALCOVE);
+        boolean supported = switch (alcove.rotation()) {
+            case 0 -> alcove.y() == 0;
+            case 90 -> alcove.x() == room.width() - 1;
+            case 180 -> alcove.y() == room.height() - 1;
+            case 270 -> alcove.x() == 0;
+            default -> false;
+        };
+        assertTrue(supported, () -> room.roomId() + " unsupported " + alcove);
+    }
+
+    @Test
     @DisplayName("every room has a hidden alcove behind a visible, solid host within two squares")
     void everyRoomHasASecret() {
         for (var site : SITES) {
@@ -75,6 +187,7 @@ class SiteContentsTest {
                 assertEquals(1, hidden.size(), "seed " + site.seed() + " " + room.roomId());
                 var alcove = hidden.getFirst();
                 assertEquals(PropType.ALCOVE, alcove.type());
+                assertWallRecess(room);
                 var host = room.prop(alcove.host());
                 assertFalse(host.hidden());
                 assertTrue(host.type().blocksMovement());

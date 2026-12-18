@@ -11,9 +11,11 @@ extends Node3D
 ## dungeon: the origin table is never cleared and no room is ever re-centred, so the room behind
 ## you is still where you left it. How much of each one is drawn is `Room.level_for`.
 
+signal wall_view_changed(floor_rect: Rect2, eye: Vector3, perspective: bool)
+
 const CameraRigScript := preload("res://world/camera_rig.gd")
+const Backdrop := preload("res://world/surroundings/backdrop.gd")
 const TOKEN_SCENE := preload("res://world/tokens/token.tscn")
-const MarkerGlyph := preload("res://world/marker.gd")
 
 ## Player-controlled tokens sit on this layer so the party's OmniLight can light them
 ## without they themselves shadowing it. Membership is isPlayerControlled, never "fighter".
@@ -27,12 +29,18 @@ const PARTY_LOOK := {
 }
 
 var rig: CameraRigScript
+@onready var backdrop := get_node_or_null("Backdrop") as Backdrop
 var _room_id := ""
 ## Where each room sits in world space, and how big it is — absolute positions in the server's
 ## world frame, not offsets from wherever the party happens to be. Invariant #4 is untouched:
 ## this is one scene with several rectangles in it, not several scenes.
 var _origins: Dictionary = {}
 var _sizes: Dictionary = {}
+
+var _last_eye := Vector3.ZERO
+var _last_perspective := false
+## Static world-space bounds, including any foreground props in visited rooms.
+var _tall_props: Dictionary[MeshProp, AABB] = {}
 
 
 func _ready() -> void:
@@ -44,18 +52,76 @@ func _ready() -> void:
 	Table.mode_changed.connect(_on_mode_changed)
 	Table.entity_added.connect(_on_entity_added)
 	Table.entity_moved.connect(_on_entity_moved)
+	Table.travel_started.connect(_on_travel_started)
 	Table.entity_died.connect(_on_entity_died)
 	Table.strike.connect(_on_strike)
 	Table.room_lighting_changed.connect(_on_room_lighting_changed)
 	Table.site_reset.connect(_on_site_reset)
+	Table.shove_changed.connect(_frame_decision)
+	Table.combat_changed.connect(_frame_decision)
 	_on_scene_changed()
 	_fit_world_viewport()
 	_update_party_light()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_fit_world_viewport()
+	if rig and Table.mode == "EXPLORATION":
+		_follow_party()
 	_update_party_light()
+	_update_prop_fades(delta)
+	_update_wall_view()
+
+
+func _update_wall_view(force := false) -> void:
+	if rig == null or not _sizes.has(_room_id):
+		return
+	var perspective := rig.projection == Camera3D.PROJECTION_PERSPECTIVE
+	var eye := rig.global_position if perspective else rig.global_basis.z
+	if not force and perspective == _last_perspective and eye.is_equal_approx(_last_eye):
+		return
+	_last_eye = eye
+	_last_perspective = perspective
+	var floor_rect := current_floor_rect()
+	if backdrop:
+		backdrop.set_view(floor_rect, eye, perspective)
+	for view in Table.scene.get("rooms", []):
+		var room := _node_for_room(String(view.roomId))
+		if room != null:
+			room.set_wall_view(floor_rect, eye, perspective)
+	wall_view_changed.emit(floor_rect, eye, perspective)
+
+
+func current_floor_rect() -> Rect2:
+	var centre := room_origin(_room_id)
+	var size := Vector2(_size_of(_room_id))
+	return Rect2(Vector2(centre.x, centre.z) - size * 0.5, size)
+
+
+## Perspective rays converge at the eye. In combat they run parallel.
+## Test each figure against the actual projection throughout the transition.
+func _update_prop_fades(delta: float) -> void:
+	if rig == null or _tall_props.is_empty():
+		return
+	var holder := get_node_or_null("Tokens")
+	if holder == null:
+		return
+	var bodies: Array[Vector3] = []
+	for child in holder.get_children():
+		var token := child as Token
+		if token != null and not token.dead and token.is_visible_in_tree():
+			bodies.append(token.body_point())
+	for prop in _tall_props:
+		var bounds := _tall_props[prop]
+		var blocking := false
+		for body in bodies:
+			var toward_camera := rig.global_basis.z
+			if rig.projection == Camera3D.PROJECTION_PERSPECTIVE:
+				toward_camera = body.direction_to(rig.global_position)
+			if bounds.intersects_ray(body, toward_camera) != null:
+				blocking = true
+				break
+		prop.fade_for_figure(blocking, delta)
 
 
 func register_room(room_id: String, size: Vector2i, origin: Vector3) -> void:
@@ -128,6 +194,10 @@ func _size_of(room_id: String) -> Vector2i:
 ## to tell sites apart: every generated site has an `entrance`, and a delve that ended on its stair
 ## used to come back to `entrance` and keep the last site's rooms on screen.
 func _on_site_reset() -> void:
+	if backdrop:
+		backdrop.clear()
+	if rig:
+		rig.reset_view()
 	_room_id = ""
 	_origins.clear()
 	_sizes.clear()
@@ -136,6 +206,11 @@ func _on_site_reset() -> void:
 func _on_scene_changed() -> void:
 	var room_id := String(Table.scene.get("roomId", ""))
 	_register_rooms()
+	if backdrop:
+		var changed := backdrop.sync(Table.scene.get("rooms", []), Table.scene.get("backdrop", "ABYSS"))
+		if changed and room_id == _room_id:
+			_update_wall_view(true)
+		backdrop.set_lighting(Table.room())
 	# A new room (a crossing, hello, reconnect, restart into a different id) snaps. The same room
 	# emitting scene_changed is a token moving or a lid opening — follow, do not settle,
 	# or the combat ceremony's pull-back never plays. Props rebuild on roomId only;
@@ -147,14 +222,53 @@ func _on_scene_changed() -> void:
 		_rebuild_markers()
 		_rebuild_tokens()
 		_follow_party()
+		_frame_decision()
 		if rig:
 			rig.settle(Table.mode)
+			_update_prop_fades(MeshProp.FADE_SECONDS)
+			_update_wall_view(true)
 		_refresh_overlay()
 		return
 	_sync_tokens()
 	_sync_prone()
 	_follow_party()
+	_frame_decision()
 	_refresh_overlay()
+
+
+## Fit all figures and the server's choices once per change. Hovering one
+## footprint must never pan the other choices out from under the pointer.
+func _frame_decision() -> void:
+	if rig == null:
+		return
+	var points := PackedVector3Array()
+	var combat = Table.scene.get("combat")
+	if combat is Dictionary and _room_id == Table.scene.get("roomId"):
+		for e in Table.scene.get("entities", []):
+			var base := grid_to_world(_room_id, int(e.x), int(e.y))
+			var bar := get_node_or_null("Tokens/%s/Bar" % e.id) as Node3D
+			var headroom := Vector3.UP * (bar.position.y + 0.15 if bar else 1.5)
+			points.append(base)
+			points.append(base + headroom)
+			# The scene already has the destination. Keep the start and the
+			# bends in frame until the figure has crossed the floor.
+			var token := _token_node(String(e.id))
+			if token and token.walking():
+				for point in token.remaining_route():
+					points.append(point)
+					points.append(point + headroom)
+		var cells: Array = combat.get("legalMoves", [])
+		if not Table.footprints.is_empty():
+			cells = []
+			for footprint in Table.footprints:
+				cells.append(footprint.aim)
+				cells.append_array(footprint.squares)
+		for cell in cells:
+			var base := grid_to_world(_room_id, int(cell.x), int(cell.y))
+			for x in [-0.5, 0.5]:
+				for z in [-0.5, 0.5]:
+					points.append(base + Vector3(x, 0, z))
+	rig.decision_points = points
 
 
 ## Last, so highlights are painted through the room just taken — see overlay.gd's _ready.
@@ -173,6 +287,9 @@ func _on_room_lighting_changed(room_id: String) -> void:
 	var node := _node_for_room(room_id)
 	if node != null:
 		node.rebuild_fires(view, _room_id)
+		if backdrop and room_id == _room_id:
+			backdrop.set_lighting(view)
+		_update_wall_view(true)
 	_snap_brazier_fires(room_id)
 	var lighting := get_node_or_null("Room/Lighting")
 	if lighting != null and lighting.has_method("apply"):
@@ -255,6 +372,8 @@ func _rebuild_rooms() -> void:
 ## the current room's hidden props, so the diff channel is current-room-scoped by convention.
 func _on_prop_revealed(prop: Dictionary) -> void:
 	_instance_prop(prop, _room_id)
+	if prop.get("type") == "ALCOVE":
+		_update_wall_view(true)
 
 
 func _on_prop_removed(prop_id: String) -> void:
@@ -263,6 +382,8 @@ func _on_prop_removed(prop_id: String) -> void:
 		return
 	var node := holder.get_node_or_null(NodePath(prop_id))
 	if node != null:
+		if node is MeshProp:
+			_tall_props.erase(node)
 		holder.remove_child(node)
 		node.free()
 
@@ -321,6 +442,7 @@ func _markers_of(room_id: String) -> Node3D:
 ## it guards is a secret drawn on the floor of a room the player has never walked into, and the
 ## props holder is nowhere `_darken` can reach.
 func _rebuild_props() -> void:
+	_tall_props.clear()
 	var holder := get_node_or_null("Props") as Node3D
 	if holder == null:
 		return
@@ -352,8 +474,14 @@ func _instance_prop(prop: Dictionary, room_id: String) -> void:
 		return
 	if bool(prop.get("hidden", false)):
 		return
-	PropPlace.into(holder, prop, room_id,
+	var node := PropPlace.into(holder, prop, room_id,
 		grid_to_world(room_id, int(prop.get("x", 0)), int(prop.get("y", 0))))
+	if node is PropPlace.Alcove:
+		wall_view_changed.connect(node.set_wall_view)
+	if node is MeshProp:
+		var bounds := _visual_aabb(node)
+		if bounds.size.y >= MeshProp.TALL_HEIGHT:
+			_tall_props[node as MeshProp] = bounds
 
 
 func _props_of(room_id: String) -> Node3D:
@@ -401,7 +529,12 @@ func _sync_tokens() -> void:
 			continue
 		token.set_hp(int(entity.get("hp", 0)), int(entity.get("maxHp", 1)))
 		var want := Vector2i(int(entity.get("x", 0)), int(entity.get("y", 0)))
-		if world_to_grid(token.position) != want:
+		if token.walking():
+			if token.walking_to(want):
+				continue
+			token.stop_walk()
+			token.slide_to(want)
+		elif world_to_grid(token.position) != want:
 			token.slide_to(want)
 	for child in holder.get_children():
 		if not live.has(String(child.name)):
@@ -444,6 +577,23 @@ func _on_entity_added(entity: Dictionary) -> void:
 	_instance_token(entity)
 
 
+## A redirect starts visually at the figure, even when Table is already
+## several squares ahead. This hint only affects the server's animation path.
+func walking_square(actor: String) -> Variant:
+	var token := _token_node(actor)
+	if token and token.walking():
+		return world_to_grid(token.position)
+	return null
+
+
+func _on_travel_started(entity_id: String, to: Vector2i, walk: Dictionary) -> void:
+	var token := _token_node(entity_id)
+	if token:
+		token.walk_to(to, walk)
+		if Table.mode == "COMBAT" and token.walking():
+			Clock.hold_for_motion(token.walking)
+
+
 func _on_entity_moved(entity_id: String, _from: Vector2i, to: Vector2i) -> void:
 	var token := _token_node(entity_id)
 	if token:
@@ -461,10 +611,9 @@ func _on_strike(actor_id: String, target_id: String, _connected: bool, _at: int)
 	if actor == null:
 		return
 	var target := _token_node(target_id)
-	if target:
-		var delta: Vector3 = target.global_position - actor.global_position
-		actor.face_towards(delta.x, delta.z)
-	actor.swing()
+	var offset := target.global_position - actor.global_position if target else Vector3.ZERO
+	actor.face_towards(offset.x, offset.z)
+	actor.swing(offset.length())
 
 
 func _set_bars_visible(in_combat: bool) -> void:
@@ -490,7 +639,11 @@ func _follow_party() -> void:
 	var count := 0
 	for e in Table.scene.get("entities", []):
 		if bool(e.get("isPlayerControlled", false)):
-			centre += grid_to_world(_room_id, int(e["x"]), int(e["y"]))
+			var token := _token_node(String(e.id))
+			if token and token.walking():
+				centre += token.position
+			else:
+				centre += grid_to_world(_room_id, int(e["x"]), int(e["y"]))
 			count += 1
 	if count == 0:
 		return
@@ -618,7 +771,8 @@ func viewport_from_window(window_pos: Vector2) -> Vector2:
 
 ## What is under the pointer: a figure if the ray touches one, otherwise the
 ## floor square it lands on. Tokens first — an isometric ray through a figure's
-## head meets the floor a square or two behind it.
+## head meets the floor a square or two behind it. An armed area spell
+## explicitly targets the floor. Use that same ray for preview and cast.
 func pick_at(viewport_pos: Vector2) -> Dictionary:
 	var nothing := {"entity_id": "", "target_id": "", "square": null}
 	var cam := rig
@@ -634,12 +788,12 @@ func pick_at(viewport_pos: Vector2) -> Dictionary:
 	var best_id := ""
 	var best_t := INF
 	var holder := get_node_or_null("Tokens") as Node3D
-	if holder != null:
+	if holder != null and not Table.shove_mode.begins_with("AREA:"):
 		for child in holder.get_children():
 			var token := child as Token
-			if token == null or token.dead:
+			if token == null or token.dead or not token.is_visible_in_tree():
 				continue
-			var t := _ray_aabb_t(origin, dir, _token_aabb(token))
+			var t := token.pick_distance(origin, origin + dir * cam.far)
 			if t < best_t:
 				best_t = t
 				best_id = String(token.name)
@@ -702,12 +856,11 @@ func _target_under(origin: Vector3, dir: Vector3, floor_t: float) -> String:
 	var walls := get_node_or_null("Room/Walls") as Node3D
 	if walls != null:
 		for child in walls.get_children():
-			if not (child is Node3D) or not child.has_meta("exit_id"):
+			if not (child is WallBay) or not child.has_meta("exit_id"):
 				continue
-			var box := _visual_aabb(child as Node3D)
-			if box.size == Vector3.ZERO:
-				continue
-			var t := _ray_aabb_t(origin, dir, box)
+			var door := child as WallBay
+			var t := minf(_ray_aabb_t(origin, dir, door.leaf_bounds()),
+				_ray_aabb_t(origin, dir, door.threshold_bounds()))
 			if t < best_t:
 				best_t = t
 				best_id = String(child.get_meta("exit_id"))
@@ -829,6 +982,14 @@ func _report_target(action: Dictionary) -> void:
 	target_hovered.emit(id, entity_screen_point(id) if not id.is_empty() else Vector2.ZERO)
 
 
+func clear_hover() -> void:
+	_report_door({})
+	_report_target({})
+	var overlay := get_node_or_null("Overlay")
+	if overlay:
+		overlay.set_hover()
+
+
 func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
 	if Table.combat_held():
 		return
@@ -854,16 +1015,11 @@ func handle_pointer(viewport_pos: Vector2, clicked: bool) -> void:
 		overlay.set_hover(hover_square, hover_kind)
 
 
-func _token_aabb(token: Token) -> AABB:
-	var p := token.global_position
-	return AABB(Vector3(p.x - 0.4, 0.0, p.z - 0.4), Vector3(0.8, 1.2, 0.8))
-
-
 func _ray_aabb_t(origin: Vector3, dir: Vector3, aabb: AABB) -> float:
 	var min_p := aabb.position
 	var max_p := aabb.end
 	var tmin := 0.0
-	var tmax := 500.0
+	var tmax := INF
 	for i in 3:
 		var o: float = origin[i]
 		var d: float = dir[i]

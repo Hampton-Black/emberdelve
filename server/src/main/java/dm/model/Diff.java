@@ -1,5 +1,6 @@
 package dm.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
@@ -36,7 +37,25 @@ public sealed interface Diff {
 
     record EntityRemoved(String entityId) implements Diff {}
 
-    record EntityMoved(String entityId, int fromX, int fromY, int x, int y) implements Diff {}
+    /** Base walking pace and intermediate points for voluntary travel. */
+    record Walk(double secondsPerUnit, java.util.List<Square> via) {
+        public Walk {
+            via = java.util.List.copyOf(via);
+        }
+
+        public static Walk atSpeed(int speedFeet, java.util.List<Square> via) {
+            // Six seconds at the actor's listed speed, five feet per world unit.
+            return new Walk(6.0 * 5 / Math.max(5, speedFeet), via);
+        }
+    }
+
+    record EntityMoved(String entityId, int fromX, int fromY, int x, int y,
+                       @JsonInclude(JsonInclude.Include.NON_NULL)
+                       Walk walk) implements Diff {
+        public EntityMoved(String entityId, int fromX, int fromY, int x, int y) {
+            this(entityId, fromX, fromY, x, y, null);
+        }
+    }
 
     record StatChanged(String entityId, String stat, int from, int to) implements Diff {}
 

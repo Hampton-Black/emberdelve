@@ -87,7 +87,7 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 	# Arrival holds the exploration bar; doors stay live (spec §8d). Attacks, moves,
 	# and prop clicks wait. In a fight the board stays locked — a clicked door is
 	# refused server-side anyway, and 4h9.9 closed the attack-during-narration window.
-	if Table.awaiting_dm:
+	if Table.actions_held():
 		if in_fight:
 			return {}
 		return _exit_intent(target_id)
@@ -258,12 +258,14 @@ func _marker_intent(target_id: String) -> Dictionary:
 func commit(action: Dictionary) -> void:
 	if action.is_empty():
 		return
-	if Table.awaiting_dm and String(action.get("kind", "")) != "exit":
+	if Table.actions_held() and String(action.get("kind", "")) != "exit":
 		return
 	match String(action.get("kind", "")):
 		"move", "blocked":
 			var at: Vector2i = action["square"]
-			Net.move_to(String(action["actor_id"]), at.x, at.y)
+			var actor := String(action["actor_id"])
+			var world := _host()
+			Net.move_to(actor, at.x, at.y, world.walking_square(actor) if world else null)
 		"attack":
 			Net.attack(String(action["actor_id"]), String(action["target_id"]))
 		"shove":
@@ -362,7 +364,7 @@ func refresh() -> void:
 	_clear($Moves)
 	_clear($Targets)
 	var combat = Table.scene.get("combat", null)
-	if not _is_player_turn(combat):
+	if Clock.in_motion() or not _is_player_turn(combat):
 		return
 	var world := _host()
 	if world == null:

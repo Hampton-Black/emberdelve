@@ -227,13 +227,13 @@ func test_opening_combat_through_diffs_starts_the_pull_back() -> void:
 		"half_height must not already be the combat target")
 
 
-func test_framing_constants_match_renderer_and_outlast_the_pull_back() -> void:
+func test_the_combat_ceremony_outlasts_the_pull_back() -> void:
 	var rig := _rig()
-	assert_almost_eq(rig.EXPLORATION_HALF_HEIGHT, 5.4, 0.0001)
+	assert_almost_eq(rig.EXPLORATION_HALF_HEIGHT, 4.32, 0.0001)
 	assert_almost_eq(rig.COMBAT_MAX_HALF_HEIGHT, 10.0, 0.0001)
 	assert_almost_eq(rig.FRAMING_SECONDS, 1.1, 0.0001)
 	assert_almost_eq(rig.FOLLOW_SECONDS, 0.34, 0.0001)
-	assert_almost_eq(rig.FOLLOW_SLACK, 1.4, 0.0001)
+	assert_almost_eq(rig.fov, 25.0, 0.0001)
 	assert_eq(Table.CEREMONY_MS, 1200)
 	assert_lt(int(round(rig.FRAMING_SECONDS * 1000.0)), Table.CEREMONY_MS,
 		"the ceremony hold outlasts the pull-back so the DM does not talk over it")
@@ -271,9 +271,7 @@ func test_follow_eases_the_focus_toward_the_point() -> void:
 	assert_ne(rig.global_position, before, "the camera actually uses the followed point")
 
 
-func test_a_follow_shorter_than_slack_still_moves() -> void:
-	# FOLLOW_SLACK is clamp-to-room slack in Renderer.ts, not a deadzone. A 0.5-square
-	# follow must still chase, or someone "restored" a deadzone Three.js never had.
+func test_a_half_square_follow_still_moves() -> void:
 	var rig := _rig()
 	rig.set_process(false)
 	rig.settle("EXPLORATION")
@@ -282,7 +280,7 @@ func test_a_follow_shorter_than_slack_still_moves() -> void:
 	rig._process(rig.FOLLOW_SECONDS)
 	var after: Vector3 = rig._focus
 	assert_false(after.is_equal_approx(before),
-		"FOLLOW_SLACK must not swallow a follow shorter than 1.4")
+		"a half-square follow still moves the camera")
 
 
 func test_exploration_follow_is_the_party_centroid_not_the_fighter() -> void:
@@ -341,10 +339,7 @@ func test_the_pixel_pipeline_is_gone() -> void:
 # ---- The camera, in a room that is not the entrance
 
 
-func test_the_clamp_follows_the_room_the_party_is_in() -> void:
-	# camera_rig.gd's own warning: a clamp fighting the follow "quietly cancels" it. Built
-	# around Vector3.ZERO, the clamp holds the camera over the entrance while the follow asks
-	# it to chase a party fourteen squares north, and the party walks out of shot.
+func test_exploration_follows_the_party_in_a_distant_room() -> void:
 	Table.set_scene(SceneFixtures.scene(_room_at(12, 12, Vector3(0.0, 0.0, -14.0))))
 	var rig := _rig()
 	rig.set_process(false)
@@ -394,3 +389,64 @@ func test_descend_again_rebuilds_a_site_whose_room_ids_repeat() -> void:
 	assert_eq(world.current_room_id(), "entrance")
 	assert_eq(world.room_origin("depth-2"), Vector3.ZERO,
 		"the old site's rooms are forgotten")
+
+
+func test_the_hybrid_restores_the_orbit_unless_the_player_turns_in_combat() -> void:
+	var rig := _rig() as CameraRig
+	rig.set_process(false)
+	rig.settle("EXPLORATION")
+	rig.orbit(Vector2(-95, -500))
+	for i in 4:
+		rig.zoom_by(3)
+	rig._process(2.0)
+	assert_eq(rig.projection, Camera3D.PROJECTION_PERSPECTIVE)
+	assert_almost_eq(rig._angles.y, CameraRig.MIN_PITCH, 0.0001)
+	assert_almost_eq(rig._zoom, 1.85, 0.0001)
+	var pose := rig.global_transform
+	rig.frame("COMBAT")
+	rig._process(CameraRig.ALIGN_SECONDS)
+	assert_almost_eq(rig._angles.y, CameraRig.ELEVATION, 0.0001)
+	assert_almost_eq(rig._angles.x, PI / 4, 0.0001)
+	rig._process(0.4)
+	assert_between(rig.fov, 0.1, 24.9)
+	rig._process(0.5)
+	assert_eq(rig.projection, Camera3D.PROJECTION_ORTHOGONAL)
+	var battle := rig.global_transform
+	rig.orbit(Vector2(90, 90))
+	rig.zoom_by(-1)
+	rig._process(0.5)
+	assert_true(rig.global_transform.is_equal_approx(battle))
+	rig.frame("EXPLORATION")
+	rig._process(2.0)
+	assert_true(rig.global_transform.is_equal_approx(pose))
+	rig.settle("COMBAT")
+	rig.rotate_by(-1)
+	rig._process(1.0)
+	rig.frame("EXPLORATION")
+	rig._process(2.0)
+	assert_almost_eq(rig._angles.x, -PI / 4, 0.0001)
+	assert_almost_eq(rig._angles.y, CameraRig.ELEVATION, 0.0001)
+	assert_almost_eq(rig._zoom, 1.85, 0.0001)
+
+
+func test_snap_from_between_diagonals_and_reset_on_another_delve() -> void:
+	var world := _world_tree() as World
+	var rig := world.rig
+	rig.orbit(Vector2(-220, 500))
+	rig.zoom_by(-3)
+	rig._process(2.0)
+	assert_almost_eq(rig._angles.y, CameraRig.MAX_PITCH, 0.0001)
+	assert_almost_eq(rig._zoom, 1.0, 0.0001)
+	rig.rotate_by(1)
+	rig._process(0.6)
+	assert_almost_eq(rig._angles.x, 3 * PI / 4, 0.0001)
+	rig.rotate_by(1)
+	rig._process(0.2)
+	rig.orbit(Vector2(15, 12))
+	var interrupted := rig._angles
+	rig._process(1.0)
+	assert_eq(rig._angles, interrupted)
+	Table.site_reset.emit()
+	Table.set_scene(SceneFixtures.scene(CRYPT))
+	assert_eq(rig.corner, 0)
+	assert_eq(rig._zoom, CameraRig.DEFAULT_ZOOM)

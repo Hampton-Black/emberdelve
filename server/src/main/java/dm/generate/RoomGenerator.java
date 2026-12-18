@@ -73,9 +73,8 @@ public final class RoomGenerator {
                 if (square.equals(partyStart)) {
                     continue;
                 }
-                boolean blocked = props.stream().anyMatch(p ->
-                        p.x() == x && p.y() == y && p.type().blocksMovement());
-                if (!blocked) {
+                boolean occupied = props.stream().anyMatch(p -> p.x() == x && p.y() == y);
+                if (!occupied) {
                     return square;
                 }
             }

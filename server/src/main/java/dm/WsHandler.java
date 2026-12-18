@@ -7,6 +7,7 @@ import dm.engine.GameEngine;
 import dm.model.Difficulty;
 import dm.model.TurnAction;
 import dm.model.Spell;
+import dm.model.Square;
 import dm.model.Entity;
 import dm.model.Event;
 import dm.model.RollPurpose;
@@ -27,6 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,8 +50,7 @@ public final class WsHandler {
      *
      * <p>This is the server spending real time on pacing, which looks like a layering violation
      * and is not: the beat between "it reaches you" and "it hits you" is the DM's, not the
-     * renderer's. It happens to be long enough to cover the client's move animation, which is
-     * the longest a slide can take.
+     * renderer's. The client also holds the reveal queue until the moving figure arrives.
      */
     private static final long BEAT_MS = 750;
 
@@ -273,7 +274,9 @@ public final class WsHandler {
                     message.path("actorId").asText(),
                     message.path("x").asInt(),
                     message.path("y").asInt(),
-                    sink));
+                    sink, Optional.of(message.path("displayed"))
+                            .filter(p -> p.path("x").isInt() && p.path("y").isInt())
+                            .map(p -> new Square(p.get("x").asInt(), p.get("y").asInt()))));
 
             // A room change replaces everything, so it answers with a whole Scene rather than
             // diffs. The client already rebuilds props and tokens when roomId changes.

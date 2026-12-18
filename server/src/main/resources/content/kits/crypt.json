@@ -49,7 +49,8 @@
       "unique": false,
       "appearances": [
         "rubble_half",
-        "rubble_large"
+        "rubble_large",
+        "rubble_overgrown"
       ]
     },
     {
@@ -71,6 +72,7 @@
       "unique": false,
       "appearances": [
         "skull",
+        "skull_candle",
         "bone_a",
         "ribcage"
       ]

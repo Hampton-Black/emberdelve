@@ -1,6 +1,7 @@
 package dm.generate;
 
 import dm.content.ContentLoader;
+import dm.content.KitDefinition;
 import dm.model.Prop;
 import dm.model.PropType;
 import dm.model.Square;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -16,6 +18,43 @@ class PropPlacerTest {
 
     private static final ContentLoader CONTENT = new ContentLoader();
     private static final Square START = new Square(1, 1);
+
+    @Test
+    void candlesFlankVisibleLandmarksAndRespectReservations() {
+        var shape = ShapeGenerator.generate(new GenRandom(7), CONTENT.kit("crypt"));
+        var shrine = new Prop("shrine", PropType.FURNITURE, 4, 0, 0, false, List.of(), "shrine");
+        var reserved = Set.of(new Square(3, 0), new Square(4, 1));
+        var kit = only(PropType.SCENERY, "candles2");
+        var props = PropPlacer.place(new GenRandom(5), kit, shape, START, reserved, List.of(shrine));
+        assertEquals(2, props.size());
+        assertEquals(new Square(5, 0), new Square(props.getLast().x(), props.getLast().y()));
+        assertEquals(List.of(), PropPlacer.place(new GenRandom(5), kit, shape, START));
+        var hidden = new Prop("hidden", PropType.SARCOPHAGUS, 4, 4, 0, true);
+        assertEquals(List.of(hidden), PropPlacer.place(new GenRandom(5), kit, shape,
+                START, Set.of(), List.of(hidden)));
+    }
+
+    @Test
+    void noSpaceForClutterDoesNotSpillItIntoTheAisle() {
+        var shape = ShapeGenerator.generate(new GenRandom(7), CONTENT.kit("crypt"));
+        var edge = new HashSet<Square>();
+        for (int x = 0; x < shape.width(); x++) {
+            for (int y = 0; y < shape.height(); y++) {
+                if (x == 0 || y == 0 || x == shape.width() - 1 || y == shape.height() - 1) {
+                    edge.add(new Square(x, y));
+                }
+            }
+        }
+        for (var kit : List.of(only(PropType.CONTAINER, "coffin"), only(PropType.RUBBLE, "rubble_half"))) {
+            assertTrue(PropPlacer.place(new GenRandom(7), kit, shape, START, edge, List.of()).isEmpty());
+        }
+    }
+
+    private static KitDefinition only(PropType type, String appearance) {
+        var kit = CONTENT.kit("crypt");
+        return new KitDefinition(kit.kitId(), kit.floors(), kit.walls(), kit.lightings(), kit.size(),
+                List.of(new KitDefinition.PropEntry(type, 1, 1, true, List.of(appearance))));
+    }
 
     private static List<Prop> place(long seed) {
         var kit = CONTENT.kit("crypt");

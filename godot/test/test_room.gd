@@ -1,8 +1,7 @@
 extends GutTest
 const SceneFixtures := preload("res://test/scene_fixtures.gd")
 
-## Floor mix, lighting groups, and the roomId rebuild guard. Geometry is hashed from the
-## room id the way Renderer.ts does, so a reconnect cannot reshuffle the tiles.
+## Floor geometry, fixed wear, lighting groups, and the roomId rebuild guard.
 
 const RoomScript := preload("res://world/room.gd")
 
@@ -49,62 +48,153 @@ func test_hash32_matches_three_js_fnv1a() -> void:
 	assert_eq(RoomScript.hash32("room-7:floor:3,4"), 1475472425)
 
 
-func test_tiled_and_cracked_stone_lay_different_floor_mixes() -> void:
-	var tiled := CRYPT.duplicate(true)
-	tiled["floorType"] = "TILED"
-	Table.set_scene(SceneFixtures.scene(tiled))
-	var tiled_mix := _floor_mix(_room())
+# The played entrance has one candle group. The old floor added another 191.
+func _entrance() -> Dictionary:
+	var path := ProjectSettings.globalize_path("res://../server/src/test/resources/sessions/tiled-entrance.jsonl")
+	var log_file := FileAccess.open(path, FileAccess.READ)
+	log_file.get_line() # SessionStarted
+	var room: Dictionary = JSON.parse_string(log_file.get_line())["rooms"][0]
+	room["props"] = room.props.filter(func(p): return not p.hidden)
+	room["entities"] = CRYPT.entities.duplicate(true)
+	room.entities[0].merge(room.startPositions.party[0], true)
+	room["mode"] = "EXPLORATION"
+	return room
 
-	var cracked := CRYPT.duplicate(true)
-	cracked["floorType"] = "CRACKED_STONE"
-	Table.set_scene(SceneFixtures.scene(cracked))
-	var cracked_mix := _floor_mix(_room())
 
-	assert_eq(tiled_mix["total"], 144, "one tile per square")
-	assert_eq(cracked_mix["total"], 144, "one tile per square")
-	assert_true(_is_kaykit_floor(tiled_mix), "TILED lays KayKit tiles")
-	assert_true(_is_kaykit_floor(cracked_mix), "CRACKED_STONE lays KayKit tiles")
-	assert_ne(_mix_signature(tiled_mix), _mix_signature(cracked_mix),
-		"TILED and CRACKED_STONE must not lay the same mix")
-	# Laid flagging vs wear. TILED is still a floor; CRACKED_STONE has mostly gone.
-	assert_gt(_tiled_laid(tiled_mix), _tiled_laid(cracked_mix),
-		"a tiled floor keeps more laid flagging than a cracked one")
-	assert_gt(_worn_count(cracked_mix), _worn_count(tiled_mix),
-		"cracked stone is the worn end of the same gradient")
-	# Hashed from roomId "crypt" against the KayKit weights in room.gd.
-	assert_eq(int(tiled_mix.get("floor_tile_large", 0)), 21)
-	assert_eq(int(tiled_mix.get("floor_tile_small_decorated", 0)), 116)
-	assert_eq(int(tiled_mix.get("floor_tile_small_broken_A", 0)), 7)
-	assert_eq(int(cracked_mix.get("floor_tile_small_broken_A", 0)), 30)
-	assert_eq(int(cracked_mix.get("floor_tile_small_broken_B", 0)), 26)
-	assert_eq(int(cracked_mix.get("floor_dirt_small_A", 0)), 28)
-	assert_eq(int(cracked_mix.get("floor_tile_large_rocks", 0)), 27)
+func test_stone_meets_the_grid_at_every_quarter_turn() -> void:
+	var view := _entrance()
+	var room := Room.new()
+	add_child_autofree(room)
+	# Allow 0.1 mm per metre for imported vertices and quarter-turn roundoff.
+	const EPS := 0.0001
+	for family in ["TILED", "STONE", "CRACKED_STONE"]:
+		view.floorType = family
+		room.build(view, "entrance")
+		var turns := {}
+		var bad := {}
+		var tiles := room.get_node("Floor").get_children()
+		assert_eq(tiles.size(), 240)
+		for i in tiles.size():
+			var tile := tiles[i] as Node3D
+			var path := String(tile.get_meta("floor_variant")).get_file()
+			var box := MeshProp.aabb_of(tile)
+			var centre := Grid.to_world(i % 15, floori(i / 15.0), Vector2i(15, 16))
+			var surface := tile.transform * Vector3(0, 0.05, 0)
+			if (path not in ["floor_tile_small", "floor_tile_small_broken_A", "floor_tile_small_broken_B"]
+					or surface.distance_to(centre) > EPS or absf(box.end.y) > EPS
+					or absf(box.size.x - 1) > EPS or absf(box.size.z - 1) > EPS):
+				bad[path] = box
+			turns[roundi(tile.rotation.y / (PI / 2.0)) % 4] = true
+		assert_eq(bad, {}, family)
+		assert_eq(turns.size(), 4, family)
+
+
+func test_entrance_picks_and_candles_come_from_the_room() -> void:
+	var view := _entrance()
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	await wait_process_frames(2)
+	var candles := world.get_node("Props/entrance/scenery-0") as Node3D
+	assert_eq(candles.get_meta("mesh_path"), "ruins/Candles_1")
+	assert_almost_eq(MeshProp.aabb_of(candles).position.y, 0.0, 0.0001)
+	assert_eq(world.get_node("Tokens/fighter").position, world.grid_to_world("entrance", 12, 1))
+	var rig := world.rig
+	for corner in 4:
+		for dx in [0.49, 0.51]:
+			var hit := world.grid_to_world("entrance", 6, 8) + Vector3.RIGHT * float(dx)
+			var picked := world.pick_at(rig.unproject_position(hit))
+			assert_eq(picked.square, Vector2i(6 if dx < 0.5 else 7, 8))
+		for wall in world.get_node("Room/Walls").get_children():
+			if wall.has_meta("exit_id"):
+				var centre := MeshProp.aabb_of(wall).get_center()
+				assert_eq(world.pick_at(rig.unproject_position(centre)).target_id, wall.get_meta("exit_id"))
+		rig.rotate_by(1)
+		rig._process(1.0)
+	view.props = view.props.filter(func(p): return p.id != "scenery-0")
+	var bare := _world_with_scene(SceneFixtures.scene(view))
+	assert_false(bare.has_node("Props/entrance/scenery-0"))
 
 
 func test_stone_sits_between_tiled_and_cracked() -> void:
-	var stone := CRYPT.duplicate(true)
-	stone["floorType"] = "STONE"
-	Table.set_scene(SceneFixtures.scene(stone))
-	var stone_mix := _floor_mix(_room())
+	var room := Room.new()
+	add_child_autofree(room)
+	var previous := -1
+	for family in ["TILED", "STONE", "CRACKED_STONE"]:
+		var view := CRYPT.duplicate(true)
+		view.floorType = family
+		room.build(view, "crypt")
+		var mix := _floor_mix(room)
+		assert_eq(mix.total, 144)
+		assert_gt(_worn_count(mix), previous, family)
+		previous = _worn_count(mix)
 
-	var tiled := CRYPT.duplicate(true)
-	tiled["floorType"] = "TILED"
-	Table.set_scene(SceneFixtures.scene(tiled))
-	var tiled_mix := _floor_mix(_room())
 
-	var cracked := CRYPT.duplicate(true)
-	cracked["floorType"] = "CRACKED_STONE"
-	Table.set_scene(SceneFixtures.scene(cracked))
-	var cracked_mix := _floor_mix(_room())
+func test_wear_groups_at_damaged_edges_and_survives_a_crossing() -> void:
+	var view := _entrance()
+	var size := Vector2i(15, 16)
+	var room := Room.new()
+	add_child_autofree(room)
+	for family in ["TILED", "STONE", "CRACKED_STONE"]:
+		view.floorType = family
+		room.build(view, "entrance")
+		var before := _paving(room)
+		var worn := {}
+		for at in before:
+			if "broken" in before[at][0]:
+				worn[at] = true
+		assert_has(worn, Vector2i(14, 1), "damage at the rubble")
+		for at: Vector2i in worn:
+			assert_false(Rect2i(Vector2i.ZERO, size).grow(-2).has_point(at), "quiet centre")
+			assert_true(at + Vector2i.LEFT in worn or at + Vector2i.RIGHT in worn
+				or at + Vector2i.UP in worn or at + Vector2i.DOWN in worn, "no isolated chips")
+			for door in view.exits:
+				assert_gt(at.distance_squared_to(Vector2i(int(door.x), int(door.y))), 2)
+		var visited := view.duplicate(true)
+		visited.visited = true
+		visited.coveredWalls = [{"x": 1, "y": 0, "direction": "SOUTH"}]
+		visited.props.reverse()
+		visited.props.append({"type": "ALCOVE", "x": 14, "y": 11})
+		room.build(visited, "objective")
+		assert_eq(_paving(room), before)
+		room.build(visited, "entrance")
+		assert_eq(_paving(room), before)
 
-	assert_true(_is_kaykit_floor(stone_mix))
-	assert_ne(_mix_signature(stone_mix), _mix_signature(tiled_mix))
-	assert_ne(_mix_signature(stone_mix), _mix_signature(cracked_mix))
-	assert_gt(int(stone_mix.get("floor_tile_small", 0)), 0,
-		"STONE is the small-flag floor, worn through in places")
-	assert_eq(int(stone_mix.get("floor_tile_small", 0)), 105)
-	assert_eq(int(stone_mix.get("floor_tile_small_broken_A", 0)), 25)
-	assert_eq(int(stone_mix.get("floor_tile_small_broken_B", 0)), 14)
+
+func test_tomb_border_follows_the_lid_and_leaves_shared_stone_alone() -> void:
+	var room := Room.new()
+	add_child_autofree(room)
+	var view := CRYPT.duplicate(true)
+	var tomb := {"type": "SARCOPHAGUS", "x": 6, "y": 6, "rotation": 0}
+	view.props = [tomb, {"type": "CONTAINER", "x": 1, "y": 1, "actions": ["take"]}]
+	var size := Vector2i(12, 12)
+	var border := RoomScript._tomb_border(view, size)
+	assert_eq(border.size(), 12)
+	assert_has(border, Vector2i(6, 4))
+	assert_false(border.has(Vector2i(4, 6)))
+	assert_false(border.has(Vector2i(6, 6)))
+	room.build(view, "crypt")
+	for tile in room.get_node("Floor").get_children():
+		var at := Grid.to_square(tile.position, size)
+		var mesh := room._meshes(tile).front() as MeshInstance3D
+		assert_eq(mesh.get_surface_override_material(0) != null, at in border, str(at))
+	view.props.pop_back()
+	assert_eq(RoomScript._tomb_border(view, size), border)
+	tomb.rotation = 90
+	border = RoomScript._tomb_border(view, size)
+	assert_has(border, Vector2i(4, 6))
+	assert_false(border.has(Vector2i(6, 4)))
+	tomb.hidden = true
+	assert_true(RoomScript._tomb_border(view, size).is_empty())
+	tomb.hidden = false
+	tomb.x = 1
+	assert_true(RoomScript._tomb_border(view, size).is_empty())
+
+
+func _paving(room: Room) -> Dictionary:
+	var result := {}
+	for tile in room.get_node("Floor").get_children():
+		var at := Grid.to_square(tile.position, Vector2i(15, 16))
+		result[at] = [tile.get_meta("floor_variant"), tile.transform]
+	return result
 
 
 func test_lighting_group_visibility_follows_the_preset() -> void:
@@ -188,9 +278,8 @@ func test_a_generated_room_uses_its_own_floor_and_lights() -> void:
 	var mix := _floor_mix(room)
 	assert_eq(mix["total"], 195)
 	assert_true(_is_kaykit_floor(mix), "generated rooms use the same KayKit floor")
-	assert_eq(int(mix.get("floor_tile_small", 0)), 135)
-	assert_eq(int(mix.get("floor_tile_small_broken_A", 0)), 42)
-	assert_eq(int(mix.get("floor_tile_small_broken_B", 0)), 18)
+	assert_gt(_worn_count(mix), 0)
+	assert_gt(int(mix.get("floor_tile_small", 0)), _worn_count(mix))
 	var lighting: Node = room.get_node("Lighting")
 	assert_true(lighting.get_node("DIM").visible)
 	assert_false(lighting.get_node("TORCHLIT").visible)
@@ -255,7 +344,7 @@ func test_carved_walls_differ_from_stone_in_geometry() -> void:
 	Table.set_scene(SceneFixtures.scene(carved))
 	var carved_mix := _wall_mix(_room())
 
-	assert_gt(stone_mix["total"], 0)
+	assert_gt(stone_mix["total"], 0.0)
 	assert_eq(stone_mix["total"], carved_mix["total"], "same perimeter, different faces")
 	assert_ne(_mix_signature(stone_mix), _mix_signature(carved_mix),
 		"CARVED is not STONE under another name")
@@ -334,7 +423,7 @@ func test_the_only_hole_in_the_wall_is_the_way_out() -> void:
 
 	assert_eq(int(mix.get("wall_gated", 0)), 0, "a barred gate is a way out that is not one")
 	assert_eq(int(mix.get("wall_doorway", 0)), 1, "one doorway, and it is the exit")
-	assert_eq(int(mix["total"]), 48, "cutting the doorway does not drop a segment")
+	assert_eq(mix["total"], 48.0, "cutting the doorway does not drop a segment")
 
 
 func test_a_room_with_no_exits_has_no_doorway_at_all() -> void:
@@ -424,7 +513,7 @@ func test_a_neighbour_gives_up_the_segments_the_server_named_and_no_others() -> 
 	var mix := _wall_mix(neighbour)
 	assert_eq(int(mix.get("wall_doorway", 0)), 0,
 		"the room you are standing in hangs the door; the room beyond leaves it alone")
-	assert_eq(int(mix["total"]), 2 * (10 + 16) - 10,
+	assert_eq(mix["total"], 42.0,
 		"ten segments given up — the run the crypt covers, its own doorway among them")
 
 	# And nothing of the neighbour stands on the shared plane at all. The gallery is north of
@@ -496,7 +585,8 @@ func _wall_mix(room: Node) -> Dictionary:
 		else:
 			key = String(child.name)
 		counts[key] = int(counts.get(key, 0)) + 1
-		counts["total"] = int(counts["total"]) + 1
+		# Total is length in squares. The surround leaves a one-square opening.
+		counts["total"] += child.width - (1.0 if key == "frame" else 0.0)
 	return counts
 
 
@@ -507,10 +597,6 @@ func _is_kaykit_floor(mix: Dictionary) -> bool:
 		if not String(key).begins_with("floor_"):
 			return false
 	return int(mix.get("total", 0)) > 0
-
-
-func _tiled_laid(mix: Dictionary) -> int:
-	return int(mix.get("floor_tile_large", 0)) + int(mix.get("floor_tile_small_decorated", 0))
 
 
 func _worn_count(mix: Dictionary) -> int:
@@ -582,18 +668,19 @@ func _two_rooms(current: String, unseen: Array = []) -> Dictionary:
 	}
 
 
-## Every wall segment of a room standing on one plane, given by its position along the other
-## axis. A north or south wall is a constant z and a run along x; an east or west wall is the
-## other way round — same comparison, so one helper takes which axis holds the plane.
+## Probe both halves of every square. Returns can end half a square from
+## the seam. Each half must be covered exactly once, except at an open leaf.
 func _segments_on_plane(room: Node, axis: Vector3.Axis, plane: float) -> Array:
 	var found: Array = []
-	var holder: Node = room.get_node_or_null("Walls")
-	if holder == null:
-		return found
-	for child in holder.get_children():
-		var at := (child as Node3D).position
-		if absf(at[axis] - plane) < 0.001:
-			found.append(at.x if axis == Vector3.AXIS_Z else at.z)
+	for bay: WallBay in room.get_node("Walls").get_children():
+		if not is_equal_approx(bay.position[axis], plane):
+			continue
+		var mid := bay.position.x if axis == Vector3.AXIS_Z else bay.position.z
+		for half in int(bay.width * 2):
+			var probe := mid - bay.width * 0.5 + 0.25 + half * 0.5
+			if bay.get_meta("wall_variant") == "frame" and absf(probe - mid) < 0.5:
+				continue
+			found.append(probe)
 	found.sort()
 	return found
 
@@ -642,7 +729,7 @@ func test_the_wall_between_two_rooms_the_party_is_in_neither_of_is_still_there()
 	var seam: Array = _segments_on_plane(middle, Vector3.AXIS_X, 6.0) \
 		+ _segments_on_plane(far, Vector3.AXIS_X, 6.0)
 	seam.sort()
-	assert_eq(seam, [-1.5, 0.5, 1.5] as Array,
+	assert_eq(seam, [-1.75, -1.25, 0.25, 0.75, 1.25, 1.75] as Array,
 		"the middle room draws its east wall; only its own doorway's square is an opening")
 
 
@@ -659,11 +746,11 @@ func test_a_neighbour_keeps_the_perimeter_that_overhangs_the_shared_run() -> voi
 		return
 
 	var on_the_seam := _segments_on_plane(crypt, Vector3.AXIS_Z, -6.0)
-	assert_true(-5.5 in on_the_seam, "no hole at the crypt's north-west corner")
-	assert_true(5.5 in on_the_seam, "no hole at the crypt's north-east corner")
-	assert_eq(on_the_seam.size(), 11,
+	assert_true(-5.75 in on_the_seam, "no hole at the crypt's north-west corner")
+	assert_true(5.75 in on_the_seam, "no hole at the crypt's north-east corner")
+	assert_eq(on_the_seam.size(), 22,
 		"the whole north run but the door's own square, which the gallery hangs")
-	assert_eq(int(_wall_mix(crypt)["total"]), 2 * (12 + 12) - 1,
+	assert_eq(_wall_mix(crypt)["total"], 47.0,
 		"nothing else of the crypt's perimeter is given up")
 
 
@@ -688,7 +775,7 @@ func test_the_shared_plane_carries_one_set_of_stone_and_one_door() -> void:
 			assert_false(seen.has(x),
 				"two segments at x=%s on the shared plane, standing in the %s" % [x, current])
 			seen[x] = true
-		assert_eq(seam.size(), 12, "the crypt's whole north run, once, standing in the " + current)
+		assert_eq(seam.size(), 24, "the crypt's whole north run, once, standing in the " + current)
 		assert_eq(int(_wall_mix(here).get("wall_doorway", 0))
 			+ int(_wall_mix(there).get("wall_doorway", 0)), 1,
 			"one door hangs in the opening, standing in the " + current)
@@ -785,3 +872,359 @@ func test_crossing_back_finds_the_room_you_left_where_you_left_it() -> void:
 	assert_eq(_omni_count(gallery), 0, "and its fires out")
 	assert_eq(world.room_origin("gallery"), Vector3(0.0, 0.0, -14.0),
 		"two crossings and nothing has moved")
+
+
+func test_store_floor_and_wall_details_stay_with_the_table_on_return() -> void:
+	var view := CRYPT.duplicate(true)
+	var table := {"id": "bench", "appearance": "table_small", "x": 5, "y": 10, "rotation": 180}
+	view.props = [{"id": "shelf", "appearance": "bookcase", "x": 3, "y": 11, "rotation": 180},
+		table, {"id": "rubble", "type": "RUBBLE", "x": 0, "y": 5},
+		{"id": "secret", "type": "SARCOPHAGUS", "hidden": true, "x": 7, "y": 7}]
+	var size := Vector2i(12, 12)
+	var feature := RoomScript._feature(view)
+	assert_eq(feature.at, Vector2i(5, 10))
+	assert_eq(RoomScript._boards(feature, view, size), Rect2i(3, 9, 5, 3))
+	var room := Room.new()
+	add_child_autofree(room)
+	room.build(view, "crypt")
+	var full := DirAccess.dir_exists_absolute("res://premium/runtime/environment")
+	var boards := 0
+	var weeds := 0
+	for tile in room.get_node("Floor").get_children():
+		var path := String(tile.get_meta("floor_variant"))
+		var at := Grid.to_square(tile.position, size)
+		if "floor_wood_" in path:
+			boards += 1
+			assert_eq(tile.rotation.y, 0.0)
+		if "_weeds_" in path:
+			weeds += 1
+			assert_false(Rect2i(1, 1, 10, 10).has_point(at))
+		var box := MeshProp.aabb_of(tile)
+		assert_almost_eq(box.size.x, 1.0, 0.0001)
+		assert_almost_eq(box.size.z, 1.0, 0.0001)
+		assert_lt(box.end.y, BoardOverlay.OVERLAY_Y)
+		assert_almost_eq((tile.transform * Vector3(0, 0.05, 0)).y, 0.0, 0.0001)
+	assert_eq(boards, 15 if full else 0)
+	assert_eq(weeds > 0, full)
+	var shelf := "wall_inset_shelves_decoratedA" if full else "wall_shelves"
+	assert_gt(int(_wall_mix(room).get(shelf, 0)), 0)
+	view.props.reverse()
+	assert_eq(RoomScript._feature(view), feature)
+	view.exits = [{"direction": "NORTH", "x": 5, "y": 11, "id": "door"}]
+	assert_false(RoomScript._boards(feature, view, size).has_area())
+	room.build(view, "crypt")
+	assert_eq(int(_wall_mix(room).get("wall_doorway", 0)), 1)
+	assert_eq(int(_wall_mix(room).get(shelf, 0)), 0)
+
+
+func test_shrine_rug_clears_doors_and_sits_under_the_overlay() -> void:
+	var view := CRYPT.duplicate(true)
+	var room := Room.new()
+	add_child_autofree(room)
+	var full := DirAccess.dir_exists_absolute("res://premium/runtime/environment")
+	for angle in [0, 90, 180, 270]:
+		view.props = [{"appearance": "shrine", "x": 5, "y": 5, "rotation": angle}]
+		room.build(view, "crypt")
+		var textiles := room.get_node("Textiles")
+		assert_eq(textiles.get_child_count(), 1 if full else 0)
+		if full:
+			var box := MeshProp.aabb_of(textiles)
+			assert_gt(box.end.y, 0.0)
+			assert_lt(box.end.y, BoardOverlay.OVERLAY_Y)
+	view.props = [{"appearance": "shrine", "x": 4, "y": 0, "rotation": 0}]
+	view.exits = [{"direction": "SOUTH", "x": 5, "y": 0, "id": "door"}]
+	room.build(view, "crypt")
+	assert_eq(room.get_node("Textiles").get_child_count(), 0)
+
+
+# Seed 158, hoard. With the fighter at (6,3), corner four used to show only a pillar.
+# The same sightline in reverse hides the skeleton on the other side of the aisle.
+func test_only_the_foreground_prop_fades_and_picking_stays_on_the_figure() -> void:
+	var view := CRYPT.duplicate(true)
+	view.roomId = "hoard"
+	view.width = 15
+	view.height = 13
+	view.originX = 20
+	view.originZ = -12
+	view.entities[0].merge({"x": 6, "y": 3}, true)
+	view.entities.append({"id": "enemy", "kind": "skeleton", "x": 8, "y": 3,
+		"hp": 13, "maxHp": 13, "isPlayerControlled": false})
+	view.props = [
+		{"id": "shaft", "type": "PILLAR", "appearance": "pillar_decorated", "x": 5, "y": 2},
+		{"id": "stag", "type": "STATUE", "appearance": "stag", "x": 9, "y": 2},
+		{"id": "other", "type": "PILLAR", "appearance": "pillar_decorated", "x": 5, "y": 10}]
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var props := world.get_node("Props/hoard")
+	var pillar := MeshProp.meshes(props.get_node("shaft")).front() as MeshInstance3D
+	var statue := MeshProp.meshes(props.get_node("stag")).front() as MeshInstance3D
+	var other := MeshProp.meshes(props.get_node("other")).front() as MeshInstance3D
+	var rig := world.rig
+	for mode in ["EXPLORATION", "COMBAT"]:
+		rig.settle(mode)
+		for corner in 4:
+			world._process(0.5)
+			assert_eq(_fade_amount(pillar) > 0.5, corner == 3, mode + " pillar " + str(corner))
+			assert_eq(_fade_amount(statue) > 0.5, corner == 0, mode + " statue " + str(corner))
+			assert_eq(_fade_amount(other), 0.0)
+			for id in ["fighter", "enemy"]:
+				var token := world.get_node("Tokens/" + id) as Token
+				var pixel := rig.unproject_position(token.body_point())
+				assert_eq(world.pick_at(pixel).entity_id, id)
+			var floor_pixel := rig.unproject_position(world.grid_to_world("hoard", 7, 3))
+			assert_eq(world.pick_at(floor_pixel).square, Vector2i(7, 3))
+			rig.rotate_by(1)
+			rig._process(1.0)
+
+
+func _fade_amount(mesh: MeshInstance3D) -> float:
+	var mat := mesh.get_surface_override_material(0) as ShaderMaterial
+	return float(mat.get_shader_parameter("fade")) if mat != null else 0.0
+
+
+func test_default_perspective_reaches_the_shorter_public_bookcase_even_with_premium_installed() -> void:
+	var world := _world_with_scene(SceneFixtures.scene(CRYPT)) as World
+	var spec := RoomScript.Appearances.spec_for("bookcase")
+	var shelf := MeshProp.make("%s/%s" % [spec.kit, spec.file], spec.height, spec.footprint)
+	add_child_autofree(shelf)
+	shelf.position += world.grid_to_world("crypt", 3, 1)
+	var body := (world.get_node("Tokens/fighter") as Token).body_point()
+	var bounds := MeshProp.aabb_of(shelf)
+	assert_not_null(bounds.intersects_ray(body, body.direction_to(world.rig.global_position)))
+
+
+func test_foreground_follows_the_moving_figure_and_restores_the_bookcase() -> void:
+	var view := CRYPT.duplicate(true)
+	view.props = [{"id": "shelf", "type": "FURNITURE", "appearance": "bookcase", "x": 3, "y": 1}]
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var shelf := MeshProp.meshes(world.get_node("Props/crypt/shelf")).front() as MeshInstance3D
+	var fighter := world.get_node("Tokens/fighter") as Token
+	assert_gt(_fade_amount(shelf), 0.5, "already clear on the first frame")
+	var start := fighter.position
+	fighter.position = world.grid_to_world("crypt", 2, 4)
+	world._process(MeshProp.FADE_SECONDS * 0.5)
+	assert_between(_fade_amount(shelf), 0.1, 0.6)
+	world._process(0.5)
+	assert_null(shelf.get_surface_override_material(0))
+	fighter.position = start
+	world._process(0.5)
+	assert_gt(_fade_amount(shelf), 0.5)
+	fighter.set_hp(0, 12)
+	world._process(0.5)
+	assert_null(shelf.get_surface_override_material(0))
+	world._on_prop_removed("shelf")
+	world._process(0.5)
+	assert_false(world.has_node("Props/crypt/shelf"))
+
+
+func test_prop_between_camera_corners_fades_only_during_the_turn() -> void:
+	var view := CRYPT.duplicate(true)
+	view.props = [{"id": "shaft", "type": "PILLAR", "x": 3, "y": 2}]
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var pillar := MeshProp.meshes(world.get_node("Props/crypt/shaft")).front() as MeshInstance3D
+	assert_eq(_fade_amount(pillar), 0.0)
+	world.rig.rotate_by(1)
+	world.rig._process(CameraRig.ROTATION_SECONDS * 0.5)
+	world._process(MeshProp.FADE_SECONDS)
+	assert_gt(_fade_amount(pillar), 0.5)
+	world.rig._process(CameraRig.ROTATION_SECONDS * 0.5)
+	world._process(MeshProp.FADE_SECONDS)
+	assert_eq(_fade_amount(pillar), 0.0)
+
+
+func test_odd_wall_with_close_doors_and_partial_cover_keeps_every_half_square() -> void:
+	var view := CRYPT.duplicate(true)
+	view.width = 11
+	view.exits = [
+		{"id": "one", "direction": "NORTH", "x": 2, "y": 11},
+		{"id": "two", "direction": "NORTH", "x": 3, "y": 11},
+		{"id": "three", "direction": "NORTH", "x": 9, "y": 11}]
+	view.coveredWalls = [{"direction": "NORTH", "x": 5, "y": 11}]
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var room := world.get_node("Room")
+	var seam := _segments_on_plane(room, Vector3.AXIS_Z, -6.0)
+	var expected := []
+	for i in 22:
+		if i not in [10, 11]:
+			expected.append(-5.25 + i * 0.5)
+	assert_eq(seam, expected)
+	for exit in view.exits:
+		var at := world.grid_to_world("crypt", exit.x, exit.y) + Vector3.FORWARD * 0.5
+		var pick := world.pick_at(world.rig.unproject_position(at + Vector3.UP * 0.6))
+		assert_eq(pick.target_id, exit.id)
+
+
+func test_turn_and_crossing_keep_the_shared_leaf_and_floor_separate() -> void:
+	var world := _world_with_scene(_two_rooms("crypt")) as World
+	var rig := world.rig
+	for current in ["crypt", "gallery", "crypt"]:
+		Table.set_scene(_two_rooms(current))
+		var door := _segment_named(world.get_node("Room"), "wall_doorway") as WallBay
+		var north: bool = current == "crypt"
+		var owner := world.get_node("Room" if north else "Neighbours/crypt")
+		var frame := _segment_named(owner, "frame") as WallBay
+		assert_eq(frame.width, 2.0)
+		assert_eq(frame.position, door.position)
+		var id := "door-north" if north else "door-south"
+		var square := Vector2i(6, 11) if north else Vector2i(5, 0)
+		for corner in 4:
+			var near := (rig.global_basis.z.z < 0.0) == north
+			assert_almost_eq(frame.scale.y * WallBay.HEIGHT,
+				WallBay.BASE if near else WallBay.HEIGHT, 0.001)
+			assert_almost_eq(door.scale.y, frame.scale.y, 0.001)
+			var aim := door.position + Vector3.UP * (0.14 if near else 0.68)
+			assert_eq(world.pick_at(rig.unproject_position(aim)).target_id, id)
+			for dx in [-1, 0, 1]:
+				var tile := square + Vector2i(dx, 0)
+				var centre := world.grid_to_world(current, tile.x, tile.y)
+				var pick := world.pick_at(rig.unproject_position(centre))
+				assert_eq(pick.square, tile)
+				assert_eq(pick.target_id, "", "%s corner %s tile %s" % [current, corner, tile])
+			if not near:
+				var lintel := door.position + Vector3.UP * 1.82
+				assert_eq(world.pick_at(rig.unproject_position(lintel)).target_id, "")
+			rig.rotate_by(1)
+			for tick in 8:
+				rig._process(CameraRig.ROTATION_SECONDS / 8.0)
+				world._process(CameraRig.ROTATION_SECONDS / 8.0)
+				assert_almost_eq(door.scale.y, frame.scale.y, 0.001)
+
+
+func test_foreground_returns_and_brackets_follow_the_floor_through_a_turn() -> void:
+	var scene := _two_rooms("crypt", ["gallery"])
+	scene.entities = CRYPT.entities.duplicate(true)
+	scene.entities[0].merge({"x": 1, "y": 11}, true)
+	var world := _world_with_scene(scene) as World
+	var fighter := world.get_node("Tokens/fighter") as Token
+	var room := world.get_node("Room")
+	var neighbour := world.get_node("Neighbours/gallery")
+	var lights := _omni_count(room)
+	var rig := world.rig
+	for mode in ["EXPLORATION", "COMBAT"]:
+		rig.settle(mode)
+		for corner in 4:
+			rig.rotate_by(1)
+			for tick in 12:
+				rig._process(CameraRig.ROTATION_SECONDS / 12.0)
+				world._process(CameraRig.ROTATION_SECONDS / 12.0)
+				var eye := rig.global_basis.z
+				if mode == "EXPLORATION":
+					eye = fighter.body_point().direction_to(rig.global_position)
+				var pixel := rig.unproject_position(fighter.body_point())
+				assert_eq(world.pick_at(pixel).entity_id, "fighter")
+				for side in [room, neighbour]:
+					for bay: WallBay in side.get_node("Walls").get_children():
+						var bounds := world._visual_aabb(bay)
+						assert_null(bounds.intersects_ray(fighter.body_point(), eye),
+							"stone at %s hides the fighter" % bay.position)
+			for torch: Node3D in room.get_node("Torches").get_children():
+				var ray := rig.global_basis.z
+				if mode == "EXPLORATION":
+					var plane := torch.position - torch.basis.z * Room.TORCH_INSET
+					ray = rig.global_position - plane
+				var near := torch.basis.z.dot(ray) < 0.0
+				assert_eq(torch.get_node("Fixture").visible, not near)
+			assert_eq(_omni_count(room), lights)
+			assert_eq(_omni_count(neighbour), 0)
+
+
+## Geometry only. Sweep rays at the proposed pitch limits without changing
+## CameraRig or assuming that the future HUD and perspective picks pass.
+func test_a_neighbours_return_clears_the_figure_at_both_pitch_limits() -> void:
+	var world := _world_with_scene(_two_rooms("crypt")) as World
+	var rooms := [world.get_node("Room"), world.get_node("Neighbours/gallery")]
+	var floor_rect := Rect2(-6, -6, 12, 12)
+	var body := world.grid_to_world("crypt", 1, 11) + Vector3.UP * 0.28
+	for degrees in [25, 58]:
+		var pitch := deg_to_rad(degrees)
+		for bearing in range(0, 360, 5):
+			var eye := Vector3(0, sin(pitch), cos(pitch)).rotated(Vector3.UP, deg_to_rad(bearing))
+			for room: Room in rooms:
+				room.set_wall_view(floor_rect, eye)
+				for bay: WallBay in room.get_node("Walls").get_children():
+					if bay.position.distance_to(body) > 6.0:
+						continue
+					var bounds := world._visual_aabb(bay)
+					assert_null(bounds.intersects_ray(body, eye),
+						"pitch %s bearing %s wall %s" % [degrees, bearing, bay.position])
+
+
+func test_side_wall_cut_uses_the_eye_position_as_the_party_walks_in_perspective() -> void:
+	var world := _world_tree() as World
+	var rig := world.rig
+	var east: WallBay
+	for bay: WallBay in world.get_node("Room/Walls").get_children():
+		if bay.position.x > 5.9 and absf(bay.position.z) < 3:
+			east = bay
+	assert_not_null(east)
+	if not east:
+		return
+	rig.orbit(Vector2(80, 0))
+	rig.follow(Vector3(-5, 0, 0))
+	rig.settle("EXPLORATION")
+	world._update_wall_view()
+	assert_almost_eq(east.scale.y, 1.0, 0.001, "eye inside the east wall")
+	rig.follow(Vector3(5, 0, 0))
+	rig.settle("EXPLORATION")
+	world._update_wall_view()
+	assert_almost_eq(east.scale.y, WallBay.BASE / WallBay.HEIGHT, 0.001, "eye beyond the east wall")
+
+
+func test_shared_door_and_floor_stay_separate_through_a_full_perspective_orbit() -> void:
+	var world := _world_with_scene(_two_rooms("crypt")) as World
+	var rig := world.rig
+	for current in ["crypt", "gallery", "crypt"]:
+		var scene := _two_rooms(current)
+		var north: bool = current == "crypt"
+		var square := Vector2i(6, 11) if north else Vector2i(5, 0)
+		scene.entities = CRYPT.entities.duplicate(true)
+		scene.entities[0].merge({"x": square.x - 4, "y": square.y}, true)
+		Table.set_scene(scene)
+		var fighter := world.get_node("Tokens/fighter") as Token
+		var room := world.get_node("Room")
+		var neighbour := world.get_node("Neighbours/gallery" if north else "Neighbours/crypt")
+		var door := _segment_named(room, "wall_doorway") as WallBay
+		var frame := _segment_named(room if north else neighbour, "frame") as WallBay
+		var id := "door-north" if north else "door-south"
+		var exits := []
+		for side in [room, neighbour]:
+			for bay in side.get_node("Walls").get_children():
+				if bay.has_meta("exit_id"):
+					exits.append(bay.get_meta("exit_id"))
+		assert_eq(exits, [id])
+		for tilt in [-1, 1]:
+			rig.orbit(Vector2(0, tilt * 500))
+			for zoom in [-1, 1]:
+				for i in 4:
+					rig.zoom_by(zoom * 3)
+				rig._process(2.0)
+				var lowest := 1.0
+				var highest := 0.0
+				var errors := {}
+				for step in 72:
+					rig.orbit(Vector2(-deg_to_rad(5) / 0.006, 0))
+					rig._process(1.0 / 30.0)
+					world._update_wall_view()
+					lowest = minf(lowest, door.scale.y)
+					highest = maxf(highest, door.scale.y)
+					if not is_equal_approx(door.scale.y, frame.scale.y):
+						errors["frame"] = step
+					var aim := door.leaf_bounds() if door.scale.y > 0.5 else door.threshold_bounds()
+					if world.pick_at(rig.unproject_position(aim.get_center())).target_id != id:
+						errors["exit"] = step
+					for dx in [-1, 0, 1]:
+						var tile := square + Vector2i(dx, 0)
+						var at := world.grid_to_world(current, tile.x, tile.y)
+						var pick := world.pick_at(rig.unproject_position(at))
+						if pick.square != tile or not pick.target_id.is_empty():
+							errors["floor %s" % dx] = step
+					var body := fighter.body_point()
+					if world.pick_at(rig.unproject_position(body)).entity_id != "fighter":
+						errors["figure"] = step
+					var ray := body.direction_to(rig.global_position)
+					for side in [room, neighbour]:
+						for bay: WallBay in side.get_node("Walls").get_children():
+							if bay.position.distance_to(body) < 6.0 and world._visual_aabb(bay).intersects_ray(body, ray) != null:
+								errors["wall %s" % bay.position] = step
+				assert_almost_eq(lowest, WallBay.BASE / WallBay.HEIGHT, 0.001)
+				assert_almost_eq(highest, 1.0, 0.001)
+				assert_eq(errors, {}, "%s tilt %s zoom %s" % [current, tilt, zoom])

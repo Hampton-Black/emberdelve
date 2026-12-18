@@ -241,8 +241,8 @@ public final class SiteDresser {
                 .toList();
         sb.append("\nHidden, for \"secrets\":\n");
         for (var secret : secrets) {
-            sb.append("- ").append(secret.id()).append(" (an alcove) at ").append(secret.x())
-                    .append(",").append(secret.y()).append(", behind ").append(secret.host());
+            sb.append("- ").append(secret.id()).append(" (a wall alcove) at ").append(secret.x())
+                    .append(",").append(secret.y()).append(", beside ").append(secret.host());
             var held = room.heldIn(secret.id());
             if (held.isEmpty()) {
                 sb.append(", holding nothing");

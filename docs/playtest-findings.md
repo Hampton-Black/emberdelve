@@ -11,7 +11,122 @@ here: a finding that needs doing gets a bead, and its id goes on the line.
 New findings go at the top of the section they belong to, with the date and the session file that
 shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth keeping).
 
+## Exploration movement
+
+**2026-12-18 · A small increase after the second run.** Roderick's longer moves
+still felt slow to Hampton. `emberdelve-lll` raised the run multiplier from 2 to 2.25.
+Two live client runs against a local scripted server on seed 732734247 used
+the same routes with voice and DM off. Counts are rendered frames at 30 fps
+with `Token.walking()` true, excluding dice, narration and attack animations.
+
+| Route | 2× | 2.25× |
+|---|---:|---:|
+| Two-square walk from (7, 1) to (7, 3) | 61 | 61 |
+| Four-square run to (7, 7) | 60 | 54 |
+| Fighter in combat to (5, 4) | 58 | 52 |
+| Skeleton in combat from (1, 8) to (4, 5) | 64 | 57 |
+
+Both skeleton strikes started after travel ended. The comparison measures time.
+The player has yet to judge the new pace.
+
+**2026-12-18 · Long walks felt slow.** In [Corwin's delve](evidence/m55/20261218-161124-7e7ba74b.jsonl)
+16 of 40 exploration moves spanned at least four squares. The median straight-line distance
+between recorded endpoints was 3.16 squares. Redirects and detours change what the player
+actually sees. In a separate Godot comparison on that seed, the wizard covered (9, 7) to
+(2, 7) in 210 frames with `Walking_A` and 105 frames with either `Running_A` or `Running_B`
+at 30 fps. The comparison let the move finish. In play Hampton redirected it after about a
+second. Hampton chose Running A (`emberdelve-0oi`). On the same seed with scripted
+dice the fighter walked two squares, ran four, then ran in combat. The skeleton
+finished its run on frame 412, the attack die appeared on that frame and the swing
+began on frame 475 (`emberdelve-rcf`).
+
+**2026-12-18 · Floor clicks looked like teleports.** Hampton reported that exploration
+moves ended almost immediately. The long click in
+[`tiled-entrance.jsonl`](../server/src/test/resources/sessions/tiled-entrance.jsonl)
+used the combat slide, capped at 0.75 seconds. After `emberdelve-qg2`, a live Godot
+run on the same seed (`318242053`) took 85 frames at 30 fps from (12, 1) to (10, 3).
+A second click redirected the fighter mid-stride. The walk from (7, 10) to (7, 12)
+went around the sarcophagus in 121 frames.
+
+## M5.5 camera playtest
+
+**2026-12-18 · The Fox Vigil after the placement fix.** On seed 159595563 the
+recess now sits on the north wall at (6, 15) beside the pot. In seeds 1–200
+interior alcoves fell from 341 of 1,000 to zero (`emberdelve-3xb`).
+The [full](evidence/m55/fox-vigil-wall-cache.jpg) and
+[public](evidence/m55/fox-vigil-wall-cache-public.jpg) views show the same
+search before reveal, with the bag and SIGIL, and after pickup. These are
+reconstructions with a scripted marker on the new square. The bag was selectable
+at nine bearings in each build. Returning left the sill empty.
+
+**2026-12-18 · Jorvan Ethric Tomb-Hall.** Roderick extracted with the objective
+and a coin bag in [seed 159595563](evidence/m55/20261218-172932-044c3c6d.jsonl).
+Hampton found the door markers and name tooltips helpful, used orbit and zoom to
+inspect the room and reported no camera frustration. Running was a big improvement
+and still felt a little slow (`emberdelve-lll`). The [gate review](milestones/m5.5-evaluation.md)
+records both runs, the picking checks and a reconstruction of the floating alcove.
+
+Hampton wanted the statues to stand taller beside a character. The [matched views](evidence/m55/statue-scale.jpg)
+place Roderick beside each statue in the same generated rooms, with the previous
+scale above and the larger scale below. All three still fit one square and fade
+when they obscure him in exploration and combat (`emberdelve-m55.22`).
+
+In The Fox Vigil, 16 against DC 15 revealed the alcove and bag beside the chair,
+one square away from the wall (`emberdelve-3xb`). Hampton suggested putting the
+bag on the table. After he took it the SIGIL still described a full recess but
+inspection correctly narrated it empty (lines 241–249, `emberdelve-iqn`).
+He also noticed lit wall fixtures in a room he heard described as dark. The
+standing lantern and wall fires have different descriptions (`emberdelve-mal`).
+Old Tamsin passed four Undead Fortitude saves in succession. The two sentences
+at lines 123–124 repeated verbatim at 135–136 (`emberdelve-3o6`).
+
+**2026-12-18 · Jornev Trench-Grave Below Hallow.** At `3d625d2`, Hampton played
+[seed 732734247](evidence/m55/20261218-161124-7e7ba74b.jsonl) as Corwin. He said the exploration
+camera and subtle backdrop “definitely felt more like a place I went into rather than
+a diorama.” He explored all five rooms, crossed back through the entrance, aimed Burning
+Hands and Shatter at Brakk and escaped with the reliquary and gold chest. The server
+refused one move onto the hoard pillar at (2, 5) after the chest pickup. Hampton confirmed
+he clicked the pillar accidentally and the refusal was correct. This is one site toward
+`emberdelve-m55.6`.
+
+The bookshelf Investigation succeeded with 15 against DC 10. Reconcile anchored the
+unfinished tally to the bookcase and put a SIGIL on the same square. Hampton noticed
+the purple marker and inspected it (lines 17–34). On the return the narrator remembered
+the empty spot where the reliquary had stood and the fox from the opening. The narrator
+also treated Corwin as a companion during a solo rest (line 82, `emberdelve-isc`) and
+ended an arrival sentence on “scimitar low and” (line 225, `emberdelve-ft9`).
+The return lines total 273 characters. `SentenceCap` can stop at a word break near
+`DmService.RETURN_MAX_CHARS` (280). The original stream is unavailable. This session
+records `glm-5-3-flash-uncensored` for prose. Hampton had not noticed the perspective
+slip with Opus 5.5 and suggested comparing quality and cost across played sessions.
+The discovery epic `emberdelve-iqn` takes the unfinished tally as its example.
+
+**2026-12-17 · Surroundings in motion.** Hampton liked the added depth while
+orbiting in exploration. The backdrops looked a little strange in the orthographic
+screenshots. The live [surroundings preview](evidence/m55-surroundings.md) covered
+the Abyss, Buried Crypt and Sunken Vault. Sessions included seed `769585918`
+(`20261218-032335-38ab45d7.jsonl`), `39850017` (`20261218-033748-708376a3.jsonl`)
+and `246339379` (`20261218-034307-dbfeb175.jsonl`). The client handled backdrop
+selection and camera movement locally. Hampton suggested trying quiet sounds,
+small movements and particles later. Those ideas are tracked in `emberdelve-b6t`.
+
+**2026-12-17 · Keep option 4 for now.** Hampton reported that the transition into
+orthographic combat felt good after playing with perspective exploration. The local
+playtest logs under `server/build/reports/camera/zoom/sessions/` recorded one fight and
+two area casts on seed `948922094` (`20261217-214029-66a27ea9.jsonl`) and four fights on
+seed `980636947` (`20261217-214413-d2373a67.jsonl`). Camera motion itself is local to
+the client. This feedback covers the [hybrid camera](notes/camera.md). The surroundings
+still need their own playtest after exterior dressing lands.
+
 ## Since fixed — kept because the reasoning survives the fix
+
+**2026-12-17 · Steps and candles across the entrance.** Seed `318242053` had one candle
+prop. Rendering the recorded 15 × 16 entrance produced 191 more groups from the decorated
+floor mesh. Aligning the wick tips to the grid dropped the stone by 0.3115 world units.
+`emberdelve-m55.7` aligned the paving and removed the decorated mesh. The played log
+`20261217-060719-f0b808d3.jsonl` is now
+[`tiled-entrance.jsonl`](../server/src/test/resources/sessions/tiled-entrance.jsonl).
+The [room interiors note](notes/room-interiors.md) covers the related wear and placement changes.
 
 **The player's dialogue was the model's to write, in the end.** It was listed here as a defect —
 the prose model putting words in the player's mouth, which `dm.md` forbade outright. The rule was
