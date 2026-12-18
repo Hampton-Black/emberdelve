@@ -12,7 +12,9 @@ file names the epics, not the tasks.
 (the camera, the walls and the dungeon's surroundings). Its spec,
 `docs/specs/2026-12-16-m55-world-presentation-design.md`, records the camera chosen for integrated
 playtesting on 2026-12-17. Exploration uses perspective and combat returns to orthographic
-([ADR-0016](adr/0016-bounded-orbit-keeps-a-tactical-view.md)). The played gate is open.
+([ADR-0016](adr/0016-bounded-orbit-keeps-a-tactical-view.md)). The [crypt kit](evidence/m55-crypt-kit.md) passed the phase 3 reimport check.
+Chrome T12 (`emberdelve-chr.18`) is next for the authored rooms, followed by generated
+surroundings. The played gate is open.
 
 **M6, the overworld, follows.** Chosen by Hampton on 2026-12-16 and approved the same day:
 `docs/specs/2026-12-16-m6-overworld-design.md`, epic `emberdelve-m6o`. Its server phases do not wait

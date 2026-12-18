@@ -7,6 +7,7 @@ Module column before wiring a new prop: the packs do not agree on scale.
 
 | Folder | Source | Author | License | Module |
 |---|---|---|---|---|
+| `crypt/` | Original meshes generated in Blender with [crypt_kit.py](../../../art/tools/crypt_kit.py) | Emberdelve | Project-owned, no third-party inputs | [One unit per square](../../../docs/notes/environment-art.md) |
 | `kaykit_dungeon/` | KayKit Dungeon Pack 1.1 FREE | Kay Lousberg | CC0 1.0 | **4 units = 1 square** (measured off `wall.gltf` AABB 4×4×1) |
 | `kaykit_halloween/` | KayKit Halloween Bits 1.0 FREE | Kay Lousberg | CC0 1.0 | **1 unit ≈ 1 metre**; props fitted from AABB |
 | `characters/kaykit_adventurers/` | KayKit Adventurers 2.0 FREE | Kay Lousberg | CC0 1.0 | Knight |

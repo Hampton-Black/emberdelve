@@ -30,6 +30,10 @@ a75dfe492fec4c3f9bfd18a381c2838d9eea00e8  godot/world/kits/characters/kaykit_adv
 575da270ed4e7e6a40eae60f056640542c2fa645  godot/world/kits/characters/kaykit_skeletons/Skeleton_Warrior.glb
 00bf24bd5fd17937e08fd90f819a7bc69de432b8  godot/world/kits/characters/kaykit_skeletons/Skeleton_Warrior_skeleton_texture.png
 00bf24bd5fd17937e08fd90f819a7bc69de432b8  godot/world/kits/characters/kaykit_skeletons/skeleton_texture.png
+a3d2518330e14742f601650b21708609f066e289  godot/world/kits/crypt/ashlar.glb
+3a23240cf0481ec9e6354e4af85fbb00393f266d  godot/world/kits/crypt/basalt.glb
+3ff636fe752bbba85026591a9f2d33ac622f1aa4  godot/world/kits/crypt/edge.glb
+105353a7bb4614b87cb5f1b2da50bba6013571a9  godot/world/kits/crypt/scree.glb
 5fcc4583637530eb39b3a07f0e4d70ec5397911d  godot/world/kits/dungeon_props/Arch.glb
 73deec7dbe272b1c6714ad6d549166f6611ead87  godot/world/kits/dungeon_props/Arch_Door.glb
 64e9117e91c216000dcee86de05ff136c9e65561  godot/world/kits/dungeon_props/Arch_Door_bottompivot.glb
