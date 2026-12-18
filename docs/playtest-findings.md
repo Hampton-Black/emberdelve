@@ -13,6 +13,22 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## Exploration movement
 
+**2026-12-18 · A small increase after the second run.** Roderick's longer moves
+still felt slow to Hampton. `emberdelve-lll` raised the run multiplier from 2 to 2.25.
+Two live client runs against a local scripted server on seed 732734247 used
+the same routes with voice and DM off. Counts are rendered frames at 30 fps
+with `Token.walking()` true, excluding dice, narration and attack animations.
+
+| Route | 2× | 2.25× |
+|---|---:|---:|
+| Two-square walk from (7, 1) to (7, 3) | 61 | 61 |
+| Four-square run to (7, 7) | 60 | 54 |
+| Fighter in combat to (5, 4) | 58 | 52 |
+| Skeleton in combat from (1, 8) to (4, 5) | 64 | 57 |
+
+Both skeleton strikes started after travel ended. The comparison measures time.
+The player has yet to judge the new pace.
+
 **2026-12-18 · Long walks felt slow.** In [Corwin's delve](evidence/m55/20261218-161124-7e7ba74b.jsonl)
 16 of 40 exploration moves spanned at least four squares. The median straight-line distance
 between recorded endpoints was 3.16 squares. Redirects and detours change what the player
@@ -33,6 +49,36 @@ A second click redirected the fighter mid-stride. The walk from (7, 10) to (7, 1
 went around the sarcophagus in 121 frames.
 
 ## M5.5 camera playtest
+
+**2026-12-18 · The Fox Vigil after the placement fix.** On seed 159595563 the
+recess now sits on the north wall at (6, 15) beside the pot. In seeds 1–200
+interior alcoves fell from 341 of 1,000 to zero (`emberdelve-3xb`).
+The [full](evidence/m55/fox-vigil-wall-cache.jpg) and
+[public](evidence/m55/fox-vigil-wall-cache-public.jpg) views show the same
+search before reveal, with the bag and SIGIL, and after pickup. These are
+reconstructions with a scripted marker on the new square. The bag was selectable
+at nine bearings in each build. Returning left the sill empty.
+
+**2026-12-18 · Jorvan Ethric Tomb-Hall.** Roderick extracted with the objective
+and a coin bag in [seed 159595563](evidence/m55/20261218-172932-044c3c6d.jsonl).
+Hampton found the door markers and name tooltips helpful, used orbit and zoom to
+inspect the room and reported no camera frustration. Running was a big improvement
+and still felt a little slow (`emberdelve-lll`). The [gate review](milestones/m5.5-evaluation.md)
+records both runs, the picking checks and a reconstruction of the floating alcove.
+
+Hampton wanted the statues to stand taller beside a character. The [matched views](evidence/m55/statue-scale.jpg)
+place Roderick beside each statue in the same generated rooms, with the previous
+scale above and the larger scale below. All three still fit one square and fade
+when they obscure him in exploration and combat (`emberdelve-m55.22`).
+
+In The Fox Vigil, 16 against DC 15 revealed the alcove and bag beside the chair,
+one square away from the wall (`emberdelve-3xb`). Hampton suggested putting the
+bag on the table. After he took it the SIGIL still described a full recess but
+inspection correctly narrated it empty (lines 241–249, `emberdelve-iqn`).
+He also noticed lit wall fixtures in a room he heard described as dark. The
+standing lantern and wall fires have different descriptions (`emberdelve-mal`).
+Old Tamsin passed four Undead Fortitude saves in succession. The two sentences
+at lines 123–124 repeated verbatim at 135–136 (`emberdelve-3o6`).
 
 **2026-12-18 · Jornev Trench-Grave Below Hallow.** At `3d625d2`, Hampton played
 [seed 732734247](evidence/m55/20261218-161124-7e7ba74b.jsonl) as Corwin. He said the exploration

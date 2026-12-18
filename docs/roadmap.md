@@ -4,22 +4,18 @@ Where Emberdelve stands, what each milestone settled, and what comes next. **Upd
 gate passes, a milestone starts, or a phase merges.** Work items live in beads (`bd ready`); this
 file names the epics, not the tasks.
 
-*Last updated 2026-12-17.*
+*Last updated 2026-12-18.*
 
 ## Now
 
-**M5.5, world presentation, is open:** epic `emberdelve-m55`, *does the dungeon feel like a place?*
-(the camera, the walls and the dungeon's surroundings). Its spec,
-`docs/specs/2026-12-16-m55-world-presentation-design.md`, records the camera chosen for integrated
-playtesting on 2026-12-17. Exploration uses perspective and combat returns to orthographic
-([ADR-0016](adr/0016-bounded-orbit-keeps-a-tactical-view.md)). The [crypt kit](evidence/m55-crypt-kit.md) passed the phase 3 reimport check.
-The [in-game surroundings](evidence/m55-live-backdrops.md) cover the authored rooms
-and generated sites (Chrome T12 and phase 4). The played gate on two unfamiliar
-sites is next (`emberdelve-m55.6`).
+**M6, the overworld, is next.** Hampton approved the [M6 spec](specs/2026-12-16-m6-overworld-design.md)
+on 2026-12-16. The camera decision that its client phase needed is settled.
+Epic `emberdelve-m6o` begins with one hero across delves.
 
-**M6, the overworld, follows.** Chosen by Hampton on 2026-12-16 and approved the same day:
-`docs/specs/2026-12-16-m6-overworld-design.md`, epic `emberdelve-m6o`. Its server phases do not wait
-on M5.5; its client phase waits on M5.5's camera decision.
+Hampton signed the [M5.5 gate](milestones/m5.5-evaluation.md) on 2026-12-18 after two generated
+delves. Keep the perspective orbit for exploration and orthographic combat
+([ADR-0016](adr/0016-bounded-orbit-keeps-a-tactical-view.md)), the [crypt kit](evidence/m55-crypt-kit.md)
+and [surroundings](evidence/m55-live-backdrops.md) in authored and generated rooms.
 
 M5's spec is `docs/specs/2026-12-12-m5-combat-rules-design.md`, its evaluation
 `docs/milestones/m5-evaluation.md`, its epic `emberdelve-m5c`.
@@ -53,13 +49,14 @@ The numbers are names, not order: M1's second half landed after M4.
 | **M4** | Can you lose a delve, and does losing it sting? | PASS 2026-09-13 | `milestones/m4-evaluation.md` §8 | Clocks, attrition, endings; the doubt window still unreached |
 | **M1** | Can the world be made rather than authored? | PASS 2026-12-13 | `milestones/m1-evaluation.md` §7 | Generated sites are the default; nothing hidden was found and no door was faced hurt |
 | **M5** | Is a fight a decision? | PASS 2026-12-16 | `milestones/m5-evaluation.md` §6 | An SRD-shaped rules engine, level 3 pregens, the stance pass, themed sites; terrain deferred |
+| **M5.5** | Does the dungeon feel like a place? | PASS 2026-12-18 | [World presentation](milestones/m5.5-evaluation.md) | Perspective exploration, orthographic combat, taller walls, visible figures and site backdrops |
 
 M1 passed with two rows unmet, by the player's call: nothing hidden was found (`emberdelve-0sg`) and
 no door was faced hurt (`emberdelve-8xh`). Since then each generated alcove holds a cache worth
 searching for (PR 7, M1 spec §7f). A plain `./gradlew run` now draws a generated site per
 delve; `--site authored` boots the authored five, which the fixtures replay in.
 
-**When documents disagree,** the later gate wins: M0 < M2 < M3 < M4 < M1 < M5. `AGENTS.md` beats every
+**When documents disagree,** the later gate wins: M0 < M2 < M3 < M4 < M1 < M5 < M5.5. `AGENTS.md` beats every
 spec until a spec is approved and its "what this changes in AGENTS.md" section has been applied, and
 beats `docs/ai-dm-system-design.md` always.
 
@@ -78,8 +75,7 @@ Not yet ordered past M6; each becomes a spec when it is next. Item 6, the starti
 characters in item 5, and the UI and sound lines below came from Hampton's notebook on 2026-12-16.
 
 1. ~~**M5: content, the rules engine and the stance layer, together.**~~ Passed 2026-12-16.
-2. **M5.5: world presentation.** The camera, the walls and the dungeon's surroundings. Epic
-   `emberdelve-m55`, open.
+2. ~~**M5.5: world presentation.**~~ Passed 2026-12-18.
 3. **M6: the overworld.** A hex region, the watch loop and travel between generated sites, with
    the party carrying what it has from one site to the next (design §9 *The region*). Spec:
    `docs/specs/2026-12-16-m6-overworld-design.md`, approved; epic `emberdelve-m6o`.
