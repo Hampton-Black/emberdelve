@@ -2,8 +2,9 @@
 
 > Does the dungeon feel like a place?
 
-**Status:** Camera approved for integrated playtesting 2026-12-17, [ADR-0016](../adr/0016-bounded-orbit-keeps-a-tactical-view.md).
-The wider milestone remains under review. Epic `emberdelve-m55`.
+**Status:** Built; gate passed 2026-12-18 ([evaluation](../milestones/m5.5-evaluation.md)). The
+camera, approved for integrated playtesting on 2026-12-17, was accepted at the gate as
+[ADR-0016](../adr/0016-bounded-orbit-keeps-a-tactical-view.md). Epic `emberdelve-m55`.
 
 Builds on [M1](../milestones/m1-evaluation.md), [M5](2026-12-12-m5-combat-rules-design.md) and
 [Ember & Filigree](https://github.com/Hampton-Black/emberdelve/blob/d1290a67d4fa61af4e8e46f3ac53f6963a510997/docs/specs/2026-12-13-chrome-ember-and-filigree-design.md) §§4, 7 and 12. The
