@@ -77,3 +77,22 @@ func test_unparseable_json_is_ignored_not_fatal() -> void:
 ## buffer closes the socket with 1009 and the spell silently does nothing (2026-12-16).
 func test_the_socket_takes_a_message_larger_than_the_engine_default() -> void:
 	assert_gte(Net.INBOUND_BUFFER_BYTES, 1024 * 1024)
+
+
+## A redirect mid-walk names the square the figure is drawn on, which the server uses only to
+## start the new walk's animation from there. A move from rest carries no hint.
+func test_a_move_carries_the_drawn_square_only_when_given() -> void:
+	Net.outbound.clear()
+	Net.move_to("fighter", 7, 4, Vector2i(3, 2))
+	Net.move_to("fighter", 7, 4)
+	assert_eq(Net.outbound.size(), 2)
+	if Net.outbound.size() < 2:
+		return
+	var redirect: Dictionary = Net.outbound[0]
+	assert_eq(redirect["type"], "moveTo")
+	assert_eq(int(redirect["x"]), 7)
+	assert_eq(int(redirect["y"]), 4)
+	assert_eq(int(redirect["displayed"]["x"]), 3)
+	assert_eq(int(redirect["displayed"]["y"]), 2)
+	assert_false(Net.outbound[1].has("displayed"), "no hint without a walk under way")
+	Net.outbound.clear()

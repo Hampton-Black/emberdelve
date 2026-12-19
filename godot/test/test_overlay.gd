@@ -1558,3 +1558,37 @@ func test_picks_at_orbit_limits_and_through_the_tactical_pullback() -> void:
 		assert_eq(world.pick_at(rig.unproject_position(floor_at)).square, Vector2i(7, 9))
 	assert_eq(rig.projection, Camera3D.PROJECTION_ORTHOGONAL)
 	assert_true(Net.outbound.is_empty())
+
+
+## Table already holds the destination while the figure is still on its way there. A click
+## during the walk tells the server which square the player sees the figure on, so the new
+## walk starts from the figure and not from the far end (M5.5 review, 2026-12-18).
+func test_a_click_during_a_walk_sends_the_square_the_figure_is_drawn_on() -> void:
+	var world := _world_tree() as World
+	assert_null(world.walking_square("keeper"), "a figure at rest has no drawn square to send")
+	assert_null(world.walking_square("nobody"))
+	_commit_pick(world, "", Vector2i(4, 3))
+	assert_eq(Net.outbound.size(), 1)
+	if Net.outbound.is_empty():
+		return
+	assert_false(Net.outbound[0].has("displayed"), "a move from rest sends no hint")
+	Net.outbound.clear()
+	Table._apply_now([{"kind": "EntityMoved", "entityId": "keeper", "fromX": 2, "fromY": 2,
+		"x": 10, "y": 2, "walk": {"secondsPerUnit": 1.0, "via": []}}])
+	var token := world.get_node_or_null("Tokens/keeper") as Token
+	assert_not_null(token)
+	if token == null:
+		return
+	token._advance_walk(0.5)
+	assert_true(token.walking())
+	var drawn := world.world_to_grid(token.position)
+	assert_ne(drawn, Vector2i(10, 2), "the figure has not arrived yet")
+	assert_eq(world.walking_square("keeper"), drawn)
+	_commit_pick(world, "", Vector2i(4, 8))
+	assert_eq(Net.outbound.size(), 1)
+	if Net.outbound.is_empty():
+		return
+	assert_eq(int(Net.outbound[0]["x"]), 4)
+	assert_eq(int(Net.outbound[0]["y"]), 8)
+	assert_eq(int(Net.outbound[0]["displayed"]["x"]), drawn.x)
+	assert_eq(int(Net.outbound[0]["displayed"]["y"]), drawn.y)
