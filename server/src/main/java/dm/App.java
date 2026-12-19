@@ -4,6 +4,8 @@ import dm.ai.Config;
 import dm.ai.TtsClient;
 import dm.ai.DmService;
 import dm.ai.VeniceDmClient;
+import dm.decide.JevClient;
+import dm.decide.JevStances;
 import dm.content.ContentLoader;
 import dm.engine.DiceRoller;
 import dm.engine.GameEngine;
@@ -111,8 +113,21 @@ public final class App {
                     content.prompt("dm-tools"),
                     content.prompt("dm"),
                     content.prompt("dm-reconcile"));
-            // The stance call (M5 spec §8). DM_STANCES=off leaves every monster on its role.
-            if (!"off".equalsIgnoreCase(config.get("DM_STANCES", "on"))) {
+            // The stance call (M5 spec §8). DM_STANCES=off leaves every monster on its role;
+            // DM_STANCES=jev hands it to the decision model on trial (Jev spec §3).
+            String stances = config.get("DM_STANCES", "on");
+            if ("jev".equalsIgnoreCase(stances)) {
+                var jev = JevClient.from(config, java.time.Duration.ofSeconds(5));
+                if (jev.isPresent()) {
+                    dm.stancesBy(new JevStances(jev.get(),
+                            Double.parseDouble(config.get("JEV_MIN_CONFIDENCE", "0.2"))));
+                    log.info("stance pass on Jev ({})", jev.get().modelId());
+                } else {
+                    log.error("DM_STANCES=jev but JEV_API_KEY is not set: the tools model keeps "
+                            + "the stance pass");
+                    dm.stances(content.prompt("dm-stance"));
+                }
+            } else if (!"off".equalsIgnoreCase(stances)) {
                 dm.stances(content.prompt("dm-stance"));
             }
         } else {

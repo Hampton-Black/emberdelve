@@ -21,6 +21,7 @@ The status line inside an older spec is what was true when it was written. This 
 | [2026-12-13 Chrome: Ember & Filigree](2026-12-13-chrome-ember-and-filigree-design.md) | Client chrome | Approved 2026-12-16; amends the 2026-08-22 chrome direction (`emberdelve-chr`) |
 | [2026-12-14 CI/CD](2026-12-14-ci-cd-design.md) | Tooling | CI built; no releases yet, by the owner's choice |
 | [2026-12-16 The overworld](2026-12-16-m6-overworld-design.md) | M6 | Approved; epic `emberdelve-m6o` |
+| [2026-12-18 Jev decision trial](2026-12-18-jev-decision-trial-design.md) | Trial beside M6 | Draft; groundwork built, not yet run live; epic `emberdelve-jev` |
 
 Milestone order and what each gate handed forward: `docs/roadmap.md`.
 

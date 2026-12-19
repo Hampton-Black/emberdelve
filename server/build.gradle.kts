@@ -55,3 +55,19 @@ tasks.register<JavaExec>("sim") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("dm.sim.SimMain")
 }
+
+// The Jev trial (docs/specs/2026-12-18-jev-decision-trial-design.md). Both read JEV_API_KEY from
+// .env; neither runs in the test suite. --args='--fake-jev' runs the trial with no key.
+tasks.register<JavaExec>("stanceTrial") {
+    group = "verification"
+    description = "Plays generated-site fights with Jev, the tools model or role defaults on stances"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dm.sim.StanceTrial")
+}
+
+tasks.register<JavaExec>("jevProbe") {
+    group = "verification"
+    description = "Sends one request per Jev use and prints what came back"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dm.decide.JevProbe")
+}

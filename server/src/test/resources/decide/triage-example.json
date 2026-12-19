@@ -1,0 +1,14 @@
+{
+  "model": "jev-1.14.0",
+  "answers": {
+    "is_urgent": {"type": "noul", "noul": 0.96},
+    "department": {"type": "choice", "choice": "billing", "confidence": 0.98,
+      "probabilities": {"billing": 0.98, "technical": 0.015, "sales": 0.005}},
+    "frustration": {"type": "score", "score": 1.21, "confidence": 0.69,
+      "legend": {"0": "Calm", "1": "Frustrated", "2": "Very angry"},
+      "probabilities": {"Calm": 0.05, "Frustrated": 0.69, "Very angry": 0.26}},
+    "where": {"type": "box", "box": {"top": 0.1, "bottom": 0.5, "left": 0.2, "right": 0.6},
+      "confidence": 0.8}
+  },
+  "usage": {"input_tokens": 406, "output_tokens": 73}
+}
