@@ -30,10 +30,11 @@ var _retiring: Array[VoiceBackend] = []
 var _pending: Array[Dictionary] = []
 var _draining := false
 
-## A combat move can outlast the server beat. Wait for the actual figure,
+## A combat move can outlast the server beat. Wait for the actual figures,
 ## including when dice, a reaction prompt or a second move already arrived.
+## One beat can start several walks, so every one is held, not only the last.
 signal motion_finished()
-var _motion: Callable
+var _motions: Array[Callable] = []
 
 ## Bumped by [method silence]. The drain loop checks it before taking another line, which is how
 ## a cancelled turn stops without leaving a half-spoken sentence in the pipe.
@@ -49,11 +50,15 @@ signal line_finished()
 
 func hold_for_motion(moving: Callable) -> void:
 	if _draining and not _dropping:
-		_motion = moving
+		_motions.append(moving)
 
 
+## True while any held figure is still walking. A figure freed mid-walk no longer holds.
 func in_motion() -> bool:
-	return _motion.is_valid() and _motion.call()
+	for moving in _motions:
+		if moving.is_valid() and moving.call():
+			return true
+	return false
 
 
 func _ready() -> void:
@@ -148,7 +153,7 @@ func hold(ms: int, reveal: Callable) -> void:
 ## losing text from the transcript because nobody got round to saying it would be a bug.
 func silence() -> void:
 	_generation += 1
-	_motion = Callable()
+	_motions.clear()
 	var dropped := _pending.duplicate()
 	_pending.clear()
 	_dropping = true
@@ -185,10 +190,10 @@ func _drain() -> void:
 	while not _pending.is_empty() and mine == _generation:
 		var utterance: Dictionary = _pending.pop_front()
 		utterance["reveal"].call()
-		if not _motion.is_null():
+		if not _motions.is_empty():
 			while mine == _generation and in_motion():
 				await get_tree().process_frame
-			_motion = Callable()
+			_motions.clear()
 			if mine != _generation:
 				break
 			motion_finished.emit()

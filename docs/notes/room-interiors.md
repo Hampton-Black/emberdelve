@@ -12,7 +12,9 @@ sides of the sarcophagus. A `plaque_candles` also needs a wall. If there is no s
 the group is omitted. Scenery remains walkable and emits no light. Initial spawns avoid it.
 
 Coffins stay against the wall. Rubble starts there and collects along it, clear of the eight
-squares around each door. An extra pile with no suitable space is omitted. Generation still
+squares around each door. A coffin, pile or scenery piece with no suitable space is omitted,
+even when that leaves the room below the kit's `minCount` for it. Other props fall back to any
+free square, so their minimum holds while the room has one (`PropPlacer.mayFallShort`). Generation still
 checks reachability with `SpatialValidator`, exit access with `SiteGenerator.exitViolations`
 and the whole site with `SiteRules`. A fresh generation can differ from an older build at the
 same seed. Replay uses the recorded `SiteLaidOut`.

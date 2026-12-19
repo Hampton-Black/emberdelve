@@ -50,6 +50,30 @@ class PropPlacerTest {
         }
     }
 
+    @Test
+    @DisplayName("furniture keeps its kit minimum by falling back to open floor; clutter does not")
+    void furnitureKeepsItsMinimumWhenTheWallIsFull() {
+        var shape = ShapeGenerator.generate(new GenRandom(7), CONTENT.kit("crypt"));
+        var edge = new HashSet<Square>();
+        for (int x = 0; x < shape.width(); x++) {
+            for (int y = 0; y < shape.height(); y++) {
+                if (x == 0 || y == 0 || x == shape.width() - 1 || y == shape.height() - 1) {
+                    edge.add(new Square(x, y));
+                }
+            }
+        }
+        var vase = only(PropType.CONTAINER, "vase");
+        var placed = PropPlacer.place(new GenRandom(7), vase, shape, START, edge, List.of());
+        assertEquals(1, placed.size(), "a vase with no wall left still stands somewhere");
+        assertFalse(edge.contains(new Square(placed.getFirst().x(), placed.getFirst().y())));
+        assertFalse(PropPlacer.mayFallShort(vase.props().getFirst()));
+        for (var clutter : List.of(only(PropType.CONTAINER, "coffin"),
+                only(PropType.RUBBLE, "rubble_half"), only(PropType.SCENERY, "cobweb"))) {
+            assertTrue(PropPlacer.mayFallShort(clutter.props().getFirst()),
+                    clutter.props().getFirst().type() + " is clutter");
+        }
+    }
+
     private static KitDefinition only(PropType type, String appearance) {
         var kit = CONTENT.kit("crypt");
         return new KitDefinition(kit.kitId(), kit.floors(), kit.walls(), kit.lightings(), kit.size(),
@@ -115,7 +139,8 @@ class PropPlacerTest {
             var props = place(seed);
             for (var entry : kit.props()) {
                 long count = props.stream().filter(p -> p.type() == entry.type()).count();
-                assertTrue(count >= entry.minCount(),
+                // Edge clutter may be left out rather than stand in the aisle (mayFallShort).
+                assertTrue(PropPlacer.mayFallShort(entry) || count >= entry.minCount(),
                         entry.type() + " below minimum at seed " + seed);
                 assertTrue(count <= entry.maxCount(),
                         entry.type() + " above maximum at seed " + seed);
