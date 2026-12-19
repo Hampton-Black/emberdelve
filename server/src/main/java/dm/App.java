@@ -120,7 +120,7 @@ public final class App {
                 var jev = JevClient.from(config, java.time.Duration.ofSeconds(5));
                 if (jev.isPresent()) {
                     dm.stancesBy(new JevStances(jev.get(),
-                            Double.parseDouble(config.get("JEV_MIN_CONFIDENCE", "0.5"))));
+                            Double.parseDouble(config.get("JEV_MIN_CONFIDENCE", "0.2"))));
                     log.info("stance pass on Jev ({})", jev.get().modelId());
                 } else {
                     log.error("DM_STANCES=jev but JEV_API_KEY is not set: the tools model keeps "

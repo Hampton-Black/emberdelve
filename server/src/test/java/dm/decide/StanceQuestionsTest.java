@@ -71,6 +71,16 @@ class StanceQuestionsTest {
     }
 
     @Test
+    @DisplayName("each monster carries its temperament, and nothing calls press the default")
+    void temperamentNotDefault() {
+        var engine = twoSkeletons(new EventLog());
+        var request = StanceQuestions.request(engine.state(), engine.combat().view()).orElseThrow();
+        assertEquals("mindless, feels no fear or pain",
+                request.state().path("monsters").get(0).path("temperament").asText());
+        assertFalse(request.toJson("m").toString().toLowerCase().contains("default"));
+    }
+
+    @Test
     @DisplayName("confident picks are played, weak, missing or unoffered ones leave the role")
     void reading() {
         var engine = twoSkeletons(new EventLog());

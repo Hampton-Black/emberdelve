@@ -3,8 +3,8 @@
 **Question:** can a decision model answer the DM's small closed choices faster than the tools
 model, and as well, without becoming the rules authority?
 
-**Status:** Draft, 2026-12-18. Groundwork built on branch `claude/project-thread-a881ny`; nothing has
-been run against the live API yet (no key existed). Two questions open (§8). Not a milestone: a
+**Status:** Draft, 2026-12-18. Groundwork built on branch `claude/project-thread-a881ny`. Run
+live and played on 2026-12-19 (`docs/notes/decisions.md` has the numbers). Two questions open (§8). Not a milestone: a
 trial alongside M6, epic `emberdelve-jev`.
 
 Builds on the M5 spec §8 (the stance pass), §14 Q7 (free text in combat) and the M6 spec §8 Q8
@@ -74,7 +74,7 @@ Four uses, in the order of the Dec 17 discussion. Only the first touches play.
 
 - **Stances first, and only stances in play.** It is the one use with a deadline that Jev's speed
   serves, a closed set the server already validates, and a harness to measure it in.
-- **The confidence floor is 0.5** (`JEV_MIN_CONFIDENCE`), per pick. A monster whose pick is under
+- **The confidence floor is 0.2** (0.5 until 2026-12-19, when it left Jev pressing every round) (`JEV_MIN_CONFIDENCE`), per pick. A monster whose pick is under
   it plays its role; a round where every pick is under it is a miss. Tune it from the trial.
 - **No new event, no schema bump.** A Jev stance call is logged as `ToolCallIssued` in phase
   `STANCE`, named `jev.stances`, with the response body as its arguments: every pick, its
@@ -122,6 +122,7 @@ played, the stance mix, and Jev's tokens and cost.
 ./gradlew stanceTrial --args='--play llm --shadow jev'         # the other way round
 ./gradlew stanceTrial --args='--play roles --shadow jev,llm --dice 1'   # baseline, same dice
 ./gradlew stanceTrial --args='--fake-jev --shadow none'        # no key: checks the plumbing only
+./gradlew stanceTrial --args='--saved'                         # ask Jev about every saved enemy round
 ```
 
 Outcomes differ between runs as soon as stances differ, so compare outcomes across `--play` runs on

@@ -43,8 +43,10 @@ import java.util.Optional;
  *   --shadow jev,llm       who else is asked each round, not played (default llm)
  *   --sites N              generated sites 1..N, every room with occupants (default 5)
  *   --deadline MS          each picker's deadline, as in play (default 1500)
- *   --floor X              Jev's confidence floor (default JEV_MIN_CONFIDENCE or 0.5)
+ *   --floor X              Jev's confidence floor (default JEV_MIN_CONFIDENCE or 0.2)
  *   --dice SEED            the dice seed for fight 1; fight k uses SEED + k (default 1)
+ *   --saved [DIR]          no new fights: ask Jev about every enemy round in the saved sessions
+ *                          (default sessions/; see {@link dm.decide.SavedStances})
  *   --fake-jev             a scripted Jev that always says press at 0.9: no key, no network
  * </pre>
  *
@@ -75,10 +77,18 @@ public final class StanceTrial {
     public static void main(String[] args) throws IOException {
         var opts = Opts.parse(args);
         var config = Config.load();
+        if (opts.saved != null) {
+            DecisionClient client = opts.fakeJev ? new FakeJev()
+                    : JevClient.from(config, Duration.ofSeconds(10)).orElseThrow(() ->
+                            new IllegalStateException("--saved needs JEV_API_KEY in .env "
+                                    + "(or --fake-jev)"));
+            dm.decide.SavedStances.run(Path.of(opts.saved), client, opts.raw);
+            return;
+        }
         var content = new ContentLoader();
         var deadline = Duration.ofMillis(opts.deadlineMs);
         double floor = opts.floor != null ? opts.floor
-                : Double.parseDouble(config.get("JEV_MIN_CONFIDENCE", "0.5"));
+                : Double.parseDouble(config.get("JEV_MIN_CONFIDENCE", "0.2"));
 
         var factories = new LinkedHashMap<String, java.util.function.Function<GameEngine, Picker>>();
         for (var name : opts.all()) {
@@ -396,6 +406,7 @@ public final class StanceTrial {
         Double floor;
         long dice = 1;
         boolean fakeJev;
+        String saved;
         String raw = "";
 
         List<String> all() {
@@ -417,6 +428,8 @@ public final class StanceTrial {
                     case "--deadline" -> o.deadlineMs = Integer.parseInt(args[++i]);
                     case "--floor" -> o.floor = Double.parseDouble(args[++i]);
                     case "--dice" -> o.dice = Long.parseLong(args[++i]);
+                    case "--saved" -> o.saved = i + 1 < args.length
+                            && !args[i + 1].startsWith("--") ? args[++i] : "sessions";
                     case "--fake-jev" -> o.fakeJev = true;
                     default -> throw new IllegalArgumentException("unknown option " + args[i]);
                 }

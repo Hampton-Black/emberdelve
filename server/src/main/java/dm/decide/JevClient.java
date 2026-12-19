@@ -12,8 +12,8 @@ import java.util.Optional;
 
 /**
  * Jev, TypeSafe's decision model, over its System One API: {@code POST /v1/systemone} with a
- * bearer key. Read from docs.typesafe.ai/api on 2026-12-18; nothing here has been run against the
- * live endpoint yet. {@code JEV_URL} points it at a gateway that speaks the same body instead
+ * bearer key. Read from docs.typesafe.ai/api on 2026-12-18 and run live on
+ * 2026-12-19. {@code JEV_URL} points it at a gateway that speaks the same body instead
  * (OpenRouter's {@code https://openrouter.ai/api/v1/systemone} with an OpenRouter key and model
  * {@code typesafe/jev-1.14}).
  *

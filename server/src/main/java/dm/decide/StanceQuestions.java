@@ -35,14 +35,25 @@ public final class StanceQuestions {
     static final String PROTECT = "protect:";
 
     /**
-     * The guidance the LLM stance pass gets ({@code dm-stance.md}), cut to what a picker can use.
-     * It goes in the state, once, rather than in every question.
+     * The guidance, once, in the state rather than in every question. Unlike
+     * {@code dm-stance.md} it never calls press the default: a picker takes that as the answer,
+     * and Jev then pressed in nearly every saved round (docs/notes/decisions.md, 2026-12-19).
      */
-    static final String GUIDANCE = "Read the fiction. Mindless undead and beasts on the hunt press. "
-            + "A wounded creature that values its life may fall back or flee; a bodyguard protects "
-            + "its master; a sentry holds a doorway. A monster that has not been hurt or "
-            + "frightened does not flee, and not every monster flees at once. Press is the default "
-            + "and right for most monsters most rounds.";
+    static final String GUIDANCE = "Read the fiction. Mindless undead and constructs press. A "
+            + "living creature that is badly hurt usually falls back or flees to save itself. A "
+            + "bodyguard protects its master; a sentry holds a doorway. A creature that has not "
+            + "been hurt or frightened does not flee.";
+
+    /** What each kind is like, in words: without it Jev pulls back wounded skeletons too. */
+    static String temperament(String kind) {
+        return switch (kind) {
+            case "goblin" -> "cunning and cowardly, values its own skin";
+            case "hobgoblin" -> "a disciplined soldier, gives ground only when badly hurt";
+            case "rat", "bat", "wolf" -> "a wild animal, shies from pain once badly hurt";
+            case "skeleton", "zombie", "brute", "ooze" -> "mindless, feels no fear or pain";
+            default -> "a living creature that wants to survive";
+        };
+    }
 
     private StanceQuestions() {
     }
@@ -58,19 +69,35 @@ public final class StanceQuestions {
 
     /** Empty when there is no hostile here to ask about. */
     public static Optional<DecisionRequest> request(WorldState state, CombatView view) {
+        return request(state, view == null ? 0 : view.round(),
+                view == null ? List.of() : view.effects());
+    }
+
+    /**
+     * The same question from a folded log alone, with no engine: what a saved session's board
+     * would have asked. Outside a fight it reads as a first round with no effects.
+     */
+    public static Optional<DecisionRequest> request(WorldState state) {
+        return state.combat()
+                .map(c -> request(state, c.round(), c.effects().stream()
+                        .map(e -> new EffectView(e.holderId(), e.kind())).toList()))
+                .orElseGet(() -> request(state, 0, List.of()));
+    }
+
+    private static Optional<DecisionRequest> request(WorldState state, int round,
+                                                     List<EffectView> effects) {
         var hostiles = hostiles(state);
         if (hostiles.isEmpty()) {
             return Optional.empty();
         }
         var heroes = state.entitiesHere().stream()
                 .filter(Entity::isAlive).filter(Entity::isPlayerControlled).toList();
-        var effects = view == null ? List.<EffectView>of() : view.effects();
 
         ObjectNode board = Json.MAPPER.createObjectNode();
         board.put("situation", "A fight in a dungeon room. The monsters' round is about to begin. "
                 + "Choose what each monster means to do this round; the game moves it and rolls "
                 + "its dice.");
-        board.put("round", view == null ? "first" : ordinal(view.round()));
+        board.put("round", ordinal(round));
         var party = board.putArray("party");
         for (var hero : heroes) {
             var h = party.addObject();
@@ -89,6 +116,7 @@ public final class StanceQuestions {
             node.put("health", health(m));
             node.put("nearest hero", nearest(m, heroes));
             node.put("conditions", conditions(effects, m.id()));
+            node.put("temperament", temperament(m.kind()));
         }
         board.put("guidance", GUIDANCE);
 
@@ -103,7 +131,7 @@ public final class StanceQuestions {
 
     static Map<String, String> options(Entity self, List<Entity> hostiles) {
         var options = new LinkedHashMap<String, String>();
-        options.put("press", "Close in and fight. Its default, right most rounds.");
+        options.put("press", "Close in and fight.");
         options.put("hold", "Stand its ground and fight only what it can reach from where it is.");
         options.put("fall_back", "Withdraw out of reach. A monster with a bow keeps shooting.");
         options.put("flee", "Run for a door and leave the fight, raising the alarm. Only if hurt "
