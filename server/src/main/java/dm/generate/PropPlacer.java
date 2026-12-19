@@ -103,6 +103,18 @@ public final class PropPlacer {
         return List.copyOf(placed);
     }
 
+    /**
+     * Whether a kit entry's {@code minCount} can go unmet. Edge clutter is left out rather than
+     * dropped into the aisle (emberdelve-m55.9): rubble and scenery never fall back to open
+     * floor, rubble keeps clear of doors, a coffin off the wall is dropped, and a candle group
+     * with no landmark to stand beside is dropped. Every other entry falls back to any free
+     * square that keeps the room walkable, so its minimum holds while the room has one.
+     */
+    static boolean mayFallShort(KitDefinition.PropEntry entry) {
+        return entry.type() == PropType.RUBBLE || entry.type() == PropType.SCENERY
+                || entry.appearances().stream().anyMatch(look -> isCoffin(look) || isCandleGroup(look));
+    }
+
     static boolean isCandleGroup(String look) {
         return look.equals("candles") || look.equals("candles2") || look.equals("plaque_candles");
     }
@@ -153,8 +165,9 @@ public final class PropPlacer {
     }
 
     /**
-     * In tight rooms, required furniture can fall back to open space. Skip edge clutter
-     * instead of putting it in the aisle. Keep the paving around each door free of rubble.
+     * In tight rooms, furniture falls back to open space, so its kit minimum holds. Edge
+     * clutter is skipped instead of put in the aisle, so its minimum is a target and not a
+     * promise ({@link #mayFallShort}). Keep the paving around each door free of rubble.
      */
     private static Square choose(GenRandom random, RoomShape shape, Set<Square> taken,
                                  Square partyStart, PropType type, List<Prop> placed) {

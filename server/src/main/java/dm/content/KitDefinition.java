@@ -35,6 +35,10 @@ public record KitDefinition(
     /**
      * How many of a prop type a room may hold.
      *
+     * <p>{@code minCount} holds for furniture while the room has a free square for it. For edge
+     * clutter (rubble, scenery, coffins, candle groups) it is a target: the placer leaves a piece
+     * out rather than stand it in the aisle ({@code PropPlacer.mayFallShort}).
+     *
      * @param unique whether a room may hold at most one, regardless of {@code maxCount} — a
      *               chamber with three sarcophagi reads as a warehouse, not a crypt
      */
