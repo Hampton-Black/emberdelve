@@ -183,3 +183,43 @@ func test_swapping_the_backend_settles_the_old_one_and_the_drain_survives() -> v
 	await wait_process_frames(3)
 	assert_has(replacement.spoken, "after swap",
 		"the drain survived the swap and still speaks on the new backend")
+
+
+## One beat can start several walks. The queue holds until the last figure arrives, not only
+## the last walk announced (M5.5 review, 2026-12-18).
+func test_the_queue_waits_for_every_walk_one_beat_starts() -> void:
+	watch_signals(Clock)
+	var walking := {"first": true, "second": true}
+	Clock.mark(func() -> void:
+		Clock.hold_for_motion(func() -> bool: return walking["first"])
+		Clock.hold_for_motion(func() -> bool: return walking["second"]))
+	Clock.mark(_note("after the walks"))
+	await wait_process_frames(3)
+	assert_true(Clock.in_motion())
+	walking["second"] = false
+	await wait_process_frames(3)
+	assert_true(Clock.in_motion(), "the first figure is still walking")
+	assert_eq(notes, [], "nothing queued behind the walks lands early")
+	walking["first"] = false
+	await wait_process_frames(3)
+	assert_false(Clock.in_motion())
+	assert_eq(notes, ["after the walks"])
+	assert_signal_emit_count(Clock, "motion_finished", 1, "one release for the beat")
+
+
+## The player cut the turn short while a figure was still walking. The hold lets go, what was
+## queued behind the walk still reaches the record unspoken, and the next turn is spoken.
+func test_stopping_the_narration_mid_walk_releases_the_hold() -> void:
+	watch_signals(Clock)
+	Clock.mark(func() -> void: Clock.hold_for_motion(func() -> bool: return true))
+	Clock.speak({"speakerId": "narrator", "text": "behind the walk"}, _note("behind the walk"))
+	await wait_process_frames(3)
+	assert_true(Clock.in_motion())
+	assert_eq(notes, [], "the line waits for the figure")
+	Clock.silence()
+	assert_false(Clock.in_motion(), "nothing holds the floor once the turn is cut")
+	assert_eq(notes, ["behind the walk"], "the dropped line still reaches the record")
+	Clock.speak({"speakerId": "narrator", "text": "next turn"}, _note("next turn"))
+	await wait_process_frames(4)
+	assert_eq(voice.spoken, ["next turn"], "the dropped line is never spoken; the next turn is")
+	assert_signal_emit_count(Clock, "motion_finished", 0, "a cut walk is not an arrival")
