@@ -15,6 +15,7 @@ to change; if you change a number here, measure it again and say how.
 | [environment-art.md](environment-art.md) | Crypt kit sockets, Blender export, Godot reimport and the two-room inspection |
 | [room-interiors.md](room-interiors.md) | Generated prop placement, floor alignment and wear in `room.gd` |
 | [camera.md](camera.md) | Dungeon camera, HUD framing and pointer coordinates |
+| [overworld-exploration.md](overworld-exploration.md) | M6 on-foot scale, environmental stories, interactive studies and how exploration spends time |
 | [decisions.md](decisions.md) | `dm.decide`, `DM_STANCES=jev`, the Jev probe and stance trial |
 
 Playtest observations go in `docs/playtest-findings.md` until they harden into a rule or a note.

@@ -1,0 +1,153 @@
+<!doctype html>
+<!-- Can players infer two different histories from the same places in any order? -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The borrowed light · Emberdelve</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101d20;color:#faefd9;font:16px/1.55 system-ui,sans-serif}
+main{width:min(1080px,92%);margin:4vh auto 100px}
+small{color:#e7bd79;font:bold 12px system-ui;letter-spacing:.16em;text-transform:uppercase}
+h1,h2{font:normal clamp(32px,5vw,56px)/1.1 Georgia,serif;margin:8px 0}
+h2{font-size:30px}
+p{margin:10px 0 18px;color:#c6d5d1}
+section{display:grid;grid-template-columns:1.5fr 1fr;gap:4%;align-items:center}
+figure{position:relative;margin:0}
+svg{display:block;width:100%}
+button,summary{font:600 14px system-ui;cursor:pointer;color:#f8e8c6}
+button{background:#152b2e;border:1px solid #748b7c;border-radius:6px;padding:10px 13px}
+button:hover,button:focus-visible,summary:hover{color:white;outline:2px solid #efc67a}
+figure button{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;box-shadow:0 2px 12px #001b}
+figure button::before{content:'○ ';color:#ffca66}
+figure button.seen::before{content:'◆ '}
+figure button[aria-pressed=true]{background:#ffd98a;color:#14211c}
+figure button[aria-pressed=true]::before{color:inherit}
+article{min-height:220px}
+#observation{font:21px/1.45 Georgia,serif;color:#f9edd2}
+#echo{border-left:2px solid #d3ac6a;padding-left:14px}
+details{border-top:1px solid #3a5453;margin-top:18px;padding-top:16px}
+nav{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0c1719;display:flex;gap:14px;align-items:center;border:1px solid #405d5c;border-radius:12px;padding:6px;white-space:nowrap}
+@media(max-width:760px){section{display:block}figure{margin-bottom:20px}figure button{font-size:12px;padding:7px}article{min-height:0}}
+</style>
+<main>
+ <small>Emberdelve &nbsp; / &nbsp; Wilderness story study</small>
+ <h1>The borrowed light</h1>
+ <p>At dusk, a blue lamp burns in the pines. The road runs straight past it.<br>
+ Inspect any place. Switch histories to revisit the same places in the same order.</p>
+ <section>
+  <figure aria-label="Map of the road, the river and two paths through the pines">
+   <svg viewBox="0 0 600 580" aria-hidden="true">
+    <defs>
+     <path id="hex" d="M300 8 548 150V430L300 572 52 430V150Z"/>
+     <clipPath id="edge"><use href="#hex"/></clipPath>
+     <pattern id="wood" width="57" height="54" patternUnits="userSpaceOnUse">
+      <path fill="#305949" stroke="#1c3f36" stroke-width="2" d="M14 3 3 25H25Z M43 26 31 50H55Z"/>
+      <path stroke="#50795c" fill="none" d="M4 24 14 4 20 18 M32 49 43 27 48 38"/>
+     </pattern>
+     <radialGradient id="glow"><stop stop-color="#ddffff"/><stop offset=".2" stop-color="#72dbff" stop-opacity=".8"/><stop offset="1" stop-color="#54bcff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g clip-path="url(#edge)">
+     <use href="#hex" fill="#214338"/>
+     <use href="#hex" fill="url(#wood)"/>
+     <path d="M290 590 Q305 471 240 397T202 225T309 0 M250 400 Q445 365 435 172" stroke="#41604a" stroke-width="85" fill="none"/>
+     <path d="M290 590 Q305 471 240 397T202 225T309 0" stroke="#ba9970" stroke-width="16" fill="none"/>
+     <path d="M250 400 Q445 365 435 172 T345 9" stroke="#d5b789" stroke-dasharray="7 6" stroke-width="4" fill="none"/>
+     <path id="river" d="M20 157Q126 107 212 173 T390 193T590 207" fill="none" stroke="#649190" stroke-width="36"/>
+     <use href="#river" style="stroke-width:22px;stroke:#376976"/>
+     <path d="M30 157Q126 107 212 173 T390 193T590 207" fill="none" stroke="#a1c2bc" stroke-dasharray="18 23" stroke-width="2"/>
+     <g transform="translate(221 179) rotate(25)" stroke="#392f26" stroke-width="3">
+      <path d="M-17 -36H17V36H-17Z" fill="#b4885f"/>
+      <path d="M-17 -25H17M-17 -15H17M-17 15H17M-17 25H17"/>
+      <path id="span" d="M-19 -7H19V7H-19Z" fill="#376976" stroke="none" visibility="hidden"/>
+     </g>
+     <circle cx="386" cy="320" r="64" fill="url(#glow)"/>
+     <path d="M381 325V311H391V325Z M379 311 386 304 393 311Z" fill="#e1ffff" stroke="#1c3641" stroke-width="2"/>
+     <path d="M218 409V368H239V377" stroke="#3e3026" stroke-width="6" fill="none"/>
+    </g>
+    <use href="#hex" fill="none" stroke="#998761" stroke-width="2"/>
+   </svg>
+   <button style="left:38%;top:76%" data-place="post">Road post</button>
+   <button style="left:34%;top:21%" data-place="bridge">Bridge</button>
+   <button style="left:68%;top:62%" data-place="lamp">Blue light</button>
+   <button style="left:74%;top:39%" data-place="bank">Riverbank</button>
+  </figure>
+  <aside>
+   <article aria-live="polite">
+    <small id="eyebrow"></small><h2 id="place"></h2>
+    <p id="observation"></p><p id="echo"></p>
+   </article>
+   <button id="reset">Start fresh</button>
+   <details>
+    <summary>Behind the scenes · spoilers</summary>
+    <p id="truth"></p>
+    <p>Each history fixes what happened before you arrive. Two related observations can bring out a detail in either order. No clue unlocks a location.</p>
+   </details>
+  </aside>
+ </section>
+ <nav aria-label="Compare histories">
+  <button aria-label="Previous history">←</button><strong id="label"></strong><button aria-label="Next history">→</button>
+ </nav>
+</main>
+<script>
+const histories = [
+ {
+  truth:'A flood took out the bridge. The keeper moved the lamp to guide travellers to a shallow ford.',
+  post:'An empty hook above the milestone. Someone has tied a strip of blue wool around it, the loose end pointing down the deer path.',
+  lamp:'A blue glass lantern hangs low on a pine. Little knots of blue wool catch the light, one on each tree down to the water.',
+  bridge:'A whole length of decking is gone. A child’s wooden shoe turns slowly in the eddy beneath it.',
+  bank:'A line of white stones runs through ankle-deep water. On the opposite bank two sets of boot prints flank a row of little bare feet.',
+  links:[
+   ['post','lamp','The wool on the hook and the wool on the trees share a fine silver thread.'],
+   ['bridge','bank','The smallest prints on the bank are the length of the shoe beneath the bridge.'],
+   ['lamp','bank','The last knot hangs just above the first white stone. From there the whole crossing catches the light.']]
+ },
+ {
+  truth:'Robbers moved the guide lamp to draw travellers into a narrow stretch of riverbank. The road is safe.',
+  post:'The iron hook above the milestone has been pried open. A crescent of blue glass lies in the mud.',
+  lamp:'A blue glass lantern hangs low on a pine. A fresh chip in its rim lets a blade of white light fall across the path.',
+  bridge:'A laden hay cart rattles over the boards. Its driver glances back at the dark road post and spits.',
+  bank:'The path ends at a cut bank. A thin cord runs across it at ankle height. Behind a screen of reeds the ground is worn flat.',
+  links:[
+   ['post','lamp','The crescent of glass is just the shape of the chip in the lantern.'],
+   ['bridge','bank','The cart crossed on dry boards. Here the water runs too deep even to see the bottom.'],
+   ['lamp','bank','From behind the reeds you can see anyone approaching the cord, lit cleanly from behind.']]
+ }
+]
+const $ = id => document.getElementById(id)
+const pins = [...document.querySelectorAll('[data-place]')]
+let variant = new URLSearchParams(location.search).get('variant')==='B' ? 1 : 0
+let visits = []
+function draw(){
+ const story = histories[variant], here = visits.at(-1)
+ for(const pin of pins){
+  const id = pin.dataset.place
+  pin.classList.toggle('seen',visits.includes(id))
+  pin.setAttribute('aria-pressed',id===here)
+ }
+ $('span').setAttribute('visibility',!variant && visits.includes('bridge')?'visible':'hidden')
+ $('label').textContent = 'History '+ 'AB'[variant]
+ $('truth').textContent = story.truth
+ $('eyebrow').textContent = here ? 'Field notes' : 'On the road'
+ $('place').textContent = pins.find(pin=>pin.dataset.place===here)?.textContent || 'Where do you look?'
+ $('observation').textContent = story[here] || 'The light swings once. There’s no wind.'
+ const match = story.links.filter(([a,b])=>(a===here||b===here)&&visits.includes(a)&&visits.includes(b))
+ $('echo').textContent = match.map(link=>link[2]).join(' ')
+ $('echo').hidden = !match.length
+}
+for(const pin of pins) pin.onclick=()=>{
+ visits=visits.filter(id=>id!==pin.dataset.place).concat(pin.dataset.place)
+ draw()
+}
+$('reset').onclick=()=>{visits=[];document.querySelector('details').open=false;draw()}
+function swap(){
+ variant=1-variant
+ document.querySelector('details').open=false
+ try {history.replaceState(null,'','?variant='+'AB'[variant])} catch {}
+ draw()
+}
+for(const button of document.querySelectorAll('nav button')) button.onclick=swap
+document.addEventListener('keydown',e=>{if(!e.altKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key))swap()})
+draw()
+</script>
+</html>

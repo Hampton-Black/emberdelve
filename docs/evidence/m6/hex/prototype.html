@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- Compare three treatments of one occupied hex with ?variant=A, B or C. Offline stills only. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emberdelve · Six miles across</title>
+<style>
+* {box-sizing:border-box}
+body {background:#10171e;color:#f3ebd9;margin:0;font:16px/1.5 system-ui,sans-serif}
+main {width:min(96%,1540px);margin:auto;padding:22px 0 88px}
+header,nav,footer,section {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header {justify-content:space-between;margin-bottom:18px}
+small {text-transform:uppercase;color:#f2bf74;font-size:11px;letter-spacing:.18em;font-weight:700}
+h1,h2 {margin:0;font:normal 32px/1.2 Georgia,serif}
+h2 {font-size:26px;margin:6px 0 10px}
+button {color:inherit;font:inherit;font-size:14px;cursor:pointer;border:1px solid #47525b;background:#1e2831;border-radius:8px;padding:9px 13px}
+button:hover,button:focus-visible {border-color:#ffc36c;outline:2px solid #ffc36c}
+button[aria-pressed=true] {background:#efbc73;border-color:#efbc73;color:#17130f}
+section {display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,23%);gap:24px}
+figure {position:relative;margin:0 auto;width:min(100%, 102vh);line-height:0}
+img {width:100%;border-radius:12px}
+.pin {position:absolute;transform:translate(-50%,-50%);width:27px;height:27px;border-radius:50%;padding:0;background:#102330ee;border:2px solid #ffd087;color:#ffd087;box-shadow:0 1px 6px #0009;font-weight:bold}
+.pin:hover,.pin:focus-visible {background:#f8cd89;color:#15191e}
+aside {padding-right:14px}
+p {color:#c5cfd5;margin:8px 0 18px}
+hr {border:0;border-top:1px solid #384652;margin:24px 0}
+footer {position:fixed;bottom:14px;left:50%;transform:translateX(-50%);flex-wrap:nowrap;white-space:nowrap;background:#0d131af7;box-shadow:0 5px 24px #0006;border:1px solid #5b5852;padding:6px;border-radius:14px}
+footer button {font-size:18px;padding:4px 14px}
+strong {text-align:center;min-width:178px;font-size:14px}
+[hidden] {display:none}
+@media(max-width:860px) {
+ section {display:block} aside {margin:18px 8px}
+ button {padding:7px 9px} .pin {width:22px;height:22px}
+}
+</style>
+<main>
+ <header>
+  <div><small>Emberdelve &nbsp; / &nbsp; M6 concept study</small><h1>Six miles across</h1></div>
+  <nav aria-label="Camera and examples">
+   <button data-view="region">Region</button><button data-view="road">Travel</button>
+   <button data-view="near">Current hex</button><button data-view="glade">On foot</button>
+   <button data-view="plain">Kit pieces</button>
+  </nav>
+ </header>
+ <section>
+  <figure><img id="art" alt=""><div id="pins"></div></figure>
+  <aside>
+   <small id="caption"></small>
+   <div aria-live="polite"><h2 id="heading"></h2><p id="copy"></p></div>
+   <button id="action"></button>
+   <button id="toggle" aria-pressed="true">Hide markers</button>
+   <hr>
+   <small id="kind"></small><p id="context"></p>
+   <p>Still renders. Click a marker to inspect it. No travel, rolls or discoveries are saved.</p>
+  </aside>
+ </section>
+ <footer aria-label="Terrain style">
+  <button id="prev" aria-label="Previous style">←</button><strong id="variant"></strong>
+  <button id="next" aria-label="Next style">→</button>
+ </footer>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const styles = [
+ ['stock','A · Medieval Hexagon','Bundled tree groups and wooded hills. The occupied tile uses two smaller clusters to leave space for the Knight.'],
+ ['mix','B · Mixed kits','Forest Nature trees and rocks around a clear central spot. Look for the broad stone bridge.'],
+ ['built','C · Custom terrain','Stepped ground, denser woods and a narrower river. Can you still spot the timber bridge?']
+]
+const views = {
+ region:['37 hexes','Choose a route','The party is one hex east of the starting tent. Inspect the two known sites or select the Knight to get closer.','Travel view','road'],
+ road:['One step at a time','At the forest edge','Choose a neighbouring hex to preview a direction. The chapel is nearby. The castle lies beyond the bridge.','Focus on party','near'],
+ near:['Same map · same position','The occupied hex','The Knight stands on a map base. A fresh trail has appeared nearby. Inspecting a known sign could bring up its description without spending a watch.','Explore the scene','glade'],
+ glade:['Alternative · expanded scope','An abandoned camp','Here the miniature gives way to a character in a small scene. Inspect the tent, footprints or handcart. This would need local interaction rules beyond M6.','Back to the hex','near'],
+ plain:['Medieval Hexagon 1.0.1','The stock pieces','Grass, water, a river bend and a road are tiles. The forest, wooded hills and mountain are premade groups placed on grass. The bridge fits its own crossing tile.','See stock region','region']
+}
+const notes = {
+ party:['Your party','The gold rim marks your location. A single miniature represents the party during travel.','Zoom in','near'],
+ camp:['Starting camp','This neighbouring hex is safe for an overnight camp. Returning there would take one move.'],
+ chapel:['The blue chapel','The known optional site is one step from the Knight. Travelling there first adds time to the journey.'],
+ castle:['The red castle','The required site lies across the river. Look for the crossing before choosing the next step.'],
+ ford:['River crossing','The bridge connects the two banks. From here, head back toward the tent to reach the near end.'],
+ east:['Open ground','An adjacent grass hex. This could preview the terrain and the server’s travel cost before you set out.'],
+ river:['Deep channel','There is no crossing here. Look upriver toward the stone or timber bridge.'],
+ sign:['Fresh tracks','Two sets of boot prints lead into the trees. You could change course, or investigate if we add local scenes.','Inspect on foot','glade'],
+ tent:['A cold camp','An open tent and a full barrel. Nobody had time to pack.'],
+ prints:['Two sets of tracks','Both lead away from the handcart and vanish among the pines.'],
+ cart:['Abandoned handcart','The wheel is sound. Whoever left it here chose to run.']
+}
+// Anchors are percentages of the matched renders. They do not encode movement rules.
+const marks = {
+ region:{party:[61,43],camp:[50.6,45],chapel:[65.5,56.8],castle:[40.8,12.8],ford:[47.1,35.7]},
+ road:{party:[54.4,38],camp:[32,44],chapel:[62,71],ford:[29,28],east:[77.7,61],river:[69.5,40]},
+ near:{sign:[38,68]},
+ glade:{tent:[37,31],prints:[58,44],cart:[73,51]},
+ plain:{}
+}
+const params = new URLSearchParams(location.search)
+let style = Math.max(0,['A','B','C'].indexOf(params.get('variant')))
+let view = Object.hasOwn(views,params.get('view')) ? params.get('view') : 'road'
+let selected = null
+function explain(key) {
+ selected = key
+ const [heading,copy,action,target] = key ? notes[key] : views[view].slice(1)
+ $('heading').textContent = heading
+ $('copy').textContent = copy
+ $('action').hidden = !action
+ $('action').textContent = action || ''
+ $('action').onclick = () => {
+  if(view === 'plain') style = 0
+  show(target)
+ }
+}
+function show(v, key = null) {
+ view = v
+ const [prefix,title,description] = styles[style]
+ const shared = v === 'glade' || v === 'plain'
+ $('art').src = (shared ? v : prefix+'-'+v)+'.jpg'
+ $('art').alt = views[v][1]+(shared ? '' : ' · '+title)
+ $('variant').textContent = title
+ document.querySelector('footer').hidden = shared
+ $('caption').textContent = views[v][0]
+ $('kind').textContent = shared ? 'Scale' : title
+ $('context').textContent = v === 'glade' ? 'This small clearing represents one place within six miles of countryside. All three kits share this example.' :
+   v === 'plain' ? 'These pieces retain their full stock depth. The map renders use shorter bases.' : description+' Use ← and → to compare the same view.'
+ document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed',b.dataset.view === v))
+ $('pins').replaceChildren()
+ $('toggle').hidden = v === 'plain'
+ for(const [id,[x,y]] of Object.entries(marks[v])) {
+  const pin = document.createElement('button')
+  pin.className = 'pin'
+  pin.textContent = id==='party' ? '◆' : '+'
+  pin.title = notes[id][0]
+  pin.setAttribute('aria-label',pin.title)
+  pin.style.left = x+'%'
+  pin.style.top = y+'%'
+  pin.onclick = () => explain(id)
+  $('pins').append(pin)
+ }
+ explain(key)
+ params.set('variant','ABC'[style])
+ params.set('view',v)
+ const url = '?'+params
+ try { history.replaceState(null,'',url) }
+ catch { /* Some local file viewers restrict URL changes. */ }
+}
+function cycle(d) {
+ if(document.querySelector('footer').hidden) return
+ style = (style+d+styles.length)%styles.length
+ show(view,selected)
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => show(b.dataset.view))
+$('prev').onclick = () => cycle(-1)
+$('next').onclick = () => cycle(1)
+$('toggle').onclick = () => {
+ $('pins').hidden = !$('pins').hidden
+ $('toggle').textContent = $('pins').hidden ? 'Show markers' : 'Hide markers'
+ $('toggle').setAttribute('aria-pressed',!$('pins').hidden)
+}
+document.addEventListener('keydown',e => {
+ if (e.altKey || e.metaKey || e.ctrlKey || e.target.matches('input,textarea,[contenteditable]')) return
+ if(e.key==='ArrowLeft') cycle(-1)
+ if(e.key==='ArrowRight') cycle(1)
+})
+show(view)
+</script>
+</html>

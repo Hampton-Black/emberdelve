@@ -6,7 +6,8 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Approved by Hampton, 2026-12-16; §10 applied to `AGENTS.md` the same day. Epic
+**Status:** Approved by Hampton, 2026-12-16; §10 applied to `AGENTS.md` the same day.
+On-foot exploration is under revision (§11). Phase 1 implementation is paused for that review. Epic
 `emberdelve-m6o`, one child bead per phase in §5. All twelve questions in §8 are settled. Two calls
 were marked as Claude's to confirm in review and stand as approved: Q9 (the win lands on leaving the
 required site) and Q11 (the required site is one of the two known at the start, and each site keeps
@@ -65,12 +66,17 @@ next step.
 
 ## 3. The shape of the change
 
-- **A region** (§8 Q4, Q11): a generated hex map of 37 hexes, the start and three rings, terrain
-  from a closed enum the tileset defines (design §9). Three sites: two known at the start, one
+- **A region** (§8 Q4, Q11): a generated map of 37 hexes (the start and three rings). Each hex
+  spans six miles across the flats. The tileset defines the closed terrain enum (design §9).
+  Three sites: two known at the start, one
   found on the road. The start hex is safe and has no services. A hardcoded lore file names one of
   the known sites as required and the other two as optional, each holding something that helps
-  at the required one. `RegionRules` checks every generated region, as `SiteRules` checks a site.
-- **The watch loop** (§8 Q5, Q8): declare a direction, terrain-costed movement, an encounter check,
+  at the required one. Visiting the known optional site first adds at least one hex to the
+  shortest route from the start to the required site. Mountains and deep water block movement.
+  Rivers can be crossed only at crossings. `RegionRules` checks that all three sites can be
+  reached from the start under those rules, including the site discovered on the road.
+- **The watch loop** (§8 Q5, Q8 and §11): distance and terrain plus substantial activities
+  advance time. Each watch includes an encounter check,
   a reaction roll before a meeting, signs a watch ahead of an encounter, and revealing what a hex
   holds. No getting lost, no supplies. The engine owns every roll and table; the DM narrates only
   a watch where something happened, and a quiet watch gets an engine-written line.
@@ -202,8 +208,17 @@ its date, kept in place.
    *Pushback:* in 37 hexes the two known sites can sit a few hexes apart, and the choice becomes
    "the nearer one".
    **Settled 2026-12-16:** that size. Hampton added the same day that the region should carry
-   authored lore naming required and optional objectives; that is Q11. Whether the generator must make the two known sites differ by
-   something the map shows is left to Q5 (signs) and the region's rules when they are written.
+   authored lore naming required and optional objectives (Q11).
+   **Settled 2026-12-19, phase 1.** The known optional site always costs a detour.
+   Let `d` count hex steps along a shortest traversable route. `RegionRules` requires
+   `d(start, knownOptional) + d(knownOptional, required) >= d(start, required) + 1`.
+   The comparison counts hex steps before applying terrain costs in watches.
+   **Settled 2026-12-19, phase 1.** Mountains and deep water are impassable. Rivers require
+   a crossing. `RegionRules` rejects a layout if any site is unreachable from the start, then
+   checks the detour using those same movement restrictions.
+   **Settled 2026-12-19, phase 1.** Each hex is six miles across opposite sides. It is three
+   miles from the centre to the middle of a side and six miles between neighbouring centres.
+   The third ring is eighteen miles from the start along a straight row of hexes.
 5. **The watch loop's scope.** Which of design §9's seven steps are in M6: navigation and getting
    lost, signs before encounters, reaction rolls.
    *Recommendation:* in: declare a direction, terrain-costed movement, an encounter check each
@@ -306,10 +321,14 @@ its date, kept in place.
 - **Q2 (2026-12-16):** a region lives for one sitting; no resume in M6.
 - **Q3 (2026-12-16):** everything carries between sites; long rest by camping in any hex (a night's
   watches and an encounter check), safe at the start.
-- **Q4 (2026-12-16):** 37 hexes (the start and three rings), three sites, two known at the start and
-  one found on the road, a safe start hex with no services.
-- **Q5 (2026-12-16):** the watch loop is direction, terrain-costed movement, an encounter check,
-  a reaction roll, signs a watch ahead and a reveal. No getting lost, no supplies.
+- **Q4 (2026-12-16):** 37 hexes (the start and three rings), six miles across the flats
+  (2026-12-19), three sites, two known at the start and
+  one found on the road, a safe start hex with no services. Visiting the known optional site
+  first adds at least one hex of travel. All three sites must be reachable without entering
+  mountains or deep water or crossing a river away from a crossing (2026-12-19).
+- **Q5 (2026-12-16, revised 2026-12-19):** movement costs time by distance and terrain.
+  Substantial activities take additional time (§11). The watch loop includes an encounter
+  check, a reaction roll, signs a watch ahead and a reveal. No getting lost, no supplies.
 - **Q11 (2026-12-16):** hardcoded lore names one required site and two optional ones that help
   there; the `WATCH` clock is a deadline that makes the required site harder when it fills.
 - **Q7 (2026-12-16):** two worlds, the region map and the dungeon, each created once and kept
@@ -338,3 +357,71 @@ Applied 2026-12-16, on approval. Rows for work not yet built say which phase bri
 - **Assets:** KayKit hex and nature pieces join the kits, each in its own folder.
 - **LLM tools:** unchanged (§8 Q8).
 - **Where the project stands** is `docs/roadmap.md`, updated when the epic opens.
+
+## 11. On-foot exploration revision, 2026-12-19
+
+The [design discussion](../notes/overworld-exploration.md) preserves the examples,
+interactive studies and alternatives behind this revision.
+
+**Settled direction.** Each traversable hex is a freely explorable area. Walking across
+a passable boundary takes the party into the neighbouring area, preserving the direction
+of travel. Roads, rivers and terrain line up across the boundary. The areas can transition
+separately for now. Their geography must also work if the transition becomes seamless later.
+The regional view remains available for planning. Each hex still represents six miles
+across the flats (§8 Q4).
+
+**Settled prototype scale.** Start with 96 playable squares across opposite sides.
+Compare 64 and 128 squares on the same layout. Changing the playable width leaves the
+six-mile regional distance and the connections between neighbours unchanged.
+
+**Settled direction for environmental stories.** Start with authored narrative archetypes.
+An archetype defines the roles and relationships a story needs. The model proposes a
+particular history, people, motives and connections using the choices the server supplies.
+The server validates the result against the region and records the accepted story before
+play. Free text stays in the prompt (ADR-0004). This leaves the region's authored
+objectives in §8 Q11 intact.
+
+The longer-term library can also hold handcrafted adventures and smaller narrative
+elements. Several structures may eventually form a larger story through shared people,
+places or events. A future model could propose original structures too. All sources
+should face the same checks. The first prototype uses individual archetypes.
+
+**Settled generation order.** Generate the landscape and its stories together in five stages.
+
+1. Lay out the broad geography, including elevation, mountains, rivers and forests.
+2. Place roads, major landmarks and the three sites.
+3. Select narrative archetypes that fit those places and their connections.
+4. Use the stories to shape local terrain, trails, structures and scenery.
+5. Check the finished landscape. Roads, rivers and terrain must meet across hex boundaries.
+   Each crossing must work as the story describes. Run `RegionRules` on the resulting
+   routes to verify that all three sites are reachable and visiting the known optional
+   site first still adds at least one hex step (§8 Q4).
+
+**Settled discovery rules.** When the party has seen both clues, the DM can point out
+an obvious match in either discovery order. Closer inspection can reveal further evidence.
+An uncertain interpretation can call for an active skill check. The player can also draw
+conclusions from the evidence without asking for a roll. Road signs still appear when
+the engine rolls them. Passive perception remains deferred (§8 Q12).
+
+Give each discovery needed to continue a story independent ways to reach it. A failed
+check may cost the party a detail or a shortcut. It must never close the entire story.
+When validating a story, check that the party can still reach each essential discovery
+even if every relevant skill check fails. Repeating a failed check does not count as
+an independent way forward.
+
+**Example under review.** In [The Borrowed Light](../evidence/m6/hex/story-prototype.html)
+someone moved a guide lamp. One possible library entry covers any moved trail marker.
+It needs a place the marker belongs, a place it was moved to, the usual route and the
+destination it now points towards. Matching traces connect the two places. Evidence on
+the two routes lets the player judge the mover's intent. A missing bridge deck requires
+a real alternate crossing if the bridge was the only way to a site (§8 Q4).
+
+**Settled exploration time.** The server accumulates travel time from distance covered
+and terrain, including movement within a hex. Crossing a hex boundary adds no separate
+charge. Substantial activities such as a thorough search take additional time. Reading,
+deliberating and moving the camera are free. The [comparison](../notes/overworld-exploration.md#what-spends-a-watch)
+records the alternatives. Exact costs and which activities qualify remain open.
+
+**Under review.** The original watch loop, road clearing and two-world decisions
+(§8 Q5–Q8) need review against on-foot travel before implementation. The existing
+`AGENTS.md` rules remain in force.
