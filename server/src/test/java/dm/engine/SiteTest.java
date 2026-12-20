@@ -263,9 +263,9 @@ class SiteTest {
     }
 
     @Test
-    @DisplayName("SCHEMA_VERSION stays 10")
+    @DisplayName("SCHEMA_VERSION stays 11")
     void schemaVersionUnchanged() {
-        assertEquals(10, Event.SCHEMA_VERSION);
+        assertEquals(11, Event.SCHEMA_VERSION);
     }
 
     @Test

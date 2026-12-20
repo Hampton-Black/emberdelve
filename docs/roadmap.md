@@ -4,13 +4,15 @@ Where Emberdelve stands, what each milestone settled, and what comes next. **Upd
 gate passes, a milestone starts, or a phase merges.** Work items live in beads (`bd ready`); this
 file names the epics, not the tasks.
 
-*Last updated 2026-12-18.*
+*Last updated 2026-12-19.*
 
 ## Now
 
-**M6, the overworld, is next.** Hampton approved the [M6 spec](specs/2026-12-16-m6-overworld-design.md)
+**M6, the overworld, is underway.** Hampton approved the [M6 spec](specs/2026-12-16-m6-overworld-design.md)
 on 2026-12-16. The camera decision that its client phase needed is settled.
-Epic `emberdelve-m6o` begins with one hero across delves.
+Epic `emberdelve-m6o` began with [one hero across delves](evidence/m6/phase-0.md).
+In phase 0, DESCEND AGAIN after extraction takes the same party to another site. Phase 1
+generates the region on the server.
 
 Hampton signed the [M5.5 gate](milestones/m5.5-evaluation.md) on 2026-12-18 after two generated
 delves. Keep the perspective orbit for exploration and orthographic combat

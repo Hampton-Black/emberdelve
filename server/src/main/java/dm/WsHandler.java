@@ -261,7 +261,10 @@ public final class WsHandler {
     private void dispatch(WsContext ctx, JsonNode message) {
         String type = message.path("type").asText();
         if (engine.state().ending().isPresent() && !"restart".equals(type)) {
-            send(ctx, new ServerMessage.Error("The delve is over."));
+            // Table acknowledges the close too. There is no enemy turn to hand off.
+            if (!"spoken".equals(type)) {
+                send(ctx, new ServerMessage.Error("The delve is over."));
+            }
             return;
         }
 
@@ -481,18 +484,10 @@ public final class WsHandler {
                     }
                     send(ctx, new ServerMessage.Scene(engine.scene()));
                 }
-                if (dm != null) {
-                    turns.submit(() -> dm.openScene(turnSink(ctx), false));
-                } else {
-                    // The client holds its input and its debug bar from the moment the player
-                    // clicks through the title, on the assumption that an opening is coming. With
-                    // no key configured one never does, and without this the hold never lifts.
-                    send(ctx, new ServerMessage.NarrationEnd());
-                }
+                openScene(ctx);
             }
 
-            // A new session in the same process. The client reloads once the fresh scene lands,
-            // which is also how it gets a title screen and a real click to unlock audio again.
+            // DESCEND AGAIN continues an extraction. Death returns to the title.
             case "restart" -> {
                 if (sites == null) {
                     restartOn(ctx, null);
@@ -712,14 +707,32 @@ public final class WsHandler {
     static final java.time.Duration STANCE_DEADLINE = java.time.Duration.ofMillis(
             Long.getLong("emberdelve.stanceDeadlineMs", 1500));
 
+    private void openScene(WsContext ctx) {
+        if (dm != null) {
+            var sink = turnSink(ctx);
+            turns.submit(() -> dm.openScene(sink, false));
+        } else {
+            // The client holds input until the opening ends, even on a keyless server.
+            send(ctx, new ServerMessage.NarrationEnd());
+        }
+    }
+
     private void restartOn(WsContext ctx, dm.engine.Site next) {
+        boolean continuing = engine.canDescend();
         generation.incrementAndGet();
-        engine.restart(next);
         if (dm != null) {
             dm.reset();
         }
-        log.info("session restarted{}", next == null ? "" : " on site " + engine.rooms().seed());
+        if (continuing) {
+            engine.descend(next);
+        } else {
+            engine.restart(next);
+        }
+        log.info("delve {} on site {}", engine.state().delveNumber(), engine.rooms().seed());
         send(ctx, new ServerMessage.Scene(engine.scene()));
+        if (continuing) {
+            openScene(ctx);
+        }
     }
 
     private void narrate(WsContext ctx, List<String> facts) {

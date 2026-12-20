@@ -5,12 +5,11 @@ import dm.engine.ClockDraw;
 import dm.engine.ClockTables;
 import dm.engine.CombatSink;
 import dm.engine.GameEngine;
-import dm.engine.NameDraw;
+import dm.engine.Site;
 import dm.engine.Rooms;
 import dm.engine.ScriptedClockDraw;
 import dm.model.ClockId;
 import dm.model.Combatant;
-import dm.model.Consumable;
 import dm.model.ConsequenceId;
 import dm.model.Diff;
 import dm.model.Event;
@@ -23,6 +22,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -58,8 +58,9 @@ public final class ReplayRunner {
                 .toList());
 
         var log = new EventLog();
+        var names = new HashMap<String, String>();
         var engine = new GameEngine(content, log, dice, roomsIn(recorded),
-                drawIn(recorded), namesIn(recorded));
+                drawIn(recorded), (id, options) -> names.getOrDefault(id, options.getFirst()));
         // A player's answers to reaction prompts, read back in order rather than asked (§5d).
         var answers = new java.util.ArrayDeque<>(recorded.stream()
                 .filter(Event.ReactionAnswered.class::isInstance)
@@ -69,23 +70,6 @@ public final class ReplayRunner {
             var answer = answers.pollFirst();
             return answer != null && answer.taken();
         });
-        var dressed = new HashMap<String, dm.generate.Dressing>();
-        for (var event : recorded) {
-            if (event instanceof Event.RoomDressed e) {
-                dressed.putIfAbsent(e.roomId(), e.dressing());
-            }
-        }
-        // The words a session was played with, not whatever the content files say today — and
-        // the site call's, which the replay reads back rather than asking a model for (§8d).
-        var siteDressing = recorded.stream()
-                .filter(Event.SiteDressed.class::isInstance)
-                .map(Event.SiteDressed.class::cast)
-                .map(e -> new dm.generate.SiteDressing(e.name(), e.premise(), e.whyTheReliquary()))
-                .findFirst();
-        var rooms = roomsIn(recorded);
-        engine.useSite(new dm.engine.Site(rooms, room -> dressed.getOrDefault(room.roomId(),
-                dm.generate.Dressing.empty()), siteDressing));
-
         var skipBundle = new HashSet<Class<? extends Event>>();
         var consumed = new HashSet<Integer>();
         int[] multiattackLeft = {0};
@@ -103,6 +87,19 @@ public final class ReplayRunner {
                 continue;
             }
             switch (event) {
+                case Event.SiteLaidOut ignored -> {
+                    int end = index + 1;
+                    while (end < recorded.size() && !(recorded.get(end) instanceof Event.SiteLaidOut)) {
+                        end++;
+                    }
+                    var site = siteIn(recorded.subList(index, end), names);
+                    if (engine.state().party().isEmpty()) {
+                        engine.useSite(site);
+                    } else {
+                        engine.descend(site);
+                    }
+                    skipBundle.clear();
+                }
                 case Event.PartySpawned e -> {
                     engine.usePregen(e.members().getFirst().kind());
                     engine.start();
@@ -290,21 +287,29 @@ public final class ReplayRunner {
         return Rooms.site(laidOut.seed(), laidOut.rooms());
     }
 
-    /**
-     * Reconstruct the ALERT fill draws from recorded {@code ConsequenceFired} ids, so a replay
-     * that fills ALERT does not consume scripted combat faces and does not re-roll the table.
-     */
-    /** The names the session recorded, fed back by entity id. Spec §7d: replay needs no draw. */
-    private static NameDraw namesIn(List<Event> recorded) {
-        var byId = new java.util.HashMap<String, String>();
+    /** Room and creature ids can repeat, even with a different dressing or name. */
+    private static Site siteIn(List<Event> recorded, Map<String, String> names) {
+        names.clear();
+        var dressed = new HashMap<String, dm.generate.Dressing>();
         for (var event : recorded) {
-            if (event instanceof Event.EntitySpawned spawned) {
-                byId.putIfAbsent(spawned.entity().id(), spawned.entity().name());
+            if (event instanceof Event.RoomDressed e) {
+                dressed.putIfAbsent(e.roomId(), e.dressing());
+            } else if (event instanceof Event.EntitySpawned spawned) {
+                names.putIfAbsent(spawned.entity().id(), spawned.entity().name());
             }
         }
-        return (entityId, options) -> byId.getOrDefault(entityId, options.getFirst());
+        // The words a session was played with, not whatever the content files say today — and
+        // the site call's, which the replay reads back rather than asking a model for (§8d).
+        var siteDressing = recorded.stream()
+                .filter(Event.SiteDressed.class::isInstance)
+                .map(Event.SiteDressed.class::cast)
+                .map(e -> new dm.generate.SiteDressing(e.name(), e.premise(), e.whyTheReliquary()))
+                .findFirst();
+        return new Site(roomsIn(recorded), room -> dressed.getOrDefault(room.roomId(),
+                dm.generate.Dressing.empty()), siteDressing);
     }
 
+    /** Read the recorded ALERT draws without consuming combat dice. */
     private static ClockDraw drawIn(List<Event> recorded) {
         var fills = recorded.stream()
                 .filter(Event.ConsequenceFired.class::isInstance)
@@ -411,10 +416,7 @@ public final class ReplayRunner {
         return new Result(true, expected.size(), null);
     }
 
-    /**
-     * RoomDressed is produced by {@code start()} now. Skipping it only on the recorded side
-     * makes a replay diverge the moment the engine writes one.
-     */
+    /** Keep the facts the engine emits again, including each room dressing and supply grant. */
     private static List<Event> skipInputs(List<Event> events) {
         var kept = new ArrayList<Event>();
         for (var event : events) {
@@ -424,8 +426,6 @@ public final class ReplayRunner {
                 case Event.PlayerSaid ignored -> { }
                 case Event.ToolCallIssued ignored -> { }
                 case Event.NarrationLogged ignored -> { }
-                case Event.RoomDressed ignored -> { }
-                case Event.ConsumablesGranted ignored -> { }
                 case Event.FactAsserted ignored -> { }
                 case Event.MarkerPlaced ignored -> { }
                 case Event.MarkerInspected ignored -> { }
@@ -437,6 +437,13 @@ public final class ReplayRunner {
 
     /** Equality with the clock taken out of it: two runs never share a timestamp. */
     private static boolean sameFact(Event a, Event b) {
+        // Map iteration order can change between recording and replay.
+        if (a instanceof Event.ConsumablesGranted left && b instanceof Event.ConsumablesGranted right) {
+            return left.counts().equals(right.counts());
+        }
+        if (a instanceof Event.RoomDressed left && b instanceof Event.RoomDressed right) {
+            return left.roomId().equals(right.roomId()) && left.dressing().equals(right.dressing());
+        }
         return a.getClass() == b.getClass() && a.toString().replaceAll("at=[^,)]+", "")
                 .equals(b.toString().replaceAll("at=[^,)]+", ""));
     }

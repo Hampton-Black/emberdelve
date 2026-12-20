@@ -49,6 +49,17 @@ public final class EventLog {
         return List.copyOf(events);
     }
 
+    /** The current site only, including its layout and any closing narration. */
+    public List<Event> delveEvents() {
+        var all = events();
+        for (int i = all.size() - 1; i >= 0; i--) {
+            if (all.get(i) instanceof Event.SiteLaidOut) {
+                return all.subList(i, all.size());
+            }
+        }
+        return all;
+    }
+
     /**
      * Forget the session. If a writer is attached, close its file and open a new one in the
      * same directory — a restart is a new session, not a second chapter of the old file.

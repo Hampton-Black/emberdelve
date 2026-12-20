@@ -14,6 +14,8 @@ import java.util.List;
  * {@code GameEngine.scene()} for how the room set is decided.
  */
 public record SceneState(
+        int delveNumber,
+        int loot,
         String roomId,
         Backdrop backdrop,
         List<RoomView> rooms,

@@ -16,6 +16,8 @@ import java.util.Optional;
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Event.SessionStarted.class, name = "session_started"),
         @JsonSubTypes.Type(value = Event.SiteLaidOut.class, name = "site_laid_out"),
+        @JsonSubTypes.Type(value = Event.SiteEntered.class, name = "site_entered"),
+        @JsonSubTypes.Type(value = Event.SiteLeft.class, name = "site_left"),
         @JsonSubTypes.Type(value = Event.SiteDressed.class, name = "site_dressed"),
         @JsonSubTypes.Type(value = Event.PlayerSaid.class, name = "player_said"),
         @JsonSubTypes.Type(value = Event.ToolCallIssued.class, name = "tool_call_issued"),
@@ -99,8 +101,10 @@ public sealed interface Event {
      *
      * <p>10 (M5 phase 3b): a creature may carry spellcasting, a spell cast is an event, and an
      * effect may be held by concentration.
+     *
+     * <p>11 (M6 phase 0): one session can contain several delves.
      */
-    int SCHEMA_VERSION = 10;
+    int SCHEMA_VERSION = 11;
 
     Instant at();
 
@@ -119,7 +123,7 @@ public sealed interface Event {
                           String toolModel, String proseModel) implements Event {}
 
     /**
-     * The site's structure, written once at session start beside {@link SessionStarted}: shape,
+     * The site's structure, recorded before each {@link SiteEntered}: shape,
      * props, exits, occupants, the fires' direction and roles — no prose, which is
      * {@link RoomDressed}'s. Inert in the fold. Replay builds its rooms from this, so a log keeps
      * replaying after the generator changes (M1 spec §6, §15 Q1). The entrance is first.
@@ -129,6 +133,16 @@ public sealed interface Event {
      */
     record SiteLaidOut(Instant at, long seed, List<dm.content.RoomDefinition> rooms)
             implements Event {}
+
+    /** Landings are in party order. Only the first site also needs a PartySpawned. */
+    record SiteEntered(Instant at, String roomId, List<Square> landings) implements Event {
+        public SiteEntered {
+            landings = List.copyOf(landings);
+        }
+    }
+
+    /** Extraction leaves the site. A party lost inside never crosses this boundary. */
+    record SiteLeft(Instant at, long seed) implements Event {}
 
     /**
      * The site call's words: the site's name, a two-sentence premise, and why the reliquary is

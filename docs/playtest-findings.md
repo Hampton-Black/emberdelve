@@ -11,6 +11,15 @@ here: a finding that needs doing gets a bead, and its id goes on the line.
 New findings go at the top of the section they belong to, with the date and the session file that
 shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth keeping).
 
+## Leaving a site
+
+**2026-12-19 · The last voice acknowledgement raised an error toast.** After each extraction
+in [two delves](../server/src/test/resources/sessions/two-delves.jsonl), the keyless server
+answered `spoken` with “The delve is over.” The session records the extractions. The error
+was visible on the socket. `emberdelve-rod` fixed this in `WsHandler`. The wire test
+`CloseOnWireTest.finalVoiceAcknowledgementIsNotAnAction` checks that the acknowledgement is
+silent and rest is still refused.
+
 ## Exploration movement
 
 **2026-12-18 · A small increase after the second run.** Roderick's longer moves

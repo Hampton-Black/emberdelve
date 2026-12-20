@@ -97,7 +97,7 @@ public sealed interface Diff {
      * {@code blocked} is the current room's solid squares after the take — shipped, not
      * derived (invariant #1).
      */
-    record PropRemoved(String propId, boolean holdingObjective, java.util.List<Square> blocked)
+    record PropRemoved(String propId, boolean holdingObjective, int loot, java.util.List<Square> blocked)
             implements Diff {
         public PropRemoved {
             blocked = blocked == null ? java.util.List.of() : java.util.List.copyOf(blocked);

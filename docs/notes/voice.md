@@ -101,8 +101,11 @@ beat queues. See *Known, unfixed* below.
 
 ## The opening
 
-The room narrates itself before the player has typed anything (§2 step 2), triggered by the click
-on the title screen.
+The player clicks the title to open the first delve (§2 step 2). Since M6 phase 0,
+`WsHandler.restartOn` opens the next site after extraction. It sends the scene before the
+opening. Godot's `Table` keeps the party in play and holds input until `NarrationEnd`.
+A keyless server sends that message immediately. After `PARTY_LOST` a new session starts
+at the title.
 `DmService.openScene` runs the prose phase alone — there is nothing to adjudicate yet, so the
 mechanics model is not consulted and the whole thing is one streaming call. Measured at
 **515–712ms to first token, 1.8–3.1s total**.
@@ -115,9 +118,9 @@ mechanics model is not consulted and the whole thing is one streaming call. Meas
   paced by the voice, drifted away from it. `godot/chrome/title.gd` sends `begin` from inside the click that
   unlocks audio; the ordering inside that handler is the whole mechanism. It also buys the sample
   bank time to decode, which is why the first roll of a session no longer loses its rattle.
-- **Once per process, not once per connection.** The client reconnects on every dropped socket and
-  every dev-server reload, and a DM that re-describes the room each time is a bug that reads as a
-  haunting. `debug → debugOpen` re-runs it past the guard for tuning, because during development
-  the guard will otherwise eat exactly the thing being tuned.
+- **Once per delve.** Reconnecting leaves the guard in place. `DmService.reset` clears the
+  history and drops late prose from the last site. Room visits and repeat detection read
+  `EventLog.delveEvents()` because different sites can reuse room ids. `debugOpen` bypasses
+  the guard for tuning.
 - **The instruction stays out of `history`;** only the reply goes in. Replaying stage direction
   every turn has the model treating it as something the player said.

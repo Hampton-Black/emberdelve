@@ -151,13 +151,7 @@ public final class DmService {
     /** The durable conversation: what the player said, and what the narrator said back. */
     private final List<DmClient.ChatMessage> history = new ArrayList<>();
 
-    /** The room is described once per session, not once per reconnect. */
-    /**
-     * Which session this service is narrating, bumped by {@link #reset}. Prose that started under
-     * an older value belongs to a delve that is gone: DESCEND AGAIN pressed while the close was
-     * still streaming kept speaking the old ending into the new session, logged it there, and
-     * left it in the new history.
-     */
+    /** Bumped by {@link #reset} so an old close cannot speak into the next delve. */
     private final java.util.concurrent.atomic.AtomicInteger session =
             new java.util.concurrent.atomic.AtomicInteger();
 
@@ -328,7 +322,7 @@ public final class DmService {
      * reconnects on every dropped socket and on every dev-server reload, and a DM that
      * re-describes the room each time would be a bug that reads as a haunting.
      *
-     * @param force ignores the once-per-session guard, for iterating on the opening by hand
+     * @param force ignores the once-per-delve guard, for iterating on the opening by hand
      */
     public void openScene(TurnSink sink, boolean force) {
         if (!opened.compareAndSet(false, true) && !force) {
@@ -346,7 +340,10 @@ public final class DmService {
 
         narrating.lock();
         try {
-            var prose = runProsePhase(OPENING, List.of(), sink, failed, false);
+            var opening = engine.state().delveNumber() > 1
+                    ? "The same party has entered a new site. Open this delve with what they walk into."
+                    : OPENING;
+            var prose = runProsePhase(opening, List.of(), sink, failed, false);
             if (failed[0]) {
                 return;
             }
@@ -1195,13 +1192,12 @@ public final class DmService {
 
     /**
      * Whether the party was in this room on an earlier visit than the one it is on now: more
-     * than one arrival in the log, counting the spawn as the entrance's first.
+     * than one arrival in the log, counting site entry as the entrance's first.
      */
     private boolean enteredBefore(String roomId) {
         int arrivals = 0;
-        for (var event : engine.log().events()) {
-            if (event instanceof dm.model.Event.PartySpawned spawned
-                    && spawned.members().stream().anyMatch(m -> roomId.equals(m.roomId()))) {
+        for (var event : engine.log().delveEvents()) {
+            if (event instanceof Event.SiteEntered entry && roomId.equals(entry.roomId())) {
                 arrivals++;
             } else if (event instanceof dm.model.Event.PartyMoved moved
                     && roomId.equals(moved.toRoomId())) {
@@ -1368,6 +1364,9 @@ public final class DmService {
                     .append(", at (").append(entity.x()).append(",").append(entity.y())
                     .append(")").append(conditionTags(state, entity.id())).append("\n");
         }
+        if (state.loot() > 0) {
+            sb.append("- loot carried across delves: ").append(state.loot()).append("\n");
+        }
         sb.append("- objective: ")
                 .append(state.holdingObjective() ? "held" : "not yet found")
                 .append("\n");
@@ -1431,7 +1430,7 @@ public final class DmService {
     }
 
     /**
-     * Forget the session: the transcript so far, and that the scene was ever opened.
+     * Clear the last delve's transcript and opening guard.
      *
      * <p>Without the history a restarted game would still be answering the last one — the model
      * remembers a skeleton it killed in a room that no longer contains it.
@@ -1505,7 +1504,7 @@ public final class DmService {
      * them" means the most recent remaining match, not the first time they ever asked.
      */
     static Optional<String> earlierMatchingTurn(EventLog log, String text) {
-        var earlier = log.events().stream()
+        var earlier = log.delveEvents().stream()
                 .filter(Event.PlayerSaid.class::isInstance)
                 .map(Event.PlayerSaid.class::cast)
                 .map(Event.PlayerSaid::text)
@@ -1534,7 +1533,7 @@ public final class DmService {
      */
     static Optional<String> narrationAfter(EventLog log, String earlierPlayerText) {
         var target = earlierMatchingTurn(log, earlierPlayerText).orElse(earlierPlayerText);
-        var events = log.events();
+        var events = log.delveEvents();
         for (int i = 0; i < events.size(); i++) {
             if (events.get(i) instanceof Event.PlayerSaid said
                     && said.text().equals(target)) {

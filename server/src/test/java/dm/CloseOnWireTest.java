@@ -28,6 +28,22 @@ class CloseOnWireTest {
     private static final ContentLoader CONTENT = ContentLoader.phaseTwo();
 
     @Test
+    void finalVoiceAcknowledgementIsNotAnAction() throws Exception {
+        var engine = engine(10);
+        var outbound = new CopyOnWriteArrayList<ServerMessage>();
+        var handler = WsHandler.forTest(engine, null, outbound::add);
+        handler.handleMessage(Json.MAPPER.readTree("""
+                {"type":"enterExit","exitId":"stair-south"}"""));
+        outbound.clear();
+        handler.handleMessage(Json.MAPPER.readTree("""
+                {"type":"spoken"}"""));
+        assertTrue(outbound.isEmpty(), "the final acknowledgement must not raise an error toast");
+        handler.handleMessage(Json.MAPPER.readTree("""
+                {"type":"rest","actorId":"fighter"}"""));
+        assertEquals(List.of(new ServerMessage.Error("The delve is over.")), outbound);
+    }
+
+    @Test
     @DisplayName("no-key extract still sends NarrationEnd so the hold lifts")
     void extractWithoutDmSendsNarrationEnd() throws Exception {
         var engine = engine(10);
@@ -88,7 +104,7 @@ class CloseOnWireTest {
     }
 
     @Test
-    @DisplayName("DESCEND AGAIN mid-close: the old ending never reaches the new session")
+    @DisplayName("DESCEND AGAIN mid-close: only the next opening reaches the new site")
     void restartDropsAnInFlightClose() throws Exception {
         var engine = engine(10);
         var asked = new java.util.concurrent.CountDownLatch(1);
@@ -100,13 +116,14 @@ class CloseOnWireTest {
             public TurnResult streamTurn(List<ChatMessage> conversation,
                                          com.fasterxml.jackson.databind.JsonNode tools,
                                          DmListener listener) {
+                boolean closing = asked.getCount() > 0;
                 asked.countDown();
                 try {
                     release.await(3, TimeUnit.SECONDS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
-                String reply = "Grey daylight spills down the stair.";
+                String reply = closing ? "Grey daylight spills down the stair." : "A fresh tomb.";
                 listener.onTextDelta(reply);
                 return new TurnResult(reply, List.of());
             }
@@ -135,16 +152,14 @@ class CloseOnWireTest {
         assertTrue(engine.state().ending().isEmpty(), "the restart did not land");
 
         release.countDown();
-        Thread.sleep(300);
+        await(outbound, ServerMessage.NarrationEnd.class);
 
         var after = outbound.subList(restartedAt, outbound.size());
-        assertTrue(after.stream().noneMatch(m -> m instanceof ServerMessage.Narration
-                        || m instanceof ServerMessage.NarrationEnd
-                        || m instanceof ServerMessage.Error),
-                "the old close reached the new session: " + after);
-        assertTrue(engine.log().events().stream()
-                        .noneMatch(Event.NarrationLogged.class::isInstance),
-                "the old close was written into the new session's log");
+        assertEquals(List.of(ServerMessage.Narration.class, ServerMessage.NarrationEnd.class),
+                after.stream().map(Object::getClass).toList());
+        assertEquals(List.of("A fresh tomb."), engine.log().delveEvents().stream()
+                .filter(Event.NarrationLogged.class::isInstance)
+                .map(Event.NarrationLogged.class::cast).map(Event.NarrationLogged::text).toList());
     }
 
     private static String blob(ScriptedDmClient prose) {

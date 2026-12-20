@@ -194,9 +194,10 @@ func test_prop_removed_of_a_prize_does_not_claim_the_objective() -> void:
 	scene["holdingObjective"] = false
 	Table.set_scene(SceneFixtures.scene(scene))
 	Table.apply_diffs([{
-		"kind": "PropRemoved", "propId": "gold-chest", "holdingObjective": false,
+		"kind": "PropRemoved", "propId": "gold-chest", "holdingObjective": false, "loot": 3,
 	}])
 	await wait_frames(2)
+	assert_eq(Table.scene["loot"], 3, "the server includes prizes from earlier sites")
 	assert_false(bool(Table.scene.get("holdingObjective", true)),
 		"taking something that is not the reliquary must not mark it held")
 	assert_eq(Table.room()["props"].size(), 1)

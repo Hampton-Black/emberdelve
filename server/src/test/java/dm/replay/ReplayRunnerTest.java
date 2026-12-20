@@ -37,10 +37,28 @@ class ReplayRunnerTest {
             Path.of("src/test/resources/sessions/crypt-fight.jsonl");
 
     @Test
-    void playedTiledEntranceStillReplays() {
-        var result = ReplayRunner.replay(Path.of("src/test/resources/sessions/tiled-entrance.jsonl"));
+    void playedTwoDelvesKeepTheWoundAndBothCaches() {
+        var file = Path.of("src/test/resources/sessions/two-delves.jsonl");
+        var result = ReplayRunner.replay(file);
         assertTrue(result.matched(), result.firstDivergence());
-        assertTrue(result.compared() > 0);
+
+        var log = EventLog.load(file);
+        assertEquals(2, log.state().delveNumber());
+        assertEquals(2, log.state().loot());
+        assertEquals(1, log.state().takenProps().size());
+        assertEquals(21, log.state().find("fighter").orElseThrow().hp());
+        assertTrue(log.state().find("rat").isEmpty());
+        assertEquals(1, log.events().stream().filter(Event.PartySpawned.class::isInstance).count());
+        assertEquals(1, log.events().stream().filter(Event.ConsumablesGranted.class::isInstance).count());
+        assertEquals(2, log.events().stream().filter(Event.DelveEnded.class::isInstance).count());
+        assertEquals(2, log.events().stream().filter(Event.SiteLeft.class::isInstance).count());
+    }
+
+    @Test
+    void tiledEntranceIsAnArtSampleFromThePreviousSchema() {
+        var file = Path.of("src/test/resources/sessions/tiled-entrance.jsonl");
+        var error = assertThrows(IllegalStateException.class, () -> ReplayRunner.replay(file));
+        assertTrue(error.getMessage().contains("written at schema 10"));
     }
 
     @Test

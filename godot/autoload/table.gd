@@ -102,11 +102,11 @@ func _ready() -> void:
 	Net.disconnected.connect(func(_reason: String) -> void: connected = false)
 
 
-func reset() -> void:
+func reset(continuing: bool = false) -> void:
 	_restarting = false
 	scene = {}
 	mode = "EXPLORATION"
-	started = false
+	started = continuing
 	leave_confirm = {}
 	leave_confirm_changed.emit()
 	shove_mode = ""
@@ -115,19 +115,15 @@ func reset() -> void:
 	_pending_attack_id = ""
 	_crossing = false
 	_held_combat = {}
-	_reset_talk()   # the transcript half, added in Task 8
+	_reset_talk()
 
 
 ## Mode rides with the scene rather than being left to the diff that changed it: a client that
 ## connects mid-fight gets one message, and it has to be the whole truth.
 func set_scene(state: Dictionary) -> void:
 	if _restarting:
-		_restarting = false
-		# All the way back to the title. The server has just cleared its once-per-session
-		# opening guard and is waiting to be asked again; only `begin` asks, and only the
-		# title sends `begin`. A client that stays `started` here lays out a fresh room
-		# and then sits in silence forever.
-		reset()
+		# Extraction opens the next site directly. A fresh session waits for a title click.
+		reset(int(state.get("delveNumber", 1)) > 1)
 		site_reset.emit()
 	var arriving_combat = state.get("combat", null)
 	if _crossing and arriving_combat != null and (mode != "COMBAT" or combat_held()):
@@ -337,6 +333,8 @@ func _apply_now(list: Array) -> void:
 					room()["props"].remove_at(gone_at)
 				if diff.has("blocked"):
 					scene["blocked"] = diff["blocked"]
+				if diff.has("loot"):
+					scene["loot"] = int(diff["loot"])
 				scene["holdingObjective"] = bool(diff.get("holdingObjective",
 						scene.get("holdingObjective", false)))
 				announcements.append(func() -> void: prop_removed.emit(gone_id))
@@ -448,7 +446,7 @@ func actions_held() -> bool:
 func _reset_talk() -> void:
 	transcript = []
 	rolls = []
-	awaiting_dm = false
+	awaiting_dm = started
 	active_roll = null
 	dice_dismiss_at = null
 	combat_beat = null

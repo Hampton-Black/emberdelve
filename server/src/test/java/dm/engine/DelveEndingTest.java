@@ -1,20 +1,30 @@
 package dm.engine;
 
 import dm.content.ContentLoader;
+import dm.generate.Dressing;
+import dm.generate.SiteDressing;
 import dm.model.ClockId;
 import dm.model.Consumable;
 import dm.model.Diff;
 import dm.model.Ending;
 import dm.model.EndingReport;
 import dm.model.Event;
+import dm.model.Feature;
 import dm.model.ObjectiveFate;
+import dm.model.Spell;
+import dm.replay.ReplayRunner;
 import dm.state.EventLog;
+import dm.state.SessionWriter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,6 +61,73 @@ class DelveEndingTest {
 
     private static <T extends Event> List<T> eventsOf(EventLog log, Class<T> type) {
         return log.events().stream().filter(type::isInstance).map(type::cast).toList();
+    }
+
+    @Test
+    void nextSiteKeepsResourcesAndStartsItsOwnLedger(@TempDir Path dir) {
+        var writer = SessionWriter.open(dir);
+        var log = new EventLog(writer);
+        log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0, "none", "none"));
+        var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(1, 20, 4, 4, 4));
+        engine.usePregen("wizard");
+        engine.start();
+        assertThrows(IllegalStateException.class, () -> engine.descend(null));
+        engine.spawnHostile("rat", 6, 2);
+        var sink = new CombatSink.Buffer();
+        engine.combat().start(sink);
+        engine.combat().cast("wizard", Spell.MAGIC_MISSILE, "rat", sink);
+        assertFalse(engine.combat().isActive());
+        engine.rest("wizard");
+        engine.useItem("wizard", Consumable.TORCH);
+        engine.useItem("wizard", Consumable.POTION);
+        engine.spawnHostile("rat", 6, 2);
+        engine.combat().start(sink);
+        engine.combat().cast("wizard", Spell.MAGIC_MISSILE, "rat-2", sink);
+        engine.rest("wizard");
+        assertEquals(2, engine.state().spellSlots("wizard", 1));
+        assertEquals(0, engine.state().featureUses("wizard", Feature.ARCANE_RECOVERY));
+        assertTrue(engine.state().clock(ClockId.ALERT).filled() > 0);
+        engine.crossExit("stair-south");
+
+        var story = new SiteDressing("Ice", "Snow falls.", "A ward.");
+        var rooms = engine.rooms();
+        engine.descend(Site.dressed(rooms, story, Map.of(
+                "crypt", new Dressing("Frozen", "", "", Map.of()))));
+        assertEquals("Frozen", engine.room().name());
+        assertEquals(Optional.of(story), engine.siteDressing());
+        assertEquals(2, engine.state().spellSlots("wizard", 1));
+        assertEquals(0, engine.state().featureUses("wizard", Feature.ARCANE_RECOVERY));
+        assertEquals(0, engine.state().clock(ClockId.ALERT).filled());
+        assertEquals(1, engine.state().clock(ClockId.LIGHT).filled());
+        assertEquals(Set.of("wizard"), engine.state().entities().keySet());
+        assertThrows(IllegalArgumentException.class, () -> engine.choosePregen("cleric"));
+        engine.crossExit("stair-south");
+        var report = engine.scene().ending();
+        assertEquals(1, report.potionsBrought());
+        assertEquals(1, report.torchesBrought());
+        assertEquals(0, report.potionsUsed());
+        assertEquals(0, report.torchesUsed());
+        assertEquals(0, report.fights());
+        writer.close();
+        var replay = ReplayRunner.replay(writer.path());
+        assertTrue(replay.matched(), replay.firstDivergence());
+    }
+
+    @Test
+    void thePreviousObjectiveAndVisitedRoomsStayBehind() {
+        var engine = siteStarted(new EventLog(), 10);
+        toChapel(engine);
+        engine.takeProp("reliquary");
+        backToCrypt(engine);
+        var light = engine.state().clock(ClockId.LIGHT);
+        engine.crossExit("stair-south");
+        engine.descend(null);
+        assertEquals(light, engine.state().clock(ClockId.LIGHT));
+        assertFalse(engine.state().holdingObjective());
+        assertEquals(Set.of("crypt"), engine.state().visitedRoomIds());
+        assertTrue(engine.state().takenProps().isEmpty());
+        engine.crossExit("stair-south");
+        assertEquals(Ending.EXTRACTED_WITHOUT, engine.scene().ending().ending());
     }
 
     @Test
@@ -121,6 +198,8 @@ class DelveEndingTest {
         engine.combat().runAutomaticTurns(new CombatSink.Buffer(), () -> {});
 
         assertEquals(Optional.of(Ending.PARTY_LOST), engine.state().ending());
+        assertThrows(IllegalStateException.class, () -> engine.descend(null));
+        assertTrue(eventsOf(log, Event.SiteLeft.class).isEmpty());
         assertThrows(IllegalArgumentException.class, () -> engine.takeProp("reliquary"));
         assertThrows(IllegalArgumentException.class, () -> engine.crossExit("door-north"));
         assertThrows(IllegalArgumentException.class,
@@ -148,7 +227,7 @@ class DelveEndingTest {
         assertEquals("reliquary", report.objectiveName());
         assertNull(report.hurt());
         assertEquals(ObjectiveFate.LEFT_WHERE_IT_LAY, report.objective());
-        assertEquals(10, Event.SCHEMA_VERSION);
+        assertEquals(11, Event.SCHEMA_VERSION);
         assertEquals(1, report.roomsEntered());
         assertEquals(2, report.roomsInSite());
     }

@@ -5,7 +5,10 @@ import dm.engine.GameEngine;
 import dm.engine.ScriptedDiceRoller;
 import dm.generate.SiteDresser;
 import dm.generate.SiteSource;
+import dm.model.ClockId;
+import dm.model.Consumable;
 import dm.model.Event;
+import dm.model.Exit;
 import dm.state.EventLog;
 import dm.wire.Json;
 import dm.wire.ServerMessage;
@@ -20,8 +23,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * DESCEND AGAIN on a generated site lays out a new one (M1 spec §9): a fresh seed, recorded as
- * the new session's seed, and a dress pass that fails says so rather than playing the placeholder.
+ * A fresh seed for each site. An extraction keeps the session and a failed dress
+ * pass leaves the previous ending in place.
  */
 class DescendAgainTest {
 
@@ -51,6 +54,34 @@ class DescendAgainTest {
             Thread.sleep(25);
         }
         throw new AssertionError("no " + type.getSimpleName() + " in " + outbound);
+    }
+
+    @Test
+    void extractionContinuesWithTheSameWoundedHero() throws Exception {
+        var seeds = new AtomicLong(40);
+        var sites = SiteSource.generated(CONTENT, null, seeds::incrementAndGet);
+        var log = new EventLog();
+        var engine = boot(sites, log);
+        engine.choosePregen("rogue");
+        engine.useItem("rogue", Consumable.POTION);
+        var rogue = engine.state().find("rogue").orElseThrow();
+        log.append(new Event.EntitySpawned(Instant.now(), rogue.withHp(7)));
+        engine.tickClock(ClockId.LIGHT);
+        engine.crossExit(engine.room().exits().stream().filter(Exit::wayOut)
+                .findFirst().orElseThrow().id());
+
+        var outbound = new CopyOnWriteArrayList<ServerMessage>();
+        restart(WsHandler.forTest(engine, null, outbound::add, sites));
+        await(outbound, ServerMessage.Scene.class);
+        assertEquals("rogue", engine.pregen());
+        assertEquals(7, engine.state().find("rogue").orElseThrow().hp());
+        assertEquals(1, engine.scene().potions());
+        assertEquals(1, engine.state().clock(ClockId.LIGHT).filled());
+        assertEquals(42, engine.rooms().seed());
+        assertNull(engine.scene().ending());
+        assertEquals(2, log.events().stream().filter(Event.SiteLaidOut.class::isInstance).count());
+        assertEquals(1, log.events().stream().filter(Event.PartySpawned.class::isInstance).count());
+        await(outbound, ServerMessage.NarrationEnd.class);
     }
 
     @Test
@@ -95,6 +126,9 @@ class DescendAgainTest {
         var log = new EventLog();
         var engine = boot(undressed, log);
 
+        engine.crossExit(engine.room().exits().stream().filter(Exit::wayOut)
+                .findFirst().orElseThrow().id());
+        var before = log.events();
         var failing = SiteSource.generated(CONTENT, new SiteDresser(new ScriptedDmClient(),
                 CONTENT.prompt("dress-site"), CONTENT.prompt("dress-room")),
                 seeds::incrementAndGet);
@@ -104,6 +138,8 @@ class DescendAgainTest {
         var error = await(outbound, ServerMessage.Error.class);
         assertTrue(error.message().contains("DESCEND AGAIN"));
         assertEquals(41, engine.rooms().seed(), "the site is unchanged");
+        assertEquals(before, log.events(), "a failed dressing cannot start the next delve");
+        assertTrue(engine.canDescend());
         assertTrue(outbound.stream().noneMatch(ServerMessage.Scene.class::isInstance));
     }
 

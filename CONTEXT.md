@@ -18,8 +18,8 @@ interface). Every state change is an event. If a change didn't emit one, it didn
 (`dm.state.WorldState`). There is no second write path: no setter, no `put`.
 _Not: "the model", "game state object"._
 
-**Session** — one playthrough, from `SessionStarted` to the end of the log. A session file that's
-worth keeping is copied into `docs/evidence/` and replays on every build.
+**Session** — one playthrough, from `SessionStarted` to the end of the log. From M6 phase 0
+a session can hold several **delves**. The party spawns once and receives its supplies once.
 
 **Replay** — re-running a session file through the engine with no network and no key, expecting
 an identical event stream. This is the test harness, not a save/load feature.
@@ -58,9 +58,8 @@ engine's, and it is spent once._
 
 **Projection** — the engine-authored markdown block of current state that goes into every DM
 prompt (`DmService.worldState`). It **never truncates**, which is its whole point against the
-six-turn transcript window, so anything added to it is in every prompt for the rest of the
-session. Blocks are labelled and obviously not prose, because the model imitates the shape of
-what it is sent.
+six-turn transcript window. Room facts belong to the current site. Blocks are labelled and
+visibly distinct from the prose because the model imitates the shape of what it is sent.
 _Not: "the context", which is the projection plus the transcript window._
 
 **Band** — a described state where a number would be read aloud: `barely marked` / `bloodied` /
@@ -120,7 +119,7 @@ _Not: the **render level**, which is a different axis and is about visibility ra
 
 **Carried torch** — the party's own light, burning in a fighter's hand. The `torch` consumable is
 both the spare and the refuel: spending one resets the LIGHT clock, which is how far the torch
-currently in hand has burned down. One is already lit when a delve starts. It is never a click
+currently in hand has burned down. One is lit at session start. It is never a click
 target — it is spent from the exploration bar, because a thing at hand height in front of the
 camera would shadow the things that do have something behind them.
 _Not: a **wall torch**, which is the room's own fixture and belongs to its lighting preset. A torch
@@ -211,8 +210,8 @@ the objective ended up. The DM narrates the close; nothing else on screen passes
 _Not: won / lost. Whether a delve went well is the campaign layer's question, not the delve's._
 
 **Delve** — one run through a **site**, from the party's first step inside to its **ending**. The
-span attrition is spent over: hit points, consumables and both clocks carry from room to room and
-reset only when a new delve begins.
+party carries hit points, consumables, class feature uses, spell slots, loot and LIGHT into the
+next delve. ALERT, the objective and what the party has seen belong to the site.
 _Not: a dungeon, or a session in general. A delve is bounded, and it always ends._
 
 **Site** — the bounded place a delve runs through: a handful of rooms, one **objective**, and a

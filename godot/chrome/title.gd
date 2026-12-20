@@ -2,11 +2,8 @@ extends Control
 
 ## The click that starts the session, in Ember & Filigree (spec §6.9, emberdelve-chr.14).
 ##
-## The opening is asked for by the client, not pushed on connect: a socket opening is not a
-## player arriving. In the browser this click also unlocked audio; Godot has no such gate, but
-## the click stays the trigger for two other reasons. The server's opening is guarded
-## once-per-session and only `begin` asks past the guard, and restart clears that guard — so
-## the title is also how the second session gets narrated.
+## The title asks for the first opening with begin. After extraction the server opens
+## the next site directly. Only a fresh session returns to hero selection.
 ##
 ## The room is already built underneath this by the time it is shown, so the title is a veil over
 ## a real crypt: a heavy scrim, EMBERDELVE in gold, and four pregen cards in filigree with hotkeys

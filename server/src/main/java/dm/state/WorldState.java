@@ -37,6 +37,9 @@ import java.util.Set;
  * happened to run. As a value it becomes an argument someone passes.
  */
 public record WorldState(
+        int delveNumber,
+        /** All non-objective prizes taken this session, including repeated prop ids. */
+        int loot,
         String roomId,
         Map<String, Entity> entities,
         List<PartyMember> party,
@@ -72,7 +75,7 @@ public record WorldState(
             Consumable.TORCH, 2,
             Consumable.ROPE, 0);
 
-    public static final WorldState EMPTY = new WorldState(
+    public static final WorldState EMPTY = new WorldState(0, 0,
             "crypt", Map.of(), List.of(), Mode.EXPLORATION, Set.of(), Set.of("crypt"),
             Map.of(), Optional.empty(), List.of(), 0, STARTING_CLOCKS, Map.of(), Map.of(),
             false, Set.of(), Optional.empty(), List.of(), Map.of(), Map.of());
@@ -177,7 +180,7 @@ public record WorldState(
                 }
                 var nextEntities = new LinkedHashMap<>(entities);
                 nextEntities.put(e.targetId(), hit.damaged(e.dealt()));
-                yield new WorldState(roomId, nextEntities, party, mode, revealedProps,
+                yield new WorldState(delveNumber, loot, roomId, nextEntities, party, mode, revealedProps,
                         visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks,
                         lighting, consumables, holdingObjective, takenProps, ending, markers,
                         featureUses, spellSlots);
@@ -219,6 +222,8 @@ public record WorldState(
             // sit beside ConsequenceFired, so the fold must not expand it (spec §6g).
             case Event.SessionStarted ignored -> this;
             case Event.SiteLaidOut ignored -> this;
+            case Event.SiteEntered e -> enterSite(e);
+            case Event.SiteLeft ignored -> this;
             case Event.SiteDressed ignored -> this;
             case Event.PlayerSaid ignored -> this;
             case Event.ToolCallIssued ignored -> this;
@@ -256,6 +261,30 @@ public record WorldState(
 
     // ---- The cases ----
 
+    /** Room ids can repeat across sites. Carry only the party and its resources. */
+    private WorldState enterSite(Event.SiteEntered entry) {
+        var members = new LinkedHashMap<String, Entity>();
+        var uses = new LinkedHashMap<String, Map<Feature, Integer>>();
+        var slots = new LinkedHashMap<String, Map<Integer, Integer>>();
+        for (int i = 0; i < party.size(); i++) {
+            var id = party.get(i).entityId();
+            var at = entry.landings().get(i);
+            members.put(id, entities.get(id).movedToRoom(entry.roomId(), at.x(), at.y()));
+            if (featureUses.containsKey(id)) {
+                uses.put(id, featureUses.get(id));
+            }
+            if (spellSlots.containsKey(id)) {
+                slots.put(id, spellSlots.get(id));
+            }
+        }
+        var nextClocks = Map.of(ClockId.LIGHT, clock(ClockId.LIGHT),
+                ClockId.ALERT, STARTING_CLOCKS.get(ClockId.ALERT));
+        return new WorldState(delveNumber + 1, loot, entry.roomId(), members, party,
+                Mode.EXPLORATION, Set.of(), Set.of(entry.roomId()), Map.of(), Optional.empty(),
+                List.of(), 0, nextClocks, Map.of(), consumables, false, Set.of(),
+                Optional.empty(), List.of(), uses, slots);
+    }
+
     /**
      * The party arrives in the entrance, whatever it is called. {@link #EMPTY} names
      * {@code "crypt"} only because something has to stand there before anyone is spawned; a
@@ -267,7 +296,7 @@ public record WorldState(
         var arrival = members.isEmpty() || members.getFirst().roomId() == null
                 ? roomId : members.getFirst().roomId();
         var visited = arrival.equals(roomId) ? visitedRoomIds : Set.of(arrival);
-        return new WorldState(arrival, next,
+        return new WorldState(delveNumber, loot, arrival, next,
                 members.stream().map(m -> new PartyMember(m.id())).toList(), mode,
                 revealedProps, visited, dressings, combat, facts, consecutiveFailedChecks,
                 clocks, lighting, consumables, holdingObjective, takenProps, ending, markers, featureUses, spellSlots);
@@ -315,8 +344,8 @@ public record WorldState(
         var visited = new LinkedHashSet<>(visitedRoomIds);
         visited.add(e.toRoomId());
 
-        return new WorldState(e.toRoomId(), next, party, mode, revealedProps, visited,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, e.toRoomId(), next, party, mode, revealedProps,
+                visited, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, ending, markers, featureUses, spellSlots);
     }
 
@@ -329,14 +358,14 @@ public record WorldState(
         var next = new LinkedHashMap<>(clocks);
         next.put(e.clock(), new Clock(clock.id(), clock.scale(), filled, clock.segments(),
                 clock.kind()));
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, next, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, next, lighting, consumables,
                 holdingObjective, takenProps, ending, markers, featureUses, spellSlots);
     }
 
     private WorldState consumablesGranted(Event.ConsumablesGranted e) {
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting,
                 Map.copyOf(e.counts()), holdingObjective, takenProps, ending, markers, featureUses, spellSlots);
     }
 
@@ -353,8 +382,8 @@ public record WorldState(
         // In a fight a potion is the bonus action (M5 spec §15c P1-Q3); it cannot be drunk there
         // any other way, so the event needs no economy of its own.
         var nextCombat = combat.map(CombatRecord::spendBonusAction);
-        return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
-                dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
+        return new WorldState(delveNumber, loot, roomId, nextEntities, party, mode, revealedProps,
+                visitedRoomIds, dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
                 Map.copyOf(nextConsumables), holdingObjective, takenProps, ending, markers, featureUses, spellSlots);
     }
 
@@ -377,8 +406,8 @@ public record WorldState(
         if (!left.isEmpty()) {
             nextUses.put(e.actorId(), left);
         }
-        return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, nextEntities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, ending, markers, nextUses, spellSlots);
     }
 
@@ -412,8 +441,8 @@ public record WorldState(
                 next.remove(entity.id());
             }
         }
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, ending, markers, featureUses, next);
     }
 
@@ -442,8 +471,8 @@ public record WorldState(
             case BONUS_ACTION -> c.spendBonusAction();
             case REACTION -> c.spendReaction(e.actorId());
         });
-        return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
-                dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
+        return new WorldState(delveNumber, loot, roomId, nextEntities, party, mode, revealedProps,
+                visitedRoomIds, dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
                 consumables, holdingObjective, takenProps, ending, markers, featureUses,
                 nextSlots);
     }
@@ -458,8 +487,8 @@ public record WorldState(
         var uses = new LinkedHashMap<>(featureUses.getOrDefault(e.actorId(), Map.of()));
         uses.put(dm.model.Feature.ARCANE_RECOVERY, 0);
         nextUses.put(e.actorId(), uses);
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, ending, markers, nextUses, nextSlots);
     }
 
@@ -478,15 +507,15 @@ public record WorldState(
                 nextEntities.put(hit.targetId(), target.damaged(hit.dealt()));
             }
         }
-        return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat.map(CombatRecord::spendAction), facts, consecutiveFailedChecks,
+        return new WorldState(delveNumber, loot, roomId, nextEntities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat.map(CombatRecord::spendAction), facts, consecutiveFailedChecks,
                 clocks, lighting, consumables, holdingObjective, takenProps, ending, markers,
                 featureUses, nextSlots);
     }
 
     private WorldState withFeatureUses(Map<String, Map<Feature, Integer>> nextUses) {
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, ending, markers, nextUses, spellSlots);
     }
 
@@ -516,16 +545,16 @@ public record WorldState(
             case TURN_UNDEAD, PRESERVE_LIFE, WEB -> c.spendAction();
             default -> c;
         });
-        return new WorldState(roomId, nextEntities, party, mode, revealedProps, visitedRoomIds,
-                dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
+        return new WorldState(delveNumber, loot, roomId, nextEntities, party, mode, revealedProps,
+                visitedRoomIds, dressings, nextCombat, facts, consecutiveFailedChecks, clocks, lighting,
                 consumables, holdingObjective, takenProps, ending, markers, nextUses, spellSlots);
     }
 
     private WorldState lightingChanged(Event.RoomLightingChanged e) {
         var next = new LinkedHashMap<>(lighting);
         next.put(e.roomId(), e.to());
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, next, consumables,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, next, consumables,
                 holdingObjective, takenProps, ending, markers, featureUses, spellSlots);
     }
 
@@ -629,24 +658,24 @@ public record WorldState(
     }
 
     private WorldState objectiveTaken(Event.ObjectiveTaken e) {
-        return taken(e.roomId(), e.propId(), true);
+        return taken(e.roomId(), e.propId(), true, loot);
     }
 
     private WorldState propTaken(Event.PropTaken e) {
-        return taken(e.roomId(), e.propId(), holdingObjective);
+        return taken(e.roomId(), e.propId(), holdingObjective, loot + 1);
     }
 
-    private WorldState taken(String roomId, String propId, boolean holding) {
+    private WorldState taken(String roomId, String propId, boolean holding, int nextLoot) {
         var next = new LinkedHashSet<>(takenProps);
         next.add(new PropRef(roomId, propId));
-        return new WorldState(this.roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, nextLoot, this.roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holding, next, ending, markers, featureUses, spellSlots);
     }
 
     private WorldState delveEnded(Event.DelveEnded e) {
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, Optional.of(e.ending()), markers, featureUses, spellSlots);
     }
 
@@ -691,8 +720,8 @@ public record WorldState(
     private WorldState markerPlaced(Event.MarkerPlaced e) {
         var next = new ArrayList<Marker>(markers);
         next.add(new Marker(e.id(), e.roomId(), e.tag(), e.x(), e.y(), e.text()));
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, dressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, ending, next, featureUses, spellSlots);
     }
 
@@ -707,14 +736,14 @@ public record WorldState(
                             Mode newMode, Set<PropRef> newRevealed, Set<String> newVisited,
                             Optional<CombatRecord> newCombat, List<Fact> newFacts,
                             int newFailedChecks) {
-        return new WorldState(roomId, newEntities, newParty, newMode, newRevealed, newVisited,
-                dressings, newCombat, newFacts, newFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, newEntities, newParty, newMode, newRevealed,
+                newVisited, dressings, newCombat, newFacts, newFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, ending, markers, featureUses, spellSlots);
     }
 
     private WorldState copyWithDressings(Map<String, Dressing> newDressings) {
-        return new WorldState(roomId, entities, party, mode, revealedProps, visitedRoomIds,
-                newDressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
+        return new WorldState(delveNumber, loot, roomId, entities, party, mode, revealedProps,
+                visitedRoomIds, newDressings, combat, facts, consecutiveFailedChecks, clocks, lighting, consumables,
                 holdingObjective, takenProps, ending, markers, featureUses, spellSlots);
     }
 

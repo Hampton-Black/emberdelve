@@ -172,7 +172,7 @@ public final class GameEngine {
 
     /** The site call's words, as the log records them. Empty for the authored site. */
     public java.util.Optional<dm.generate.SiteDressing> siteDressing() {
-        return log.events().stream()
+        return log.delveEvents().stream()
                 .filter(Event.SiteDressed.class::isInstance)
                 .map(Event.SiteDressed.class::cast)
                 .map(e -> new dm.generate.SiteDressing(e.name(), e.premise(), e.whyTheReliquary()))
@@ -434,33 +434,53 @@ public final class GameEngine {
         return log.state();
     }
 
-    /** Spawn the party at the entrance room's start positions. M3's party has one member. */
+    /** Spawn and provision the party once, at the start of the session. */
     public void start() {
-        // The site's structure first, so a replay builds the same rooms from the log alone,
-        // whatever the generator does next week (M1 spec §6).
-        log.append(new Event.SiteLaidOut(Instant.now(), rooms.seed(), rooms.structureOnly()));
-        siteDressing.ifPresent(d -> log.append(new Event.SiteDressed(Instant.now(), d.name(),
-                d.premise(), d.whyTheReliquary())));
-        var entrance = rooms.first();
-        var fighter = content.entity(pregen);
+        var entrance = enterSite();
+        var hero = content.entity(pregen);
         var starts = entrance.startPositions().party();
         var members = new ArrayList<Entity>();
-
         for (int i = 0; i < starts.size(); i++) {
             var at = starts.get(i);
-            // One member in M3, but the loop is the point — see invariant #2.
-            String entityId = starts.size() == 1 ? fighter.id() : fighter.id() + "-" + i;
-            members.add(fighter.spawn(entityId, entrance.roomId(), at.x(), at.y()));
+            String id = starts.size() == 1 ? hero.id() : hero.id() + "-" + i;
+            members.add(hero.spawn(id, entrance.roomId(), at.x(), at.y()));
         }
-
-        // The party is in the entrance before it is spawned there: PartySpawned does not move
-        // anyone, and WorldState.EMPTY names "crypt". Recording the dressing first also means
-        // the opening narration sees the room already dressed.
-        recordDressing(entrance.roomId());
         log.append(new Event.PartySpawned(Instant.now(), List.copyOf(members)));
-        log.append(new Event.ConsumablesGranted(Instant.now(),
-                WorldState.STARTING_CONSUMABLES));
+        log.append(new Event.ConsumablesGranted(Instant.now(), WorldState.STARTING_CONSUMABLES));
         log.append(new Event.ModeEntered(Instant.now(), Mode.EXPLORATION));
+    }
+
+    public boolean canDescend() {
+        return state().ending().filter(e -> e != Ending.PARTY_LOST).isPresent();
+    }
+
+    /** Continue after extraction. Authored play repeats the same layout. */
+    public void descend(Site next) {
+        if (!canDescend()) {
+            throw new IllegalStateException("Only an extracted party can enter another site.");
+        }
+        if (next != null) {
+            useSite(next);
+        }
+        enterSite();
+        log.append(new Event.ModeEntered(Instant.now(), Mode.EXPLORATION));
+    }
+
+    private RoomDefinition enterSite() {
+        var entrance = rooms.first();
+        var landings = entrance.startPositions().party().stream()
+                .map(at -> new Square(at.x(), at.y())).toList();
+        if (landings.size() < state().party().size()) {
+            throw new IllegalStateException("The entrance cannot accommodate the party.");
+        }
+        pendingDiffs = List.of();
+        directives.clear();
+        log.append(new Event.SiteLaidOut(Instant.now(), rooms.seed(), rooms.structureOnly()));
+        log.append(new Event.SiteEntered(Instant.now(), entrance.roomId(), landings));
+        siteDressing.ifPresent(d -> log.append(new Event.SiteDressed(Instant.now(), d.name(),
+                d.premise(), d.whyTheReliquary())));
+        recordDressing(entrance.roomId());
+        return entrance;
     }
 
     /**
@@ -516,6 +536,9 @@ public final class GameEngine {
         if (id.equals(pregen)) {
             return;
         }
+        if (state().delveNumber() > 1) {
+            throw new IllegalArgumentException("The party has already set out.");
+        }
         pregen = id;
         restartSession();
     }
@@ -529,14 +552,14 @@ public final class GameEngine {
     }
 
     /**
-     * Wipe the session and start on another site — DESCEND AGAIN on a generated site draws a fresh
-     * seed (M1 spec §9). Null keeps the site this session was on.
+     * Start a fresh session after a loss. Null keeps the current layout.
+     * An extracted party continues with {@link #descend} instead.
      */
     public void restart(Site next) {
         if (next != null) {
             useSite(next);
         }
-        // Descend Again returns to a fresh title. An unnamed begin keeps this default.
+        // A new session returns to the title. An unnamed begin keeps this default.
         pregen = "fighter";
         restartSession();
     }
@@ -618,7 +641,8 @@ public final class GameEngine {
         var known = knownRoomIds(here);
         var roomViews = known.stream().map(this::roomView).toList();
 
-        return new SceneState(here.roomId(), rooms.backdrop(), roomViews, entities, blocked,
+        return new SceneState(state().delveNumber(), state().loot(), here.roomId(), rooms.backdrop(),
+                roomViews, entities, blocked,
                 state().mode(), combat.view(), state().consumableCount(Consumable.POTION),
                 state().consumableCount(Consumable.TORCH),
                 state().consumableCount(Consumable.ROPE), canSpendTorch(), canRest(),
@@ -638,18 +662,12 @@ public final class GameEngine {
                 .flatMap(Optional::stream)
                 .map(Entity::name)
                 .toList();
-        int potionsBrought = 0;
-        int torchesBrought = 0;
         int potionsUsed = 0;
         int torchesUsed = 0;
         int fights = 0;
         int lootTaken = 0;
-        for (var event : log.events()) {
+        for (var event : log.delveEvents()) {
             switch (event) {
-                case Event.ConsumablesGranted granted -> {
-                    potionsBrought += granted.counts().getOrDefault(Consumable.POTION, 0);
-                    torchesBrought += granted.counts().getOrDefault(Consumable.TORCH, 0);
-                }
                 case Event.ItemUsed used when used.item() == Consumable.POTION -> potionsUsed++;
                 case Event.ItemUsed used when used.item() == Consumable.TORCH -> torchesUsed++;
                 case Event.CombatStarted ignored -> fights++;
@@ -657,6 +675,9 @@ public final class GameEngine {
                 default -> { }
             }
         }
+        // Supplies are granted only once. What we brought is what remains plus this delve's spend.
+        int potionsBrought = state().consumableCount(Consumable.POTION) + potionsUsed;
+        int torchesBrought = state().consumableCount(Consumable.TORCH) + torchesUsed;
         // Every takeable but the objective: the hoard's prize and each alcove's cache.
         int lootInSite = (int) rooms.all().stream()
                 .flatMap(r -> r.props().stream())
@@ -714,7 +735,8 @@ public final class GameEngine {
         }
         directives.latch(Directive.aboutRoom(state().roomId(),
                 ClockTables.taken(definition.description(), objective)));
-        return List.of(new Diff.PropRemoved(propId, state().holdingObjective(), scene().blocked()));
+        return List.of(new Diff.PropRemoved(propId, state().holdingObjective(),
+                state().loot(), scene().blocked()));
     }
 
     /** Exploration-only; no living hostile in this room. Spec §5b. */
@@ -913,6 +935,7 @@ public final class GameEngine {
                     ? dm.model.Ending.EXTRACTED_WITH_OBJECTIVE
                     : dm.model.Ending.EXTRACTED_WITHOUT;
             log.append(new Event.DelveEnded(Instant.now(), ending, exitId));
+            log.append(new Event.SiteLeft(Instant.now(), rooms.seed()));
             directives.clear();
             return List.of(new Diff.DelveEnded(endingReport()));
         }

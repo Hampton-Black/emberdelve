@@ -654,9 +654,16 @@ func test_descend_again_is_live_while_the_dm_speaks() -> void:
 	assert_true(Table._restarting, "expect_restart before Net.restart")
 	assert_eq(Net.outbound.size(), 1)
 	assert_eq(Net.outbound[0]["type"], "restart")
-	Table.set_scene(SceneFixtures.scene(CRYPT))
-	assert_false(Table.started)
+	var next_site := SceneFixtures.scene(CRYPT)
+	next_site["delveNumber"] = 2
+	Table.set_scene(next_site)
+	assert_true(Table.started, "an extraction skips hero selection")
+	assert_true(Table.awaiting_dm, "hold input for the next opening")
 	assert_eq(Table.transcript, [])
+	assert_false(page.visible)
+	Table.end_narration()
+	await wait_frames(1)
+	assert_false(Table.awaiting_dm)
 
 
 func test_the_ledger_is_rows_of_the_reports_figures() -> void:
