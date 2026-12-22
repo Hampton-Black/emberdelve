@@ -11,6 +11,59 @@ here: a finding that needs doing gets a bead, and its id goes on the line.
 New findings go at the top of the section they belong to, with the date and the session file that
 shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth keeping).
 
+## M6 woodland
+
+**2026-12-22 · Two squares worked on the next walk (`emberdelve-m6o.15`).**
+Hampton was happy to keep the upper-right compass and wider arrival radius
+for now. On seed 7 at 96 squares, the party marked square 4556, cleared
+it two squares away at 4362 and kept walking to 4459. The local session
+`server/sessions/woodland/dbd86fb1-59ae-453e-9c28-2c8fb6981151.jsonl`
+records the steps and the clear.
+
+**2026-12-22 · The pin on the watchtower (`emberdelve-m6o.15`).**
+Hampton chose the persistent upper-right compass and liked the arrival
+animation. In the [seed 7 walk](../server/src/test/resources/sessions/woodland-tower.jsonl)
+the last mark landed on a solid tower support at square 2564. The party
+inspected the tower and finished one square away at 2661 with the pin still
+active. Replay preserves that outcome. New walks clear a visible pin within
+two squares on the same side of a barrier, including on a pass by the spot.
+The [pulse](evidence/m6/woodland-arrival.png) stays at the marked spot.
+
+**2026-12-22 · The compass returned while idle (`emberdelve-m6o.14`).**
+The client for the [compass walk](../server/src/test/resources/sessions/woodland-compass.jsonl)
+logged repeated `1001 Connection Idle Timeout` warnings. Reconnecting rebuilt
+the scene and showed the on-cue compass again. Socket events are absent from
+the journey log. `WoodlandTest.replayTheCompassWalk` checks the final position,
+time, inspections and cleared waypoint. The [idle exercise](evidence/m6/woodland.md#what-the-automated-runs-cover)
+reproduced the disconnect while waiting with a nearby waypoint. `WoodlandDemo`
+now keeps the local socket open through pauses and stops the server when
+the Godot window closes.
+
+**2026-12-22 · Spotting the waypoint on approach.** After trying the compass,
+Hampton suggested the upper right for the persistent version and a floating
+marker nearby. He chose automatic clearing with a short visual cue on arrival.
+The local log `server/sessions/woodland/c5738285-3fc3-406c-a798-26656f5a38ae.jsonl`
+records waypoint changes and manual clearing. The layout feedback comes from
+Hampton. The [revised study](evidence/m6/woodland.md#comparing-the-compass)
+tries both positions and an arrival pulse (`emberdelve-m6o.13`).
+
+**2026-12-22 · The first walk through [The Borrowed Light](evidence/m6/woodland.md).**
+Hampton said the on-foot view and feel matched what he had in mind. He especially
+liked the M overview and wants to consider that look, possibly simplified, for the
+region. M currently shows one hex. A whole region in this style remains untested.
+
+The local log `server/sessions/woodland/e876a9f6-114f-4c4d-97d9-d1a01e687d5c.jsonl`
+records all seven landmarks inspected on seed 7 at 96 squares. On seed 9569781
+at 96 squares, Hampton inspected the lantern and ford without inspecting the bridge.
+At 64 squares on the same seed he inspected the bridge before the lantern and ford.
+These are orders of inspection from the log. They do not tell us what he noticed first.
+
+**Later polish (`emberdelve-m6o.7`).** Keep the trees, rocks and other dressing.
+Hampton disliked the tiled look of the ground and the circular cutout in front of
+the figure. Keep the party visible when scenery gets in the way. The treatment
+is open. Keep the greying and mist, with room to refine them. These visual
+observations come from Hampton's report. The log does not record the camera.
+
 ## Leaving a site
 
 **2026-12-19 · The last voice acknowledgement raised an error toast.** After each extraction

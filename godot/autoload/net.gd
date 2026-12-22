@@ -23,6 +23,7 @@ signal footprints(spell: String, list: Array)
 ## A reaction the hero can spend now; the enemy turn is held until it is answered.
 signal reaction_prompt(prompt: Dictionary)
 signal connected()
+signal woodland(message: Dictionary)
 signal disconnected(reason: String)
 
 const RECONNECT_DELAY_SECONDS := 1.0
@@ -105,6 +106,8 @@ func receive(raw: String) -> void:
 
 func dispatch(message: Dictionary) -> void:
 	match String(message.get("type", "")):
+		"woodland":
+			woodland.emit(message.data)
 		"hello":
 			# `get` with a default, because the field is additive and an older server predates
 			# it. Never `if message.dm:` — that is also false for an explicit false.

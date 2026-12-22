@@ -33,6 +33,22 @@ signal leave_confirm_changed()
 ## back in a room called `entrance` that is not the one it left.
 signal site_reset()
 
+# M6 dev scene. The main game never sends this message.
+signal woodland_changed(rebuilt: bool)
+signal woodland_preview(preview: Dictionary)
+var woodland: Dictionary = {}
+
+
+func _woodland_message(data: Dictionary) -> void:
+	if data.has("label"):
+		woodland_preview.emit(data)
+		return
+	if data.has("land"):
+		woodland = data
+	else:
+		woodland.view = data
+	woodland_changed.emit(data.has("land"))
+
 var connected := false
 var demo_mode := false
 var dm_configured := false
@@ -84,6 +100,7 @@ func expect_restart() -> void:
 
 
 func _ready() -> void:
+	Net.woodland.connect(_woodland_message)
 	Clock.motion_finished.connect(func() -> void: scene_changed.emit())
 	Net.hello.connect(func(demo: bool, _voice: bool, has_dm: bool) -> void:
 		demo_mode = demo

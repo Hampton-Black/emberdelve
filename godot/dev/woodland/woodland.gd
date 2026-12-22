@@ -1,0 +1,290 @@
+extends Node3D
+
+## Run via ./gradlew woodland. The scene renders the isolated server's fold in Table.
+const Terrain := preload("res://dev/woodland/landscape.gd")
+const Hud := preload("res://dev/woodland/hud.gd")
+const FIGURE := preload("res://world/tokens/token.tscn")
+var hud := Hud.new()
+var terrain: Terrain
+var camera := Camera3D.new()
+var hero: Token
+var dots := MultiMeshInstance3D.new()
+var yaw := 0.0
+var pitch := 42.0
+var distance := 16.0
+var overview := false
+var orbiting := false
+var hovered := -1
+var marker := ""
+var serial := 0
+var pending := false
+var _shot := ""
+var environment := Environment.new()
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			_shot = arg.trim_prefix("--shot=")
+	var sky := WorldEnvironment.new()
+	sky.environment = environment
+	var env := environment
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("1f323b")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("d1deeb")
+	env.ambient_light_energy = 0.48
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.83
+	env.fog_enabled = true
+	env.fog_light_color = Color("98bcc5")
+	env.fog_density = 0.002
+	env.fog_sky_affect = 0.1
+	add_child(sky)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-43, -39, 0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 78.0
+	sun.light_color = Color("ffe3b9")
+	sun.light_energy = 1.32
+	add_child(sun)
+	camera.fov = 38
+	camera.far = 600
+	add_child(camera)
+	add_child(hud)
+	hud.overview.connect(_toggle_map)
+	hud.stop.connect(_stop)
+	hud.rebuild.connect(_reset)
+	hud.inspect.connect(_pick_landmark)
+	hud.point_at.connect(func(p): marker = p; hovered = -1)
+	Net.error.connect(func(e): pending = false; hud.show_note("Woodland error",e))
+	Net.disconnected.connect(func(e): hud.show_note("Disconnected",e))
+	Table.woodland_changed.connect(_update)
+	Table.woodland_preview.connect(_preview)
+	_make_dots()
+	if "--exercise" in OS.get_cmdline_user_args():
+		add_child(preload("res://dev/woodland/exercise.gd").new())
+	if not Table.woodland.is_empty():
+		_update(true)
+
+
+func _make_dots() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color("ffdb78")
+	var dot := CylinderMesh.new()
+	dot.top_radius = 0.13
+	dot.bottom_radius = 0.13
+	dot.height = 0.075
+	dot.material = mat
+	dots.multimesh = MultiMesh.new()
+	dots.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	dots.multimesh.mesh = dot
+	dots.multimesh.instance_count = 256
+	dots.multimesh.visible_instance_count = 0
+	dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dots)
+
+
+func _send(action: String, cell := -1, place := "", seed_value := 0, size := 0) -> void:
+	if Table.woodland.is_empty():
+		return
+	serial += 1
+	if action != "preview":
+		pending = true
+		hovered = -1
+	Net.send({"action":action,"id":serial,"actorId":Table.woodland.party[0].entityId,
+		"cell":cell,"place":place,"seed":seed_value,"width":size})
+
+
+func _reset(value: int, size: int) -> void:
+	_send("reset",-1,"",value,size)
+
+
+func _stop() -> void:
+	_send("stop")
+
+
+func _pick_landmark(place: String) -> void:
+	if overview:
+		_send("waypoint",int(Table.woodland.view.markers[place]))
+	else:
+		_send("walk",-1,place)
+
+
+func _toggle_map() -> void:
+	overview = not overview
+	environment.fog_density = 0 if overview else 0.002
+	hud.set_overview(overview)
+	serial += 1
+	marker = ""
+	hovered = -1
+	dots.visible = not overview
+	if terrain:
+		_route(Table.woodland.view.route)
+		_frame()
+
+
+func _update(rebuilt: bool) -> void:
+	pending = false
+	hovered = -1
+	var data: Dictionary = Table.woodland
+	if rebuilt:
+		hud.compass.reveal()
+		marker = ""
+		if terrain:
+			terrain.queue_free()
+			hero.queue_free()
+		terrain = Terrain.new()
+		add_child(terrain)
+		terrain.build(data.land)
+		hero = FIGURE.instantiate()
+		add_child(hero)
+		hero.configure({"id":data.party[0].entityId,"kind":"fighter","isPlayerControlled":true,
+			"hp":28,"maxHp":28})
+		hero.face_towards(0,-1)
+		if not _shot.is_empty() and not "--exercise" in OS.get_cmdline_user_args():
+			_capture()
+	var view: Dictionary = data.view
+	if rebuilt:
+		hero.position = terrain.point(int(view.at))
+		hud.waypoint.pulse(Vector3.INF)
+	elif view.reachedWaypoint >= 0:
+		hud.waypoint.pulse(terrain.point(int(view.reachedWaypoint)))
+	if view.route.is_empty():
+		hero._play("idle")
+	terrain.update_sight(view)
+	hud.update_view(rebuilt)
+	_route(view.route)
+	_frame()
+
+
+func _capture() -> void:
+	await get_tree().create_timer(1.6).timeout
+	get_viewport().get_texture().get_image().save_png(_shot)
+	_toggle_map()
+	await get_tree().create_timer(0.4).timeout
+	get_viewport().get_texture().get_image().save_png(_shot.get_basename()+"-map.png")
+	get_tree().quit()
+
+
+func _frame() -> void:
+	var focus := hero.position + Vector3.UP*0.7
+	terrain.leaves.set_shader_parameter("focus",focus)
+	var angle := deg_to_rad(pitch)
+	var offset := Vector3(sin(yaw)*cos(angle),sin(angle),cos(yaw)*cos(angle))
+	if overview:
+		focus = Vector3(terrain.width*0.5,0,terrain.rows*0.5)
+		offset = Vector3(0,0.98,0.2)
+	camera.position = focus + offset * (terrain.rows*1.72 if overview else distance)
+	camera.look_at(focus)
+	hud.position_pins(camera,terrain.shown,hero.position,overview)
+	var mark := int(Table.woodland.view.waypoint)
+	var target := terrain.point(mark) if mark >= 0 else Vector3.INF
+	hud.compass.frame(yaw,hero.position,target,overview)
+	hud.waypoint.frame(camera,target,Table.woodland.view.waypointNearby,overview)
+
+
+func _cell(mouse: Vector2) -> int:
+	var start := camera.project_ray_origin(mouse)
+	var end := start + camera.project_ray_normal(mouse)*600
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,end))
+	if hit.is_empty():
+		return -1
+	var point: Vector3 = hit.position
+	return roundi(point.z)*terrain.width+roundi(point.x)
+
+
+func _route(cells: Array) -> void:
+	dots.multimesh.visible_instance_count = mini(256,cells.size())
+	for j in dots.multimesh.visible_instance_count:
+		var pos := terrain.point(int(cells[j])) + Vector3.UP*0.1
+		dots.multimesh.set_instance_transform(j,Transform3D(Basis.IDENTITY,pos))
+
+
+func _preview(data: Dictionary) -> void:
+	if overview or int(data.id) != serial:
+		return
+	_route(data.route)
+	hud.hint.text = data.label
+	if data.cost:
+		hud.hint.text += "    ·    %.2f watches" % (data.cost/(terrain.width*2.0))
+
+
+func _physics_process(_delta: float) -> void:
+	if not terrain or overview or orbiting or pending:
+		return
+	var cell := -1
+	if marker.is_empty() and not get_viewport().gui_get_hovered_control():
+		cell = _cell(get_viewport().get_mouse_position())
+	if not marker.is_empty():
+		cell = int(Table.woodland.view.markers.get(marker,-1))
+	if hovered == cell:
+		return
+	hovered = cell
+	if cell>=0:
+		_send("preview",cell,marker)
+	else:
+		serial += 1
+		_route(Table.woodland.view.route)
+		hud.hint.text = ""
+
+
+func _process(delta: float) -> void:
+	if not terrain:
+		return
+	var view: Dictionary = Table.woodland.view
+	if not pending and view.route.is_empty():
+		hero.position = hero.position.move_toward(terrain.point(int(view.at)),delta*6.0)
+	elif not pending:
+		var a := terrain.point(int(view.at))
+		var b := terrain.point(int(view.route[0]))
+		hero.position = hero.position.move_toward(b,delta*3.75)
+		hero.face_towards(b.x-a.x,b.z-a.z)
+		hero._play("run",1.5)
+		if hero.position.is_equal_approx(b):
+			_send("advance",int(view.route[0]))
+	_frame()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+		orbiting = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not terrain:
+		return
+	if event is InputEventMouseMotion and orbiting and not overview:
+		yaw -= event.relative.x*0.006
+		pitch = clampf(pitch+event.relative.y*0.18,25,58)
+	if event is InputEventMouseButton and event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_LEFT:
+				hud.seed_input.release_focus()
+				var cell := _cell(event.position)
+				if cell < 0 and overview:
+					# A ray exactly on a shared vertex can miss both floor triangles.
+					cell = _cell(event.position + Vector2(0.1,0.1))
+				if cell>=0:
+					hud.message.hide()
+					_send("waypoint" if overview else "walk",cell)
+			MOUSE_BUTTON_RIGHT:
+				if overview:
+					_send("waypoint",-1)
+				else:
+					orbiting = true
+			MOUSE_BUTTON_WHEEL_UP:
+				distance = maxf(8,distance-2)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				distance = minf(36,distance+2)
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_SPACE, KEY_ESCAPE:
+				_stop()
+			KEY_Q, KEY_E:
+				yaw = roundf((yaw-PI/4)/(PI/2))*PI/2 + PI/4 + (PI/2 if event.keycode==KEY_E else -PI/2)
+			KEY_C:
+				hud.toggle_compass()
+			KEY_M:
+				_toggle_map()

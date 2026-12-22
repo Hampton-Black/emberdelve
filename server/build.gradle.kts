@@ -71,3 +71,10 @@ tasks.register<JavaExec>("jevProbe") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("dm.decide.JevProbe")
 }
+
+tasks.register<JavaExec>("woodland") {
+    group = "application"
+    description = "Play The Borrowed Light with a local prototype server and Godot"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dm.woodland.WoodlandDemo")
+}
