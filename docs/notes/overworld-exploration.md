@@ -160,6 +160,19 @@ along the north bank. A shepherd might add a much smaller piece of information,
 follow that bank. The mist can still cover the ground around the oak, and
 the party can still find the ford without meeting the shepherd.
 
+**Mapping the shepherd's passage.** From the pasture, the party sees
+the path turn behind a boulder. Open M there. The path ends at the bend.
+A note in the shepherd's hut might mention a way to the tollhouse.
+That tells the player where to look. It leaves the intervening ground
+unexplored. This is the first version to try.
+
+Later, let that note suggest a faint dashed line towards the tollhouse.
+Compare two seeds with the same note and visible bend. One path turns
+north inside the ridge, the other south. The dashed line should look the
+same on both until the party learns more. As the party explores from
+either end, the solid line follows the turns they discover. If they turn
+back halfway, the gap between the known stretches stays dashed.
+
 The [woodland prototype](../evidence/m6/woodland.md) gives `Trails.route` the
 party's explored squares. Adding a surveyed road directly to that set would
 let the preview test the bridge against its current condition from miles away.
@@ -184,10 +197,33 @@ the end of the branch before any marker or narration names it.
 
 ### Following a road
 
+**Try the two-hex walk first.** Point at the road a few steps ahead.
+The golden trail ends under the pointer. Hold Shift without moving the
+pointer. The trail now follows the road around the bend as far as the
+party knows to go, stopping at an undecided major fork. Release Shift
+and the short preview returns. Shift-click to follow the longer route.
+Once the party sets off, release Shift and let them keep walking.
+
+When the regional overview is ready, try planning the same journey on M.
+Preview the course and start it explicitly. Compare the two walks at the
+same fork. A waypoint alone should leave the party free to choose there.
+
 Mark the watchtower on the far side of the valley and follow the charted road.
 The camera stays with the party. A blue lantern comes into view between the
 trees. The party keeps walking. The player can let the light pass or click
 beside it and leave the road in mid-stride. Only the ground covered counts.
+
+**Try the same fork twice.** Mark the abbey and follow the valley road.
+At the tollhouse, one road climbs the ridge and the other follows the
+shore. With only the abbey marked, the party waits at the fork. Choose
+the ridge road. On a second walk, pick that road in advance. The party
+should pass the tollhouse without breaking stride.
+
+On the climb, a narrow trail leads down to an abandoned boat. Let the
+discovery cue fade on one walk. On the other, turn aside when the boat
+comes into view. Compare where the party turns and how much ground it
+actually covers. A concealed passage behind the tollhouse should have
+no effect on either walk until the party finds it.
 
 In the woodland study, a click sends a destination to the server. In the region
 prototype the player can also choose to follow a road. That choice matters at
@@ -203,11 +239,24 @@ who leaves the road can cross elsewhere along a passable boundary. A dungeon ent
 should be somewhere the player can find again after coming back out, hurt and short
 on supplies.
 
-We considered keeping the party on the regional board, zooming in to click discoveries,
-and opening isolated scenes only at selected landmarks. Connected areas preserve the
-possibility of stumbling upon something from the wrong direction. A transition between
-areas is acceptable for now. Matching roads, rivers and elevations at shared edges
-keeps seamless travel possible later. The choice of how to load those areas is open.
+**The upstream detour.** A ruined watchtower stands across the river, close
+enough to see from the broken bridge. Mark it on M. Follow the near bank
+upstream until stepping stones come into view. Cross there and follow
+the far bank downstream. The tower comes back into view from behind.
+The compass should keep pointing to it even as the river takes the party
+away from it.
+
+For this example the bridge and tower are in one hex, the ford in its
+neighbour. `RegionRules` must distinguish the two banks. The shortest
+walk to the tower crosses the shared edge twice. Each crossing counts
+as one hex step in the detour check. The party pays only for the ground
+covered at its terrain cost. Remove the ford from this example and the
+tower becomes unreachable unless another crossing exists.
+
+**What to watch in play.** The bend of the river, the ford and the tower
+should orient the player. Try to spot the shared edge from a camera jump,
+a line in the mist, a gap in the route dots or a break in the party's
+stride. Keep the choice of how to load neighbouring areas open.
 
 ### Scale and pacing
 
@@ -269,6 +318,43 @@ The first region has an old shoreline, a lower shoreline today and a road
 older than either. A traveller following a survey made before the dam might
 find a row of milestones in the mud. The last few run straight into the lake.
 The same road reappears beside the abbey on the opposite bank.
+
+**Two journeys straight to the abbey.** On one seed, a hillside road
+follows the long curve of the shore. The tops of old milestones trace a
+shorter causeway across the exposed flats. On another, the party follows
+a single valley road until it reaches a bend in the river. A trail climbs
+to a lookout above the trees. Crossing the river leads past the remains of
+the expedition's boats. The paths meet again at the abbey orchard.
+
+Try each journey without visiting the mine. Before the player commits,
+ask what draws them one way or the other. Then walk the other branch on
+the same seed. A seed dump can establish that both ways reach the abbey.
+The walk tells us whether the player saw a reason to choose between them.
+
+**Spotting a way across.** Try the causeway on different seeds. One
+starting map shows the stone road as it stood before the flood. Elsewhere
+the hillside road forks at a tollhouse, and one branch descends to the
+flats. On a third walk the only hint is a gap in the roadside wall. Look
+through it and the milestones line up with a matching gap on the far bank.
+The player can follow that line and see how far the stones go.
+
+There might also be a shepherd's cut through the ridge behind the
+tollhouse. The high road and causeway still give a choice to a party
+that never finds the cut. Compare the walk with and without it. Before
+discovery, clicking the far side of the ridge should give the same route
+and cost in both versions.
+
+**Finding the other end first.** On the road side of the ridge, muddy
+boot prints lead to a curtain of ivy. Inspecting the ivy reveals the
+shepherd's passage. On the pasture side, a narrow gap comes into view
+as the party rounds a boulder. A player following an old stone wall
+could walk into the gap and come out through the ivy above the road.
+
+Try both directions on the same seed. On the second walk, leave the
+footprints unexamined. The party can now use the passage to get back
+to the pasture. Inspecting the prints later might reveal a triangular
+gap in the heel of one boot, a detail the party could recognise in
+tracks at the expedition camp.
 
 **A possible trace of the rendezvous.** Nell's message in the opening
 brief gives the party a reason to follow the cart track to the Abandoned

@@ -233,6 +233,11 @@ its date, kept in place.
    **Settled 2026-12-19, phase 1.** Mountains and deep water are impassable. Rivers require
    a crossing. `RegionRules` rejects a layout if any site is unreachable from the start, then
    checks the detour using those same movement restrictions.
+   **Settled 2026-12-22, phase 1.** Terrain can divide a hex. Trace routes between the
+   party's start and the actual site entrances through connected ground. A route can
+   leave a hex and re-enter it on the opposite bank. Count each change of hex in
+   `d`, including a return to a previously visited hex. The two banks can therefore
+   be two hex steps apart even when they share a hex. Travel time follows §11.
    **Settled 2026-12-19, phase 1.** Each hex is six miles across opposite sides. It is three
    miles from the centre to the middle of a side and six miles between neighbouring centres.
    The third ring is eighteen miles from the start along a straight row of hexes.
@@ -380,12 +385,17 @@ Applied 2026-12-16, on approval. Rows for work not yet built say which phase bri
 The [design discussion](../notes/overworld-exploration.md) preserves the examples,
 interactive studies and alternatives behind this revision.
 
-**Settled direction.** Each traversable hex is a freely explorable area. Walking across
-a passable boundary takes the party into the neighbouring area, preserving the direction
-of travel. Roads, rivers and terrain line up across the boundary. The areas can transition
-separately for now. Their geography must also work if the transition becomes seamless later.
-The regional view remains available for planning. Each hex still represents six miles
-across the flats (§8 Q4).
+**Settled direction.** Explore the region freely on foot. A river, reservoir or ridge
+can divide a hex into parts that connect only through neighbouring hexes (§8 Q4).
+Roads, rivers and terrain line up across shared edges. The regional view remains
+available for planning. Each hex represents six miles across the flats.
+
+**Internal boundaries.** Make them as hard to notice as possible. Let a walk carry
+on across passable ground with the same heading, camera framing and selected route.
+Keep the landscape, sightlines and route preview continuous across the edge. Crossing
+alone calls for no border marker, prompt, pause or extra click. The prototype can
+load areas separately while preserving the option of seamless travel later. The
+outer limit of the region still applies (§13).
 
 **Settled prototype scale.** Start with 96 playable squares across opposite sides.
 Compare 64 and 128 squares on the same layout. Changing the playable width leaves the
@@ -412,8 +422,9 @@ should face the same checks. The first prototype uses individual archetypes.
 4. Use the stories to shape local terrain, trails, structures and scenery.
 5. Check the finished landscape. Roads, rivers and terrain must meet across hex boundaries.
    Each crossing must work as the story describes. Run `RegionRules` on the resulting
-   routes to verify that all three sites are reachable and visiting the known optional
-   site first still adds at least one hex step (§8 Q4).
+   routes to verify that all three sites are reachable, visiting the known optional
+   site first still adds at least one hex step (§8 Q4) and the direct journey to the
+   abbey still offers the route choice in §13.
 
 **Settled discovery rules.** When the party has seen both clues, the DM can point out
 an obvious match in either discovery order. Closer inspection can reveal further evidence.
@@ -524,7 +535,13 @@ road, river and slopes meet, the party keeps its direction and earlier discoveri
 survive the return. On the same seed, stop short of the edge and try again.
 Only ground covered counts towards the prototype travel measure.
 Changing areas costs nothing extra. Replay must agree on position, discoveries
-and distance travelled. A transition between areas is fine (§11).
+and distance travelled.
+
+**Upstream detour.** Try a broken bridge with a visible landmark across the
+river in the same hex. Walk upstream into the neighbouring hex, find a ford
+and return downstream on the far bank. Preserve the party's discoveries
+and keep the waypoint until arrival. Check whether the player noticed
+either crossing of the shared edge before showing them where it was (§11).
 
 **Settled regional history.** Start with one authored history in the region's
 lore (§8 Q11) and a handful of local stories. The history establishes who used
@@ -732,6 +749,54 @@ stops at the outer edge. `RegionRules` must still find legal routes to all three
 sites and verify the optional detour using only present-day routes inside the
 region (§8 Q4).
 
+**Settled choice on the way to the abbey.** Every seed gives a party heading
+straight for the Drowned Abbey at least one meaningful choice of route, even
+if it skips the Abandoned Mine. Both ways must lead onward to the abbey at
+today's water level. They can share most of the journey and rejoin after
+the choice. A dead end or two paths around the same tree cannot satisfy it.
+
+Vary the location, scale and nature of the choice with the seed. On one
+journey the party might choose which shore of the reservoir to follow.
+On another it might choose between a ridge trail and a river crossing
+within a single hex. The extra hex step for the mine remains a separate
+requirement (§8 Q4).
+
+**Settled route discovery.** Vary how the party can notice the alternative.
+The starting map might show both ways. The party might reach an obvious
+fork or spot evidence of another route in the landscape. In every seed,
+an attentive player heading straight to the abbey has a chance to notice
+the alternative in time to take it, without a successful roll. A clue can
+suggest a direction while leaving the way through for the player to find.
+
+The region can also contain genuinely hidden shortcuts. The party can
+miss all of them and still have the choice above. Until the party discovers
+a shortcut, keep it out of route previews and automatic travel (§12).
+Include it when checking the shortest legal routes for the mine detour
+(§8 Q4).
+
+**Settled shortcut discovery.** Match discovery to the terrain. An overgrown
+trail can become apparent up close. Inspecting ivy can uncover a passage.
+Walking around a boulder can bring a gap into view. Either end of a hidden
+passage can be the first one the party finds. Let the party follow it back
+and emerge behind the ivy even if it never saw the footprints outside.
+
+Track discovery of the way through separately from evidence about who
+used it. Finding the passage leaves unseen clues available to find later.
+Once the party has walked it, it can retrace the route in either direction
+under the travel controls below.
+
+**Mapping a passage in phase 1.** Finding one end reveals as much of the
+passage as the party can see. Keep that ground on M as the party explores
+from either end. A clue or survey can add what its source actually says.
+Finding an entrance alone leaves the destination and any unseen bends
+unknown. A hint gives the player a lead without opening the unseen stretch
+to route previews or automatic travel.
+
+**Later map treatment.** When evidence suggests a connection, draw a faint
+dashed line on M using only the information the party has. Fill it in with
+a solid trace of the actual path as the party explores. Leave unconfirmed
+stretches dashed. Phase 1 tests discovery before adding this line.
+
 **Settled starting map.** The party begins with a partially charted region. The
 safe starting area is well mapped. Established roads reach into less familiar
 country, with fewer details away from the roads. Remote wilderness fades into
@@ -776,10 +841,31 @@ charted road automatically or retrace an explored route. A waypoint gives a
 bearing. Placing one reveals nothing and grants no passage. The player guides
 the party through uncharted wilderness using the local movement rules in §12.
 
+**On foot first (§5, 1B).** Hold Shift over a road to extend the golden
+preview along its known course in the indicated direction. Shift-click
+to follow the previewed road. Releasing Shift before clicking restores
+the ordinary preview. A plain click still walks to the selected spot.
+Previewing leaves the current walk, discoveries and travel time unchanged.
+
+**Planning from M (§5, 1C).** Let the player select a known route on the
+regional overview, preview it and explicitly start the journey. Placing
+a waypoint alone never starts a walk. Both controls use the same server
+rules for route knowledge, interruptions and travel cost.
+
 The camera follows the party on foot as it walks, including across hex boundaries.
 The player can stop or redirect at any time. Use §12's quiet cues for ordinary
 discoveries so the player can choose whether to turn aside. Charge only for
 ground covered and apply the same discovery and pause rules as a manual walk.
+
+**Settled junctions.** When following a road automatically, pause at a
+major fork before taking either branch if the player has yet to choose.
+If the player already picked a route through that fork, follow it. A
+waypoint beyond the fork gives a bearing and leaves the choice open.
+
+Where the road continues past a smaller trail, keep walking. Give a quiet
+cue when the party discovers the trail and let the player turn aside at
+any time. Base cues and pauses on what the party knows. An undiscovered
+shortcut must never give itself away by interrupting the walk.
 
 A charted road gives the party a course to follow. The server checks each step
 against the terrain as the party advances. If the party discovers the bridge
