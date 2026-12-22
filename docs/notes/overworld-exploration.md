@@ -12,7 +12,9 @@ This note preserves the reasoning, examples and alternatives behind the
 [M6 revision, §11](../specs/2026-12-16-m6-overworld-design.md#11-on-foot-exploration-revision-2026-12-19).
 The spec holds the decisions. The examples here illustrate possibilities. The
 [phase 0 session](../evidence/m6/phase-0.md) demonstrated one party across delves.
-The wilderness views and story below are studies, with on-foot play still under review.
+The wilderness views and story below are studies. Try the [playable woodland](../evidence/m6/woodland.md)
+to test movement and discoveries on different seeds. The [phase 1 revision](../specs/2026-12-16-m6-overworld-design.md#13-a-playable-region-before-the-watch-loop-2026-12-22)
+extends that trial to two neighbours and then the whole region.
 
 **Exploration time.** The party spends time covering ground and undertaking substantial
 activities. The [comparison](#what-spends-a-watch) explains why we chose both.
@@ -29,10 +31,10 @@ way to try something the scenery designer never anticipated.
 | ![Stock KayKit map with a Knight east of the tent](../evidence/m6/hex/stock-region.jpg) | ![Knight beside tracks at a woodland camp](../evidence/m6/hex/glade.jpg) |
 | Read the region, locate the party, compare crossings and choose a destination. | Walk off the road, inspect the cart, follow the tracks or ask the DM who slept here. |
 
-Hampton preferred the simple KayKit Medieval Hexagon pieces for the distant map. Their
-board-game appearance fits route planning. The study uses one gold-rimmed Knight to
-represent the party. At ground level the character stands among full-sized trees and
-props. The camp is one small place inside a hex. The view of the
+In the initial study Hampton preferred the simple KayKit Medieval Hexagon pieces
+for the distant map. Their board-game appearance fits route planning. The study uses
+one gold-rimmed Knight to represent the party. At ground level the character stands
+among full-sized trees and props. The camp is one small place inside a hex. The view of the
 [miniature up close](../evidence/m6/hex/stock-near.jpg) shows why zoom alone cannot
 provide that experience.
 
@@ -40,6 +42,158 @@ provide that experience.
 in a browser. The arrows switch styles. Hide the markers to judge the silhouettes.
 The [hex study](../evidence/m6/hex-study.md) records the source pieces and visibility
 measurements. Those measurements cover a single occupied forest tile.
+
+In the [2026-12-22 playtest](../playtest-findings.md#m6-woodland), Hampton liked
+seeing the actual landscape from above with M. The woodland study shows one hex
+from above. Phase 1 will try a simplified view of the same geography across all
+37 hexes for planning. The production art decision still calls for KayKit hex
+tiles (§8 Q10).
+
+### The first view of the Vale
+
+Follow the wooded road to the crest before opening the map. On one seed
+the first thing the player might see is the abbey bell tower across a
+narrow inlet. On another, a pale strip of old road runs down the exposed
+bank and disappears into the lake. The dam is just visible through the
+mist. At the crossroads, ask what caught the player's eye and which way
+they want to go. Walk that way and check the view against the shore.
+
+**Camera framing to test.** The [woodland camera](../../godot/dev/woodland/woodland.gd)
+starts at a 42° pitch. At its existing 25° lower limit, much more of the
+landscape can fit above the party. With the camera 16 units from a point
+0.7 above the ground and a 38° vertical field of view, the top centre ray
+meets level ground about 15 squares ahead of the party at 42° and 56 at
+25°. These are geometric estimates using
+`(0.7 + 16 sin(pitch)) / tan(pitch − 19°) − 16 cos(pitch)`.
+Terrain, trees and mist affect the actual view. The server still decides
+which details the party can see.
+
+**Try the same crest twice.** Walk straight through the opening in the
+trees once. The view should widen enough to see the water while keeping
+the downhill road in sight. On the second walk, turn towards the trees
+or zoom in halfway through the pullback. Release the controls and keep
+walking. Check that the camera stays where the player put it.
+
+At the crest, try *Take in the view* to frame the whole valley. The
+usual hover and Alt cues can make the interaction easy to find. Compare
+the panorama with the M overview. The tower on the far shore should be
+recognisable in both if the party knows it. The path behind it can still
+be a mystery. Try the same interaction later at a ridge or watchtower
+where the elevation opens a different view.
+
+**Marking a distant place.** From the overlook, hover over the familiar
+abbey tower, then mark an unnamed gravel spit across the water where
+smoke is rising through the pines. Walk downhill until the trees hide
+the far bank. The bearing still points towards the spit. Following it
+straight ahead leads to deep water.
+
+Try the walk on two layouts that look identical from the overlook.
+One has a ford hidden around the bend. The other has none. The waypoint,
+its label and the route preview should agree until the party learns
+something different on foot. Finding the ford can change the route
+without moving the waypoint.
+
+### A compass on foot
+
+The red needle follows magnetic north, represented by the top of the
+regional map. The turquoise line points from the party towards the
+waypoint. Its diamond tip matches the mark on M. The two ends have
+different shapes and lengths so they are distinguishable even when
+the destination is due north. Turning the camera rotates both directions
+together. A detour changes the bearing as the party walks around the
+obstacle. The compass gives no distance, destination name or route.
+
+After [comparing the two settings](../evidence/m6/woodland.md#comparing-the-compass),
+Hampton chose the persistent upper-right compass. The woodland study keeps
+the centred, fading version available with C for comparison.
+
+In the study, `Journey.View.waypointNearby` means the party can see the
+marked square and it is within six steps, counting a diagonal as one.
+`waypoint.gd` draws the turquoise diamond there even if the compass has
+faded. On each completed step, the server checks the party's sight and
+`Trails.atWaypoint`. Two squares count as arrival even while walking past.
+The first step of a two-square approach must be walkable on known ground.
+The last can touch solid scenery. Both respect the usual height and
+diagonal restrictions. A stream, cliff or unknown ford can keep a nearby
+pin active. Marking a tower support never makes the support walkable.
+
+`Journey` records the clear with `WaypointSet`. The response carries the
+original spot in `reachedWaypoint` for a one-second pulse. Manual clearing
+skips the pulse. Neither changes the route or its cost.
+
+### Finding things to investigate
+
+The woodland study uses a floating diamond for each discovery. The next
+on-foot playtest will try a brief cue, a highlight under the pointer and
+labels while Alt (Option on Mac) is held. Known landmarks stay on the
+M overview. In the study's terms, `Journey.State.found` means the party
+has noticed something, while `Journey.State.read` records inspection.
+The player should be able to find a clue again between those two moments.
+
+Try walking past the expedition's camp. Once the cue fades, hold Alt
+to find the *Oilcloth bundle* and *Pinned note* again. Neither label
+should give away what's inside the bundle or whose name is missing.
+Release Alt and hover over the note to pick it out on its own. At the
+river, try the same controls before and after discovering the ford.
+The first hint of stepping stones must come from exploring.
+
+### What the map can tell you
+
+**Chosen direction, 2026-12-22.** The starting map is most detailed near home.
+An established road might continue across three hexes while the forest a short
+walk to either side is blank. The two known sites give the player destinations.
+Walking the country fills in the details between them.
+
+**Historically accurate maps.** In *The Borrowed Light*, a survey made before
+the flood could show the road crossing the bridge. At the river, the party sees
+the missing span. Now the road on the old map helps explain why someone moved
+the lamp. A player who finds the survey after crossing the ford gets the same
+clue in reverse. Their map still remembers the crossing they used.
+
+Another old map might show a mill in what is now woodland. A dry channel and a
+line of cut stones give the player a way to recognise the mill site. The bend
+in the river is still a useful landmark even if the building is gone.
+
+**Later sources.** A survey found in a ruined tower could trace the old road
+along the north bank. A shepherd might add a much smaller piece of information,
+“Look for the split oak downstream of the mill.” The player now has a reason to
+follow that bank. The mist can still cover the ground around the oak, and
+the party can still find the ford without meeting the shepherd.
+
+The [woodland prototype](../evidence/m6/woodland.md) gives `Trails.route` the
+party's explored squares. Adding a surveyed road directly to that set would
+let the preview test the bridge against its current condition from miles away.
+Compare two layouts with the same survey, one with the bridge intact and one
+with it broken. Before the party learns the difference, the previews should
+agree, including any cost or warning they show.
+
+### Reading the history of a road
+
+Imagine a road wide enough for two wagons running along the valley floor.
+It enters the region at one end and continues over a pass at the other.
+The road forks by a ruined weigh house. The narrower branch takes a long,
+gentle climb around a hill even though a footpath runs straight up it.
+Deep wheel ruts on the downhill side suggest heavy loads coming down.
+Someone following that branch could guess there was a quarry above the
+trees before they saw the first cut face.
+
+The road's width, grade and wear all follow from what it carried. An old
+survey might still name the quarry. A player without the survey can read
+the ground. A useful playtest question is what the player thinks lies at
+the end of the branch before any marker or narration names it.
+
+### Following a road
+
+Mark the watchtower on the far side of the valley and follow the charted road.
+The camera stays with the party. A blue lantern comes into view between the
+trees. The party keeps walking. The player can let the light pass or click
+beside it and leave the road in mid-stride. Only the ground covered counts.
+
+In the woodland study, a click sends a destination to the server. In the region
+prototype the player can also choose to follow a road. That choice matters at
+the washed-out bridge. A survey shows where the road went, while the party
+learns whether the crossing still stands by walking there. Once the party has
+found and used a way across, it can retrace that route automatically.
 
 ### Crossing a boundary
 
@@ -81,6 +235,14 @@ Holding the landmarks fixed makes the effect of distance easier to judge.
 
 ## How a story shapes the landscape
 
+**One regional history, several local stories.** In M6 the authored lore fixes
+what happened across the region. The landscape can show the same history in
+different ways. Suppose a quarry supplied stone for a bridge. One seed might
+take the player past a split block beside the cart track first. Another might
+show the mason's mark on a surviving pier long before the party finds the
+quarry. An unrelated story about a shepherd searching for a lost dog could
+unfold along the same bank.
+
 **Chosen direction.** Geography and stories take turns shaping the region. Consider
 how [The Borrowed Light](../evidence/m6/hex/story-prototype.html) could fit the five
 stages in §11. Open the study in a browser, visit the four places in any order and
@@ -100,6 +262,162 @@ road. Mountains and deep water block movement. Rivers require crossings. Even th
 undiscovered site must be reachable. Visiting the known optional site first must add
 at least one hex step to the shortest legal journey to the required site, before
 terrain costs. A new ford could accidentally erase that detour.
+
+### The Drowned Vale
+
+The first region has an old shoreline, a lower shoreline today and a road
+older than either. A traveller following a survey made before the dam might
+find a row of milestones in the mud. The last few run straight into the lake.
+The same road reappears beside the abbey on the opposite bank.
+
+**A possible trace of the rendezvous.** Nell's message in the opening
+brief gives the party a reason to follow the cart track to the Abandoned
+Mine. At the entrance, a torn page from the expedition's ledger is pinned
+to a timber. Three people have signed beneath a note in a different hand
+from Nell's.
+
+> Nell, leave your mark below ours if you get back. We're trying the dam
+> again at first light.
+
+The paper is blank below the third name. Someone has tucked a stub of
+charcoal under the nail. A party that found the salvage ledger first
+already knows why the crew went to the dam.
+
+**A possible find at the camp.** Rain drips through a split in the
+canvas. A small bundle wrapped in oilcloth hangs from the ridge pole.
+The straw in the packing crate below it is soaked. Nell has pencilled
+a message on the inside of the lid.
+
+> Left enough up here to get you home. Moved the rest below to keep it
+> dry. Follow the white marks.
+
+The first white stripe is visible on a timber just inside the mine.
+The party can take the bundle, look at the way in and decide whether
+to follow the marks. In a later variation, a flooded store might have
+forced the crew to move the chest uphill. A trail of wet sacking and
+fresh scuffs on the steps could tell that story instead.
+
+**Reading the entrance.** Suppose the generated mine holds a pair of
+wolves. Paw prints cross the party's path at the first white stripe.
+That gives the player a reason to stop even if they never investigate.
+The server can check the sign against the occupants in
+`SiteGenerator.GeneratedSite.rooms`. [Theme.fill](../../server/src/main/java/dm/generate/Theme.java)
+chooses beasts room by room, so another mine might have a bat roost
+and no wolves.
+
+**Two ways to investigate.** Click the prints and choose *Examine tracks*
+or tell the DM “I study the tracks to see how many went in.” A clear
+trail might answer the question outright. Where the tracks overlap, a
+successful check might distinguish two sets. Failure leaves the player
+with the direction of travel and an uncertain count.
+
+After inspecting the prints, the player can ask “Which way were they
+going again?” The DM can answer from the same observation. A more
+specific question such as “Do the paw prints cross the crew's boot
+prints, or is it the other way round?” can lead to a different detail if
+the site contains that evidence. Show the time a closer look would take
+before the player commits to it.
+
+Survival is a candidate for reading tracks. The current
+[`Skill` enum](../../server/src/main/java/dm/model/Skill.java) has no
+Survival entry.
+
+**Possible ways to find the Ancient Prison.** At the dam, a mason's sketch
+marks a flight of steps that disappeared under the reservoir. From the ridge
+above the lake, the party can see the first few steps emerging from the mud.
+Either lead gives the player a reason to walk down to the shore. The steps
+climb to a door cut into the cliff. The party could find it before ever
+hearing about the miners' breach.
+
+**Possible evidence of the prison.** The mine survey ends at a wall of fitted
+stone. A later sketch shows a narrow cut through the wall where the ore vein
+continues. Beside the cut is a stone door. The sockets for its heavy bar
+are on the miners' side. Whoever fitted it could lock the door from outside.
+
+**Possible evidence of the voices.** Two entries in the shift book are in
+the same hand.
+
+> Second bell. Heard Pell calling from below the new cut. Sent for picks.
+>
+> Third bell. Pell came up from the wash house. We stood together for an
+> hour listening to him beg us to dig.
+
+The book can be found before or after the sketch. An old rescue notice at
+the lift could offer another lead. It asks crews to count everyone above
+ground before answering a call from below.
+
+**Possible evidence for the dam's purpose.** A brass line crosses the water
+gauge at the dam. The instructions beside it tell the keeper to ring the abbey
+bell whenever the water falls **below** the line. The lake is a hand's breadth
+below it now.
+
+An old section drawing in the mine office labels that same elevation as the
+roof of the highest gallery. A player who finds the drawing first might read
+the gauge very differently. Another trail could lead to the old pumps. Someone
+removed the drive wheels and mortared the drainage channels shut.
+
+**Possible evidence of the rescue.** A salvage ledger at the abbey lists
+the weight of silver recovered each day. Halfway down the last page the
+handwriting changes.
+
+> Leave the silver. Take both ropes to the dam. We heard Nell again.
+> She says another foot will give them room to crawl out.
+
+At the sluices a wet blanket covers a stretcher made from the lid of a
+salvage crate. Each turn of the wheel is chalked on the wall beside the
+names of the missing crew. A party arriving here first might understand
+the rescuers' intentions long before finding the miners' shift book.
+
+**A possible journey straight to the abbey.** Since the flood, the order
+has carried an empty bier in its annual procession. This year the water is
+low enough to recover the relic. At the abbey the first crew has already
+packed the reliquary for the journey home. Scrawled across the wrapping in
+charcoal are the words *Leave it. I can hear Nell.*
+
+The party can finish the job. The order pays the agreed fee and this year
+the bier carries the relic. That payment could be part of the closing
+narration (§6 excludes an economy). Someone who went straight to the abbey
+can understand why the crew would drop everything for a friend. Someone
+who read the miners' shift book has reason to fear what they heard.
+
+**How the same ending could change later.** The procession can close both
+journeys. If the party saw the message on the wrapping, the last image
+might be a line of charcoal on the linen. If they also read the abbey's
+account of the miners, the epilogue could put the two lines side by side.
+
+> In the abbey's careful hand, “We could still hear forty-three men calling
+> from below.”
+>
+> On the linen, in charcoal, “Leave it. I can hear Nell.”
+
+Keep the second line on its own if the party carried the records out unread.
+The player gets to decide what the echo means. The woodland study already
+distinguishes spotting a landmark (`Journey.State.found`) from inspecting
+it (`Journey.State.read`). In the Vale, a single place can hold several
+clues, so the relevant question is which words the party actually saw.
+
+These are examples for the [M6 premise](../specs/2026-12-16-m6-overworld-design.md#13-a-playable-region-before-the-watch-loop-2026-12-22).
+The present shoreline is enough to test the walk. Whether the water changes
+during a session is a separate question.
+
+### Inhabitants of the Vale
+
+The [roster decision](../specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)
+leaves individual creatures open. Consider what the player could learn on
+the walk from the exposed shore to the old workings.
+
+| Candidate | What the player might notice | What to try first |
+|---|---|---|
+| Drowned miner, a zombie variant | A lamp bracket on its helmet matches those in the mine office. | Reuse the zombie's rig and rules. Check the silhouette against the muddy bank. |
+| Giant crab, an SRD creature | A shell moves among the cobbles of the newly exposed road. | Test whether players can spot the danger and choose a path around it. |
+| The Echoed, a Vale original | A figure on the far bank keeps calling, “Another foot. We can crawl out.” | Find out whether players recognise the words from the salvage ledger without being told whose voice it is. |
+
+Other possibilities include ravens, a will-o'-wisp near the ford, shrieker
+fungus in the workings and the Bellkeeper at the dam. The gray ooze and
+ghoul already have figures and rules for debug play. Consider whether one
+of those fills a gap before commissioning another model. Use the
+[creature pipeline](../../art/ASSET_PIPELINE.md) for new figures and compare
+them in the landscape where the player will meet them.
 
 ## Writing a library entry
 
@@ -123,13 +441,16 @@ another story. Tracking recent use could help avoid repeating the same mystery.
 
 ### Who decides what happened?
 
-The server supplies the available choices. The model proposes the particular history,
-people, motives and connections within the archetype. The server checks that the result
+When a model fills a local archetype, the server supplies choices consistent with
+the authored regional history. The model proposes the local events, people,
+motives and connections within the archetype. The server checks that the result
 fits the world and records the accepted version before play. A new telling on replay
 could contradict a clue already found. The session log preserves the original.
 
 Today's [site dress pass](../../server/src/main/java/dm/generate/SiteDresser.java)
-writes words for a site whose contents are already fixed. Environmental stories would
+draws the site's original purpose from its own seed. When a region supplies that
+purpose, the dress pass will need to respect it. A cart track leading to a mine
+should still lead to a mine when the party enters. Environmental stories would
 go further by letting validated choices influence local placement. A sentence about
 a ford cannot create a crossing. Free text stays in the prompt. The server owns legal
 movement, rolls and consequences under [ADR-0001](../adr/0001-server-is-authoritative.md),
@@ -170,6 +491,22 @@ All 48 visit orders were checked for interaction behaviour. Whether people draw 
 intended conclusions is a separate playtest question.
 
 ## Ideas to return to
+
+### Generating a region's past
+
+Eventually the geography could suggest who settled here and why. A navigable
+river and exposed stone might support a quarry and a landing. A change in the
+river's course could strand the landing. That sequence explains why an older
+map puts a quay in today's meadow and why heavy cart tracks lead away from the
+present river. A player can work backwards from those traces.
+
+One way to try this later is to generate a short sequence of events between
+the broad geography and the placement of roads and sites. Keep the accepted
+history in the session log. Draw older surveys from what existed at the time,
+place surviving evidence where it fits today and check the final routes.
+The M6 prototype uses the authored history for that purpose.
+
+### Combining local stories
 
 **Later possibilities.** A collection could include handcrafted adventures, reusable
 archetypes and smaller pieces that combine through shared places, people or events.

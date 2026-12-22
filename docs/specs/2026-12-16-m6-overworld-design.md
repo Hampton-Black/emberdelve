@@ -6,18 +6,17 @@ lays out a fresh site. This milestone asks whether a small hex region with sever
 a journey between them that costs something, gives the player a choice that matters before they
 ever open a door.
 
-**Status:** Approved by Hampton, 2026-12-16; §10 applied to `AGENTS.md` the same day.
-On-foot exploration is under revision (§11). Phase 1 implementation is paused for that review. Epic
-`emberdelve-m6o`, one child bead per phase in §5. All twelve questions in §8 are settled. Two calls
+**Status:** Approved by Hampton, 2026-12-16. §10 applied to `AGENTS.md` the same day.
+On 2026-12-22 Hampton expanded phase 1 to a playable region after the woodland trial
+(§§11–13). The two-hex walk is the intermediate checkpoint. §14 records the
+creature library decision and proposed timing. Epic `emberdelve-m6o` tracks
+the phases in §5. The original twelve decisions are in §8. Two calls
 were marked as Claude's to confirm in review and stand as approved: Q9 (the win lands on leaving the
 required site) and Q11 (the required site is one of the two known at the start, and each site keeps
 one objective).
 
-**Order against M5.5.** `emberdelve-m55` (*does the dungeon feel like a place?*, the camera and the
-dungeon's surroundings) was opened on `main` on 2026-12-16 and its spec is not yet in the repo. M6's
-server phases (0 to 3) do not touch the client's camera; phase 4 waits on M5.5's camera decision
-(`emberdelve-m55.1`), and the region world's camera follows the `AGENTS.md` Camera row as it stands
-then.
+**Order against M5.5.** M5.5 passed on 2026-12-18. The camera decision
+(`emberdelve-m55.1`, ADR-0016) is in place for the on-foot prototype and phase 4.
 
 Builds on design §9 *The region* (`docs/ai-dm-system-design.md`), which has described the watch
 loop since the first draft and deferred it in §16 *"until enough sites exist that travelling
@@ -99,8 +98,8 @@ goes from 10 to 11 and the fixture is re-recorded. Names are proposals, settled 
 bead:
 
 - `RegionLaidOut`: the seed, the hexes and their terrain, the three sites with their seeds and
-  hexes, which are known, and the lore id. Like `SiteLaidOut`, the generated layout is recorded so
-  replay never regenerates it.
+  hexes, which are known, the party's starting map (§13) and the lore id. Like
+  `SiteLaidOut`, it records the generated layout so replay never regenerates it.
 - `WatchSpent`: from hex, to hex and the movement cost, with the `WATCH` clock tick as today's
   `ClockTicked`.
 - `EncounterChecked`, `ReactionRolled` (the 2d6 faces, invariant 5), `SignShown`, `HexRevealed`.
@@ -128,9 +127,23 @@ the session, and the hero's hit points, consumables, spell slots, loot and light
 next site. `SiteEntered`, `SiteLeft` and the schema bump. Without a map yet, the next site follows
 the last. *Check:* two delves in one session, the second started hurt.
 
-**Phase 1 — The region, on the server.** The hex model, the terrain enum, `RegionGenerator` and
-`RegionRules`, the lore file and its prompt block, `RegionLaidOut`, and `--dump-region <seed>` beside
-`--dump`. *Check:* twenty seeds dumped and read; every one passes `RegionRules`.
+**Phase 1 — Explore the region on foot (§13).** Build on the woodland study (§12).
+
+- **1A — Generate the region on the server.** The hex model, terrain enum,
+  `RegionGenerator`, `RegionRules`, the lore file and its prompt block,
+  `RegionLaidOut` and `--dump-region <seed>` beside `--dump`. Dump and read twenty
+  seeds. Every layout must pass §8 Q4 and replay from the recorded geography.
+- **1B — Walk between two neighbours.** Take two adjoining areas from a generated
+  region. Test automatic road following, interruption and the return journey in
+  §13 before expanding to the rest.
+- **1C — Explore the region and plan from above.** Extend the walk to the traversable
+  areas of the 37-hex region. Show the same geography in a simplified regional
+  overview. Check that discoveries agree between the two views.
+- **1D — Discover places along the way.** Place the three site entrances and
+  a handful of local stories that fit the regional history. Leave quiet stretches
+  between discoveries. Check §11's discovery rules and run `RegionRules` again
+  on the finished routes. Play from the safe start across several hexes to a
+  site entrance and replay the journey.
 
 **Phase 2 — The watch loop.** Moves, the `WATCH` clock and its consequence at the required site,
 encounter checks, reaction rolls, signs, reveals and camping; quiet-watch lines; the DM narrating
@@ -146,6 +159,10 @@ crypt room, and no edge the player tries to walk through.
 and light, hex picking for a direction, the fade into and out of a site, and the region's ending
 page. *Check:* a region played in the client.
 
+**Proposed phase 5 — Inhabitants of the Drowned Vale (§14).** Choose a small
+first group after playing the integrated region with the existing roster.
+Try the additions on the same journey before the milestone playtest.
+
 **The milestone gate** is played after phase 4, in the real client:
 
 1. §1's criterion: a choice between two known sites or routes for a reason the map gave, a cost
@@ -158,8 +175,8 @@ page. *Check:* a region played in the client.
 Resume from a log (§8 Q2; its own roadmap item). The campaign layer, fronts and the synthesis agent
 (on the roadmap); the lore is hardcoded (Q11). A town, shops or an economy (Q4). Navigation, getting
 lost and supplies (Q5). New DM tools (Q8). A walk home after the win (Q9). The project's own hex
-look, which replaces KayKit under the art pipeline (Q10). The open map for each site (on the roadmap). New
-monster art beyond what `emberdelve-2dk` delivers. Passive perception (§8 Q12, bead `emberdelve-pp4`).
+look, which replaces KayKit under the art pipeline (Q10). The open map for each site (on the roadmap).
+The full creature library (§14). Passive perception (§8 Q12, bead `emberdelve-pp4`).
 
 ## 7. Risks
 
@@ -389,7 +406,8 @@ should face the same checks. The first prototype uses individual archetypes.
 **Settled generation order.** Generate the landscape and its stories together in five stages.
 
 1. Lay out the broad geography, including elevation, mountains, rivers and forests.
-2. Place roads, major landmarks and the three sites.
+2. Place major landmarks and the three sites. Lay out roads according to the
+   journeys people made when those places were in use (§13).
 3. Select narrative archetypes that fit those places and their connections.
 4. Use the stories to shape local terrain, trails, structures and scenery.
 5. Check the finished landscape. Roads, rivers and terrain must meet across hex boundaries.
@@ -409,7 +427,7 @@ When validating a story, check that the party can still reach each essential dis
 even if every relevant skill check fails. Repeating a failed check does not count as
 an independent way forward.
 
-**Example under review.** In [The Borrowed Light](../evidence/m6/hex/story-prototype.html)
+**Example.** In [The Borrowed Light](../evidence/m6/hex/story-prototype.html)
 someone moved a guide lamp. One possible library entry covers any moved trail marker.
 It needs a place the marker belongs, a place it was moved to, the usual route and the
 destination it now points towards. Matching traces connect the two places. Evidence on
@@ -425,3 +443,382 @@ records the alternatives. Exact costs and which activities qualify remain open.
 **Under review.** The original watch loop, road clearing and two-world decisions
 (§8 Q5–Q8) need review against on-foot travel before implementation. The existing
 `AGENTS.md` rules remain in force.
+
+## 12. Playable wilderness prototype, 2026-12-20
+
+**Settled scope.** Before resuming phase 1, try one freely explorable woodland hex
+with procedural terrain and authored landmarks. Keep the story of *The Borrowed Light*,
+the landmarks and their relationships fixed. The seed determines their placement,
+the course of the river and road, trails, clearings and woodland cover. The prototype
+needs no model call to generate the story.
+
+**First interactions.** Click a discovered landmark to approach and inspect it.
+Give each one a short authored observation. Finding related evidence in either order
+can reveal a connection. Let the player revisit a clue. Leave open-ended questions,
+rolls, combat and entering the delve for later. The [playable study](../evidence/m6/woodland.md)
+records the controls and provisional costs.
+
+**Settled terrain.** Combine gently rolling ground with distinct cliffs and explorable
+plateaus. Keep the square grid for movement. Figures follow the ground height as they
+walk. Provide a way up to each explorable plateau, such as a sloping trail around the
+cliff face. Leave flatter ground for landmarks such as the camp and watchtower.
+
+**Settled movement.** The player can preview a route before committing to a walk.
+The server finds a legal path over visible ground and previously discovered routes,
+including known crossings. It routes around ordinary obstacles. Previewing costs no
+time and reveals nothing. The walk follows the same rules as the preview.
+
+Seeing a watchtower above a cliff does not reveal the trail up. Until the party finds
+an approach, the preview reports no known route. It gives the same answer whether a
+hidden trail exists or not. After discovery, the trail can appear in later previews.
+
+**Interrupting a walk.** The player can stop or redirect at any time. The server charges
+travel time only for the ground actually covered, at its terrain cost. A new route
+starts where the party stopped. The unused part of the old route costs nothing and
+reveals nothing. Replay must reproduce the stopping point, discoveries and time spent.
+
+**First playtest, subject to tuning.** Keep walking past distant landmarks, campsites
+and footprints, with a quiet cue for nearby discoveries. Pause for a newly revealed
+hidden entrance, a conversation or danger ahead. Stop for a hostile encounter.
+
+On the same seed, walk past the camp, then try redirecting towards it as it comes
+into view. Try stopping just before the entrance and again letting the discovery
+pause the walk. Check whether the party stops where the player expects, which cues
+they miss and when a pause makes them immediately repeat the same move. Compare the
+travel cost with a walk ending at the same point along the same path.
+
+**Settled visibility.** The server determines what the party can see from its position
+and elevation. Nearby terrain is clear. Atmospheric mist and tree cover soften the
+edge of unexplored ground. Distant ridgelines and tall landmarks can show through the
+haze where sightlines allow. Explored geography stays known after the party moves on.
+Creatures and NPCs require current line of sight. Hidden entrances and clues still
+require discovery.
+
+Foreground trees fade when they obscure the party. Camera movement and fading reveal
+nothing new to the party. To test the distinction, orbit the camera at the foot of a
+ridge, then walk up it. From the crest the party should see a landmark previously
+hidden by the ridge, while its concealed approach stays out of route previews.
+
+**Seed comparison.** Show the current seed and width. Let the player try another seed
+or enter one again to reproduce the layout at the same width. Hold width at 96 squares
+to compare seeds. Hold the seed fixed to compare 64, 96 and 128 squares (§11).
+
+**Play question.** Does changing the seed change which landmark catches the player's
+eye first, where they leave the road or how they reach the crossing? Compare the
+routes players actually take. Varying tree positions alone would leave those choices
+largely unchanged.
+
+## 13. A playable region before the watch loop, 2026-12-22
+
+**Settled scope.** After the [woodland playtest](../playtest-findings.md#m6-woodland),
+Hampton chose to explore the whole region before introducing the travel rules.
+This expands the original server-only phase 1 into §5 phases 1A–1D. Keep the
+37-hex geography, impassable terrain and site requirements in §8 Q4. The point
+of this playtest is to see what makes the player choose a destination, leave
+the road or turn back while they are free to wander.
+
+**Intermediate checkpoint.** Follow a charted road automatically into the
+neighbouring hex. Spot something off the road, redirect the party to inspect it
+and return across a different passable stretch of the boundary. Check that the
+road, river and slopes meet, the party keeps its direction and earlier discoveries
+survive the return. On the same seed, stop short of the edge and try again.
+Only ground covered counts towards the prototype travel measure.
+Changing areas costs nothing extra. Replay must agree on position, discoveries
+and distance travelled. A transition between areas is fine (§11).
+
+**Settled regional history.** Start with one authored history in the region's
+lore (§8 Q11) and a handful of local stories. The history establishes who used
+the land, what they built and what changed. Those facts hold across seeds.
+The seed can vary where the evidence appears, how the roads run and which
+local stories fit the landscape. An old survey, a site and a roadside clue
+that refer to the same event must agree about what happened.
+
+Some stories help the player piece together the region's past. Others can be
+about earlier inhabitants or people passing through today, with no connection
+to the required objective. Leave room for quiet stretches between discoveries.
+Generating the regional history itself is a [future direction](../notes/overworld-exploration.md#generating-a-regions-past).
+
+**First region — The Drowned Vale.** Decades ago a dam flooded the valley.
+The water covered settlements, stretches of the old road and an abbey.
+Now the water is drawing back. The cause is unknown to the party. Someone
+has been lighting candles inside the abbey.
+
+**Settled opening walk.** The party starts on a wooded road in the safe
+hex. Trees and the crest of the hill screen the valley. As the party
+walks out of the woods, the view opens across the reservoir and its
+exposed shore. The road descends from the overlook to a crossroads
+where the party can choose a direction. The player can leave the road
+or turn back at any point.
+
+Keep that sequence across seeds. Vary the bend of the road, the shape
+of the shoreline and which distant landmarks stand out. The view must
+agree with the generated terrain and the overview. Seeing a distant
+landmark leaves its approach to be explored (§12). The overlook must
+preserve the hidden entrance to the Ancient Prison. Compare the
+[opening views](../notes/overworld-exploration.md#the-first-view-of-the-vale)
+from the road on foot.
+
+**Settled overlook camera.** As the party clears the trees, ease the
+camera back and lower its angle slightly to bring the valley into view.
+The player can keep walking, stop or turn aside throughout. A deliberate
+orbit, zoom or Q/E turn immediately takes over from the current framing.
+Keep the player's chosen view for the rest of that approach.
+
+At the overlook, offer an optional interaction to take in the full
+panorama. The player can look around or leave the view at any time.
+Keep the bounded perspective controls (ADR-0016) and the M overview
+available. Reaching higher ground can change what the party sees (§12).
+Changing the framing costs no exploration time and reveals no additional
+facts, creatures or paths.
+
+**Settled navigation from the panorama.** Hover over a recognisable
+landmark to see the name the party knows for it. The player can place
+a waypoint on any visible part of the landscape, including an unnamed
+stretch of shore. The waypoint marks the spot the player chose. Keep
+that same spot on the M overview and use it for the bearing on foot.
+
+Marking a spot leaves the party in place. If smoke rises beyond a ridge,
+the player can mark the ridge without learning what lies behind it.
+Never move the mark to a concealed destination or disclose its name.
+The player still has to find a way there under the travel rules below.
+
+**Settled compass design.** Keep a simple compass visible in the upper
+right on foot. One needle points to magnetic north. A second line points
+straight towards the waypoint when there is one. Both directions follow
+camera rotation. The M overview shows the actual waypoint. Keep waypoint
+names and distance readouts off the walking view.
+
+**Settled arrival.** Show a floating diamond when the marked spot is
+within six squares and in sight. Clear the waypoint when the party comes
+within two squares on the same side of a barrier, even while walking past.
+A pin on a solid object such as a watchtower support can clear on approach.
+Seeing the far bank across a stream or the top of a cliff is insufficient.
+Pulse the diamond and ring at the original spot for one second. Clearing
+costs no time and leaves the rest of the walk intact.
+
+**Settled recovery contract.** A religious order sent an expedition to
+recover a sacred relic from the Drowned Abbey. The expedition stopped
+reporting back. The order hires the party to finish the recovery and asks
+for any news of the missing crew. Leaving the abbey with the reliquary
+fulfils the contract even if the party never learns what happened to them.
+
+The reliquary is the abbey's single objective. It holds the relic and the
+original records of the abbey's part in the deliberate flooding of the Vale.
+Keep that history out of the opening brief. One entry in the records reads
+
+> All forty-three miners were accounted for by nightfall.
+> We could still hear forty-three men calling from below.
+
+**Settled reason to visit the mine.** Before the party chooses a route,
+the order shares a message from Nell, a member of the first expedition.
+Her crew used the Abandoned Mine as a staging ground.
+
+> If we become separated, we'll regroup at the old mine. I've left the
+> spare torches and healing draughts there.
+>
+> — Nell
+
+The party can look for signs of the missing crew at the rendezvous and
+recover spare torches and healing potions for the journey to the abbey.
+Both reasons for the detour hold across seeds. The message establishes
+where the crew agreed to meet. Whether Nell made it back remains open.
+
+**Settled first placement.** Leave a small share of the expedition's
+equipment at the camp outside the Abandoned Mine. The party can take it
+and head for the abbey without entering the mine. Evidence at the camp
+points to the larger cache underground. Recovering that cache is the
+mine's single objective. The party can still choose whether to press on
+to the hoard (§8 Q11).
+
+Use the existing healing potions and spare torches. Each share can be
+collected once, independently of the other. Taking the camp equipment
+leaves the mine objective open. Keep this split across the first seeds
+and tune the quantities in play. Phase 1D can test the choice at the
+entrance before the party can go inside.
+
+**Later variation.** Let the expedition's circumstances determine where
+the crew stowed the equipment. Generate the traces they left behind from
+the same events, so the player can work out where to look on that seed.
+
+**Settled direct route.** Even a party that goes straight to the abbey
+encounters a small sign that something went wrong. Put it on the way to
+the reliquary or in the act of recovering it, where it needs no detour,
+inspection or successful roll. Following the lead is optional. The party
+can carry the reliquary out without reading the miners' account. The first
+epilogue closes the recovery contract and leaves the mystery open.
+
+**Later epilogues.** Let the closing narration reflect the evidence the
+party actually discovered during this journey. Use the server's recorded
+observations (§11). Seeing the mine entrance tells the party nothing about
+the contents of the shift book. Hearing a voice leaves the speaker's fate
+unresolved. The ending conditions stay the same (§8 Q9). See the
+[example journeys](../notes/overworld-exploration.md#the-drowned-vale).
+
+**Settled destinations.** The three sites keep their roles across seeds.
+
+| Site | Known at the start | Role |
+|---|---|---|
+| Drowned Abbey | Yes | Required. Leaving with its objective wins the region (§8 Q9). |
+| Abandoned Mine | Yes | Optional. Going there first adds at least one hex step to the shortest legal route to the abbey (§8 Q4). |
+| Ancient Prison | No | Optional. The party can find its entrance while exploring the region without entering the mine. |
+
+Each optional site can help at the abbey (§8 Q11). The party can go straight
+to the abbey and win without discovering what lies beneath the valley.
+
+**Settled signs at site entrances.** Start with evidence of danger that
+the party can observe on the approach, before deciding whether to enter.
+An obvious sign needs no successful check. The server bases each sign on
+the occupants actually placed in that site. Wolf tracks require wolves
+in the generated rooms. A site with the beasts theme might have bats
+and rats but no wolves. Keep the rooms and occupant list hidden and
+respect the discovery rules for the Ancient Prison.
+
+**Settled investigation controls.** The player can click discovered
+evidence to investigate it or ask the DM about it in their own words.
+Both use what the party has observed. The player can describe what they
+want to learn without naming a skill. For the same investigation by the
+same party member, the server applies the same rules for access, time
+and checks. Asking about an observation already made is free (§11).
+Switching between click and conversation gives no extra roll.
+
+**Later scouting.** The player chooses when to investigate further.
+An uncertain interpretation can call for an active check under §11.
+Failure leaves the original evidence available. Phase 1D tests visible
+signs and click inspection. Active scouting and questions to the live DM
+follow later. This decision adds no new road tools (§8 Q8). Passive
+Perception (§8 Q12) and advance warning of a road encounter (§8 Q5)
+remain separate.
+
+The dam is an **overworld landmark**. The party can walk along it, inspect
+the sluices and piece together what happened there. Exploring it stays in
+the overworld and adds no fourth delve or required stop.
+
+**Settled history, hidden from the party at the start.** Long before the mines,
+an earlier civilisation built a prison beneath the valley. Miners searching for
+ore accidentally damaged its seal. Something inside can imitate human voices,
+including the cries of trapped workers. The dam's builders deliberately flooded
+the workings to contain it after the original seal failed.
+
+**Why the water is falling.** The order's expedition began salvaging valuables
+from the abbey. Several members went missing during an excavation. The others
+heard their companions calling from the flooded tunnels and began opening the
+dam's sluices to reach them. The prisoner is using familiar voices to encourage
+the rescue. Each attempt to save the missing crew weakens the very thing
+keeping the prisoner contained. Whether anyone below is still alive remains open.
+
+Let the player infer the prison's purpose, the miners' mistake and the reason
+for the flood from separate discoveries (§11). The party can learn who opened
+the sluices and why before learning what the dam protects. An account of a
+familiar voice is evidence that someone heard it. It cannot establish the
+speaker's presence.
+
+Across seeds, the old roads and a survey made before the flood should agree.
+Some stretches now lie under deep water. Others have just emerged between the
+old high-water mark and today's shore. Check all three site approaches at
+today's water level. See [possible evidence in the Vale](../notes/overworld-exploration.md#the-drowned-vale).
+
+**Settled road network.** Give each road a reason to exist in the region's
+history. Its course should make sense for the people who used it. A trade road
+might follow a valley through the region while an overgrown cart track branches
+off towards an abandoned mine. A secluded burial chamber may have no road at all.
+Vary the approaches across seeds. At least one of the two known sites must have
+a charted road the party can follow from the start towards it. The last stretch
+may require exploration, particularly where the landscape has changed.
+
+Some roads continue beyond the outer ring. Show their onward course where the
+party knows it. In M6 the party can follow them only to the edge of the region.
+Keep all 37 hexes and three sites within the existing scope. Automatic travel
+stops at the outer edge. `RegionRules` must still find legal routes to all three
+sites and verify the optional detour using only present-day routes inside the
+region (§8 Q4).
+
+**Settled starting map.** The party begins with a partially charted region. The
+safe starting area is well mapped. Established roads reach into less familiar
+country, with fewer details away from the roads. Remote wilderness fades into
+uncertainty. Give the player enough information to weigh the two known sites
+without disclosing the third site, hidden approaches or secret crossings.
+
+Keep what the map shows separate from what the party has seen on foot (§12).
+The server records the starting map and exploration fills in the gaps. Opening
+the overview reveals nothing new.
+
+**Settled on-foot highlights.** Give a brief visual cue when the party
+discovers something nearby, then let it fade. Highlight an interactive
+object under the pointer. Holding Alt (Option on Mac) shows labels for
+nearby objects the party has discovered and can interact with, including
+ones they have yet to inspect. Release the key to hide the labels. Keep
+persistent landmark markers on the M overview. The on-foot view has no
+permanent floating markers.
+
+Hover and Alt use the party's current knowledge (§12). A map reference
+alone cannot reveal a local interaction. A label can say *Paw prints*
+before inspection without identifying the animal. Neither hovering nor
+holding Alt discovers a clue, performs an inspection, spends time or
+reveals a hidden route.
+
+**Settled map reliability.** Reliability depends on the source. Start with old
+maps that were accurate when drawn. A feature can differ from its depiction
+when something in the region's history changed it. The party can discover that
+change on foot. Leave mistaken and deliberately misleading accounts for later.
+
+For example, an old survey can show the bridge as it stood before a flood.
+The survey alone cannot confirm today's crossing. Until the party learns what
+happened, neither the overview nor the route preview should give away the
+collapse or the hidden ford. `RegionRules` checks the routes that exist today.
+The party's observations take precedence over an older account of the same place.
+
+Later sources can include directions from NPCs and surveys of different ages.
+The [exploration note](../notes/overworld-exploration.md#what-the-map-can-tell-you)
+keeps examples for later.
+
+**Settled travel controls.** The player can place a waypoint anywhere, follow a
+charted road automatically or retrace an explored route. A waypoint gives a
+bearing. Placing one reveals nothing and grants no passage. The player guides
+the party through uncharted wilderness using the local movement rules in §12.
+
+The camera follows the party on foot as it walks, including across hex boundaries.
+The player can stop or redirect at any time. Use §12's quiet cues for ordinary
+discoveries so the player can choose whether to turn aside. Charge only for
+ground covered and apply the same discovery and pause rules as a manual walk.
+
+A charted road gives the party a course to follow. The server checks each step
+against the terrain as the party advances. If the party discovers the bridge
+is out, pause the walk there. Never use the hidden ford to complete the route
+or give away the obstruction through a preview.
+
+**Phase 1 playtest.** Use the overview to choose between the two known sites,
+then follow the terrain on foot. The third site stays hidden until discovered.
+The overview and route preview must respect what the party knows. Keep the
+96-square default and 64 and 128 comparisons. Test the simplified regional view
+in the prototype. The production art and two-world decisions (§8 Q7 and Q10)
+remain in force for phase 4.
+
+**Boundary with later phases.** Keep the prototype travel readout for comparison.
+The deadline, watch rolls, encounters, camping and live travel narration come
+later. In phase 1 the party can find a dungeon entrance. Entering the site and
+returning to the landscape remain outside the prototype.
+
+## 14. Inhabitants of the Drowned Vale, 2026-12-22
+
+**Settled direction.** Grow the creature library in small groups as regions
+need them. Include regional variants of existing creatures, reusable creatures
+from the SRD and original creatures unique to the Vale. This revises §6's
+original exclusion of monster art beyond `emberdelve-2dk`. The larger library
+will grow over multiple milestones. [Candidate inhabitants](../notes/overworld-exploration.md#inhabitants-of-the-vale)
+illustrate the choices. The first group is still open.
+
+**Proposed timing.** Keep phases 1–4 independent of new creature assets. First
+play a journey with the existing roster, including travel, a road fight and a
+delve. Identify where an encounter could tell the player something about the
+place or change a decision on the road. Use that evidence to select the first
+group for phase 5.
+
+**Play check.** Repeat the route on the same seed and compare the two journeys.
+Could the player recognise the creature at normal zoom and decide what to do
+about it? For a new fight, check the cost to a single level 3 hero across the
+four pregens and replay the session. The milestone question in §1 stands.
+
+**Rules boundary.** This decision adds no creature kinds, roster placements
+or abilities to the game. Once the first group is chosen, specify any changes
+to the cast, rules and encounter tables here and apply the corresponding
+`AGENTS.md` changes before implementing them (§10, invariant 10).
