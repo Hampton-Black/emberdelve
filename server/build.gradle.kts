@@ -86,3 +86,11 @@ tasks.register<JavaExec>("vale") {
     mainClass.set("dm.woodland.WoodlandDemo")
     systemProperty("emberdelve.vale", "true")
 }
+
+tasks.register<JavaExec>("region") {
+    group = "application"
+    description = "Explore all 37 hexes of the Drowned Vale and plan from the survey"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dm.woodland.WoodlandDemo")
+    systemProperty("emberdelve.region", "true")
+}

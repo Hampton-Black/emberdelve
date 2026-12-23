@@ -6,15 +6,22 @@ import java.util.*;
 
 import static java.lang.Math.*;
 
-/** One point-up hex. Row-major cell ids, heights in centimetres, one world unit per square. */
+/** A continuous field of point-up hexes. Row-major cells, centimetres, one world unit per square. */
 record Woodland(int seed, int width, int rows, int start, int[] heights, String ground,
-                Map<Place, Integer> places, ValeWalk vale) {
+                Map<Place, Integer> places, ValeWalk vale, Atlas region) {
     Woodland(int seed, int width, int rows, int start, int[] heights, String ground,
              Map<Place, Integer> places) {
-        this(seed,width,rows,start,heights,ground,places,null);
+        this(seed,width,rows,start,heights,ground,places,null,null);
     }
 
-    int scale() { return vale == null ? width : vale.size(); }
+    Woodland(int seed, int width, int rows, int start, int[] heights, String ground,
+             Map<Place, Integer> places, ValeWalk vale) {
+        this(seed,width,rows,start,heights,ground,places,vale,null);
+    }
+
+    int scale() { return region!=null ? region.chart().size() : vale==null ? width : vale.size(); }
+    boolean atCrest(int at) { return region!=null ? distance(at,places.get(Place.CREST))<=5
+            : vale!=null && vale.atCrest(this,at); }
 
     enum Place {
         POST("Empty hook", "A strip of blue wool hangs from the hook. The knot points away from the road."),
@@ -28,7 +35,10 @@ record Woodland(int seed, int width, int rows, int start, int[] heights, String 
         FORK("Old crossroads", "A carved bell points down the bridge road. The other arm follows the old trade road towards the water."),
         TRAIL("Cart tracks", "One wheel has split the turf. Someone pushed a loaded cart off the road here."),
         SPAN("Stone bridge", "Fresh planks span the old abutments. The keeper has been at work."),
-        SHORE("Half-buried milestone", "A line of stones vanishes into the water. One still bears the mark of the order.");
+        SHORE("Half-buried milestone", "A line of stones vanishes into the water. One still bears the mark of the order."),
+        DAM("Vale dam", "Shuttered sluices hold the valley water back. Two roads leave the old works."),
+        ABBEY("Drowned Abbey", "In the silence beyond the bell tower, a candle burns."),
+        MINE("Abandoned Mine", "Iron wheels have worn two deep grooves into the last stretch of the cart road.");
 
         final String title, text;
         Place(String title, String text) { this.title = title; this.text = text; }
@@ -39,7 +49,7 @@ record Woodland(int seed, int width, int rows, int start, int[] heights, String 
     int index(int x, int z) { return x < 0 || z < 0 || x >= width || z >= rows ? -1 : z * width + x; }
     int distance(int a, int b) { return max(abs(x(a) - x(b)), abs(z(a) - z(b))); }
     boolean contains(int i) { return i >= 0 && i < ground.length() && ground.charAt(i) != '-'; }
-    boolean open(int i) { return contains(i) && "wrT#".indexOf(ground.charAt(i)) < 0; }
+    boolean open(int i) { return contains(i) && "wrT#^".indexOf(ground.charAt(i)) < 0; }
 
     // Prototype travel units. A straight road crossing spends one watch at every width.
     int cost(int i) {

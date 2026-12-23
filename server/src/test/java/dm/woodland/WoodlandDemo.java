@@ -10,10 +10,12 @@ import java.util.*;
 public final class WoodlandDemo {
     public static void main(String[] args) throws Exception {
         boolean vale=Boolean.getBoolean("emberdelve.vale");
-        var directory=Files.createDirectories(Path.of(vale ? "sessions/vale" : "sessions/woodland"));
+        boolean region=Boolean.getBoolean("emberdelve.region");
+        var directory=Files.createDirectories(Path.of(region?"sessions/region":vale?"sessions/vale":"sessions/woodland"));
         var log=directory.resolve(UUID.randomUUID()+".jsonl");
         try (var journey=new Journey(log)) {
-            if (vale) journey.startVale(6,96,ValeWalk.Stretch.RIDGE);
+            if (region) journey.startRegion(6,96);
+            else if (vale) journey.startVale(6,96,ValeWalk.Stretch.RIDGE);
             else journey.start(7,96);
             var server=Javalin.create();
             server.ws("/ws",ws->{
@@ -22,7 +24,7 @@ public final class WoodlandDemo {
                     ctx.session.setIdleTimeout(Duration.ZERO);
                     ctx.send(Json.MAPPER.writeValueAsString(
                             Map.of("type","woodland","data",journey.initial())));
-                    System.out.println("Godot connected to "+(vale?"The Drowned Vale":"The Borrowed Light"));
+                    System.out.println("Godot connected to "+(region?"the region":vale?"The Drowned Vale":"The Borrowed Light"));
                 });
                 ws.onMessage(ctx->{
                     try {
@@ -43,6 +45,7 @@ public final class WoodlandDemo {
                 var cmd=new ArrayList<>(List.of(binary,"--path","../godot","dev/woodland/woodland.tscn"));
                 cmd.addAll(List.of(args));
                 if (vale && cmd.contains("--exercise")) cmd.add("--vale");
+                if (region && cmd.contains("--exercise")) cmd.add("--region");
                 var builder=new ProcessBuilder(cmd).inheritIO();
                 builder.environment().put("EMBERDELVE_SERVER","http://127.0.0.1:"+server.port());
                 System.out.println("Prototype log: "+log);

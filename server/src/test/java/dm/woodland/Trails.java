@@ -28,6 +28,16 @@ final class Trails {
         return m.pass(a,x) && m.pass(x,b) && m.pass(a,z) && m.pass(z,b);
     }
 
+    // The cut opens up as you look along it. No peeking through its side walls.
+    static boolean closeApproach(Woodland m,int at,int cell) {
+        if (at==cell || legalStep(m,at,cell)) return true;
+        for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) {
+            int via=m.index(m.x(at)+dx,m.z(at)+dz);
+            if (legalStep(m,at,via) && legalStep(m,via,cell)) return true;
+        }
+        return false;
+    }
+
     static boolean atWaypoint(Woodland m, int at, int mark, BitSet known) {
         int distance=m.distance(at,mark);
         if (distance>2 || !known.get(mark) || m.ground().charAt(mark)=='w') return false;
@@ -88,7 +98,7 @@ final class Trails {
     static BitSet visible(Woodland m,int at) {
         var view = new BitSet();
         int radius=12+min(13,m.heights()[at]/48);
-        if (m.vale()!=null && m.vale().atCrest(m,at)) radius=m.scale();
+        if (m.atCrest(at)) radius=m.scale();
         for (int x=-radius;x<=radius;x++) for (int z=-radius;z<=radius;z++) {
             int i=m.index(m.x(at)+x,m.z(at)+z);
             if (m.contains(i) && x*x+z*z<=radius*radius && sight(m,at,i,22)) view.set(i);
@@ -104,6 +114,8 @@ final class Trails {
             int i=m.index((int)round(m.x(at)*(1-t)+m.x(target)*t),
                     (int)round(m.z(at)*(1-t)+m.z(target)*t));
             if (!m.contains(i)) return false;
+            if (m.region()!=null && "rx".indexOf(m.ground().charAt(i))>=0 && steps>3
+                    && surface(m,i)+180>eye*(1-t)+end*t) return false;
             double ray=eye*(1-t)+end*t;
             if (surface(m,i)>ray) return false;
             if (m.ground().charAt(i)=='T' && m.heights()[i]+310>ray && ++trees>=2) return false;
@@ -112,6 +124,6 @@ final class Trails {
     }
 
     private static int surface(Woodland m,int i) {
-        return m.vale()!=null && "f=".indexOf(m.ground().charAt(i))>=0 ? -22 : m.heights()[i];
+        return (m.vale()!=null || m.region()!=null) && "f=".indexOf(m.ground().charAt(i))>=0 ? -22 : m.heights()[i];
     }
 }

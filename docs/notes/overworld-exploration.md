@@ -86,8 +86,38 @@ state, including visibility, discoveries, waypoint and unfinished route.
 
 The scene reads `Table.woodland`. M uses the same geometry and party position.
 The skyline beyond the playable shore is scenery. It suggests the generated
-opening's landmarks and has no picking surface. Regional planning, connecting
-all 37 hexes, dungeon entry and the watch loop remain ahead.
+opening's landmarks and has no picking surface in this two-hex trial.
+
+## The regional walk in phase 1C
+
+`cd server && ./gradlew region` opens the [regional playtest](../evidence/m6/phase-1c.md).
+`RegionTerrain` projects the generated Vale onto one north-up field. The field
+includes the 37 hexes, both river banks, the reservoir, the ridge and the road
+courses. Width is still 96 squares across a hex by default. The two named
+destinations stand for areas to reach. Phase 1D places the entrances.
+
+`Atlas.Chart` contains the old survey. Only the seven hexes nearest the start
+have terrain on the survey. The old roads, river sketch and two known sites
+extend beyond them. `Journey` logs the generated field and survey together in
+the prototype's version 3 `Started`. It sends the client a surface with water
+over undiscovered crossings and rocks over undiscovered passage cells.
+The server sends observations as half-open runs of cell indices in
+`View.explored`. `survey.gd` draws those observations over the survey. The
+panorama and M use the same cell indices for pins as the on-foot compass.
+
+`Atlas.plan` handles both Shift and the map. A direction on foot follows the
+road until the next unchosen major junction. A selected survey course can
+continue through it. A preview prices the surveyed road as drawn. Seeing a
+broken bridge interrupts the walk. Retracing uses `Trails.route` over known
+ground, excluding any undiscovered part of a ford, bridge or hidden passage.
+The party can reach the same hex again on the opposite bank. Nothing fires
+just for crossing a hex boundary.
+
+`landscape.gd` samples distant relief and trees from the same field. It builds
+detailed 40-square patches around the party and retains them for the return
+walk. The distant ridgelines beyond the region have no picking surface.
+The scene reads `Table.woodland` throughout. Opening M, orbiting and looking
+out from the crest leave discovery to the server.
 
 ## Two views of one journey
 

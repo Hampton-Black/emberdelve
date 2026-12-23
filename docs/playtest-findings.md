@@ -13,6 +13,15 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-23 · The lake and the mine detour (`emberdelve-m6o.9`).**
+On the [first regional walk](evidence/m6/region-play.jsonl), the lake drew
+Hampton's eye first. He followed the bridge road and took a detour towards
+the mine after noticing clues. On seed 6 at 96 squares he inspected the
+broken bridge at step 192, the cart tracks at 219, the camp at 255 and
+the mine at 321. He went on to find the ford, tower and abbey. He preferred
+the earlier view of the actual terrain on M and wanted to keep the survey
+lines with heavier fog over country the party knows little about.
+
 **2026-12-23 · Five crossings on foot (`emberdelve-m6o.8`).**
 Hampton didn't notice any change of hex on the [seed 6 walk](evidence/m6/vale-play.jsonl)
 at 96 squares. The recorded positions cross the shared edge three times on

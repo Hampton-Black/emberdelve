@@ -30,6 +30,7 @@ var head := Label.new()
 var switch_button := Button.new()
 var vista_button := Button.new()
 var _vale := false
+var _regional := false
 var _panorama := false
 var _on_map := false
 var _captions := {}
@@ -190,12 +191,15 @@ func set_overview(on_map: bool) -> void:
 	hint.text = ""
 	if on_map:
 		help.text = "Click to mark   ·   Right click to clear   ·   C to switch compass   ·   M to return"
+		if _regional:
+			help.text = "Click to mark   ·   Right click to clear   ·   Wheel to zoom   ·   Drag to pan   ·   M to return"
 	else:
 		compass.reveal()
 
 
 func set_panorama(active: bool) -> void:
 	_panorama = active
+	cue.visible = not active and not _on_map
 	vista_button.text = "Return to the road   ·   F" if active else "Take in the view   ·   F"
 	hint.text = ""
 	_layout_compass()
@@ -225,12 +229,16 @@ func update_view(rebuilt: bool) -> void:
 	var scale_width := int(data.land["size"])
 	if rebuilt:
 		_vale = data.land.has("stretch")
-		switch_button.visible = _vale
+		_regional = data.land.has("chart")
+		switch_button.visible = _vale and not _regional
 		if _vale:
 			var ridge: bool = data.land.stretch == "RIDGE"
 			head.text = "THE DROWNED VALE    /    " + ("RIDGE ROAD" if ridge else "RIVER WALK")
 			switch_button.text = "Try river walk" if ridge else "Try ridge road"
 			message.position.y = 178
+			if _regional:
+				head.text = "THE DROWNED VALE"
+				message.position.y = 128
 			set_overview(_on_map)
 		seed_input.text = str(int(data.land.seed))
 		sizes.selected = sizes.get_item_index(scale_width)
@@ -244,7 +252,9 @@ func update_view(rebuilt: bool) -> void:
 		data.land.seed,scale_width,view.spent/(2.0*scale_width)]
 	if _vale:
 		watch.text += "    ·    %d steps" % view.steps
-	if not view.note.is_empty():
+	if _on_map and _regional:
+		message.hide()
+	elif not view.note.is_empty():
 		cue.text = ""
 		show_note(view.cue,view.note)
 	elif not view.cue.is_empty() and (not _vale or view.cue not in view.labels.values()):
@@ -278,12 +288,15 @@ func update_view(rebuilt: bool) -> void:
 func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map: bool) -> void:
 	if Time.get_ticks_msec()>_expiry:
 		cue.text = ""
-	party_pin.visible = on_map
+	party_pin.visible = on_map and not _regional
 	var view: Dictionary = Table.woodland.view
 	vista_button.visible = not on_map and (_panorama or view.atCrest)
 	if on_map:
 		party_pin.position = camera.unproject_position(party) - party_pin.size*Vector2(0.5,0.88)
 	for p in pins:
+		if on_map and _regional:
+			pins[p].hide()
+			continue
 		var pos: Vector3 = markers[p].global_position
 		var high: bool = p=="TOWER" and party.distance_to(pos)>5.0
 		var b: Button = pins[p]
@@ -300,7 +313,7 @@ func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map
 			if not on_map and not nearby and not _panorama and p not in ["TOWER","SHORE"]:
 				b.visible = false
 				continue
-			pos.y += 0 if on_map else 3.6 if high else 0.8
+			pos.y += 0 if on_map else 3.6 if high else 5.8 if p=="ABBEY" else 0.8
 		else:
 			pos.y += 6.8 if high else 2.9 if p=="CAVE" else 2.45 if p in ["POST","LAMP","TOWER"] else 1.75
 		b.visible = not camera.is_position_behind(pos)

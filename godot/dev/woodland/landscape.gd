@@ -6,7 +6,7 @@ const RUINS := "res://world/kits/ruins/"
 const COLOURS := {
 	"T": "668047", "r": "868155", "p": "cfaa70", "f": "8cb8a0",
 	"g": "97ac54", "b": "889747", "w": "386b6e", "-": "3c514c",
-	"s": "d4bc90", "t": "ac995a"
+	"s": "d4bc90", "t": "ac995a", "^": "867c68"
 }
 var width: int
 var rows: int
@@ -23,6 +23,11 @@ var _outline := StandardMaterial3D.new()
 var _cutaway := false
 var _models := {}
 var _rng := RandomNumberGenerator.new()
+const PATCH := 40
+var _built := {}
+var _distant_trees := {}
+var _stones := {}
+var _regional := false
 
 
 func point(i: int) -> Vector3:
@@ -60,11 +65,46 @@ func build(data: Dictionary) -> void:
 		_outline.albedo_color = Color("ffdb78")
 		_outline.grow = true
 		_outline.grow_amount = 0.045
-	_ground(data.ground)
-	_scatter(data.ground)
+	_regional = data.has("chart")
+	if _regional:
+		_hills(data.ground)
+	else:
+		_patch(data.ground,Rect2i(0,0,width,rows))
 	add_child(horizon)
-	if data.get("stretch","")=="RIDGE":
+	if _regional:
+		_skyline(float(data["size"]))
+	elif data.get("stretch","")=="RIDGE":
 		_valley(data)
+
+
+func _skyline(n: float) -> void:
+	# Two ridgelines beyond the playable boundary. Neither can catch a click.
+	horizon.position = Vector3(width*0.5,0,rows*0.5)
+	for row in 2:
+		var peaks := SurfaceTool.new()
+		peaks.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var last_top := Vector3.ZERO
+		var last_foot := Vector3.ZERO
+		var first_rise := _rng.randf_range(0.16,0.32)
+		for j in 89:
+			var outward := Vector3.FORWARD.rotated(Vector3.UP,j*TAU/88+0.023*row)
+			var rise := first_rise if j==0 or j==88 else _rng.randf_range(0.08,0.38)
+			var top := (outward*(3.95+row*0.43)+Vector3.UP*(rise+row*0.24))*n
+			var foot := (outward*(3.65+row*0.38)-Vector3.UP*0.22)*n
+			if j>0:
+				for v in [last_foot,last_top,top,last_foot,top,foot]:
+					peaks.add_vertex(v)
+			last_top = top
+			last_foot = foot
+		peaks.generate_normals()
+		var ridge := MeshInstance3D.new()
+		ridge.mesh = peaks.commit()
+		ridge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rock := StandardMaterial3D.new()
+		rock.cull_mode = BaseMaterial3D.CULL_DISABLED
+		rock.albedo_color = Color("44696a") if row==0 else Color("79949b")
+		ridge.material_override = rock
+		horizon.add_child(ridge)
 
 
 func _valley(data: Dictionary) -> void:
@@ -136,9 +176,122 @@ func frame_tower(eye: Vector3, party: Vector3, overview: bool) -> void:
 		stone.visible = not inside or (stone.position.y<3.0 and stone.position.dot(towards)<-0.3)
 
 
+func _patch(cells: String, area: Rect2i) -> void:
+	var indices := PackedInt32Array()
+	for z in range(area.position.y,area.end.y):
+		for x in range(area.position.x,area.end.x):
+			var i := width*z+x
+			if cells[i]!="-":
+				indices.append(i)
+	if not indices.is_empty():
+		_ground(cells,indices)
+		_scatter(cells,indices)
+
+
+func _nearby(at: int) -> void:
+	var data: Dictionary = Table.woodland.land
+	var centre := Vector2i(at%width,floori(float(at)/width))/PATCH
+	for z in range(centre.y-2,centre.y+3):
+		for x in range(centre.x-2,centre.x+3):
+			var key := Vector2i(x,z)
+			if _built.has(key):
+				continue
+			_built[key] = true
+			if _distant_trees.has(key):
+				_distant_trees[key].queue_free()
+				_distant_trees.erase(key)
+			_rng.seed = int(data.seed)+x*113+z*637
+			_patch(data.ground,Rect2i(key*PATCH,Vector2i(PATCH,PATCH)).intersection(Rect2i(0,0,width,rows)))
+
+
+func _hills(cells: String) -> void:
+	# The panorama can also mark the distant relief. Ordinary clicks use the detailed ground.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lake := SurfaceTool.new()
+	lake.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var step := 4
+	for z in range(0,rows-step,step):
+		for x in range(0,width-step,step):
+			var a := z*width+x
+			if cells[a]=="-":
+				continue
+			var b := a+step
+			var c := a+step*width
+			var wet := cells[a]=="w" and cells[b]=="w" and cells[c]=="w" and cells[c+step]=="w"
+			for i in [a,b,c,b,c+step,c]:
+				var tint := Color("347e84" if cells[i]=="w" else "78875b")
+				mesh.set_color(tint.srgb_to_linear())
+				mesh.set_normal(Vector3.UP)
+				mesh.add_vertex(point(i)-Vector3.UP*1.85)
+				if wet:
+					lake.set_normal(Vector3.UP)
+					lake.add_vertex(Vector3(i%width,-0.04,floori(float(i)/width)))
+	var reservoir := MeshInstance3D.new()
+	reservoir.mesh = lake.commit()
+	reservoir.material_override = water
+	reservoir.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(reservoir)
+	var distant := MeshInstance3D.new()
+	distant.mesh = mesh.commit()
+	distant.material_override = mist
+	distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(distant)
+	distant.create_trimesh_collision()
+	var far_bank := distant.get_child(0) as StaticBody3D
+	far_bank.collision_layer = 2
+	_canopy(cells)
+
+
+func _canopy(cells: String) -> void:
+	# Sample actual tree positions beyond the detailed patches. Replace each group once.
+	var groups := {}
+	for z in range(0,rows,2):
+		for x in range(0,width,2):
+			var cell := z*width+x
+			if cells[cell]!="T":
+				continue
+			var key := Vector2i(x,z)/PATCH
+			if not groups.has(key):
+				groups[key] = []
+			groups[key].append(point(cell))
+	var pine := CylinderMesh.new()
+	pine.radial_segments = 5
+	pine.top_radius = 0.05
+	pine.bottom_radius = 1.85
+	pine.height = 6
+	var shade := StandardMaterial3D.new()
+	shade.albedo_color = Color("4a7470")
+	pine.material = shade
+	for key in groups:
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = pine
+		batch.instance_count = groups[key].size()
+		for j in batch.instance_count:
+			var scale_y := _rng.randf_range(0.82,1.15)
+			batch.set_instance_transform(j,Transform3D(Basis.from_scale(Vector3(1,scale_y,1)),groups[key][j]+Vector3.UP))
+		var grove := MultiMeshInstance3D.new()
+		grove.multimesh = batch
+		grove.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_distant_trees[key] = grove
+		add_child(grove)
+
+
 func update_sight(view: Dictionary) -> void:
+	if _regional:
+		_nearby(int(view.at))
+		for cell in view.passage:
+			var index := int(cell)
+			if _stones.has(index):
+				var stone: Array = _stones[index]
+				stone[0].set_instance_transform(stone[1],Transform3D(Basis.IDENTITY,Vector3(0,-100,0)))
+				_stones.erase(index)
 	var pixels := PackedByteArray()
 	pixels.resize(width * rows)
+	for j in range(0,view.explored.size(),2):
+		for i in range(int(view.explored[j]),int(view.explored[j+1])):
+			pixels[i] = 135
 	for i in view.known:
 		pixels[int(i)] = 135
 	for i in view.visible:
@@ -153,6 +306,9 @@ func update_sight(view: Dictionary) -> void:
 			root.position = point(int(view.markers[place]))
 			if place in ["BRIDGE","SPAN"]:
 				root.rotation.y = _river_yaw
+			elif place in ["MINE","ABBEY","DAM"]:
+				root.rotation.y = _road_yaw
+				root.translate_object_local(Vector3(3.6,0,1.65))
 			elif place in ["FORK","CREST"]:
 				root.rotation.y = _road_yaw
 				# Keep the sign and cairn on the verge instead of in the walking lane.
@@ -171,12 +327,14 @@ func update_sight(view: Dictionary) -> void:
 			shown[place] = root
 
 
-func _ground(cells: String) -> void:
+func _ground(cells: String,indices: PackedInt32Array) -> void:
 	var floor_mesh := SurfaceTool.new()
 	var stream := SurfaceTool.new()
 	floor_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	stream.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in cells.length():
+	var dry := true
+	var empty := true
+	for i in indices:
 		if i % width == width - 1 or i + width + 1 >= cells.length():
 			continue
 		var corners := [i, i+1, i+width, i+width+1]
@@ -189,6 +347,8 @@ func _ground(cells: String) -> void:
 				wet = true
 		if outside:
 			continue
+		empty = false
+		dry = dry and not wet
 		for triangle in [[i, i+1, i+width], [i+1, i+width+1, i+width]]:
 			var a := point(triangle[0])
 			var normal := (point(triangle[2])-a).cross(point(triangle[1])-a).normalized()
@@ -203,11 +363,15 @@ func _ground(cells: String) -> void:
 					var p := point(c)
 					stream.set_normal(Vector3.UP)
 					stream.add_vertex(Vector3(p.x, 0.0, p.z))
+	if empty:
+		return
 	var land := MeshInstance3D.new()
 	land.mesh = floor_mesh.commit()
 	land.material_override = mist
 	add_child(land)
 	land.create_trimesh_collision()
+	if dry:
+		return
 	var river := MeshInstance3D.new()
 	river.mesh = stream.commit()
 	river.material_override = water
@@ -226,10 +390,10 @@ func _kit(key: String) -> Mesh:
 	return _models[key]
 
 
-func _scatter(cells: String) -> void:
+func _scatter(cells: String,indices: PackedInt32Array) -> void:
 	# One multimesh per silhouette and surface. Keep individual objects for landmarks.
 	var groups := {}
-	for i in cells.length():
+	for i in indices:
 		var key := ""
 		var size := 1.0
 		match cells[i]:
@@ -250,6 +414,11 @@ func _scatter(cells: String) -> void:
 			"r":
 				key = "stone"
 				size = _rng.randf_range(0.75, 1.12)
+			"^":
+				if _rng.randf() > 0.14:
+					continue
+				key = "stone"
+				size = _rng.randf_range(2.2,4.3)
 			"b":
 				key = "Bush_1x1"
 				size = _rng.randf_range(0.32, 0.77)
@@ -301,6 +470,8 @@ func _scatter(cells: String) -> void:
 			for j in batch.instance_count:
 				batch.set_instance_transform(j, groups[key][j])
 				var base: Vector3 = groups[key][j].origin
+				if _regional and key=="stone":
+					_stones[roundi(base.z)*width+roundi(base.x)] = [batch,j]
 				var ground := heights[roundi(base.z)*width+roundi(base.x)]
 				batch.set_instance_custom_data(j,Color(ground,0,0,0))
 				var tone := colour.lerp(Color("afbf44"), 0.0 if bark or key=="stone" else _rng.randf_range(0, 0.45))
@@ -353,6 +524,26 @@ func _prop(parent: Node3D, key: String, at: Vector3, scale_factor: float) -> voi
 
 func _landmark(root: Node3D, key: String) -> void:
 	match key:
+		"ABBEY":
+			_box(root,Vector3(0,2.85,0),Vector3(3.5,6.6,3.2),"a6967e")
+			for side in [-1,1]:
+				_box(root,Vector3(side*1.35,7.3,0),Vector3(0.8,2.8,3.1),"89785e")
+				_box(root,Vector3(side*0.69,9.8,0),Vector3(3.2,0.32,4),"654d45").rotation.z = -side*1.06
+			_box(root,Vector3(0,8.76,0),Vector3(4.1,0.5,3.7),"574b42")
+			_rock(root,Vector3(0,7.3,0),Vector3(0.73,0.82,0.73),"bc904f")
+			_prop(root,"Arch_Gothic",Vector3(0,0,1.68),1.0)
+		"MINE":
+			_prop(root,"Cart",Vector3(-1.9,0,1.3),0.96)
+			_prop(root,"Barrel",Vector3(0.84,0,1.85),0.86)
+			for side in [-1,1]:
+				_box(root,Vector3(side*1.2,1.28,0),Vector3(0.28,3.6,0.32),"604327")
+			_box(root,Vector3(0,2.85,0),Vector3(3.4,0.46,0.40),"805637")
+			_box(root,Vector3(0,2.1,0),Vector3(1.5,0.81,0.28),"a6753f")
+		"DAM":
+			for j in range(-4,5):
+				_box(root,Vector3(j*2.8,0.72,-3),Vector3(2.75,4.7,1.6),"8e8774")
+				_box(root,Vector3(j*2.8,1.3,-2.3),Vector3(0.64,5.8,0.85),"746e61")
+				_box(root,Vector3(j*2.8,3.2,-3),Vector3(2.8,0.31,1.9),"b9ac93")
 		"CREST":
 			for j in 4:
 				var r := 0.58 - 0.095*j

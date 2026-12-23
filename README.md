@@ -107,9 +107,11 @@ play, capture, fix, keep — is the whole point of the architecture.
 
 ## Commands
 
-For the [M6 overworld playtest](docs/evidence/m6/phase-1b.md), run
-`cd server && ./gradlew vale`. It starts its own local server and opens
-Godot on the ridge road without model keys.
+Run `cd server && ./gradlew region` for the [M6 regional playtest](docs/evidence/m6/phase-1c.md).
+It starts its own local server and opens Godot on a wooded road in the Drowned
+Vale without model keys. Shift-click the road to walk to the crossroads. Press
+M to plan a route. The [two shorter walks](docs/evidence/m6/phase-1b.md)
+are still available with `cd server && ./gradlew vale`.
 
 ```bash
 cd server && ./gradlew run                          # server on :7070

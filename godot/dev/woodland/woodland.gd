@@ -1,10 +1,11 @@
 extends Node3D
 
-## Run via ./gradlew woodland. The scene renders the isolated server's fold in Table.
+## Run via ./gradlew region, vale or woodland. The scene renders the isolated server's fold in Table.
 const Terrain := preload("res://dev/woodland/landscape.gd")
 const Hud := preload("res://dev/woodland/hud.gd")
 const FIGURE := preload("res://world/tokens/token.tscn")
 var hud := Hud.new()
+var sheet := preload("res://dev/woodland/survey.gd").new()
 var terrain: Terrain
 var camera := Camera3D.new()
 var hero: Token
@@ -21,6 +22,7 @@ var pending := false
 var panorama := false
 var _pullback_done := false
 var _framing: Tween
+var _lens: Tween
 var _before_view := Vector3.ZERO
 var _following := false
 var _shot := ""
@@ -57,6 +59,12 @@ func _ready() -> void:
 	camera.far = 600
 	add_child(camera)
 	add_child(hud)
+	hud.add_child(sheet)
+	hud.move_child(sheet,0)
+	sheet.setup(hud)
+	sheet.preview.connect(_plan)
+	sheet.travel.connect(_depart)
+	sheet.pin.connect(func(i): _send("waypoint",i))
 	hud.overview.connect(_toggle_map)
 	hud.stop.connect(_stop)
 	hud.rebuild.connect(_reset)
@@ -70,7 +78,9 @@ func _ready() -> void:
 	Table.woodland_preview.connect(_preview)
 	_make_dots()
 	if "--exercise" in OS.get_cmdline_user_args():
-		if "--vale" in OS.get_cmdline_user_args():
+		if "--region" in OS.get_cmdline_user_args():
+			add_child(preload("res://dev/woodland/region_exercise.gd").new())
+		elif "--vale" in OS.get_cmdline_user_args():
 			add_child(preload("res://dev/woodland/vale_exercise.gd").new())
 		else:
 			add_child(preload("res://dev/woodland/exercise.gd").new())
@@ -90,7 +100,7 @@ func _make_dots() -> void:
 	dots.multimesh = MultiMesh.new()
 	dots.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	dots.multimesh.mesh = dot
-	dots.multimesh.instance_count = 256
+	dots.multimesh.instance_count = 1024
 	dots.multimesh.visible_instance_count = 0
 	dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(dots)
@@ -164,18 +174,40 @@ func _panorama() -> void:
 		hud.message.hide()
 	else:
 		_ease_to(_before_view,0.55)
+	if Table.woodland.land.has("chart"):
+		if _lens:
+			_lens.kill()
+		_lens = create_tween().set_trans(Tween.TRANS_SINE)
+		_lens.tween_property(camera,"fov",58.0 if panorama else 38.0,1.25 if panorama else 0.55)
 	serial += 1
 	hovered = -1
 	_route([])
 	hud.set_panorama(panorama)
 
 
+func _plan(road: String,cell: int) -> void:
+	_send("followPreview",cell,road)
+
+
+func _depart(road: String,cell: int) -> void:
+	_toggle_map()
+	if panorama:
+		_panorama()
+	_send("follow",cell,road)
+
+
 func _toggle_map() -> void:
+	if not terrain:
+		return
 	overview = not overview
 	if Table.woodland.land.has("stretch"):
 		environment.background_color = Color("1f323b") if overview else Color("93b5bb")
 	environment.fog_density = 0 if overview else 0.002
 	hud.set_overview(overview)
+	if Table.woodland.land.has("chart"):
+		sheet.open_sheet(overview)
+		hud.message.hide()
+		hud.cue.visible = not overview and not panorama
 	if panorama and not overview:
 		hud.set_panorama(true)
 	serial += 1
@@ -192,12 +224,15 @@ func _update(rebuilt: bool) -> void:
 	var data: Dictionary = Table.woodland
 	if rebuilt:
 		_take_control()
+		if _lens:
+			_lens.kill()
+		camera.fov = 38
 		_pullback_done = false
 		panorama = false
 		if data.land.has("stretch"):
 			yaw = data.land.heading
-			pitch = 42 if data.land.stretch == "RIDGE" else 25
-			distance = 16 if data.land.stretch == "RIDGE" else 35
+			pitch = 25 if data.land.stretch == "RIVER" else 42
+			distance = 35 if data.land.stretch == "RIVER" else 16
 			environment.background_color = Color("93b5bb") if not overview else Color("1f323b")
 			hud.set_panorama(false)
 		hud.compass.reveal()
@@ -208,6 +243,8 @@ func _update(rebuilt: bool) -> void:
 		terrain = Terrain.new()
 		add_child(terrain)
 		terrain.build(data.land)
+		if data.land.has("chart"):
+			sheet.rebuild()
 		hero = FIGURE.instantiate()
 		add_child(hero)
 		hero.configure({"id":data.party[0].entityId,"kind":"fighter","isPlayerControlled":true,
@@ -230,6 +267,8 @@ func _update(rebuilt: bool) -> void:
 			_ease_to(Vector3(yaw,minf(pitch,28),maxf(distance,24)),1.8)
 	terrain.update_sight(view)
 	hud.update_view(rebuilt)
+	if sheet.visible:
+		sheet.refresh()
 	_route(view.route)
 	_frame()
 
@@ -262,21 +301,26 @@ func _frame() -> void:
 	var mark := int(Table.woodland.view.waypoint)
 	var target := terrain.point(mark) if mark >= 0 else Vector3.INF
 	hud.compass.frame(yaw,hero.position,target,overview)
+	if sheet.visible:
+		hud.waypoint.hide()
+		return
 	hud.waypoint.frame(camera,target,Table.woodland.view.waypointNearby,overview or panorama)
 
 
 func _cell(mouse: Vector2) -> int:
 	var start := camera.project_ray_origin(mouse)
 	var end := start + camera.project_ray_normal(mouse)*600
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,end))
+	var mask := 3 if panorama else 1
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,end,mask))
 	if hit.is_empty():
 		return -1
 	var point: Vector3 = hit.position
-	return roundi(point.z)*terrain.width+roundi(point.x)
+	var i := roundi(point.z)*terrain.width+roundi(point.x)
+	return i if i>=0 and i<terrain.heights.size() and Table.woodland.land.ground[i]!="-" else -1
 
 
 func _route(cells: Array) -> void:
-	dots.multimesh.visible_instance_count = mini(256,cells.size())
+	dots.multimesh.visible_instance_count = mini(dots.multimesh.instance_count,cells.size())
 	for j in dots.multimesh.visible_instance_count:
 		var pos := terrain.point(int(cells[j])) + Vector3.UP*0.1
 		pos.y = maxf(pos.y,0.10)
@@ -284,7 +328,12 @@ func _route(cells: Array) -> void:
 
 
 func _preview(data: Dictionary) -> void:
-	if overview or panorama or int(data.id) != serial:
+	if int(data.id) != serial:
+		return
+	if sheet.visible:
+		sheet.report(data)
+		return
+	if overview or panorama:
 		return
 	_route(Table.woodland.view.route if data.route.is_empty() else data.route)
 	hud.hint.text = data.label
