@@ -11,8 +11,14 @@ const INK := Color("102124")
 const GOLD := Color("ebc686")
 const CREAM := Color("fff0c8")
 const MINT := Color("86efdc")
-const PALETTE := {"p":"d9b878","g":"749869","b":"688859","w":"3d889c","T":"385e4b",
-	"r":"8e8977","^":"96876f","s":"d9bc8a","t":"b5a16d"}
+const FOG := preload("res://dev/woodland/survey_fog.gdshader")
+# An orthographic view 60 degrees above the ground. One scale drives the
+# physical camera, projected ink, fog texture and picking.
+const NORTH_SCALE := 0.8660254
+const HEIGHT_SCALE := 0.5
+const GROUND := 2.0
+var _terrain
+var _fog := TextureRect.new()
 var _ui
 var _panel := PanelContainer.new()
 var _options := VBoxContainer.new()
@@ -20,6 +26,8 @@ var _detail := Label.new()
 var go := Button.new()
 var cancel := Button.new()
 var retrace := Button.new()
+var zoom_button := Button.new()
+var cover_button := Button.new()
 var buttons := {}
 var selection := ""
 var destination := -1
@@ -29,7 +37,6 @@ var _pan := Vector2.ZERO
 var _scale := 1.0
 var _down := Vector2.INF
 var _last := Vector2.ZERO
-var _observations: ImageTexture
 var _hover := ""
 var _text := ChromeFonts.ui(700)
 var _title := ChromeFonts.label(28,0.05)
@@ -40,6 +47,15 @@ func setup(hud) -> void:
 	hide()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_fog.show_behind_parent = true
+	_fog.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fog.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fog.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var clouds := ShaderMaterial.new()
+	clouds.shader = FOG
+	_fog.material = clouds
+	add_child(_fog)
+	_fog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_panel)
 	_panel.position = Vector2(26,142)
 	_panel.custom_minimum_size.x = 390
@@ -69,16 +85,37 @@ func setup(hud) -> void:
 	row.add_child(_ui._button(go,"Start walk",_start))
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_ui._button(cancel,"Cancel",_clear))
+	col.add_child(HSeparator.new())
+	col.add_child(_ui._button(zoom_button,"Zoom to party",_toggle_scale))
+	col.add_child(_ui._button(cover_button,"Show grey terrain",_toggle_cover))
+	# Only the grey trial needs a button to compare the two appearances.
+	cover_button.visible = "--grey" in OS.get_cmdline_user_args()
+	_set_grey(cover_button.visible)
 	_clear()
 
 
-func rebuild() -> void:
+func _toggle_cover() -> void:
+	_set_grey(not _fog.material.get_shader_parameter("grey"))
+
+
+func _set_grey(grey: bool) -> void:
+	_fog.material.set_shader_parameter("grey",grey)
+	cover_button.text = "Show fog" if grey else "Show grey terrain"
+
+
+func rebuild(terrain) -> void:
+	_terrain = terrain
+	var land: Dictionary = Table.woodland.land
+	_fog.texture = _survey_mask(land)
+	_fog.material.set_shader_parameter("sight",terrain.sight)
+	_fog.material.set_shader_parameter("hex_width",float(land["size"]))
 	for button in buttons.values():
 		_options.remove_child(button)
 		button.queue_free()
 	buttons.clear()
 	_pan = Vector2.ZERO
 	_zoom = 1.0
+	zoom_button.text = "Zoom to party"
 	for road in Table.woodland.land.chart.roads:
 		var button := Button.new()
 		_options.add_child(_ui._button(button,road.name,_choose.bind(road.id)))
@@ -106,23 +143,11 @@ func refresh() -> void:
 	if not visible:
 		return
 	var view: Dictionary = Table.woodland.view
-	var land: Dictionary = Table.woodland.land
 	retrace.disabled = view.waypoint<0
 	if selection=="RETRACE" and destination!=int(view.waypoint):
 		_clear()
 	if not selection.is_empty():
 		preview.emit(selection,destination)
-	var sheet := Image.create(int(land.width),int(land.rows),false,Image.FORMAT_RGBA8)
-	var inks := {}
-	for code in PALETTE:
-		inks[code] = Color(PALETTE[code])
-	var width := int(land.width)
-	for j in range(0,view.explored.size(),2):
-		for i in range(int(view.explored[j]),int(view.explored[j+1])):
-			sheet.set_pixel(i%width,floori(float(i)/width),inks[land.ground[i]])
-	for i in view.passage + view.stones + view.planks:
-		sheet.set_pixel(int(i)%width,floori(float(i)/width),CREAM)
-	_observations = ImageTexture.create_from_image(sheet)
 	queue_redraw()
 
 
@@ -166,20 +191,94 @@ func _clear() -> void:
 	queue_redraw()
 
 
+# Bake only public survey coverage. The live sight texture supplies discoveries.
+func _survey_mask(land: Dictionary) -> ImageTexture:
+	var w := int(land.width)
+	var n := int(land["size"])
+	var image := Image.create(w,int(land.rows),false,Image.FORMAT_RGBA8)
+	for district in land.chart.districts:
+		var centre := int(district.centre)
+		var c := Vector2i(centre%w,floori(float(centre)/w))
+		# Woods and high ground still give a rough silhouette. The old valley
+		# floor and river course have changed since this survey was drawn.
+		var coverage := 0.0
+		match district.terrain:
+			"WOODS","HILLS": coverage = 0.88
+			"GRASS","RIVER": coverage = 0.45
+		var tint := Color(1.0,coverage,0.0)
+		var radius := floori(n/sqrt(3.0))
+		for dz in range(-radius,radius+1):
+			var dx := mini(n/2,floori(n+1-abs(dz)*sqrt(3.0)))
+			image.fill_rect(Rect2i(c.x-dx,c.y+dz,dx*2+1,1),tint)
+	for road in land.chart.roads:
+		for cell in road.cells:
+			var i := int(cell)
+			for z in range(-4,5):
+				for x in range(-4,5):
+					var at := i+x+z*w
+					if at<0 or at>=land.ground.length() or land.ground[at]=="-":
+						continue
+					var y := floori(float(at)/w)
+					var tint := image.get_pixel(at%w,y)
+					tint.b = 1
+					image.set_pixel(at%w,y,tint)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
+func _display_scale() -> float:
+	return minf((size.x-585)/_terrain.width,(size.y-215)/(_terrain.rows*NORTH_SCALE))*_zoom
+
+
+func frame(camera: Camera3D) -> void:
+	var span := Vector2(_terrain.width,_terrain.rows*NORTH_SCALE)
+	var scale_now := _display_scale()
+	var origin := _centre()+_pan-span*scale_now*0.5
+	if _scale!=scale_now or _map_position!=origin:
+		_scale = scale_now
+		_map_position = origin
+		var start := (origin-Vector2(1,NORTH_SCALE)*0.5*_scale)/size
+		var extent := span*_scale/size
+		_fog.material.set_shader_parameter("map_rect",Vector4(start.x,start.y,extent.x,extent.y))
+		queue_redraw()
+	var target := (size*0.5-origin)/_scale
+	var focus := Vector3(target.x,GROUND,target.y/NORTH_SCALE)
+	camera.set_orthogonal(size.y/_scale,0.1,span.x*2.0)
+	camera.position = focus + Vector3(0,NORTH_SCALE,HEIGHT_SCALE)*span.x
+	camera.look_at(focus)
+
+
+# Reported roads and unvisited pins lie on the survey plane. Only observations
+# supply a surface height, so a pin cannot probe unseen riverbeds or passes.
+func _rise(cell: int) -> float:
+	if not _terrain.observed(cell):
+		return 0.0
+	return (maxf(0,_terrain.heights[cell])-GROUND)*HEIGHT_SCALE
+
+
 func point(cell: int) -> Vector2:
-	var width := int(Table.woodland.land.width)
-	return _map_position + Vector2(cell%width,floori(float(cell)/width))*_scale
+	var width: int = _terrain.width
+	var z := floori(float(cell)/width)
+	return _map_position + Vector2(cell%width,z*NORTH_SCALE-_rise(cell))*_scale
 
 
 func _cell(pos: Vector2) -> int:
 	var p := (pos-_map_position)/_scale
-	var land: Dictionary = Table.woodland.land
 	var x := roundi(p.x)
-	var z := roundi(p.y)
-	if x<0 or z<0 or x>=land.width or z>=land.rows:
-		return -1
-	var cell := z*int(land.width)+x
-	return -1 if land.ground[cell]=="-" else cell
+	var z := roundi(p.y/NORTH_SCALE)
+	var land: Dictionary = Table.woodland.land
+	var best := -1
+	var error := INF
+	# A hillside can move the closest projected row by a few squares.
+	for row in range(maxi(0,z-6),mini(int(land.rows),z+7)):
+		if x<0 or x>=land.width:
+			return -1
+		var cell := row*int(land.width)+x
+		var delta := absf(row*NORTH_SCALE-_rise(cell)-p.y)
+		if delta<error:
+			best = cell
+			error = delta
+	return -1 if best<0 or error>1.0 or land.ground[best]=="-" else best
 
 
 func _landmark(pos: Vector2) -> String:
@@ -195,12 +294,30 @@ func _landmark(pos: Vector2) -> String:
 	return nearest
 
 
+func _toggle_scale() -> void:
+	if _zoom>1.001 or not _pan.is_zero_approx():
+		_pan = Vector2.ZERO
+		_zoom = 1.0
+	else:
+		_zoom = 3.6
+		_pan = (_centre()-point(int(Table.woodland.view.at)))*_zoom
+	_sync_zoom()
+
+
+func _sync_zoom() -> void:
+	# Keep part of the region in reach, with a single click back to the whole Vale.
+	var limit := Vector2(_terrain.width,_terrain.rows*NORTH_SCALE)*_display_scale()*0.5
+	_pan = _pan.clamp(-limit,limit)
+	zoom_button.text = "Zoom to party" if _zoom<=1.001 and _pan.is_zero_approx() else "Show whole Vale"
+	queue_redraw()
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		if _down.is_finite() and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_pan += event.position-_last
 			_last = event.position
-			queue_redraw()
+			_sync_zoom()
 		var p := _landmark(event.position)
 		if _hover!=p:
 			_hover = p
@@ -212,7 +329,7 @@ func _gui_input(event: InputEvent) -> void:
 			_zoom *= ratio
 			if _zoom<=1.001:
 				_pan = Vector2.ZERO
-			queue_redraw()
+			_sync_zoom()
 		elif event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
 			pin.emit(-1)
 		elif event.button_index==MOUSE_BUTTON_LEFT:
@@ -240,29 +357,16 @@ func _draw() -> void:
 	var land: Dictionary = Table.woodland.land
 	var view: Dictionary = Table.woodland.view
 	var chart: Dictionary = land.chart
-	var span := Vector2(land.width,land.rows)
-	_scale = minf((size.x-570)/span.x,(size.y-240)/span.y)*_zoom
-	_map_position = _centre()+_pan-span*_scale*0.5
-	draw_rect(Rect2(Vector2.ZERO,size),INK)
-	for i in range(20,int(size.x),48):
-		draw_line(Vector2(i,0),Vector2(i,size.y),Color("bfd4ad08"))
-	for j in range(20,int(size.y),48):
-		draw_line(Vector2(0,j),Vector2(size.x,j),Color("bfd4ad08"))
 	var radius: float = chart["size"]*_scale/sqrt(3.0)
-	for d in chart.districts:
-		_district(d,point(int(d.centre)),radius)
-	_trace(chart.river,Color("72afb8"),maxf(3.5,0.06*radius))
+	_ink(chart.river,Color("8ad2df"),true)
 	for road in chart.roads:
-		_trace(road.cells,Color("dcbc80"),2.8)
+		_ink(road.cells,GOLD,false)
 		if road.through:
 			var end := point(int(road.cells.back()))
 			var dir := end.direction_to(point(int(road.cells[-8])))*-1
 			draw_line(end,end+dir*21,GOLD,3,true)
 			for turn in [-0.52,0.52]:
 				draw_line(end+dir*21,end+dir*21-dir.rotated(turn)*11,GOLD,3,true)
-	# Observed ground replaces the survey, including roads now under the reservoir.
-	if _observations:
-		draw_texture_rect(_observations,Rect2(_map_position-Vector2.ONE*_scale*0.5,span*_scale),false)
 	for i in view.passage:
 		draw_circle(point(int(i)),maxf(1.5,_scale*0.55),CREAM)
 	var course: Array = Table.woodland.get("plan",{}).get("route",view.route)
@@ -303,57 +407,69 @@ func _trace(cells: Array,colour: Color,weight: float) -> void:
 	draw_polyline(points,colour,weight,true)
 
 
-func _district(d: Dictionary,c: Vector2,r: float) -> void:
-	var polygon := PackedVector2Array()
-	for i in 6:
-		polygon.append(c+Vector2.UP.rotated(i*PI/3)*r)
-	var tint := Color("2b4143")
-	if d.terrain!="":
-		tint = Color("607462") if d.terrain!="WOODS" else Color("466459")
-	draw_colored_polygon(polygon,tint)
-	polygon.append(polygon[0])
-	draw_polyline(polygon,Color("cfddbb28"),1.5,true)
-	var faded := Color("b3bf9b70")
-	if d.terrain=="":
-		# Uncharted paper has the same stipple regardless of what lies underneath.
-		for i in 5:
-			var u := c+Vector2.UP.rotated(i*2.4)*r*sqrt(i)*0.32
-			draw_line(u-Vector2(7,-4),u+Vector2(7,-4),Color("afbea217"),1.4,true)
-	elif d.terrain=="HILLS":
-		for i in [-1,0,1]:
-			var a := c+Vector2(i*r*.21,(absf(i)*.12-.17)*r)
-			draw_colored_polygon(PackedVector2Array([a+Vector2(-17,7),a+Vector2(0,-17),a+Vector2(18,7)]),Color("394f4a"))
-			draw_polyline(PackedVector2Array([a+Vector2(-17,7),a+Vector2(0,-17),a+Vector2(18,7)]),Color("bdbe9c"),2,true)
-			draw_line(a+Vector2(0,-15),a+Vector2(4,4),faded,2,true)
-	elif d.terrain=="WOODS" or d.terrain=="GRASS":
-		for i in (18 if d.terrain=="WOODS" else 5):
-			var v := c+Vector2.UP.rotated(i*2.4)*r*sqrt(i+1)*.17
-			draw_line(v,v+Vector2(0,12),Color("263d37"),2)
-			for tier in 2:
-				var y := v+Vector2(0,-5*tier)
-				draw_colored_polygon(PackedVector2Array([y+Vector2(-8,7),y+Vector2(0,-6),y+Vector2(8,7)]),Color("2b5146"))
-				draw_line(y+Vector2(-7,6),y+Vector2(0,-6),faded,1.5,true)
+# Keep a single dash rhythm around bends, at every zoom. Observed water
+# erases a surveyed road. The selected course is a separate server preview.
+func _ink(cells: Array,tint: Color,river: bool) -> void:
+	var reported := PackedVector2Array()
+	var confirmed := PackedVector2Array()
+	var last := point(int(cells.front()))
+	var phase := 0.0
+	for j in range(1,cells.size()):
+		var cell := int(cells[j])
+		var end := point(cell)
+		var length := last.distance_to(end)
+		if _terrain.observed(cell):
+			if not river and (Table.woodland.land.ground[cell]!="w" or cell in Table.woodland.view.planks):
+				confirmed.append(last)
+				confirmed.append(end)
+		elif length>0.0:
+			var along := 0.0
+			while along<length:
+				var run := minf(length-along, (10.0 if phase<10 else 17.0)-phase)
+				if phase<10:
+					reported.append(last.lerp(end,along/length))
+					reported.append(last.lerp(end,(along+run)/length))
+				along += run
+				phase = fposmod(phase+run,17.0)
+		last = end
+	for points in [reported,confirmed]:
+		if points.size()>0:
+			draw_multiline(points,Color("122222b0"),5.4,true)
+			draw_multiline(points,tint,3.0,true)
 
 
 func _caption(at: Vector2,s: String) -> void:
 	var w := _text.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x
 	var corner := at+Vector2(-w*0.5,-25)
+	if _panel.get_rect().has_point(at):
+		return
+	if _panel.get_rect().has_point(corner):
+		corner.x = _panel.get_rect().end.x+12
 	draw_rect(Rect2(corner-Vector2(9,23),Vector2(w+18,34)),Color("122527ed"))
 	draw_string(_text,corner,s,HORIZONTAL_ALIGNMENT_LEFT,-1,22,CREAM)
 
 
 func _legend(radius: float) -> void:
 	var c := Vector2(size.x-137,188)
+	draw_circle(c,50.0,Color("142525d6"),true,-1,true)
 	draw_arc(c,43,0,TAU,60,Color("cba669a8"),1.8,true)
 	for i in 4:
 		var d := Vector2.UP.rotated(i*PI/2)
 		draw_colored_polygon(PackedVector2Array([c+d*51,c+d.orthogonal()*7,c-d.orthogonal()*7]),GOLD if i==0 else Color("91aba1"))
 	draw_string(_title,c+Vector2(-10,-61),"N",HORIZONTAL_ALIGNMENT_LEFT,-1,24,GOLD)
-	var at := Vector2(size.x-257,size.y-284)
-	for entry in [["Party",Color("ffcb55")],["Old road",GOLD],["Explored",Color("749869")],["Waypoint",MINT]]:
-		draw_circle(at,5,entry[1])
-		draw_string(_text,at+Vector2(20,7),entry[0],HORIZONTAL_ALIGNMENT_LEFT,-1,20,CREAM)
+	var at := Vector2(size.x-240,size.y-266)
+	draw_rect(Rect2(at-Vector2(33,29),Vector2(248,204)),Color("142525d6"))
+	draw_circle(at,7,Color("ffcb55"))
+	draw_dashed_line(at+Vector2(-15,34),at+Vector2(16,34),GOLD,3,7)
+	draw_line(at+Vector2(-15,68),at+Vector2(16,68),GOLD,3,true)
+	Waypoint.diamond(self,at+Vector2(0,102),9.0)
+	for label in ["Party","Old survey","Explored road","Waypoint"]:
+		draw_string(_text,at+Vector2(28,7),label,HORIZONTAL_ALIGNMENT_LEFT,-1,20,CREAM)
 		at.y+=34
-	var line := minf(170,radius*sqrt(3.0))
+	var line := radius*sqrt(3.0)
+	var miles := 6.0
+	while line>200.0:
+		line *= 0.5
+		miles *= 0.5
 	draw_line(at,at+Vector2.RIGHT*line,GOLD,2,true)
-	draw_string(_text,at+Vector2(0,27),"%.1f miles" % (line*6/(radius*sqrt(3.0))),HORIZONTAL_ALIGNMENT_LEFT,-1,19,GOLD)
+	draw_string(_text,at+Vector2(0,27),str(miles).trim_suffix(".0")+" miles",HORIZONTAL_ALIGNMENT_LEFT,-1,19,GOLD)

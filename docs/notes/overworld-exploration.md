@@ -102,8 +102,36 @@ extend beyond them. `Journey` logs the generated field and survey together in
 the prototype's version 3 `Started`. It sends the client a surface with water
 over undiscovered crossings and rocks over undiscovered passage cells.
 The server sends observations as half-open runs of cell indices in
-`View.explored`. `survey.gd` draws those observations over the survey. The
-panorama and M use the same cell indices for pins as the on-foot compass.
+`View.explored`. The panorama and M use the same cell indices for pins as the
+on-foot compass.
+
+The [M overview](../evidence/m6/phase-1c.md#terrain-overview) looks down on
+the existing 3D landscape from the south. `survey.gd` shares one scale and
+centre between the camera, ink, fog and picking. Seen ground contributes its
+height to picking. A pin in unknown country sits on the survey plane. Closing
+M returns to the walking or panorama camera.
+
+`survey_fog.gdshader` reads the region outline, the reported terrain and the
+old road courses from one texture. A second texture carries the party's
+observations from `landscape.gd`. Clouds obscure unknown country. The old
+survey gives a rough impression of woods and hills. Today's water, paths and
+small details require a sighting. Gold dashes follow the surveyed course,
+blue dashes the river sketch and solid gold the road the party has seen.
+The heavier preview line comes from the server.
+
+On the [current map](../evidence/m6/survey-mist.mp4), broad banks and
+finer wisps drift at different rates. Their coordinates are in hex widths
+so they stay over the same country during a pan or zoom. Only the colour
+of the fog changes with time. The survey and sight textures determine how
+much of the landscape shows through. The party sees muted greens near
+the edge of explored ground and full colour where it has a clear view.
+
+In the [grey terrain trial](../evidence/m6/phase-1c.md#grey-terrain-comparison) (`--grey`),
+**Show grey terrain** on M replaces the clouds with a desaturated view of
+the same landscape. `survey_fog.gdshader` gives surveyed ground more
+contrast and keeps observed ground in colour. It runs before the map lines
+and pins are drawn. The terrain still hides today's water and unsurveyed
+paths until the party sees them. **Show fog** restores the default view.
 
 `Atlas.plan` handles both Shift and the map. A direction on foot follows the
 road until the next unchosen major junction. A selected survey course can
@@ -145,9 +173,10 @@ measurements. Those measurements cover a single occupied forest tile.
 
 In the [2026-12-22 playtest](../playtest-findings.md#m6-woodland), Hampton liked
 seeing the actual landscape from above with M. The woodland study shows one hex
-from above. Phase 1 will try a simplified view of the same geography across all
-37 hexes for planning. The production art decision still calls for KayKit hex
-tiles (§8 Q10).
+from above. After trying the flat regional survey on 2026-12-23, he preferred
+the generated landscape with the survey lines retained. Phase 1C now tests
+that view across all 37 hexes. The production art decision still calls for
+KayKit hex tiles (§8 Q10).
 
 ### The first view of the Vale
 

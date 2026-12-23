@@ -27,6 +27,7 @@ var _before_view := Vector3.ZERO
 var _following := false
 var _shot := ""
 var environment := Environment.new()
+var sun := DirectionalLight3D.new()
 
 
 func _ready() -> void:
@@ -48,7 +49,6 @@ func _ready() -> void:
 	env.fog_density = 0.002
 	env.fog_sky_affect = 0.1
 	add_child(sky)
-	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-43, -39, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 78.0
@@ -205,6 +205,7 @@ func _toggle_map() -> void:
 	environment.fog_density = 0 if overview else 0.002
 	hud.set_overview(overview)
 	if Table.woodland.land.has("chart"):
+		terrain.show_survey(overview)
 		sheet.open_sheet(overview)
 		hud.message.hide()
 		hud.cue.visible = not overview and not panorama
@@ -244,7 +245,9 @@ func _update(rebuilt: bool) -> void:
 		add_child(terrain)
 		terrain.build(data.land)
 		if data.land.has("chart"):
-			sheet.rebuild()
+			get_window().title = "Emberdelve · The Drowned Vale · The Old Survey"
+			terrain.show_survey(overview)
+			sheet.rebuild(terrain)
 		hero = FIGURE.instantiate()
 		add_child(hero)
 		hero.configure({"id":data.party[0].entityId,"kind":"fighter","isPlayerControlled":true,
@@ -289,12 +292,19 @@ func _frame() -> void:
 	var offset := Vector3(sin(yaw)*cos(angle),sin(angle),cos(yaw)*cos(angle))
 	var span := float(terrain.rows)
 	terrain.horizon.visible = not overview
-	if overview:
+	if overview and not sheet.visible:
 		focus = Vector3(terrain.width*0.5,0,terrain.rows*0.5)
 		offset = Vector3(0,0.98,0.2)
 		span = maxf(span,terrain.width/get_viewport().get_visible_rect().size.aspect())
-	camera.position = focus + offset * (span*1.78 if overview else distance)
-	camera.look_at(focus)
+	if sheet.visible:
+		sun.directional_shadow_max_distance = terrain.width*1.5
+		sheet.frame(camera)
+	else:
+		if camera.projection==Camera3D.PROJECTION_ORTHOGONAL:
+			sun.directional_shadow_max_distance = 78.0
+			camera.set_perspective(camera.fov,0.05,600)
+		camera.position = focus + offset * (span*1.78 if overview else distance)
+		camera.look_at(focus)
 	if Table.woodland.land.has("stretch"):
 		terrain.frame_tower(camera.position,hero.position,overview)
 	hud.position_pins(camera,terrain.shown,hero.position,overview)

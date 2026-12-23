@@ -15,6 +15,7 @@ var mist: ShaderMaterial
 var leaves: ShaderMaterial
 var water: ShaderMaterial
 var sight: ImageTexture
+var _sight_image: Image
 var shown := {}
 var _river_yaw := 0.0
 var _road_yaw := 0.0
@@ -278,6 +279,15 @@ func _canopy(cells: String) -> void:
 		add_child(grove)
 
 
+func show_survey(active: bool) -> void:
+	for material in [mist,leaves,water]:
+		material.set_shader_parameter("survey",active)
+
+
+func observed(cell: int) -> bool:
+	return _sight_image.get_pixel(cell%width,floori(float(cell)/width)).r>0.0
+
+
 func update_sight(view: Dictionary) -> void:
 	if _regional:
 		_nearby(int(view.at))
@@ -296,9 +306,9 @@ func update_sight(view: Dictionary) -> void:
 		pixels[int(i)] = 135
 	for i in view.visible:
 		pixels[int(i)] = 255
-	var image := Image.create_from_data(width, rows, false, Image.FORMAT_R8, pixels)
-	image.generate_mipmaps()
-	sight.update(image)
+	_sight_image = Image.create_from_data(width, rows, false, Image.FORMAT_R8, pixels)
+	_sight_image.generate_mipmaps()
+	sight.update(_sight_image)
 	for place in view.markers:
 		if not shown.has(place):
 			var root := Node3D.new()
@@ -467,13 +477,14 @@ func _scatter(cells: String,indices: PackedInt32Array) -> void:
 			batch.use_custom_data = true
 			batch.mesh = piece
 			batch.instance_count = groups[key].size()
+			var detail := 1.0 if key in ["stone","Grass","Bush_1x1"] else 0.0
 			for j in batch.instance_count:
 				batch.set_instance_transform(j, groups[key][j])
 				var base: Vector3 = groups[key][j].origin
 				if _regional and key=="stone":
 					_stones[roundi(base.z)*width+roundi(base.x)] = [batch,j]
 				var ground := heights[roundi(base.z)*width+roundi(base.x)]
-				batch.set_instance_custom_data(j,Color(ground,0,0,0))
+				batch.set_instance_custom_data(j,Color(ground,detail,0,0))
 				var tone := colour.lerp(Color("afbf44"), 0.0 if bark or key=="stone" else _rng.randf_range(0, 0.45))
 				batch.set_instance_color(j, tone.srgb_to_linear()*_rng.randf_range(0.76, 1.13))
 			var grove := MultiMeshInstance3D.new()

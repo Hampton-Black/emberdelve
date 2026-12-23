@@ -32,6 +32,78 @@ func _open() -> void:
 	await _key(KEY_M)
 	await get_tree().process_frame
 	_check(stage.sheet.visible,"Regional sheet missing")
+	_check(stage.camera.projection==Camera3D.PROJECTION_ORTHOGONAL,"Map camera inactive")
+	_check(stage.sheet._cell(stage.sheet.point(0))==-1,"Map allowed an off-region pin")
+
+
+func _compare_cover(tag: String) -> void:
+	var sheet = stage.sheet
+	var before: Dictionary = Table.woodland.view.duplicate(true)
+	var plan: Dictionary = Table.woodland.get("plan",{}).duplicate(true)
+	var initial: bool = sheet._fog.material.get_shader_parameter("grey")
+	if tag=="-map":
+		var trial := "--grey" in OS.get_cmdline_user_args()
+		_check(initial==trial and sheet.cover_button.visible==trial,"Unexpected survey appearance")
+	if not initial:
+		sheet.cover_button.pressed.emit()
+	_check(sheet._fog.material.get_shader_parameter("grey"),"Grey view missing")
+	await _capture(tag+"-grey")
+	if tag=="-map" and not stage._shot.is_empty():
+		# Screenshot-only counterexample. Show what present-day water would
+		# tell us on the old survey. No party knowledge or orders change.
+		var surface := Image.create(1,1,false,Image.FORMAT_R8)
+		surface.fill(Color.WHITE)
+		stage.terrain.water.set_shader_parameter("sight",ImageTexture.create_from_image(surface))
+		await _capture("-map-shoreline")
+		stage.terrain.water.set_shader_parameter("sight",stage.terrain.sight)
+	sheet.cover_button.pressed.emit()
+	_check(not sheet._fog.material.get_shader_parameter("grey"),"Fog did not return")
+	if initial:
+		sheet.cover_button.pressed.emit()
+	_check(not stage.pending and before==Table.woodland.view and plan==Table.woodland.get("plan",{}),"Cover changed the walk or preview")
+
+
+func _compare_scale(tag: String) -> void:
+	var sheet = stage.sheet
+	var view: Dictionary = Table.woodland.view.duplicate(true)
+	var at := int(view.at)
+	var start: Vector2 = sheet.point(at)
+	sheet.zoom_button.pressed.emit()
+	stage._frame()
+	await get_tree().process_frame
+	_check(sheet.point(at).distance_to(sheet._centre())<0.1,"Party slipped when zoomed")
+	_check(sheet._cell(sheet.point(at))==at,"Party cell moved in the close view")
+	_check(sheet.point(at).distance_to(stage.camera.unproject_position(stage.terrain.point(at)))<0.1,"Ink offset from terrain")
+	await _capture(tag)
+	if tag in ["-close","-overlook"]:
+		await _compare_cover(tag)
+	var pointer: Vector2 = sheet.point(at)+Vector2(52,-37)
+	var under := int(sheet._cell(pointer))
+	var wheel := InputEventMouseButton.new()
+	wheel.position = pointer
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	sheet._gui_input(wheel)
+	stage._frame()
+	_check(sheet._cell(pointer)==under,"Wheel lost its anchor")
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.position = pointer
+	press.pressed = true
+	sheet._gui_input(press)
+	var drag := InputEventMouseMotion.new()
+	drag.position = pointer+Vector2(124,-52)
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	sheet._gui_input(drag)
+	stage._frame()
+	press.position = drag.position
+	press.pressed = false
+	sheet._gui_input(press)
+	_check(sheet._cell(drag.position)==under,"Drag lost its anchor")
+	sheet.zoom_button.pressed.emit()
+	stage._frame()
+	_check(start.is_equal_approx(sheet.point(at)),"Whole Vale lost its framing")
+	_check(not stage.pending and view==Table.woodland.view,"Zooming issued a command")
 
 
 func _commit() -> void:
@@ -39,6 +111,7 @@ func _commit() -> void:
 	stage.sheet.go.pressed.emit()
 	await _settle()
 	_check(not stage.overview and not stage.sheet.visible,"Map remained open on departure")
+	_check(stage.camera.projection==Camera3D.PROJECTION_PERSPECTIVE,"Walking camera not restored")
 
 
 func _look_across(seed_value: int) -> void:
@@ -112,6 +185,8 @@ func _run() -> void:
 	await _capture("-woods")
 	await _open()
 	await _capture("-map")
+	await _compare_cover("-map")
+	await _compare_scale("-close")
 	await _mark(int(land.chart.sites.ABBEY))
 	var unavailable := await _select("RETRACE")
 	_check(unavailable.route.is_empty() and stage.sheet.go.disabled,"Map-only site reached")
@@ -132,6 +207,7 @@ func _run() -> void:
 	var paid: int = Table.woodland.view.spent
 	var remaining: Array = Table.woodland.view.route.duplicate()
 	await _open()
+	await _compare_scale("-overlook")
 	await _select("ORE_CARTS")
 	stage.sheet.cancel.pressed.emit()
 	await _key(KEY_ALT,true)
@@ -162,6 +238,8 @@ func _run() -> void:
 	var back := await _select("RETRACE")
 	_check(back.route.size()>100,"Missing detour in retrace")
 	await _capture("-retrace")
+	await _compare_cover("-retrace")
+	await _compare_scale("-banks")
 	paid = Table.woodland.view.spent
 	await _commit()
 	await _walk(bank)
@@ -183,6 +261,9 @@ func _run() -> void:
 			_check(Table.woodland.view.spent==order.cost,"Wrong travel charge")
 			await _capture("-end"+str(width))
 			_check("ABBEY" in Table.woodland.view.markers if width==64 else "continues" in Table.woodland.view.cue,"Route ended early")
+			await _open()
+			await _compare_scale("-endmap"+str(width))
+			await _key(KEY_M)
 			print("REGION seed 8 width ",width," completed ",Table.woodland.view.steps," steps")
 	if not failure:
 		get_tree().quit()

@@ -13,6 +13,20 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-23 · A softer edge to the survey (`emberdelve-m6o.20`).**
+After comparing grey terrain and fog, Hampton preferred fog over unknown
+country and faded colour in the nearby woods. He wanted more texture and
+subtle movement. The [new fog pass](evidence/m6/survey-mist.mp4) keeps the
+survey lines still while the mist curls over the terrain.
+
+**2026-12-23 · A glimpse of the flood on M (`emberdelve-m6o.19`).**
+Hampton asked to try grey terrain after the fog pass. In the
+[scripted comparison](evidence/m6/phase-1c.md#grey-terrain-comparison)
+on seed 6, showing today's lake in grey exposed the flooded road before
+the first step. The playable trial keeps the shoreline off the old survey
+until the party sees it. Whether the visible tree line gives away too
+much of the approach still needs a walk.
+
 **2026-12-23 · The lake and the mine detour (`emberdelve-m6o.9`).**
 On the [first regional walk](evidence/m6/region-play.jsonl), the lake drew
 Hampton's eye first. He followed the bridge road and took a detour towards

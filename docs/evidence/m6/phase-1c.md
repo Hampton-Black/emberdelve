@@ -27,6 +27,7 @@ fresh walk and clears your observations, pin and elapsed time.
 | Right drag, wheel, Q / E | Orbit, zoom or turn. Take control during the pullback at the crest. |
 | F at the crest | Stop to look around. Click a landmark or a spot on the landscape to mark it. F or Escape returns. |
 | M | Switch between the walk and the survey. An active walk continues. Zoom with the wheel and drag to pan. |
+| Zoom to party / Show whole Vale | Centre the close view on the party or fit the region back on screen. |
 | Click on M | Mark a spot for the compass. Right-click clears it. Marking a spot leaves the current order alone. |
 | Road name or **Retrace to pin** | Preview the journey. Choose **Start walk** or **Cancel**. Retracing needs explored ground all the way. |
 
@@ -43,6 +44,58 @@ The lake caught his eye first. He took the bridge road, noticed clues and
 turned towards the mine. The [playtest findings](../../playtest-findings.md#m6-drowned-vale)
 record the order of discoveries and his feedback on the overview.
 `RegionWalkTest` replays all 905 steps, nine inspections and 2,336 travel units.
+
+## Terrain overview
+
+[Watch the fog move on M](survey-mist.mp4). The nine-second Godot capture
+shows seed 6 at 96 squares. The first 5½ seconds show the whole Vale before
+departure. The last 3½ show the party at the crest after 31 steps. Each view
+holds its position while wisps pass over the woods. The distant shore comes
+into view on the walk. The dashed road stays visible through the fog.
+
+The stills below show the first fog pass for comparison. The overview
+uses the same 3D landscape as the walk. Clouds cover
+unknown country. Gold dashes follow the old roads and blue dashes the old
+river course. Seen stretches of road become solid. The old road disappears
+where the party sees water. Try the same route on seed 6 and compare what
+you can see at the start, from the crest and on the opposite bank.
+
+| [At the start](terrain-start.png) | [After scouting](terrain-scouted.png) |
+|---|---|
+| ![The party and old survey surrounded by fog](terrain-start.png) | ![The path of the river and a known way back](terrain-scouted.png) |
+
+| [Zoom to party at the crest](terrain-overlook.png) | [Zoom to party on the far bank](terrain-banks.png) |
+|---|---|
+| ![The party above the shore, with trees fading into mist](terrain-overlook.png) | ![The known return route through the ford](terrain-banks.png) |
+
+The Godot exercise compares the party marker with the projected 3D position,
+picks the same ground after zooming and dragging and checks that the server
+view is unchanged. It runs at the start, the overlook, the far bank, the
+outer edge at 128 squares and the abbey at 64 squares. The original flat
+survey captures below are kept for comparison.
+
+## Grey terrain comparison
+
+Both opening views show seed 6 at 96 squares before the first step. In
+the left capture, the exercise briefly draws today's water in grey. The
+old trade road runs through the lake. On the right, the playable survey
+shows the same valley as the mapmaker knew it before the flood. The
+party can see the woods thinning out ahead. What happened to the road
+is still a question.
+
+| [Today's shoreline at the start, capture only](grey-shoreline.png) | [Old survey at the start](grey-start.png) |
+|---|---|
+| ![The dashed road crosses a dark lake](grey-shoreline.png) | ![The same road crosses an open valley](grey-start.png) |
+
+| [At the crest after 31 steps](grey-overlook.png) | [After scouting the ford](grey-scouted.png) |
+|---|---|
+| ![The shore comes into view from the crest](grey-overlook.png) | ![A return route over ground the party has seen](grey-scouted.png) |
+
+Use `./gradlew region --args='--resolution 1440x900 -- --grey'` from
+`server/` and press M. Only this trial has the **Show fog** and **Show grey
+terrain** button. The exercise switches appearances at both zoom
+levels and with a return route selected. It checks that the server view
+and route preview stay the same.
 
 ## Scripted comparisons
 

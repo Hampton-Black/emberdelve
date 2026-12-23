@@ -807,6 +807,18 @@ Keep what the map shows separate from what the party has seen on foot (§12).
 The server records the starting map and exploration fills in the gaps. Opening
 the overview reveals nothing new.
 
+**M overview trial, 2026-12-23.** Look down on the generated terrain. Let the
+party see the land it has explored, silhouettes in the areas the survey describes
+and heavy fog over the rest. Keep the old survey legible through the fog. Try
+dashes for a reported course and solid strokes where the party has seen the road.
+Lose the stroke where the party has seen that the water covers the road.
+The dashes here trace a source the party has. Drawing a suspected passage
+between two clues remains a later experiment.
+
+After comparing the two views, keep fog on M for the regional prototype.
+Let the nearby woods and hills retain some colour through the haze. Slow
+movement in the fog must leave the extent of the party's knowledge fixed.
+
 **Settled on-foot highlights.** Give a brief visual cue when the party
 discovers something nearby, then let it fade. Highlight an interactive
 object under the pointer. Holding Alt (Option on Mac) shows labels for
