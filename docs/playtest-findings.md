@@ -13,6 +13,14 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-23 · Through the dam wall (`emberdelve-m6o.21`).**
+On the [second regional walk](evidence/m6/region-dam.jsonl) Hampton
+followed the shore to the dam and walked through the masonry. He inspected
+the dam at step 162 and the abbey at step 352. The old survey with moving
+fog looked good to him for now. [Checking the recorded steps in Godot](evidence/m6/phase-1c.md#the-dam-road)
+placed the party inside the wall on three steps. The server marked those
+squares as paved road.
+
 **2026-12-23 · A softer edge to the survey (`emberdelve-m6o.20`).**
 After comparing grey terrain and fog, Hampton preferred fog over unknown
 country and faded colour in the nearby woods. He wanted more texture and

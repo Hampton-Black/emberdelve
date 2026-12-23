@@ -23,23 +23,43 @@ class RegionWalkTest {
     @Test void replayThePlayersDetourFromTheBridgeToTheMine() throws Exception {
         var log=Path.of("../docs/evidence/m6/region-play.jsonl");
         var end=Journey.replay(log);
-        var m=end.land();
-        int at=m.start();
-        var inspected=new ArrayList<Woodland.Place>();
-        for (String line:java.nio.file.Files.readAllLines(log)) {
-            var change=Json.MAPPER.readValue(line,Journey.Change.class);
-            if (change instanceof Journey.Arrived a) {
-                assertTrue(Trails.legalStep(m,at,a.cell()));
-                assertEquals(m.cost(a.cell()),a.cost());
-                at=a.cell();
-            } else if (change instanceof Journey.Inspected i) inspected.add(i.place());
-        }
-        assertEquals(List.of(FORK,SHORE,BRIDGE,TRAIL,CAMP,MINE,LAMP,FORD,TOWER),inspected);
-        assertEquals(Set.copyOf(inspected),end.read());
+        checkRecordedSteps(log,end,FORK,SHORE,BRIDGE,TRAIL,CAMP,MINE,LAMP,FORD,TOWER);
         assertTrue(end.found().contains(ABBEY));
         assertEquals(905,end.steps());
         assertEquals(2336,end.spent());
         assertEquals(209042,end.at());
+    }
+
+    @Test void replayThePlayersWalkPastTheDamToTheAbbey() throws Exception {
+        var log=Path.of("../docs/evidence/m6/region-dam.jsonl");
+        var end=Journey.replay(log);
+        var cells=checkRecordedSteps(log,end,FORK,SHORE,DAM,ABBEY);
+        // In this recorded terrain the paved road ran through the wall drawn by Godot (m6o.21).
+        assertEquals(153389,cells.get(154));
+        assertEquals(List.of(end.land().places().get(DAM),151358,151359,151360),cells.subList(163,167));
+        assertEquals(701,end.steps());
+        assertEquals(1531,end.spent());
+        assertEquals(142548,end.at());
+    }
+
+    private static List<Integer> checkRecordedSteps(Path log,Journey.State end,Woodland.Place... expected) throws Exception {
+        var m=end.land();
+        var cells=new ArrayList<Integer>();
+        cells.add(m.start()); // Step zero.
+        var inspected=new ArrayList<Woodland.Place>();
+        for (String line:java.nio.file.Files.readAllLines(log)) {
+            var change=Json.MAPPER.readValue(line,Journey.Change.class);
+            if (change instanceof Journey.Arrived a) {
+                assertTrue(Trails.legalStep(m,cells.getLast(),a.cell()));
+                assertEquals(m.cost(a.cell()),a.cost());
+                cells.add(a.cell());
+            } else if (change instanceof Journey.Inspected i) inspected.add(i.place());
+        }
+        assertEquals(List.of(expected),inspected);
+        assertEquals(Set.copyOf(inspected),end.read());
+        assertEquals(end.steps()+1,cells.size());
+        assertEquals(end.at(),cells.getLast());
+        return cells;
     }
 
     @Test void districtAndRoadCoverage() {

@@ -45,6 +45,22 @@ turned towards the mine. The [playtest findings](../../playtest-findings.md#m6-d
 record the order of discoveries and his feedback on the overview.
 `RegionWalkTest` replays all 905 steps, nine inspections and 2,336 travel units.
 
+## The dam road
+
+On the [second walk](region-dam.jsonl) on the same seed and width,
+Hampton inspected the fork, shore, dam and abbey in that order.
+`RegionWalkTest.replayThePlayersWalkPastTheDamToTheAbbey` checks the
+701 steps against the terrain saved in the log. The walk and four
+inspections cost 1,531 travel units.
+
+An independent check in headless Godot loaded the recorded heights,
+heading and dam position into `landscape.gd`. At each arrival the check
+compared the party's foot position with the bounds of the dam's 27 box
+meshes in each mesh's local coordinates. Steps 154,
+164 and 165 fell inside solid wall sections. The server recorded paved
+road at all three cells (153389, 151358 and 151359). Stepping along the
+dam is intended. Walking through its stonework is a bug (`emberdelve-m6o.21`).
+
 ## Terrain overview
 
 [Watch the fog move on M](survey-mist.mp4). The nine-second Godot capture
