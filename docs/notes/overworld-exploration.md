@@ -98,8 +98,8 @@ destinations stand for areas to reach. Phase 1D places the entrances.
 
 `Atlas.Chart` contains the old survey. Only the seven hexes nearest the start
 have terrain on the survey. The old roads, river sketch and two known sites
-extend beyond them. `Journey` logs the generated field and survey together in
-the prototype's version 3 `Started`. It sends the client a surface with water
+extend beyond them. The phase 1C logs keep the generated field and survey
+together in the prototype's version 3 `Started`. The client gets a surface with water
 over undiscovered crossings and rocks over undiscovered passage cells.
 The server sends observations as half-open runs of cell indices in
 `View.explored`. The panorama and M use the same cell indices for pins as the
@@ -146,6 +146,45 @@ detailed 40-square patches around the party and retains them for the return
 walk. The distant ridgelines beyond the region have no picking surface.
 The scene reads `Table.woodland` throughout. Opening M, orbiting and looking
 out from the crest leave discovery to the server.
+
+## Environmental stories in phase 1D
+
+The [entrance trial](../evidence/m6/phase-1d.md) runs in the same isolated
+scene. The prototype's version 4 `Journey.Started` records `Atlas.stories`
+with the terrain. The older two walks keep their original layout and
+discovery rules. The campaign event schema is unchanged.
+
+`RegionTerrain` puts the bell stones on the pilgrim branch, cart ruts on
+the mine road and the survey plate on the approach to the fork. It reserves
+the dam, abbey and mine fronts beside their roads before placing the clues
+around them. The road junction remains open. A click on the building routes
+to the ground in front of its centre. The wall behind that square is solid.
+`story_landmarks.gd` uses the server's origin, orientation and dimensions
+to place masonry and a picking volume. The picking volume has no role in
+legal movement. The ford and the steps on the exposed shore use gaps in
+the finished scenery, so they leave no clearing on the survey.
+
+`ValeStories.validate` checks the generated region, the actual routes after
+placement, the approaches and the independent sources for each story.
+Every clue must be reachable with the hidden cut closed. The footprints can
+suggest a passage. Inspecting the ivy exposes the entrance. Someone coming
+from the other side can find the gap by walking up to it. `State.passage`
+records the part seen in either direction independently of reading the clues.
+
+`Journey.State.found` drives the initial labels. `Inspected` adds to `read`.
+The first inspection costs six prototype units. Returning to an observation
+only costs the walk. Matches between accounts require reading both sources
+and work in either order. The chart still names two sites. The third gets a
+marker when the party sees the sealed doorway within four squares. Only
+inspecting the stonework changes its name on M and on foot.
+
+Each site contributes its generated `Region.Sign`. The room and occupant stay
+in the log. Godot receives a visual detail such as paw prints and the label
+the party knows. Hold Alt to click a nearby label. The same server preview
+supplies the hover description and inspection cost. `Journey.BundleTaken`
+records one torch and one healing potion after an explicit choice beside
+the opened bundle. The prototype displays the packed supplies until a
+rebuild. Taking them leaves the underground cache untouched.
 
 ## Two views of one journey
 

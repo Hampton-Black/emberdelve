@@ -172,6 +172,142 @@ func _look_across(seed_value: int) -> void:
 	print("REGION overlook ",seed_value," at ",now.at," marked ",cell," with ",now.markers.keys())
 
 
+func _inspect(place: String) -> void:
+	_check(place in Table.woodland.view.nearby,"Out of sight: "+place)
+	stage.hud.pins[place].pressed.emit()
+	await _walk()
+	_check(place in Table.woodland.view.read and stage.hud.message.visible,"Failed to inspect "+place)
+	_check(stage.hud.title.text==stage.hud._captions[place].text,"Outdated label for "+place)
+
+
+func _mine_camp() -> void:
+	var seed_value := int(Table.woodland.land.seed)
+	var tag := "-mine"+str(seed_value)
+	await _capture(tag+"-brief")
+	await _open()
+	var to_mine := await _select("ORE_CARTS")
+	_check(not stage.hud.pins.has("MINE_SIGN") and not stage.hud.pins.has("DOOR"),"Survey revealed evidence")
+	await _commit()
+	await _walk(int(to_mine.route.back()))
+	await _wait_ms(450)
+	await _key(KEY_ALT,true)
+	var hud = stage.hud
+	var kind := "Paw prints" if seed_value==6 else "Gnawed timber"
+	_check(hud._captions.MINE_SIGN.text==kind and hud._captions.BUNDLE.text=="Oilcloth bundle","Alt revealed details")
+	_check(hud._captions.NOTE.text=="Paper on a post" and Table.woodland.view.read.is_empty(),"Read a note in passing")
+	_check(not hud.take_button.visible and not hud.stock.visible,"Premature supplies")
+	stage._send("preview",-1,"MINE_SIGN")
+	var preview: Dictionary = await Table.woodland_preview
+	_check(preview.label=="Inspect · "+kind,"Hover revealed details")
+	await _capture(tag+"-before")
+	var caption: Label = hud._captions.MINE_SIGN
+	for pressed in [true,false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		click.position = caption.get_global_rect().get_center()
+		get_viewport().push_input(click,true)
+		await get_tree().process_frame
+	await _key(KEY_ALT,false)
+	await _walk()
+	_check("MINE_SIGN" in Table.woodland.view.read,"Alt label was unresponsive")
+	_check(hud.title.text==("Wolf tracks" if seed_value==6 else "Rat marks"),"Wrong tracks")
+	stage._send("preview",-1,"MINE_SIGN")
+	preview = await Table.woodland_preview
+	_check(preview.label=="Inspect · "+hud.title.text and preview.cost==0,"Stale observation on hover")
+	await _capture(tag+"-tracks")
+	await _inspect("NOTE")
+	_check(hud.title.text=="Rendezvous note","Wrong note")
+	stage._send("walk",int(to_mine.route.back()))
+	await _walk(int(to_mine.route.back()))
+	await _inspect("BUNDLE")
+	_check(hud.take_button.is_visible_in_tree(),"Missing take action")
+	await _capture(tag+"-bundle")
+	for pressed in [true,false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		click.position = hud.take_button.get_global_rect().get_center()
+		get_viewport().push_input(click,true)
+		await get_tree().process_frame
+	await _settle()
+	_check(hud.stock.visible and not stage.terrain.shown.BUNDLE.get_node("Oilcloth").visible,"Pack did not move")
+	await _inspect("MINE")
+	await _key(KEY_ALT,true)
+	await _capture(tag+"-after")
+	await _key(KEY_ALT,false)
+	await _inspect("BUNDLE")
+	_check(hud.title.text=="Empty oilcloth" and not hud.take_button.visible,"Second bundle")
+	print("REGION camp ",seed_value," ",kind," · ",Table.woodland.view.steps," steps, packed ",Table.woodland.view.supplies)
+
+
+func _abbey() -> void:
+	stage._reset(8,64)
+	await _settle()
+	await _open()
+	var road := await _select("BRIDGE_ROAD")
+	await _commit()
+	await _walk(int(road.route.back()))
+	var view: Dictionary = Table.woodland.view
+	_check(view.markers.has("LEDGER") and view.markers.has("ABBEY_SIGN"),"Missing evidence on direct walk")
+	_check(view.read.is_empty() and view.passage.is_empty() and not view.markers.has("MINE"),"Unexpected detour")
+	await _key(KEY_ALT,true)
+	await _capture("-abbey")
+	await _key(KEY_ALT,false)
+	await _inspect("LEDGER")
+	await _inspect("ABBEY")
+	_check("Nell" in stage.hud.text.text,"Missing message at the abbey")
+	print("REGION abbey ",Table.woodland.view.steps," steps, read ",Table.woodland.view.read)
+
+
+func _shore() -> void:
+	# The available roads stop at the limits of sight. These footsteps were
+	# recorded on seed 6, including the three former wall overlaps (m6o.21).
+	stage._send("follow",205447)
+	await _walk(208206)
+	_check("BELLS" in stage.hud.pins,"No alternative visible at the fork")
+	for step in [202115,196701,191287,185873,180458,175044,169630,164216,158802,156095,153389,152034]:
+		stage._send("walk",step)
+		await _walk(step)
+	stage.yaw = -0.36
+	stage.pitch = 36
+	stage._frame()
+	await get_tree().physics_frame
+	var wall = stage.terrain.shown.DAM
+	var wheel := InputEventMouseButton.new()
+	wheel.position = stage.camera.unproject_position(wall.to_global(Vector3(6,1.64,0.4)))
+	wheel.button_index = MOUSE_BUTTON_LEFT
+	wheel.pressed = true
+	stage._unhandled_input(wheel)
+	await _walk()
+	_check("DAM" in Table.woodland.view.read,"Unresponsive sluice wheel")
+	await _capture("-sluices")
+	await _inspect("GAUGE")
+	for step in [153389,151358,151359]:
+		var feet: Vector3 = stage.terrain.point(step)
+		for part in wall.get_children():
+			if part is MeshInstance3D:
+				_check(not part.get_aabb().has_point(part.to_local(feet)),"Masonry covers recorded step")
+	for step in [151358,151359,152044,152050,152054,152062,152071,152080,152089,152098,152107,152116,159566,164982]:
+		stage._send("walk",step)
+		await _walk(step)
+	_check("DOOR" not in stage.hud.pins,"Steps named a hidden doorway")
+	await _inspect("STEPS")
+	stage._send("walk",169717)
+	await _walk()
+	_check("MINE" not in stage.hud.pins and "DOOR" in stage.hud.pins,"No independent way to the door")
+	_check(stage.hud._captions.DOOR.text=="Sealed doorway","Premature identification")
+	await _open()
+	await _capture("-sealed")
+	await _key(KEY_M)
+	await _inspect("DOOR")
+	_check(stage.hud._captions.DOOR.text=="Ancient Prison","Missing new name")
+	await _capture("-door")
+	await _open()
+	await _capture("-identified")
+	print("REGION shore ",Table.woodland.view.steps," steps, found ",Table.woodland.view.read)
+
+
 func _run() -> void:
 	while Table.woodland.is_empty():
 		await get_tree().process_frame
@@ -182,6 +318,22 @@ func _run() -> void:
 	var world = stage.terrain
 	_check(land.chart.districts.size()==37 and land.chart.sites.size()==2,"Unexpected survey coverage")
 	_check_corner()
+	if "--shore" in OS.get_cmdline_user_args():
+		await _shore()
+		if not failure:
+			get_tree().quit()
+		return
+	if "--stories" in OS.get_cmdline_user_args():
+		await _mine_camp()
+		if "--quick" not in OS.get_cmdline_user_args():
+			stage._reset(5,96)
+			await _settle()
+			await _wait_ms(350)
+			await _mine_camp()
+			await _abbey()
+		if not failure:
+			get_tree().quit()
+		return
 	await _capture("-woods")
 	await _open()
 	await _capture("-map")

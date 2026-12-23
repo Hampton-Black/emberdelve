@@ -380,13 +380,19 @@ func _draw() -> void:
 			if place=="BRIDGE":
 				for dx in [-8,8]:
 					draw_line(location-Vector2(dx,8),location+Vector2(dx,8),Color("fe9371"),3.5,true)
-	for place in chart.sites:
-		var c := point(int(chart.sites[place]))
+	var sites: Dictionary = chart.sites.duplicate()
+	if view.markers.has("DOOR"):
+		sites.DOOR = view.markers.DOOR
+	for place in sites:
+		var c := point(int(sites[place]))
 		draw_circle(c,14.0,INK,true,-1,true)
 		draw_arc(c,13.0,0,TAU,40,GOLD,2,true)
-		draw_colored_polygon(PackedVector2Array([c+Vector2(-6,5),c+Vector2(0,-7),c+Vector2(6,5)]),CREAM)
-		_caption(c,"Drowned Abbey" if place=="ABBEY" else "Abandoned Mine")
-	if view.markers.has(_hover) and not chart.sites.has(_hover):
+		if place=="DOOR" and place not in view.read:
+			draw_rect(Rect2(c-Vector2(4,6),Vector2(8,12)),CREAM,false,2.0)
+		else:
+			draw_colored_polygon(PackedVector2Array([c+Vector2(-6,5),c+Vector2(0,-7),c+Vector2(6,5)]),CREAM)
+		_caption(c,view.labels.get(place,"Drowned Abbey" if place=="ABBEY" else "Abandoned Mine"))
+	if view.markers.has(_hover) and not sites.has(_hover):
 		_caption(point(int(view.markers[_hover])),view.labels[_hover])
 	var here := point(int(view.at))
 	draw_circle(here,12,INK,true,-1,true)

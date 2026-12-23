@@ -38,7 +38,20 @@ record Woodland(int seed, int width, int rows, int start, int[] heights, String 
         SHORE("Half-buried milestone", "A line of stones vanishes into the water. One still bears the mark of the order."),
         DAM("Vale dam", "Shuttered sluices hold the valley water back. Two roads leave the old works."),
         ABBEY("Drowned Abbey", "In the silence beyond the bell tower, a candle burns."),
-        MINE("Abandoned Mine", "Iron wheels have worn two deep grooves into the last stretch of the cart road.");
+        MINE("Abandoned Mine", "Iron wheels have worn two deep grooves into the last stretch of the cart road."),
+        CHART("Brass survey plate","Under a date older than the dam, the valley road runs past seven numbered stones to the abbey. A ferry toll is scratched out."),
+        RUTS("Twin wheel ruts","Slivers of blue ore glitter in the grooves. The deeper rut runs downhill, under the weight of loaded carts."),
+        NOTE("Paper on a post","“Nell, leave your mark below ours if you get back. We’re trying the dam again at first light.” Three names. A clean space below them and a stub of charcoal."),
+        BUNDLE("Oilcloth bundle","A dry torch and a healing potion. Under the flap, in Nell’s hand, “Left enough up here to get you home. The rest is below. Follow the white marks.”"),
+        LEDGER("Salt-stiff book","Weights of silver fill the first pages. The last hand presses through the paper. “Leave the silver. Both ropes to the dam. We heard Nell again. Another foot and they can crawl out.”"),
+        GAUGE("Brass water gauge","The lake is a hand below the brass line. “Ring the abbey bell if the level falls below this mark. Keep the breached workings drowned.”"),
+        SHIFT("Split slate","Two entries in one hand. “Second bell. Pell called for help below our new cut. Third bell. Pell came from the wash house. We stood listening to him beg us to dig.”"),
+        STEPS("Silted steps","Wet shells cling to the top tread. Paired grooves run down the steps and continue across the newly exposed silt."),
+        DOOR("Sealed doorway","A barred stair descends under the stone. Miners have chipped through the older seal from this side."),
+        ABBEY_SIGN("Marks by the abbey",""), MINE_SIGN("Marks by the mine",""), HATCH_SIGN("Marks on the steps",""),
+        PRINTS("Boot prints","A trail of muddy heels ends at the ivy. Above it a shepherd has cut a crook and a winding line through the ridge."),
+        IVY("Trailing ivy","You lift the ivy. Worn footholds lead into a cleft, turning out of sight."),
+        BELLS("Carved bells","Small pilgrim bells are cut into the stones along this branch. The worn faces point towards the water.");
 
         final String title, text;
         Place(String title, String text) { this.title = title; this.text = text; }

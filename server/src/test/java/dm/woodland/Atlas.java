@@ -11,7 +11,8 @@ import static dm.woodland.Woodland.Place.*;
 /** The old survey is safe to send at boot. Today's channel, stones, cut and uncharted roads
  * stay in the recorded field. Observation and route previews read the same knowledge. */
 record Atlas(Chart chart, List<Road> uncharted, List<Integer> span, List<Integer> stones,
-             List<Integer> cut, Cue cue, double heading, double riverYaw, Place skyline, double vistaYaw) {
+             List<Integer> cut, Cue cue, double heading, double riverYaw, Place skyline, double vistaYaw,
+             ValeStories stories) {
     record District(Hex hex, int centre, String terrain) {}
     record Road(String id,String name,List<Integer> cells,boolean through) {}
     record Chart(int size, List<District> districts, List<Road> roads, Map<Place,Integer> sites,

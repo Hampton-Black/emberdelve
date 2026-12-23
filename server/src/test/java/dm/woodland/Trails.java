@@ -52,6 +52,10 @@ final class Trails {
     }
 
     static BitSet reachable(Woodland m) {
+        return reachable(m,true);
+    }
+
+    static BitSet reachable(Woodland m,boolean shortcuts) {
         var seen = new BitSet();
         var todo = new ArrayDeque<Integer>();
         todo.add(m.start());
@@ -59,7 +63,8 @@ final class Trails {
         while (!todo.isEmpty()) {
             int a=todo.remove();
             for (int b : new int[]{a-1,a+1,a-m.width(),a+m.width()}) {
-                if (m.pass(a,b) && m.distance(a,b)==1 && !seen.get(b)) {
+                if (m.pass(a,b) && m.distance(a,b)==1 && !seen.get(b)
+                        && (shortcuts || m.ground().charAt(b)!='x')) {
                     seen.set(b);
                     todo.add(b);
                 }

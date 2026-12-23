@@ -16,11 +16,16 @@ After the [woodland trial](evidence/m6/woodland.md), Hampton expanded
 [phase 1](specs/2026-12-16-m6-overworld-design.md#5-order-of-work) to a playable
 37-hex region. [Phase 1A](evidence/m6/phase-1a.md) generates and records the Vale
 on the server. In [phase 1B](evidence/m6/phase-1b.md) Hampton crossed five times
-without noticing the transition. [Phase 1C](evidence/m6/phase-1c.md) is in playtest.
-Run `cd server && ./gradlew region` to walk the Vale and plan a journey on M.
-On the [first regional walk](playtest-findings.md#m6-drowned-vale) Hampton
-spotted the lake, took the bridge road and followed clues towards the mine.
-Environmental stories and site entrances follow in phase 1D before the phase 2 watch loop.
+without noticing the transition. [Phase 1C](evidence/m6/phase-1c.md) recorded two
+[regional walks](playtest-findings.md#m6-drowned-vale). Hampton followed clues
+from the bridge road towards the mine, then found the dam and the abbey.
+
+**[Phase 1D](evidence/m6/phase-1d.md#hamptons-walk) passed its play check.**
+Hampton visited all three entrances and returned to the shore to follow
+up on earlier clues. All 912 events matched on replay. Run
+`cd server && ./gradlew region` to walk the Vale. The trial ends at the
+entrances. The phase 2 watch loop is next.
+
 The [proposed phase 5](specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)
 would start the Vale's creature library after the first integrated region playtest.
 

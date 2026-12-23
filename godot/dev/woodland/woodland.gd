@@ -71,6 +71,7 @@ func _ready() -> void:
 	hud.switch_walk.connect(_switch_walk)
 	hud.take_view.connect(_panorama)
 	hud.inspect.connect(_pick_landmark)
+	hud.take_bundle.connect(func(): _send("takeBundle"))
 	hud.point_at.connect(_point_at)
 	Net.error.connect(func(e): pending = false; hud.show_note("Woodland error",e))
 	Net.disconnected.connect(func(e): hud.show_note("Disconnected",e))
@@ -245,7 +246,7 @@ func _update(rebuilt: bool) -> void:
 		add_child(terrain)
 		terrain.build(data.land)
 		if data.land.has("chart"):
-			get_window().title = "Emberdelve · The Drowned Vale · The Old Survey"
+			get_window().title = "Emberdelve · The Drowned Vale · The missing expedition"
 			terrain.show_survey(overview)
 			sheet.rebuild(terrain)
 		hero = FIGURE.instantiate()
@@ -307,7 +308,7 @@ func _frame() -> void:
 		camera.look_at(focus)
 	if Table.woodland.land.has("stretch"):
 		terrain.frame_tower(camera.position,hero.position,overview)
-	hud.position_pins(camera,terrain.shown,hero.position,overview)
+	hud.position_pins(camera,terrain.shown,hero.position,overview,marker)
 	var mark := int(Table.woodland.view.waypoint)
 	var target := terrain.point(mark) if mark >= 0 else Vector3.INF
 	hud.compass.frame(yaw,hero.position,target,overview)
@@ -327,6 +328,18 @@ func _cell(mouse: Vector2) -> int:
 	var point: Vector3 = hit.position
 	var i := roundi(point.z)*terrain.width+roundi(point.x)
 	return i if i>=0 and i<terrain.heights.size() and Table.woodland.land.ground[i]!="-" else -1
+
+
+func _building(mouse: Vector2) -> String:
+	if overview or panorama or Table.woodland.view.fronts.is_empty():
+		return ""
+	var start := camera.project_ray_origin(mouse)
+	var end := start + camera.project_ray_normal(mouse)*600
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(start,end,5))
+	if hit.is_empty() or not hit.collider.has_meta("landmark"):
+		return ""
+	var key: String = hit.collider.get_meta("landmark")
+	return key if key in Table.woodland.view.nearby else ""
 
 
 func _route(cells: Array) -> void:
@@ -355,8 +368,13 @@ func _physics_process(_delta: float) -> void:
 	if not terrain or overview or panorama or orbiting or pending:
 		return
 	var cell := -1
-	if marker.is_empty() and not get_viewport().gui_get_hovered_control():
-		cell = _cell(get_viewport().get_mouse_position())
+	if not get_viewport().gui_get_hovered_control():
+		var mouse := get_viewport().get_mouse_position()
+		var building := _building(mouse)
+		if marker!=building:
+			_point_at(building)
+		if marker.is_empty():
+			cell = _cell(mouse)
 	if not marker.is_empty():
 		cell = int(Table.woodland.view.markers.get(marker,-1))
 	_hover(cell,Input.is_key_pressed(KEY_SHIFT))
@@ -409,6 +427,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
 				hud.seed_input.release_focus()
+				var building := _building(event.position)
+				if not building.is_empty():
+					_pick_landmark(building)
+					return
 				var cell := _cell(event.position)
 				if cell < 0 and overview:
 					# A ray exactly on a shared vertex can miss both floor triangles.

@@ -34,6 +34,7 @@ final class RegionTerrain {
     private final List<Atlas.Road> roads=new ArrayList<>(), hidden=new ArrayList<>();
     private final List<Integer> span=new ArrayList<>(), stones=new ArrayList<>(), cut=new ArrayList<>();
     private final BitSet paved=new BitSet();
+    private final BitSet buildings=new BitSet();
     private final int start,fork,crest;
     private final Bank nearBank;
 
@@ -97,14 +98,20 @@ final class RegionTerrain {
         places.put(DAM,cell(centre(region.dam())));
         places.put(broken?BRIDGE:SPAN,bank(1,3.0/n));
         places.put(TOWER,bank(1.10,-.175));
-        if (hasFord) places.put(FORD,bank(ford,3.0/n));
         places.put(LAMP,bank(ford-.12,.095));
         places.put(CAMP,bank(1.55,.19));
         places.put(TRAIL,bank(1.29,.125));
         placeRoads();
+        var fronts=placeStories();
         dress();
+        // The bank must look the same with or without a crossing. Find a free
+        // foothold after scattering rocks and trees instead of cutting a clearing.
+        if (hasFord) beside(FORD,bank(ford,3.0/n));
         ridge();
+        for (var front:fronts.values()) buildFront(front);
+        sluicePool(fronts.get(DAM));
         grade();
+        var stories=shoreEvidence(fronts);
         var known=new EnumMap<Place,Integer>(Place.class);
         for (var p:List.of(ABBEY,MINE)) known.put(p,places.get(p));
         var stream=new ArrayList<Integer>();
@@ -117,9 +124,136 @@ final class RegionTerrain {
         };
         var focus=centre(region.opening().focus()).plus(side.times(region.opening().crest().across()*.01));
         var atlas=new Atlas(chart,List.copyOf(hidden),List.copyOf(span),List.copyOf(stones),
-                List.copyOf(cut),region.choice().cue(),lake.yaw(),near.times(-1).yaw(),skyline,focus.yaw());
-        return new Woodland((int)region.seed(),width,rows,start,elevation,new String(ground),
+                List.copyOf(cut),region.choice().cue(),lake.yaw(),near.times(-1).yaw(),skyline,focus.yaw(),stories);
+        var land=new Woodland((int)region.seed(),width,rows,start,elevation,new String(ground),
                 Map.copyOf(places),null,atlas);
+        stories.validate(region,land);
+        return land;
+    }
+
+    private List<Integer> course(Purpose purpose) {
+        return java.util.stream.Stream.concat(roads.stream(),hidden.stream())
+                .filter(r->r.id().equals(purpose.name())).findFirst().orElseThrow().cells();
+    }
+
+    /** Lay the three stories along the journeys that gave rise to them. */
+    private Map<Place,ValeStories.Front> placeStories() {
+        var pilgrim=course(Purpose.PILGRIMAGE);
+        var carts=course(Purpose.ORE_CARTS);
+        beside(CHART,pilgrim.get(pilgrim.indexOf(fork)-10));
+        beside(BELLS,pilgrim.get(pilgrim.indexOf(fork)+4));
+        places.put(RUTS,carts.get(carts.size()-25));
+        var fronts=new EnumMap<Place,ValeStories.Front>(Place.class);
+        var dam=front(DAM,8,2);
+        fronts.put(DAM,dam);
+        beside(GAUGE,dam.cell(width,4,-1));
+        var pit=front(MINE,2,3);
+        fronts.put(MINE,pit);
+        beside(NOTE,carts.get(carts.size()-12));
+        places.put(MINE_SIGN,carts.get(carts.size()-5));
+        beside(BUNDLE,pit.cell(width,-5,-2));
+        beside(SHIFT,pit.cell(width,5,-2));
+        var church=front(ABBEY,2,4);
+        fronts.put(ABBEY,church);
+        beside(ABBEY_SIGN,church.cell(width,-3,-3));
+        beside(LEDGER,church.cell(width,4,-2));
+
+        return fronts;
+    }
+
+    // Use an existing gap on the silt. A clearing on the opening map would betray the door.
+    private ValeStories shoreEvidence(Map<Place,ValeStories.Front> fronts) {
+        var prison=region.site(Region.Place.ANCIENT_PRISON);
+        var shore=centre(prison.entrance().hex());
+        var wet=region.land().tiles().stream().filter(t->t.terrain()==Terrain.DEEP_WATER
+                && t.hex().distance(prison.entrance().hex())==1).findFirst().orElseThrow();
+        var slope=centre(wet.hex()).plus(shore.times(-1));
+        int door=beside(DOOR,cell(shore.plus(slope.times(.32))));
+        beside(STEPS,cell(shore.plus(slope.times(.32-9.0/n))));
+        beside(HATCH_SIGN,cell(shore.plus(slope.times(.32-3.0/n))));
+        var sketch="A mason’s sketch marks stairs "+bearing(places.get(DAM),door)+" of here, below the old waterline.";
+        var signs=Map.of(MINE_SIGN,region.site(Region.Place.ABANDONED_MINE).sign(),
+                ABBEY_SIGN,region.site(Region.Place.DROWNED_ABBEY).sign(),HATCH_SIGN,prison.sign());
+        var cue=region.choice();
+        boolean ridge=cue.fork().hex().equals(region.dam());
+        var branch=switch (cue.cue()) {
+            case SURVEY -> ridge ? "The survey shows a shore road and a high road splitting at the dam."
+                    : "Two routes on the survey. One via the sluices, one via the bridge.";
+            case SIGNPOST -> ridge ? "Two arms point to the dam. Beyond it, one arrow climbs and one follows the water."
+                    : "A carved bell points towards the sluices. A second arm points to the bridge.";
+            case MILESTONES -> ridge ? "Carved bells lead to the dam. A second way skirts the ridge above it."
+                    : "Beyond the turn to the bridge, a line of bell stones leads off towards the dam.";
+        };
+        return new ValeStories(signs,fronts,sketch,branch);
+    }
+
+    private String bearing(int a,int b) {
+        double angle=atan2(b%width-a%width,a/width-b/width);
+        return List.of("north","northeast","east","southeast","south","southwest","west","northwest")
+                .get(floorMod(round(angle*4/PI),8));
+    }
+
+    private int beside(Place p,int preferred) {
+        for (int r=0;r<12;r++) for (int x=-r;x<=r;x++) for (int z=-r;z<=r;z++) {
+            int i=preferred+x+z*width;
+            if (max(abs(x),abs(z))!=r || "-w^#f=xrT".indexOf(ground[i])>=0 || paved.get(i) || buildings.get(i)) continue;
+            if (places.values().stream().noneMatch(j->abs(i%width-j%width)<3 && abs(i/width-j/width)<3)) {
+                places.put(p,i);
+                return i;
+            }
+        }
+        throw new IllegalStateException("No approach for "+p);
+    }
+
+    /** Place solid stone beside the road. The server and Godot share this footprint. */
+    private ValeStories.Front front(Place place,int halfWidth,int depth) {
+        int at=places.get(place);
+        // Prefer the face seen from the woods. The approach and the road still have to fit.
+        var directions=List.of(width,-width,1,-1).stream()
+                .sorted(Comparator.comparingDouble((Integer b)->lake.dot(new Vec(b%width,b/width))).reversed()).toList();
+        for (int back:directions) for (int gap=3;gap<=7;gap++) {
+            for (int shift=0;shift<=halfWidth;shift++) for (int sign:new int[]{1,-1}) {
+                int dx=back%width,dz=back/width;
+                int origin=at+gap*back+shift*sign*(dz-dx*width);
+                var f=new ValeStories.Front(origin,dx,dz,halfWidth,depth);
+                if (!fits(f)) continue;
+                for (int x=-halfWidth;x<=halfWidth;x++) for (int row=0;row<depth;row++)
+                    buildings.set(f.cell(width,x,row));
+                return f;
+            }
+        }
+        throw new IllegalStateException("No room beside "+place);
+    }
+
+    private boolean fits(ValeStories.Front f) {
+        for (int x=-f.halfWidth();x<=f.halfWidth();x++) for (int row=-2;row<f.depth();row++) {
+            int i=f.cell(width,x,row);
+            if (!inside(i) || "w^f=".indexOf(ground[i])>=0 || places.containsValue(i)
+                    || row>=0 && paved.get(i)) return false;
+        }
+        return true;
+    }
+
+    private void buildFront(ValeStories.Front f) {
+        for (int x=-f.halfWidth();x<=f.halfWidth();x++) for (int row=-2;row<f.depth();row++) {
+            int i=f.cell(width,x,row);
+            if (row>=0) ground[i]='#';
+            else if (ground[i]!='p') ground[i]='g';
+        }
+    }
+
+    // Water stands behind the sluices. Leave the verge of each approach intact.
+    private void sluicePool(ValeStories.Front dam) {
+        for (int x=-dam.halfWidth()+1;x<dam.halfWidth();x++) {
+            int depth=dam.depth()+12-x*x/6;
+            for (int row=dam.depth();row<depth;row++) {
+                int i=dam.cell(width,x,row);
+                if ("gTbrs".indexOf(ground[i])<0 || places.containsValue(i)
+                        || paved.get(i-width) || paved.get(i+width) || paved.get(i+1) || paved.get(i-1)) break;
+                ground[i]='w';
+                elevation[i]=-22;
+            }
+        }
     }
 
     private void district(Tile tile) {
@@ -223,7 +357,6 @@ final class RegionTerrain {
         var rng=new GenRandom(region.seed()*31+n);
         var clearing=new BitSet();
         for (var place:places.entrySet()) {
-            if (place.getKey()==FORD) continue;
             for (int dx=-4;dx<=4;dx++) for (int dz=-4;dz<=4;dz++) clearing.set(place.getValue()+dx+dz*width);
         }
         for (int i=0;i<ground.length;i++) {
@@ -259,6 +392,15 @@ final class RegionTerrain {
             for (int d:new int[]{0,1,width}) if (!paved.get(i+d) && "wf=".indexOf(ground[i+d])<0) ground[i+d]='r';
         }
         boolean passage=region.land().links().stream().anyMatch(l->l.kind()==Kind.HIDDEN_CUT);
+        // Both faces of the ridge must look the same from a distance, even with no passage.
+        // Keep loose rocks outside the ridge from turning the printed trail into part of the cut.
+        for (int j=12;j<=16;j++) for (int sideStep:new int[]{-1,1}) {
+            int i=cell(middle.plus(lake.times(j*sideStep/(double)n)));
+            for (int delta:new int[]{0,1,-1,width,-width})
+                if ("rTb".indexOf(ground[i+delta])>=0) ground[i+delta]='g';
+            if (passage && sideStep<0 && j==12) places.put(IVY,i);
+            if (passage && sideStep<0 && j==16) places.put(PRINTS,i);
+        }
         var path=new ArrayList<Integer>();
         int bend=region.seed()%2==0?6:-6;
         int last=-1;

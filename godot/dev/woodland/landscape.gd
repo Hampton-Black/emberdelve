@@ -2,6 +2,7 @@ extends Node3D
 
 ## Geometry and picking only. Terrain, heights, fog and all legal routes come from Java.
 const MIST := preload("res://dev/woodland/mist.gdshader")
+const StoryLandmarks := preload("res://dev/woodland/story_landmarks.gd")
 const RUINS := "res://world/kits/ruins/"
 const COLOURS := {
 	"T": "668047", "r": "868155", "p": "cfaa70", "f": "8cb8a0",
@@ -316,16 +317,21 @@ func update_sight(view: Dictionary) -> void:
 			root.position = point(int(view.markers[place]))
 			if place in ["BRIDGE","SPAN"]:
 				root.rotation.y = _river_yaw
-			elif place in ["MINE","ABBEY","DAM"]:
+			elif not _regional and place in ["MINE","ABBEY","DAM"]:
 				root.rotation.y = _road_yaw
 				root.translate_object_local(Vector3(3.6,0,1.65))
 			elif place in ["FORK","CREST"]:
 				root.rotation.y = _road_yaw
 				# Keep the sign and cairn on the verge instead of in the walking lane.
 				root.translate_object_local(Vector3(1.6,-0.07,0))
-			elif place=="SHORE":
+			elif view.headings.has(place):
+				root.rotation.y = view.headings[place]
+			elif place in ["SHORE","CHART","NOTE","BELLS"]:
 				root.rotation.y = _road_yaw
-			_landmark(root, place)
+			if _regional:
+				StoryLandmarks.build(self,root,place,view)
+			else:
+				_landmark(root,place)
 			if place == "SPAN":
 				for id in view.planks:
 					heights[int(id)] = 0.19
@@ -335,6 +341,10 @@ func update_sight(view: Dictionary) -> void:
 					heights[i] = 0.06
 					_rock(root,point(i)-root.position-Vector3.UP*0.12,Vector3(0.48,0.14,0.42),"b4ac96")
 			shown[place] = root
+	if shown.has("BUNDLE"):
+		shown.BUNDLE.get_node("Oilcloth").visible = view.get("supplies")==null
+	if shown.has("IVY") and "IVY" in view.read:
+		shown.IVY.scale.y = 0.22
 
 
 func _ground(cells: String,indices: PackedInt32Array) -> void:

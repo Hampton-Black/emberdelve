@@ -6,6 +6,7 @@ signal take_view
 signal stop
 signal overview
 signal inspect(place: String)
+signal take_bundle
 signal point_at(place: String)
 
 const GOLD := Color("efc589")
@@ -13,6 +14,8 @@ const INK := Color("152225f5")
 var seed_input := LineEdit.new()
 var sizes := OptionButton.new()
 var watch := Label.new()
+var stock := Label.new()
+var take_button := Button.new()
 var title := Label.new()
 var text := Label.new()
 var cue := Label.new()
@@ -93,6 +96,8 @@ func _ready() -> void:
 	head.text = "THE BORROWED LIGHT"
 	chapter.add_child(head)
 	chapter.add_child(_label(watch,21,ChromeFonts.ui(500),Color.WHITE))
+	chapter.add_child(_label(stock,19,ChromeFonts.ui(500),GOLD))
+	stock.hide()
 	watch.text = "Opening the woodland…"
 	add_child(controls)
 	controls.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -140,11 +145,16 @@ func _ready() -> void:
 	box.add_child(_label(text,24,ChromeFonts.voice(),Color("f9edda")))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size.x = 430
+	box.add_child(_button(take_button,"Take torch and potion",take_bundle.emit))
+	take_button.hide()
 	message.hide()
 	add_child(_label(cue,29,ChromeFonts.narration(),Color.WHITE))
 	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cue.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cue.offset_left = 310
+	cue.offset_right = -310
 	cue.offset_top = 160
 	var base := PanelContainer.new()
 	add_child(base)
@@ -216,7 +226,8 @@ func _generate(fresh: bool) -> void:
 	rebuild.emit(int(value),sizes.get_selected_id())
 
 
-func show_note(heading: String, body: String) -> void:
+func show_note(heading: String, body: String,offer := false) -> void:
+	take_button.visible = offer
 	title.text = heading
 	text.text = body
 	message.reset_size()
@@ -252,11 +263,18 @@ func update_view(rebuilt: bool) -> void:
 		data.land.seed,scale_width,view.spent/(2.0*scale_width)]
 	if _vale:
 		watch.text += "    ·    %d steps" % view.steps
+	stock.visible = view.get("supplies")!=null
+	if stock.visible:
+		stock.text = "Packed    ·    %d torch    ·    %d healing potion" % [view.supplies.torches,view.supplies.potions]
+	if _regional:
+		message.position.y = 148 if stock.visible else 128
+	if not view.get("canTake",false):
+		take_button.hide()
 	if _on_map and _regional:
 		message.hide()
 	elif not view.note.is_empty():
 		cue.text = ""
-		show_note(view.cue,view.note)
+		show_note(view.cue,view.note,view.canTake and view.cue==view.labels.get("BUNDLE"))
 	elif not view.cue.is_empty() and (not _vale or view.cue not in view.labels.values()):
 		cue.text = view.cue
 		_expiry = Time.get_ticks_msec()+3500
@@ -276,16 +294,24 @@ func update_view(rebuilt: bool) -> void:
 			pins[p] = pin
 			if _vale:
 				var caption := _label(Label.new(),22,ChromeFonts.ui(700),GOLD)
-				caption.text = view.labels[p]
 				caption.add_theme_stylebox_override("normal",_style(INK))
 				caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				caption.gui_input.connect(_caption_input.bind(p))
 				pin.add_child(caption)
 				_captions[p] = caption
 				_noticed[p] = Time.get_ticks_msec()
+		if _vale and _captions[p].text!=view.labels[p]:
+			_captions[p].text = view.labels[p]
+			_captions[p].reset_size()
 		pins[p].text = "◇" if p in view.read else "◆"
 
 
-func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map: bool) -> void:
+func _caption_input(event: InputEvent,place: String) -> void:
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		inspect.emit(place)
+
+
+func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map: bool, hovered: String) -> void:
 	if Time.get_ticks_msec()>_expiry:
 		cue.text = ""
 	party_pin.visible = on_map and not _regional
@@ -293,6 +319,7 @@ func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map
 	vista_button.visible = not on_map and (_panorama or view.atCrest)
 	if on_map:
 		party_pin.position = camera.unproject_position(party) - party_pin.size*Vector2(0.5,0.88)
+	var occupied: Array[Rect2] = []
 	for p in pins:
 		if on_map and _regional:
 			pins[p].hide()
@@ -304,7 +331,9 @@ func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map
 			var nearby: bool = p in view.nearby
 			var caption: Label = _captions[p]
 			var age := Time.get_ticks_msec()-int(_noticed[p])
-			var highlight := b.is_hovered() or (not on_map and nearby and Input.is_key_pressed(KEY_ALT))
+			var labels := not on_map and nearby and Input.is_key_pressed(KEY_ALT)
+			caption.mouse_filter = Control.MOUSE_FILTER_STOP if labels else Control.MOUSE_FILTER_IGNORE
+			var highlight: bool = b.is_hovered() or labels or (_regional and p==hovered)
 			caption.modulate.a = 1.0 if highlight else clampf((2200-age)/600.0,0,1) if nearby and not on_map else 0.0
 			caption.visible = caption.modulate.a>0
 			caption.position = Vector2((b.size.x-caption.size.x)*0.5,-caption.size.y-6)
@@ -313,7 +342,7 @@ func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map
 			if not on_map and not nearby and not _panorama and p not in ["TOWER","SHORE"]:
 				b.visible = false
 				continue
-			pos.y += 0 if on_map else 3.6 if high else 5.8 if p=="ABBEY" else 0.8
+			pos.y += 0 if on_map else 3.6 if high else 4.0 if p=="ABBEY" else 1.9 if p in ["MINE","DAM"] else 0.8
 		else:
 			pos.y += 6.8 if high else 2.9 if p=="CAVE" else 2.45 if p in ["POST","LAMP","TOWER"] else 1.75
 		b.visible = not camera.is_position_behind(pos)
@@ -324,3 +353,15 @@ func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map
 				var body := camera.unproject_position(party + Vector3.UP*0.9)
 				if caption.get_global_rect().grow(40).has_point(body):
 					caption.position.y = body.y-b.position.y-caption.size.y-55
+				if caption.visible:
+					var area := caption.get_global_rect().grow(2)
+					for j in occupied.size():
+						var collision := false
+						for rect in occupied:
+							if area.intersects(rect):
+								area.position.y = rect.position.y-area.size.y
+								collision = true
+						if not collision:
+							break
+					caption.position.y = area.position.y+2-b.position.y
+					occupied.append(area)

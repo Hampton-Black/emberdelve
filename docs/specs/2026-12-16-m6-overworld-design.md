@@ -682,6 +682,12 @@ unresolved. The ending conditions stay the same (§8 Q9). See the
 Each optional site can help at the abbey (§8 Q11). The party can go straight
 to the abbey and win without discovering what lies beneath the valley.
 
+**Identifying the third entrance, 2026-12-23.** A party that finds the
+entrance on foot sees *Sealed doorway*. Use that name for the marker on M
+and for nearby labels. Inspecting the stonework identifies the *Ancient
+Prison* and updates both views. Either lead or a chance discovery works.
+No prior visit to the mine, check or second clue is required.
+
 **Settled signs at site entrances.** Start with evidence of danger that
 the party can observe on the approach, before deciding whether to enter.
 An obvious sign needs no successful check. The server bases each sign on

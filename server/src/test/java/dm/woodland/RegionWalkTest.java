@@ -42,6 +42,35 @@ class RegionWalkTest {
         assertEquals(142548,end.at());
     }
 
+    @Test void replayTheWalkFromTheSluicesToTheDoorway() throws Exception {
+        var log=Path.of("../docs/evidence/m6/region-shore.jsonl");
+        var end=Journey.replay(log);
+        var cells=checkRecordedSteps(log,end,DAM,GAUGE,STEPS,DOOR);
+        assertTrue(cells.containsAll(List.of(153389,151358,151359)));
+        assertEquals(264,end.steps());
+        assertEquals(580,end.spent());
+        assertFalse(end.found().contains(MINE));
+        assertEquals("Ancient Prison",end.label(DOOR));
+        assertFalse(end.read().contains(HATCH_SIGN));
+    }
+
+    @Test void replayThePlayersReturnToTheShoreAfterTheAbbey() throws Exception {
+        var log=Path.of("../docs/evidence/m6/region-stories.jsonl");
+        var end=Journey.replay(log);
+        var cells=checkRecordedSteps(log,end,CHART,BELLS,FORK,SHORE,RUTS,NOTE,NOTE,
+                MINE_SIGN,SHIFT,BUNDLE,MINE,GAUGE,DAM,STEPS,LEDGER,ABBEY_SIGN,ABBEY,HATCH_SIGN,DOOR);
+        var m=end.land();
+        int door=m.places().get(DOOR);
+        // The first approach came close. The return from the abbey triggered the pause.
+        assertEquals(5,cells.subList(0,726).stream().mapToInt(c->m.distance(c,door)).min().orElseThrow());
+        assertEquals(4,m.distance(cells.get(726),door));
+        assertEquals("Ancient Prison",end.label(DOOR));
+        assertEquals(new Journey.Supplies(1,1),end.supplies());
+        assertEquals(749,end.steps());
+        assertEquals(1826,end.spent());
+        assertEquals(169041,end.at());
+    }
+
     private static List<Integer> checkRecordedSteps(Path log,Journey.State end,Woodland.Place... expected) throws Exception {
         var m=end.land();
         var cells=new ArrayList<Integer>();
@@ -71,6 +100,19 @@ class RegionWalkTest {
             var id=seed+"/"+n+" ";
             assertEquals(37,atlas.chart().districts().size());
             assertEquals(Set.of(ABBEY,MINE),atlas.chart().sites().keySet());
+            var front=atlas.stories().fronts().get(DAM);
+            for (int x=-front.halfWidth();x<=front.halfWidth();x++) {
+                assertTrue(m.open(front.cell(m.width(),x,-1)),id);
+                for (int row=0;row<front.depth();row++)
+                    assertFalse(m.open(front.cell(m.width(),x,row)),id);
+            }
+            assertTrue(Trails.visible(m,m.places().get(FORK)).get(m.places().get(BELLS)),id+"missed choice");
+            assertTrue(m.distance(m.places().get(FORK),m.places().get(BELLS))<=9,id+"late choice");
+            for (var sign:List.of(LEDGER,ABBEY_SIGN,MINE_SIGN)) {
+                int entrance=m.places().get(sign==MINE_SIGN?MINE:ABBEY);
+                int clue=m.places().get(sign);
+                assertTrue(m.distance(entrance,clue)<=9 && Trails.visible(m,entrance).get(clue),id+sign);
+            }
             var reachable=Trails.reachable(m);
             for (var d:atlas.chart().districts()) {
                 var t=r.land().tile(d.hex()).terrain();
@@ -160,6 +202,9 @@ class RegionWalkTest {
                 finish(j);
                 assertEquals(m.places().get(ABBEY),j.state().at());
                 assertFalse(j.state().found().contains(MINE));
+                assertTrue(j.state().found().containsAll(List.of(BELLS,ABBEY_SIGN,LEDGER)));
+                assertTrue(j.state().passage().isEmpty());
+                assertTrue(j.state().read().isEmpty());
                 assertEquals(plan.cost(),j.state().spent());
                 assertTrue(j.state().matches(Journey.replay(log)));
             }
@@ -178,8 +223,30 @@ class RegionWalkTest {
         var g=r.land();
         var links=g.links().stream().filter(l->l.kind()!=oldKind || newKind!=null).map(
                 l->l.kind()==oldKind?new Link(l.a(),l.b(),newKind):l).toList();
+        // With an intact bridge, the public alternative crosses there instead of at the removed ford.
+        var choice=r.choice();
+        if (newKind==Kind.BRIDGE) {
+            var bridge=r.roads().stream().filter(a->a.purpose()==Region.Purpose.BRIDGE_ROAD).findFirst().orElseThrow();
+            choice=new Region.Choice(bridge.course().getFirst(),choice.cue(),choice.shore(),bridge.course());
+        }
         return new Region(r.seed(),r.lore(),new Geography(g.tiles(),g.highWaterMark(),g.river(),links),
-                r.sites(),r.dam(),r.camp(),r.opening(),r.roads(),r.survey(),r.choice());
+                r.sites(),r.dam(),r.camp(),r.opening(),r.roads(),r.survey(),choice);
+    }
+
+    @Test void aRockOrTreeOnTheBankDoesNotHideTheFordForever() throws Exception {
+        for (int n:List.of(64,96,128)) {
+            var r=generator.generate(n==128?23:24);
+            var m=RegionTerrain.build(r,n);
+            int ford=m.places().get(FORD);
+            assertTrue(m.open(ford));
+            assertTrue(m.region().stones().stream().anyMatch(i->m.distance(i,ford)<=2));
+            try (var j=new Journey(dir.resolve("ford"+n))) {
+                j.startVale(new Woodland(m.seed(),m.width(),m.rows(),ford,m.heights(),m.ground(),m.places(),null,m.region()));
+                var inspected=(Journey.View)j.act(order("walk",FORD.name(),-1));
+                assertTrue(inspected.read().contains(FORD));
+                assertEquals(m.region().stones(),inspected.stones());
+            }
+        }
     }
 
     @Test void theSurveyCannotTestAnUnseenBridgeFordOrCut() throws Exception {
@@ -264,10 +331,11 @@ class RegionWalkTest {
     }
 
     // Only the driver can see the entire field. Each order must be legal from current observations.
-    private static void scout(Journey j,int to) throws Exception {
+    static void scout(Journey j,int to) throws Exception {
         var m=j.state().land();
         var all=new BitSet();
         all.set(0,m.ground().length());
+        m.region().cut().forEach(all::clear);
         var route=Trails.route(m,j.state().at(),to,all);
         assertFalse(route.isEmpty());
         int pos=0;
@@ -326,6 +394,12 @@ class RegionWalkTest {
             for (var j:List.of(through,collapse)) {
                 j.startVale(new Woodland(m.seed(),m.width(),m.rows(),start,m.heights(),
                         j==through?m.ground():blocked.toString(),m.places(),null,m.region()));
+                assertTrue(j.state().found().contains(IVY));
+                assertTrue(preview(j,"RETRACE",cut.getFirst()).route().isEmpty());
+                j.act(order("walk",IVY.name(),-1));
+                finish(j);
+                assertTrue(j.state().read().contains(IVY));
+                assertTrue(j.state().passage().contains(cut.getFirst()));
                 // Enter the first bend, turn back and walk round the ridge in the open.
                 for (int cell:cut.subList(0,6)) {
                     j.act(request("walk",cell));

@@ -13,13 +13,33 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-23 · A reason to return to the shore (`emberdelve-m6o.10`).**
+Hampton [walked to all three entrances](evidence/m6/phase-1d.md#hamptons-walk)
+on seed 6. He said that exploration felt rewarding and the clues suggested
+a further site where the missing crew might be. He already wanted to find
+the prison. After passing one square outside its discovery range, he
+returned from the abbey to follow up on the dam sketch or the steps.
+He identified the site on his 749th step. The [recording](evidence/m6/region-stories.jsonl)
+preserves what the party actually inspected. The crew's whereabouts are
+Hampton's theory.
+
+**2026-12-23 · The same directions three times (`emberdelve-m6o.23`).**
+Reissuing the [recorded orders](evidence/m6/region-stories.jsonl) produced
+the same sentence on spotting the bell stones at step 52, inspecting them
+at 60 and inspecting the crossroads at 67. Each inspection cost six units.
+Keep the passing cue and give the two stops different details about the road.
+
 **2026-12-23 · Through the dam wall (`emberdelve-m6o.21`).**
 On the [second regional walk](evidence/m6/region-dam.jsonl) Hampton
 followed the shore to the dam and walked through the masonry. He inspected
 the dam at step 162 and the abbey at step 352. The old survey with moving
 fog looked good to him for now. [Checking the recorded steps in Godot](evidence/m6/phase-1c.md#the-dam-road)
 placed the party inside the wall on three steps. The server marked those
-squares as paved road.
+squares as paved road. In [phase 1D](evidence/m6/phase-1d.md) the server
+reserves two rows of stone and sends their location to Godot. Testing the
+same 701 foot positions against the new meshes found no overlap. A separate
+walk visited the three affected squares, inspected a sluice wheel and
+continued along the road.
 
 **2026-12-23 · A softer edge to the survey (`emberdelve-m6o.20`).**
 After comparing grey terrain and fog, Hampton preferred fog over unknown
