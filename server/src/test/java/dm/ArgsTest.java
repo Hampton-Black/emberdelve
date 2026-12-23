@@ -14,6 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArgsTest {
 
     @Test
+    void dumpRegionTakesASeedIndependentlyOfTheSite() {
+        var args = Args.parse(new String[]{"--dump-region", "-71"});
+        assertEquals(-71L, args.dumpRegionSeed());
+        assertNull(args.generateSeed());
+        assertNull(args.dumpSeed());
+        assertThrows(IllegalArgumentException.class, () -> Args.parse(new String[]{"--dump-region"}));
+    }
+
+    @Test
     void defaultsToSevenThousandSeventyAndRealDice() {
         var args = Args.parse(new String[] {});
         assertEquals(7070, args.port());

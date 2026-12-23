@@ -11,7 +11,7 @@ import java.util.Optional;
  * server misreads is a client that attaches to nothing with no error worth reading.
  */
 public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path> replay,
-                   Long dumpSeed, SiteKind site, Integer measureDress) {
+                   Long dumpSeed, SiteKind site, Integer measureDress, Long dumpRegionSeed) {
 
     /**
      * What a delve is played on (M1 spec §9). Generated is the default since the M1 gate passed;
@@ -26,7 +26,7 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
     public Args(boolean demoMode, int port, Long generateSeed, Optional<Path> replay,
                 Long dumpSeed) {
         this(demoMode, port, generateSeed, replay, dumpSeed,
-                generateSeed == null ? SiteKind.AUTHORED : SiteKind.GENERATED, null);
+                generateSeed == null ? SiteKind.AUTHORED : SiteKind.GENERATED, null, null);
     }
 
     private static final int DEFAULT_PORT = 7070;
@@ -37,6 +37,7 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
         Long seed = null;
         Optional<Path> replay = Optional.empty();
         Long dump = null;
+        Long dumpRegion = null;
         SiteKind site = null;
         Integer measure = null;
 
@@ -53,6 +54,10 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
                 }
                 case "--dump" -> {
                     dump = Long.parseLong(value(args, i, "--dump"));
+                    i++;
+                }
+                case "--dump-region" -> {
+                    dumpRegion = Long.parseLong(value(args, i, "--dump-region"));
                     i++;
                 }
                 case "--site" -> {
@@ -83,7 +88,7 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
         if (site == null) {
             site = SiteKind.GENERATED;
         }
-        return new Args(demo, port, seed, replay, dump, site, measure);
+        return new Args(demo, port, seed, replay, dump, site, measure, dumpRegion);
     }
 
     private static String value(String[] args, int at, String flag) {

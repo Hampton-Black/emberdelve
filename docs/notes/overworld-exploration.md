@@ -19,6 +19,47 @@ extends that trial to two neighbours and then the whole region.
 **Exploration time.** The party spends time covering ground and undertaking substantial
 activities. The [comparison](#what-spends-a-watch) explains why we chose both.
 
+## The server layout in phase 1A
+
+[Compare twenty recorded layouts](../evidence/m6/vale.html) or run
+`cd server && ./gradlew run --args='--dump-region 6'`. The dump starts with the
+order's brief and the pre-flood survey. Everything below `SERVER ONLY` contains spoilers.
+The [seed comparison](../evidence/m6/phase-1a.md) records how the routes were checked.
+
+`dm.region.RegionGenerator` fits one authored basin to the seed. It turns and reflects the
+valley, changes the extent of the water and varies the ridges, woods, roads and approaches.
+The old trade road crosses the basin. The mine track carried ore and the pilgrim road
+led to the abbey. A road can still appear on `Region.Survey` where a bridge has fallen
+or the present lake covers the valley floor. Only the first ring and the start have
+detailed terrain on that map. On-foot discoveries come later.
+
+`Geography.Position` identifies connected ground. A river has two banks named facing
+downstream. One `Link` describes both directions of a passage. On an edge shared by
+two river hexes the river runs through the middle. `Link.edgeOffset` places each bank's
+opening one eighth of the local width to either side. The three widths share the same
+connections. The wooded approach, crest and crossroads use hundredths of the local
+width along and across the bearing from the start to the lake.
+
+`RegionRules` counts each change of hex once. An intact bridge or a ford connects the
+banks within one hex for zero **hex steps**. Time spent walking is a different measure.
+The detour calculation includes the hidden cut. Both direct routes to the abbey have to
+work with that cut closed and without visiting the mine. The server keeps the two walks
+and their cue for inspection. Showing those complete routes in play would give away
+unexplored ground.
+
+On generated boot, `GameEngine.startInRegion` records `RegionLaidOut` before
+`SiteLaidOut`. The first generated delve supplies the abbey's rooms. The regional
+history in [drowned-vale.json](../../server/src/main/resources/content/regions/drowned-vale.json)
+supplies its public premise to the room dress pass. `DmService.worldState` adds the order's
+brief to the projection. The hidden history and the evidence outside other sites stay
+out of the prompt. Each sign records the supporting room and occupant. `WorldState` keeps
+the region across delves and `ReplayRunner` reads the recorded layouts directly.
+
+The live dungeon still opens indoors. DESCEND AGAIN after extraction still generates
+an independent delve. The regional mine and prison layouts are available to the server
+and the replay tests. Their objectives are story premises at this stage. The ward in
+the prison is provisional. No cache quantities, ward effect or travel rules run yet.
+
 ## Two views of one journey
 
 The appeal of *Baldur's Gate 3* in this discussion was the freedom to notice something

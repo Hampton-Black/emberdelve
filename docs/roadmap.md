@@ -14,7 +14,8 @@ Epic `emberdelve-m6o` began with [one hero across delves](evidence/m6/phase-0.md
 In phase 0, DESCEND AGAIN after extraction takes the same party to another site.
 After the [woodland trial](evidence/m6/woodland.md), Hampton expanded
 [phase 1](specs/2026-12-16-m6-overworld-design.md#5-order-of-work) to a playable
-37-hex region. Test the walk between two neighbouring hexes first. The full
+37-hex region. [Phase 1A](evidence/m6/phase-1a.md) generates and records the Vale
+on the server. Phase 1B tests the walk between two neighbouring hexes. The full
 region, its overview and environmental stories come before the phase 2 watch loop.
 The [proposed phase 5](specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)
 would start the Vale's creature library after the first integrated region playtest.

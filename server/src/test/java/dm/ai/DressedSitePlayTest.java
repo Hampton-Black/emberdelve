@@ -59,6 +59,32 @@ class DressedSitePlayTest {
     }
 
     @Test
+    void valePremiseReachesBothModelsWithoutTheHiddenHistory() {
+        var site = site();
+        var client = new dm.generate.SiteDresserTestAccess(site).client(CONTENT.drownedVale().abbey());
+        var dresser = new SiteDresser(client, CONTENT.prompt("dress-site"), CONTENT.prompt("dress-room"));
+        var source = dm.generate.SiteSource.generated(CONTENT, dresser, site::seed,
+                () -> java.util.Optional.of(CONTENT.drownedVale().abbey()));
+        var first = source.take();
+        var engine = new GameEngine(CONTENT, new EventLog(), new ScriptedDiceRoller(10), first.rooms());
+        engine.useSite(first);
+        engine.startInRegion();
+        var service = dm(engine);
+        for (boolean prose : new boolean[]{true, false}) {
+            var prompt = service.worldState(prose);
+            assertTrue(prompt.contains(CONTENT.drownedVale().brief()));
+            assertTrue(prompt.contains("## The site: Drowned Abbey"));
+            assertFalse(prompt.contains("Ancient Prison"));
+            assertFalse(prompt.contains("forty-three"));
+            assertFalse(prompt.contains("sluices"));
+            assertFalse(prompt.contains("imitates human voices"));
+            for (var hidden : engine.state().region().orElseThrow().sites()) {
+                assertFalse(prompt.contains(hidden.sign().observation()));
+            }
+        }
+    }
+
+    @Test
     @DisplayName("the narrator is told the site, and a sign stands on the door until the room behind is empty")
     void siteAndSignsReachTheNarrator() {
         var site = site();

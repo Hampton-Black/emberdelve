@@ -15,6 +15,7 @@ import java.util.Optional;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Event.SessionStarted.class, name = "session_started"),
+        @JsonSubTypes.Type(value = Event.RegionLaidOut.class, name = "region_laid_out"),
         @JsonSubTypes.Type(value = Event.SiteLaidOut.class, name = "site_laid_out"),
         @JsonSubTypes.Type(value = Event.SiteEntered.class, name = "site_entered"),
         @JsonSubTypes.Type(value = Event.SiteLeft.class, name = "site_left"),
@@ -102,11 +103,15 @@ public sealed interface Event {
      * <p>10 (M5 phase 3b): a creature may carry spellcasting, a spell cast is an event, and an
      * effect may be held by concentration.
      *
-     * <p>11 (M6 phase 0): one session can contain several delves.
+     * <p>11 (M6): one session can contain several delves. Phase 1A adds the optional regional
+     * layout before the first site. Existing schema 11 sessions remain readable.
      */
     int SCHEMA_VERSION = 11;
 
     Instant at();
+
+    /** Present once in a generated Vale session. The seed is an identifier, never a replay recipe. */
+    record RegionLaidOut(Instant at, dm.region.Region region) implements Event {}
 
     record NarrationLogged(Instant at, String speakerId, String text) implements Event {}
 

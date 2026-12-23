@@ -87,6 +87,7 @@ public final class ReplayRunner {
                 continue;
             }
             switch (event) {
+                case Event.RegionLaidOut e -> log.append(e);
                 case Event.SiteLaidOut ignored -> {
                     int end = index + 1;
                     while (end < recorded.size() && !(recorded.get(end) instanceof Event.SiteLaidOut)) {
@@ -437,6 +438,9 @@ public final class ReplayRunner {
 
     /** Equality with the clock taken out of it: two runs never share a timestamp. */
     private static boolean sameFact(Event a, Event b) {
+        if (a instanceof Event.RegionLaidOut left && b instanceof Event.RegionLaidOut right) {
+            return left.region().equals(right.region());
+        }
         // Map iteration order can change between recording and replay.
         if (a instanceof Event.ConsumablesGranted left && b instanceof Event.ConsumablesGranted right) {
             return left.counts().equals(right.counts());

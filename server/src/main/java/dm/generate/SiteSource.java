@@ -6,6 +6,7 @@ import dm.engine.Site;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
@@ -46,6 +47,11 @@ public final class SiteSource {
      */
     public static SiteSource generated(ContentLoader content, SiteDresser dresser,
                                        LongSupplier seeds) {
+        return generated(content, dresser, seeds, Optional::empty);
+    }
+
+    public static SiteSource generated(ContentLoader content, SiteDresser dresser,
+                                       LongSupplier seeds, Supplier<Optional<SiteDressing>> premise) {
         var generator = new SiteGenerator(content);
         return new SiteSource(() -> {
             long seed = seeds.getAsLong();
@@ -56,7 +62,8 @@ public final class SiteSource {
                 return Site.undressed(site.toRooms());
             }
             long began = System.nanoTime();
-            var dressed = dresser.dress(site);
+            var dressed = premise.get().map(fixed -> dresser.dress(site, fixed))
+                    .orElseGet(() -> dresser.dress(site));
             log.info("dressed site {} as \"{}\" in {}ms", seed, dressed.site().name(),
                     (System.nanoTime() - began) / 1_000_000);
             return Site.dressed(site.toRooms(), dressed.site(), dressed.rooms());

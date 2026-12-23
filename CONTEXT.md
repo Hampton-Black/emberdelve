@@ -91,6 +91,17 @@ part of its perimeter that overhangs the shared run.
 
 ## The world
 
+**Region** — the landscape around a session's three sites. `RegionLaidOut` records the
+accepted geography, the sites and the party's starting **survey**. A landmark such as the dam
+is part of the landscape. Visiting it keeps the party outdoors.
+
+**Hex** — a six-mile span across the flats of the region map. A **hex step** changes hex
+along a traversable route. Opposite banks of one river hex can be two steps apart if the
+party has to go upstream and come back.
+
+**Survey** — the geography on the party's map when the expedition sets out. A road on a
+pre-flood survey describes its former course. Its present condition is a separate fact.
+
 **Room** — one place, authored (`RoomDefinition`) or generated (`GeneratedRoom`). Terrain
 belongs to the room, not to combat — `isObstructed` holds whether or not anyone has rolled
 initiative.

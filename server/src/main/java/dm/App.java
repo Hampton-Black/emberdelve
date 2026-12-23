@@ -46,6 +46,11 @@ public final class App {
 
     public static void main(String[] args) {
         var cli = Args.parse(args);
+        if (cli.dumpRegionSeed() != null) {
+            var region = new dm.region.RegionGenerator(new ContentLoader()).generate(cli.dumpRegionSeed());
+            System.out.print(dm.region.RegionDumper.dump(region));
+            return;
+        }
         if (cli.dumpSeed() != null) {
             // No key and no server: the site as text, for the mush check (M1 spec §9, §10).
             System.out.print(dm.generate.SiteDumper.dump(new ContentLoader(), cli.dumpSeed()));
@@ -73,7 +78,7 @@ public final class App {
 
         // What each delve is played on (M1 spec §9). A generated site since the M1 gate passed;
         // --site authored keeps the fixed point every M4 measurement was taken in.
-        var sites = siteSource(cli, config, content);
+        var sites = siteSource(cli, config, content, eventLog);
         var first = firstSite(sites, cli);
         var engine = new GameEngine(content, eventLog, dice, first.rooms(),
                 dm.engine.ClockDraw.random(),
@@ -85,7 +90,8 @@ public final class App {
                 engine.rooms().seed(),
                 config.orElse("DM_MODEL_TOOLS", "none"),
                 config.orElse("DM_MODEL_PROSE", "none")));
-        engine.start();
+        if (sites.generated()) engine.startInRegion();
+        else engine.start();
 
         // Everything up to T5 runs without a key; only narration needs one.
         DmService dm = null;
@@ -233,7 +239,7 @@ public final class App {
                 content.prompt("dress-site"), content.prompt("dress-room"));
     }
 
-    private static SiteSource siteSource(Args cli, Config config, ContentLoader content) {
+    private static SiteSource siteSource(Args cli, Config config, ContentLoader content, EventLog logbook) {
         if (cli.site() == Args.SiteKind.AUTHORED) {
             return SiteSource.authored(content, AUTHORED_SITE);
         }
@@ -246,7 +252,11 @@ public final class App {
                 ? cli::generateSeed
                 // Positive and short enough to type back into --generate or --dump.
                 : () -> random.nextLong(1, 1_000_000_000L);
-        return SiteSource.generated(content, dresser, seeds);
+        // The first generated site is the abbey. Phase 0's DESCEND AGAIN still draws independent
+        // delves after extraction. A loss starts another Vale.
+        return SiteSource.generated(content, dresser, seeds, () ->
+                logbook.state().ending().filter(e -> e != dm.model.Ending.PARTY_LOST).isPresent()
+                        ? java.util.Optional.empty() : java.util.Optional.of(content.drownedVale().abbey()));
     }
 
     /** The site the process boots on. A dress pass that keeps failing stops the boot. */

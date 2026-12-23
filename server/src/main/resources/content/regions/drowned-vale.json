@@ -1,0 +1,27 @@
+{
+  "id": "drowned-vale",
+  "abbey": {
+    "name": "Drowned Abbey",
+    "premise": "The order built this abbey on the valley road. The falling reservoir has exposed its doors for the first time in decades.",
+    "whyTheReliquary": "The order kept its sacred relic here before the flood."
+  },
+  "brief": "## The Drowned Vale\n\nDecades ago a dam flooded the valley. Now the water is falling. Someone has been lighting candles inside the Drowned Abbey.\n\nThe order's first expedition went to recover a sacred relic and stopped sending word. The order has hired the party to bring back the abbey's reliquary. Any news of the missing crew would be welcome. The recovery alone fulfils the contract.\n\nThe order shared this message from Nell before the party set out. The crew used the Abandoned Mine as its rendezvous and stored spare torches and healing potions there.\n\n“If we become separated, we'll regroup at the old mine. I've left the spare torches and healing draughts there.”\n— Nell",
+  "history": "An earlier civilisation built a prison beneath the valley. Miners digging for ore damaged its seal. The prisoner imitates human voices. The abbey helped the dam builders flood the workings to contain it. The flood covered the old trade road, settlements and the abbey itself. The order's crew began salvaging valuables. Some went missing during excavation. Hearing familiar voices from the tunnels, their companions opened the sluices to rescue them. Each attempt weakens the prison. Nobody knows who survived.",
+  "premises": [
+    {
+      "place": "DROWNED_ABBEY",
+      "required": true,
+      "objective": "The reliquary holds the relic and the abbey's original record of the flooding. “All forty-three miners were accounted for by nightfall. We could still hear forty-three men calling from below.”"
+    },
+    {
+      "place": "ABANDONED_MINE",
+      "required": false,
+      "objective": "The expedition left its main cache of spare torches and healing potions inside the mine and a smaller share at the camp outside."
+    },
+    {
+      "place": "ANCIENT_PRISON",
+      "required": false,
+      "objective": "Recover the old ward against the voices that carry into the abbey."
+    }
+  ]
+}

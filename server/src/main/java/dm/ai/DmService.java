@@ -1025,6 +1025,7 @@ public final class DmService {
         var sb = new StringBuilder();
 
         sb.append("# Current state\n\n");
+        engine.state().region().ifPresent(r -> sb.append(r.lore().brief()).append("\n\n"));
         engine.siteDressing().ifPresent(site -> sb.append(theSite(site)));
         sb.append("## Room: ").append(room.name()).append("\n\n");
         // Not hasVisited: the fold marks a room visited the moment the party walks in, so that

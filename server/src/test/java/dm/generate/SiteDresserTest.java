@@ -88,13 +88,20 @@ class SiteDresserTest {
      */
     static class SiteClient implements DmClient {
         final SiteGenerator.GeneratedSite site;
+        final SiteDressing expectedPremise;
         final Function<RoomDefinition, String> roomReply;
         final AtomicInteger siteCalls = new AtomicInteger();
         final AtomicInteger roomCalls = new AtomicInteger();
 
         SiteClient(SiteGenerator.GeneratedSite site, Function<RoomDefinition, String> roomReply) {
+            this(site, roomReply, SITE);
+        }
+
+        SiteClient(SiteGenerator.GeneratedSite site, Function<RoomDefinition, String> roomReply,
+                   SiteDressing expectedPremise) {
             this.site = site;
             this.roomReply = roomReply;
+            this.expectedPremise = expectedPremise;
         }
 
         @Override
@@ -108,7 +115,7 @@ class SiteDresserTest {
             }
             roomCalls.incrementAndGet();
             var room = site.rooms().stream()
-                    .filter(r -> SiteDresser.describeRoom(site, r, SITE).equals(user))
+                    .filter(r -> SiteDresser.describeRoom(site, r, expectedPremise).equals(user))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("a room call for no room:\n" + user));
             return new TurnResult(roomReply.apply(room), List.of());

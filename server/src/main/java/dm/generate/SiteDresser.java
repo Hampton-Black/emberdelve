@@ -66,6 +66,11 @@ public final class SiteDresser {
 
     public DressedSite dress(SiteGenerator.GeneratedSite site) {
         var siteDressing = withRetries("the site", () -> parseSite(ask(sitePrompt, describeSite(site))));
+        return dress(site, siteDressing);
+    }
+
+    /** A place named by the regional history already has its premise. */
+    public DressedSite dress(SiteGenerator.GeneratedSite site, SiteDressing siteDressing) {
         var rooms = new LinkedHashMap<String, Dressing>();
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var futures = new LinkedHashMap<String, Future<Dressing>>();

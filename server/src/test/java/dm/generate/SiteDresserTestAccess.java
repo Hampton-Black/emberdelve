@@ -8,4 +8,9 @@ public record SiteDresserTestAccess(SiteGenerator.GeneratedSite site) {
         return new SiteDresserTest.SiteClient(site,
                 room -> SiteDresserTest.goodRoomReply(site, room).toString());
     }
+
+    public DmClient client(SiteDressing premise) {
+        return new SiteDresserTest.SiteClient(site,
+                room -> SiteDresserTest.goodRoomReply(site, room).toString(), premise);
+    }
 }

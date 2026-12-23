@@ -42,6 +42,10 @@ public final class ContentLoader {
         return read("/content/rooms/" + roomId + ".json", RoomDefinition.class);
     }
 
+    public dm.region.Region.Lore drownedVale() {
+        return read("/content/regions/drowned-vale.json", dm.region.Region.Lore.class);
+    }
+
     public KitDefinition kit(String kitId) {
         return read("/content/kits/" + kitId + ".json", KitDefinition.class);
     }

@@ -32,6 +32,7 @@ import dm.model.RoomView;
 import dm.model.SceneState;
 import dm.model.Square;
 import dm.model.WallSegment;
+import dm.region.RegionGenerator;
 import dm.state.EventLog;
 import dm.state.WorldState;
 
@@ -165,6 +166,7 @@ public final class GameEngine {
      * The live path's way into a generated site, and DESCEND AGAIN's way into a fresh one.
      */
     public void useSite(Site site) {
+        state().region().ifPresent(r -> r.verifyLayout(site.rooms()));
         this.rooms = site.rooms();
         this.dresser = site.dresser();
         this.siteDressing = site.dressing();
@@ -434,6 +436,13 @@ public final class GameEngine {
         return log.state();
     }
 
+    /** Phase 1A keeps the existing dungeon entry while recording the surrounding region. */
+    public void startInRegion() {
+        var region = new RegionGenerator(content).generate(rooms);
+        log.append(new Event.RegionLaidOut(Instant.now(), region));
+        start();
+    }
+
     /** Spawn and provision the party once, at the start of the session. */
     public void start() {
         var entrance = enterSite();
@@ -566,6 +575,7 @@ public final class GameEngine {
 
     private void restartSession() {
         combat.reset();
+        var previousRegion = state().region();
         Event.SessionStarted header = log.events().stream()
                 .filter(Event.SessionStarted.class::isInstance)
                 .map(Event.SessionStarted.class::cast)
@@ -576,7 +586,12 @@ public final class GameEngine {
             log.append(new Event.SessionStarted(Instant.now(), header.schemaVersion(),
                     rooms.seed(), header.toolModel(), header.proseModel()));
         }
-        start();
+        if (previousRegion.isPresent() && previousRegion.get().seed() != rooms.seed()) {
+            startInRegion();
+        } else {
+            previousRegion.ifPresent(r -> log.append(new Event.RegionLaidOut(Instant.now(), r)));
+            start();
+        }
     }
 
     /**

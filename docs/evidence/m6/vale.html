@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Drowned Vale · Emberdelve</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#efc37e;--ink:#f2ebda;--muted:#aec1bd;--line:#344947}
+body{margin:0;color:var(--ink);font:16px/1.5 system-ui,sans-serif;background:#101b1c}
+main{max-width:1300px;margin:auto;padding:28px 4vw 36px}
+header,nav,.seeds,.toggle,.key,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+small,.eyebrow{display:block;letter-spacing:.16em;text-transform:uppercase;font-size:11px;color:var(--gold);font-weight:650}
+h1,h2{font:normal 40px/1.15 Georgia,serif;margin:6px 0 0}
+h2{font-size:30px;margin:8px 0 12px}
+p{margin:8px 0 16px;color:var(--muted)}
+button,select{font:600 14px system-ui;color:var(--ink);background:#1b2d2e;border:1px solid #45605c;border-radius:6px;padding:10px 14px;cursor:pointer}
+button:hover,select:hover,button:focus-visible,select:focus-visible{outline:2px solid var(--gold)}
+button[aria-pressed=true]{background:var(--gold);color:#172021;border-color:var(--gold)}
+.seeds button{font-size:20px;line-height:20px}
+.seeds select{min-width:112px;height:42px}
+section{display:grid;grid-template-columns:minmax(0,1fr) 310px;align-items:center;gap:4%;padding:18px 0}
+figure{margin:0;min-width:0}
+svg{width:100%;height:auto;display:block;max-height:74vh}
+svg text{font:600 14px system-ui;fill:#fcf0cf;text-anchor:middle}
+svg .number{font:12px monospace;fill:#a8bcb7}
+aside{padding:16px 0}
+nav{margin-bottom:28px;gap:5px}
+nav button{font-size:13px;padding:10px 12px}
+.key{margin:10px 0;font-size:14px;color:#dfe5d9;gap:10px}
+.key i{width:23px;border-top:4px solid var(--c);border-radius:2px}
+.key i.dot{border-top-style:dashed}
+#inspect{border-top:1px solid var(--line);margin-top:22px;padding-top:14px;color:var(--muted);font-size:14px;min-height:58px}
+#detail{min-height:285px}
+footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:16px}
+strong{color:var(--ink)}
+@media(max-width:850px){section{grid-template-columns:1fr;gap:4px}aside{display:contents}nav{grid-row:1;margin:0 auto 14px}figure{grid-row:2}#detail{min-height:0}h1{font-size:32px}main{padding:20px 5vw}.seeds{margin-top:8px}}
+</style>
+<main>
+<header>
+<div><small>Emberdelve · M6 / 1A</small><h1>The Drowned Vale</h1></div>
+<div class="seeds"><button id="prev" aria-label="Previous seed">←</button><select id="seed" aria-label="Region seed"></select><button id="next" aria-label="Next seed">→</button></div>
+</header>
+<section>
+<figure><svg id="map" viewBox="-400 -335 800 670" role="img" aria-label="Hex map of the Vale"></svg></figure>
+<aside>
+<nav aria-label="Map layer"><button>Survey</button><button>Today</button><button>Abbey routes</button></nav>
+<div id="detail" aria-live="polite"></div>
+<div id="inspect">Point to a hex for its coordinates and terrain.</div>
+</aside>
+</section>
+<footer><span>37 hexes · Six miles across each hex · North is up</span><span>Use ← and → to compare the twenty recorded layouts.</span></footer>
+</main>
+<script>
+// Recorded from RegionGenerator for seeds 1–20. Positions index grid in reading order.
+// L/R distinguish the river banks. Both branches and the detour come from the server.
+const grid=[[0,-3],[1,-3],[2,-3],[3,-3],[-1,-2],[0,-2],[1,-2],[2,-2],[3,-2],[-2,-1],[-1,-1],[0,-1],[1,-1],[2,-1],[3,-1],[-3,0],[-2,0],[-1,0],[0,0],[1,0],[2,0],[3,0],[-3,1],[-2,1],[-1,1],[0,1],[1,1],[2,1],[-3,2],[-2,2],[-1,2],[0,2],[1,2],[-3,3],[-2,3],[-1,3],[0,3]]
+const seeds=[
+{"terrain":"*..##*^*|***^|#^..*|^#.^.~:*.^::*#^**","local":"*^.*|..","river":[8,13,19,25],"roads":[["0","5","11","18","25","31","36"],["18","11","6","2"],["18","24","30","31"],["18","24","23","29","30","31"],["18","19R","19L","26","31"]],"chart":[0,1,2,3,4],"dam":24,"sites":[31,2,30],"broken":true,"cut":["12","19R"],"crest":"BELL_TOWER","cue":"SURVEY","fork":24,"alt":["18","24","23","29","30","31"],"name":"High road","direct":3,"extra":5},
+{"terrain":"#***|*****|^*.*.*|***#.~~^^*:~:^*::^.","local":"^*|**.^","river":[4,10,17,24],"roads":[["3","7","12","18","24","29","33"],["18","11","5"],["18","25","30","34","33"],["18","25","26","31","35","34","33"],["18","17L","17R","16","22","28","33"]],"chart":[0,1,2,3,4],"dam":25,"sites":[33,5,30],"broken":true,"cut":["11","17L"],"crest":"SLUICES","cue":"SURVEY","fork":25,"alt":["18","25","26","31","35","34","33"],"name":"High road","direct":4,"extra":3},
+{"terrain":"::^*:~:^#^~~*^*^*|*^*^.|^*.#|^...#^*.","local":".*|*^^*","river":[28,23,17,11],"roads":[["36","31","25","18","11","5","0"],["18","25","30","34"],["18","12","6","1","0"],["18","12","13","7","2","1","0"],["18","17R","17L","16","9","4","0"]],"chart":[0,1,4],"dam":12,"sites":[0,34,6],"broken":true,"cut":["24","17R"],"crest":"SLUICES","cue":"MILESTONES","fork":12,"alt":["18","12","13","7","2","1","0"],"name":"High road","direct":4,"extra":5},
+{"terrain":"#^::#^:~:*^^~~.****|^#*^^^|#***^|.*^#","local":"^.**|^^","river":[32,26,19,12],"roads":[["33","29","24","18","12","7","3"],["18","25","31"],["18","11","6","2","3"],["18","11","10","5","1","2","3"],["18","19L","19R","20","14","8","3"]],"chart":[0,1,4],"dam":11,"sites":[3,31,6],"broken":true,"cut":["25","19L"],"crest":"BELL_TOWER","cue":"MILESTONES","fork":11,"alt":["18","11","10","5","1","2","3"],"name":"High road","direct":4,"extra":3},
+{"terrain":"#^**#*::.|||~:^#*^**^*^**.^#.^^^#^^##","local":"|.^***.","river":[9,10,11,12],"roads":[["33","29","24","18","12","7","3"],["18","17","16"],["18","19","13","7"],["18","19","26","20","13","7"],["18","11R","11L","6","7"]],"chart":[0,1,2,3,4],"dam":19,"sites":[7,16,13],"broken":true,"cut":["17","11R"],"crest":"MILESTONES","cue":"SURVEY","fork":19,"alt":["18","19","26","20","13","7"],"name":"High road","direct":3,"extra":3},
+{"terrain":"*.#*^.^^^#.^*:***^*~:^*^^|:**.|*.#|*#","local":"^*^*.^|","river":[34,30,25,19],"roads":[["15","16","17","18","19","20","21"],["18","24"],["18","12","13","20"],["18","12","6","7","13","20"],["18","25L","25R","26","20"]],"chart":[0,1,4],"dam":12,"sites":[20,24,13],"broken":true,"cut":["24","25L"],"crest":"MILESTONES","cue":"MILESTONES","fork":18,"alt":["18","25L","30L","30R","25R","26","20"],"name":"Upstream ford","direct":3,"extra":2},
+{"terrain":"#.#^^^...#^*^*.#^^*^.#^:~|||*::*#..**","local":"*^^*^.|","river":[27,26,25,24],"roads":[["3","7","12","18","24","29","33"],["18","19"],["18","17","23","29"],["18","17","10","16","23","29"],["18","25R","25L","30","29"]],"chart":[0,1,2,3,4],"dam":17,"sites":[29,19,23],"broken":false,"cut":["19","25R"],"crest":"MILESTONES","cue":"SURVEY","fork":17,"alt":["18","17","10","16","23","29"],"name":"High road","direct":3,"extra":1},
+{"terrain":"*^^#^::^#*:~^^#^*|****.|^..*|*^.##.*^","local":".^|**^.","river":[28,23,17,11],"roads":[["36","31","25","18","11","5","0"],["18","24","30"],["18","12","6","5"],["18","12","13","7","6","5"],["18","17R","17L","10","5"]],"chart":[0,1,4],"dam":12,"sites":[5,30,10],"broken":false,"cut":["24","17R"],"crest":"BELL_TOWER","cue":"MILESTONES","fork":18,"alt":["18","17R","17L","10","5"],"name":"Bridge","direct":3,"extra":3},
+{"terrain":"**|#**|**:~|^**:~~***.::^***^^^*#*#*.","local":"|^.**^*","river":[2,6,11,17],"roads":[["21","20","19","18","17","16","15"],["18","19","13","8"],["18","24","23","22","15"],["18","24","30","29","28","22","15"],["18","11L","11R","5","4","9","15"]],"chart":[0,1,2,4],"dam":24,"sites":[15,8,9],"broken":false,"cut":["12","11L"],"crest":"SLUICES","cue":"SIGNPOST","fork":24,"alt":["18","24","30","29","28","22","15"],"name":"High road","direct":4,"extra":5},
+{"terrain":"**::*^~~:|||~:^#.^*.^^*.^*^***.^*.*#*","local":"|.^*.^*","river":[9,10,11,12],"roads":[["33","29","24","18","12","7","3"],["18","24","23"],["18","19","13","8","3"],["18","19","26","20","14","8","3"],["18","11R","11L","5","1","2","3"]],"chart":[0,1,4],"dam":19,"sites":[3,23,2],"broken":true,"cut":["17","11R"],"crest":"SLUICES","cue":"MILESTONES","fork":18,"alt":["18","11R","10R","10L","11L","5","1","2","3"],"name":"Upstream ford","direct":4,"extra":4},
+{"terrain":"#***|..**#|^*^##^|*...^:~.^#^::^.*^^#","local":"^*|*...","river":[4,10,17,24],"roads":[["3","7","12","18","24","29","33"],["18","11","5"],["18","25","30","29"],["18","25","26","31","30","29"],["18","17L","17R","23","29"]],"chart":[0,1,2,4],"dam":25,"sites":[29,5,30],"broken":true,"cut":["11","17L"],"crest":"SLUICES","cue":"SIGNPOST","fork":25,"alt":["18","25","26","31","30","29"],"name":"High road","direct":3,"extra":3},
+{"terrain":"#^#^.*.^**^*.^.*^.*^*#^:~|||.::.*.^*#","local":"*..*^.|","river":[27,26,25,24],"roads":[["3","7","12","18","24","29","33"],["18","19","20"],["18","17","23","29"],["18","17","10","16","23","29"],["18","25R","25L","30","29"]],"chart":[0,1,2,3,4],"dam":17,"sites":[29,20,30],"broken":true,"cut":["19","25R"],"crest":"BELL_TOWER","cue":"SURVEY","fork":17,"alt":["18","17","10","16","23","29"],"name":"High road","direct":3,"extra":3},
+{"terrain":".^##**^^^^^**:***^*~:*.^^|:*..|.*#|*#","local":"**^*.^|","river":[34,30,25,19],"roads":[["15","16","17","18","19","20","21"],["18","24","29"],["18","12","13","20"],["18","12","6","7","13","20"],["18","25L","25R","26","20"]],"chart":[0,1,4],"dam":12,"sites":[20,29,26],"broken":true,"cut":["24","25L"],"crest":"SLUICES","cue":"MILESTONES","fork":18,"alt":["18","25L","30L","30R","25R","26","20"],"name":"Upstream ford","direct":3,"extra":3},
+{"terrain":"#|##**|.^^.^|::**^*~~:#.^*::**^^^.*##","local":"^|^*.^*","river":[1,6,12,19],"roads":[["15","16","17","18","19","20","21"],["18","11"],["18","25","26","27","21"],["18","25","30","31","32","27","21"],["18","12R","12L","13","14","21"]],"chart":[0,1,2,4],"dam":25,"sites":[21,11,27],"broken":false,"cut":["11","12R"],"crest":"MILESTONES","cue":"SIGNPOST","fork":18,"alt":["18","12R","12L","13","14","21"],"name":"Bridge","direct":4,"extra":1},
+{"terrain":"^**##.**|***^|##^**|*##^*~:.#^:~:*^::","local":"*^**|*.","river":[8,13,19,25],"roads":[["0","5","11","18","25","31","36"],["18","11","6","2"],["18","24","30","35","36"],["18","24","23","29","34","35","36"],["18","19R","19L","26","32","36"]],"chart":[0,1,4],"dam":24,"sites":[36,2,35],"broken":true,"cut":["12","19R"],"crest":"BELL_TOWER","cue":"MILESTONES","fork":24,"alt":["18","24","23","29","34","35","36"],"name":"High road","direct":4,"extra":5},
+{"terrain":"^.^##**.|#.^^|##.**|.#*^*~:**^::.#^^*","local":"^^**|*.","river":[8,13,19,25],"roads":[["0","5","11","18","25","31","36"],["18","12"],["18","24","30","31"],["18","24","23","29","30","31"],["18","19R","19L","26","31"]],"chart":[0,1,4],"dam":24,"sites":[31,12,30],"broken":true,"cut":["12","19R"],"crest":"BELL_TOWER","cue":"MILESTONES","fork":24,"alt":["18","24","23","29","30","31"],"name":"High road","direct":3,"extra":2},
+{"terrain":"#|*^^*|***.^|:.*.^*~:*#*.^:.**^^^##..","local":"^|^*..^","river":[1,6,12,19],"roads":[["15","16","17","18","19","20","21"],["18","17","10","4"],["18","25","26","20"],["18","25","30","31","26","20"],["18","12R","12L","13","20"]],"chart":[0,1,2,4],"dam":25,"sites":[20,4,26],"broken":true,"cut":["11","12R"],"crest":"MILESTONES","cue":"SIGNPOST","fork":18,"alt":["18","12R","6R","6L","12L","13","20"],"name":"Upstream ford","direct":3,"extra":5},
+{"terrain":"^#^#*^*.#***.^##*^**^#|||~:^**::*#***","local":"*.^**|.","river":[22,23,24,25],"roads":[["0","5","11","18","25","31","36"],["18","17","10"],["18","19","26","31"],["18","19","13","20","26","31"],["18","24L","24R","30","31"]],"chart":[0,1,4],"dam":19,"sites":[31,10,30],"broken":true,"cut":["17","24L"],"crest":"BELL_TOWER","cue":"MILESTONES","fork":19,"alt":["18","19","13","20","26","31"],"name":"High road","direct":3,"extra":4},
+{"terrain":"#**^|*.*##|^.^**^|*.^^^:~*^..::^**^^^","local":"^.|*..*","river":[4,10,17,24],"roads":[["3","7","12","18","24","29","33"],["18","11","5"],["18","25","30","29"],["18","25","26","31","30","29"],["18","17L","17R","23","29"]],"chart":[0,1,4],"dam":25,"sites":[29,5,30],"broken":true,"cut":["11","17L"],"crest":"BELL_TOWER","cue":"MILESTONES","fork":18,"alt":["18","17L","10L","10R","17R","23","29"],"name":"Upstream ford","direct":3,"extra":3},
+{"terrain":"**#*#^^^^**^^::**^*~~:^*^|~:*^|^.#|^*","local":"^^^*.^|","river":[34,30,25,19],"roads":[["15","16","17","18","19","20","21"],["18","24","29"],["18","12","13","14","21"],["18","12","6","7","8","14","21"],["18","25L","25R","31","32","27","21"]],"chart":[0,1,2,3,4],"dam":12,"sites":[21,29,14],"broken":true,"cut":["24","25L"],"crest":"BELL_TOWER","cue":"SURVEY","fork":12,"alt":["18","12","6","7","8","14","21"],"name":"High road","direct":4,"extra":3},
+]
+const $=s=>document.querySelector(s), buttons=[...document.querySelectorAll("nav button")]
+const select=$("#seed"), map=$("#map")
+const fields={".":["#555f42","Grass"],"*":["#2c5141","Woods"],"^":["#615d42","Hills"],
+ "#":["#424954","Mountain"],":":["#756245","Exposed shore"],"~":["#24556d","Reservoir"],
+ "|":["#324e45","River"],"?":["#1b2b2c","Unsurveyed"]}
+const shapes={
+ "*":'<path fill="#72956c" d="M-22 9l10-21 10 21h-8v5h-4V9ZM-5 7l11-27L17 7H8v7H4V7ZM12 14l8-18 8 18Z"/>',
+ "^":'<path d="M-31 8Q-17-18 1 8M-8-4Q7-24 27 7M3 9Q15-4 29 11" fill="none" stroke="#ab9b67" stroke-width="3"/>',
+ "#":'<path fill="#a0a39e" d="M-32 13l21-30 8 11 9-17 27 36Z"/><path fill="#687073" d="M-19-5l8-12 8 11-7-3ZM-2-8l8-15 14 18-11-6-4 5Z"/>',
+ ":":'<path d="M-29 5L-2-7M-18 13L13-2M0 14L24 2" stroke="#b49669" stroke-width="3"/>',
+ "~":'<path d="M-31-3q8 8 16 0t16 0t16 0t16 0M-22 8q8 8 16 0t16 0t16 0" fill="none" stroke="#68a6b3" stroke-width="3"/>'
+}
+const coords=grid.map(([q,r])=>[(q+r/2)*100,r*86.603])
+const ring=grid.map(([q,r])=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r)))
+const hex=Array.from({length:6},(_,i)=>[57*Math.sin(i*Math.PI/3),57*Math.cos(i*Math.PI/3)].join(",")).join(" ")
+const colors=["#d0ad70","#d5925b","#f6ce6a","#9fd8b1","#a8c8e3"]
+const gold="#ffda74",blue="#79eeea",violet="#c4a2ed"
+const key=(c,text,dash=false)=>'<div class="key"><i class="'+(dash?'dot':'')+'" style="--c:'+c+'"></i>'+text+'</div>'
+let mode=0
+function render(){
+ const s=seeds[select.selectedIndex],old=mode===0,routes=mode===2
+ buttons.forEach((b,i)=>b.setAttribute("aria-pressed",i===mode))
+ const [abbey,mine,prison]=s.sites,[source,ford,bridge,mouth]=s.river
+ const [x,y]=coords[source],[u,v]=coords[mouth],dx=(u-x)/300,dy=(v-y)/300
+ const position=id=>{
+   let [a,b]=coords[parseInt(id)],n=String(id).endsWith("L")?18:String(id).endsWith("R")?-18:0
+   return [a+dy*n,b-dx*n]
+ }
+ const stroke=(points,c,w,dash="",opacity=1)=>'<polyline points="'+points.join(" ")+'" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+dash+'" opacity="'+opacity+'"/>'
+ const pin=(i,title,c="#f8d190")=>{
+   let [a,b]=position(i),w=title.length*8+16
+   return '<g transform="translate('+a+' '+b+')"><circle r="7" fill="'+c+'" stroke="#101d1e" stroke-width="3"/><rect x="'+(-w/2)+'" y="10" width="'+w+'" height="22" rx="4" fill="#101b1c" stroke="'+c+'"/><text y="26">'+title+'</text></g>'
+ }
+ let k=0,terrain=grid.map((_,i)=>old?(ring[i]<=1?s.local[k++]:"?"):s.terrain[i])
+ let svg=coords.map(([a,b],i)=>'<g transform="translate('+a+' '+b+')"><polygon points="'+hex+'" fill="'+fields[terrain[i]][0]+'" stroke="#101b1c"/>'+(shapes[terrain[i]]||"")+'</g>').join("")
+ const riverPath=old?[[u-dx*147,v-dy*147],[u-dx*54,v-dy*54]]:[[x-dx*49,y-dy*49],coords[mouth]]
+ svg+=stroke(riverPath,"#142f38",17)+stroke(riverPath,"#4591a6",12)
+ s.roads.forEach((road,i)=>{
+   if(old&&!s.chart.includes(i))return
+   let p=road.map(position)
+   if(i===0)for(let j of [0,p.length-1]){
+     let [a,b]=p[j]
+     svg+=stroke([[a,b],[a*1.18,b*1.18]],colors[0],3,"6 6")
+   }
+   svg+=stroke(p,colors[i],old?4:3,i===1?"6 6":i===0&&!old?"10 6":"",routes ? .30 : .83)
+ })
+ if(routes){
+   for(let [p,c] of [[s.roads[2],gold],[s.alt,blue]]){
+     let path=p.map(position)
+     svg+=stroke(path,"#1b2929",10)+stroke(path,c,5)
+   }
+   svg+='<circle cx="'+coords[s.fork][0]+'" cy="'+coords[s.fork][1]+'" r="13" fill="none" stroke="#fff6d2" stroke-width="2"/>'
+ }
+ if(!old){
+   const [a,b]=coords[bridge]
+   if(!routes)svg+=stroke(s.cut.map(position),violet,4,"4 6")
+   svg+='<g transform="translate('+a+' '+b+')"><circle r="11" fill="#152222"/><path stroke="'+(s.broken?"#fa9275":"#d8efe1")+'" stroke-width="3.5" d="'+(s.broken?"M-6-6L6 6M-6 6L6-6":"M-7-3H7M-7 3H7")+'"/></g>'
+   svg+='<g transform="translate('+coords[ford].join(" ")+') rotate('+(Math.atan2(dy,dx)*180/Math.PI)+')">'+[-8,0,8].map(n=>'<circle cy="'+n+'" r="3" fill="white" stroke="#132324"/>').join("")+'</g>'
+   if(!routes)svg+=pin(prison,"Prison",violet)
+   svg+=pin(s.dam,"Dam","#a8c8e3")
+ }
+ svg+=pin(18,"Start")+pin(abbey,"Abbey")+pin(mine,"Mine")
+ svg+='<g transform="translate(335 -277)"><text y="-18">N</text><path d="M0-10L-7 14 0 8 7 14Z" fill="#efd491"/></g>'
+ svg+=coords.map(([a,b],i)=>'<polygon data-index="'+i+'" transform="translate('+a+' '+b+')" fill="transparent" points="'+hex+'"/>').join("")
+ map.innerHTML=svg
+ const focus={SLUICES:"the dam’s sluices",BELL_TOWER:"the abbey bell tower",MILESTONES:"milestones on the exposed flats"}[s.crest]
+ const cue={SURVEY:"The old survey shows both roads.",SIGNPOST:"A signpost marks the fork.",MILESTONES:"A row of milestones picks out a route across the flats."}[s.cue]
+ let other=s.name==="Upstream ford"?"Follow the river upstream, cross at the ford and return on the opposite bank.":s.name==="Bridge"?"The bridge still stands. Cross the river and take the road along the far bank.":"Climb the ridge and rejoin the shore road near the abbey."
+ $("#detail").innerHTML=old?
+   '<small>Before the flood</small><h2>The order’s survey</h2><p>The order’s expedition has fallen silent. Head straight to the abbey for the reliquary or take the old cart track to the mine for supplies first.</p><p>The old map covers the woods near home and a few roads beyond. The bridge was sound when they drew it.</p>'+key(colors[0],"Through road")+key(colors[1],"Mine track",true)+key(colors[4],"Bridge road")+(s.chart.includes(2)?key(colors[2],"Pilgrim road"):"")+(s.chart.includes(3)?key(colors[3],"High road"):"")+'<p>Today and Abbey routes contain spoilers.</p>':
+   routes?'<small>Two paths to the abbey</small><h2>Where to turn</h2><p>'+cue+'</p>'+key(gold,"Exposed shore")+key(blue,s.name)+'<p>'+other+'</p><p><strong>'+s.direct+' hex steps</strong> by the shortest route. Going by the mine takes <strong>'+(s.direct+s.extra)+' steps</strong> with all shortcuts available.</p>':
+   '<small>Server view · spoilers</small><h2>Receding water</h2><p>From the wooded crest, look for '+focus+'. The old trade road disappears into the reservoir.</p><p>'+(s.broken?"The bridge has collapsed. The ford lies one hex upstream.":"The bridge survived. The ford is still there upstream.")+'</p>'+key("#ab9564","Exposed shore")+key("#4591a6","River and reservoir")+key(violet,"Hidden cut",true)+'<p>The dam is a landmark. Only the abbey, mine and prison lead underground.</p>'
+ const hint=$("#inspect")
+ hint.textContent="Point to a hex for its coordinates and terrain."
+ function inspect(e){
+   if(!e.target.hasAttribute("data-index"))return
+   const i=Number(e.target.dataset.index)
+   hint.textContent="("+grid[i].join(", ")+")  ·  "+fields[terrain[i]][1]+(!old&&i===bridge?(s.broken?" · Broken bridge":" · Bridge"):!old&&i===ford?" · Ford":"")
+ }
+ map.onpointermove=inspect
+ map.onclick=inspect
+}
+seeds.forEach((_,i)=>select.add(new Option("Seed "+(i+1),i)))
+buttons.forEach((b,i)=>b.onclick=()=>{mode=i;render()})
+function step(n){select.selectedIndex=(select.selectedIndex+n+seeds.length)%seeds.length;render()}
+$("#prev").onclick=()=>step(-1)
+$("#next").onclick=()=>step(1)
+select.onchange=render
+document.onkeydown=e=>{if(e.target!==select&&["ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();step(e.key==="ArrowLeft"?-1:1)}}
+const params=new URLSearchParams(location.search)
+select.selectedIndex=Math.max(0,Math.min(seeds.length-1,Number(params.get("seed")||1)-1))||0
+mode=({today:1,routes:2})[params.get("view")]||0
+render()
+</script>
+</html>
