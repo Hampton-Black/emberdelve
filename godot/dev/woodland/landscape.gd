@@ -5,7 +5,8 @@ const MIST := preload("res://dev/woodland/mist.gdshader")
 const RUINS := "res://world/kits/ruins/"
 const COLOURS := {
 	"T": "668047", "r": "868155", "p": "cfaa70", "f": "8cb8a0",
-	"g": "97ac54", "b": "889747", "w": "386b6e", "-": "3c514c"
+	"g": "97ac54", "b": "889747", "w": "386b6e", "-": "3c514c",
+	"s": "d4bc90", "t": "ac995a"
 }
 var width: int
 var rows: int
@@ -15,6 +16,11 @@ var leaves: ShaderMaterial
 var water: ShaderMaterial
 var sight: ImageTexture
 var shown := {}
+var _river_yaw := 0.0
+var _road_yaw := 0.0
+var horizon := Node3D.new()
+var _outline := StandardMaterial3D.new()
+var _cutaway := false
 var _models := {}
 var _rng := RandomNumberGenerator.new()
 
@@ -45,8 +51,89 @@ func build(data: Dictionary) -> void:
 	mist = surface(false, false)
 	leaves = surface(true, false)
 	water = surface(false, true)
+	if data.has("stretch"):
+		_river_yaw = data.riverYaw
+		_road_yaw = data.heading
+		leaves.set_shader_parameter("fade_tree",true)
+		_outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_outline.cull_mode = BaseMaterial3D.CULL_FRONT
+		_outline.albedo_color = Color("ffdb78")
+		_outline.grow = true
+		_outline.grow_amount = 0.045
 	_ground(data.ground)
 	_scatter(data.ground)
+	add_child(horizon)
+	if data.get("stretch","")=="RIDGE":
+		_valley(data)
+
+
+func _valley(data: Dictionary) -> void:
+	# Outside the playable shore only. This scenery has no picking surface or interactions.
+	horizon.position = point(int(data.origin))
+	horizon.position.y = 0.0
+	horizon.rotation.y = data.lakeYaw
+	var n := float(data["size"])
+	var forward := -horizon.basis.z
+	water.set_shader_parameter("lake",Vector4(forward.x,forward.z,horizon.position.dot(forward),n))
+	var lake := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(n*4,n*1.95)
+	lake.mesh = plane
+	lake.material_override = water
+	lake.position = Vector3(0,-0.035,-n*1.14)
+	horizon.add_child(lake)
+	for row in 2:
+		for j in range(-10,11):
+			var peak := MeshInstance3D.new()
+			var shape := CylinderMesh.new()
+			shape.radial_segments = 7
+			shape.top_radius = n*_rng.randf_range(0.018,0.065)
+			shape.bottom_radius = n*_rng.randf_range(0.19,0.36)
+			var rise := n*_rng.randf_range(0.085,0.30)*(1.0-0.48*row)
+			shape.height = rise+3.0
+			var rock := StandardMaterial3D.new()
+			rock.albedo_color = Color("6e959a") if row==0 else Color("44696a")
+			rock.roughness = 1.0
+			shape.material = rock
+			peak.mesh = shape
+			peak.rotation.y = _rng.randf_range(-PI,PI)
+			peak.position = Vector3(j*0.18*n,0.5*rise-1.5,-n*(_rng.randf_range(1.43,1.60)-row*0.32))
+			horizon.add_child(peak)
+	# The distant skyline varies with the region's opening. The milestone road is on the near shore.
+	if data.horizon!="MILESTONES":
+		var bell: bool = data.horizon=="BELL_TOWER"
+		var distant := Node3D.new()
+		horizon.add_child(distant)
+		distant.position = Vector3(-0.19*n,0,-0.87*n)
+		_box(distant,Vector3(0,1.6,0),Vector3(12 if bell else 29,4.4,4),"686c67")
+		if bell:
+			_box(distant,Vector3(2,5,0),Vector3(4,12,4),"948977")
+			for x in [-1,1]:
+				_box(distant,Vector3(2+x*1.5,12,0),Vector3(0.9,3.5,3.8),"847c70")
+			_box(distant,Vector3(2,14,0),Vector3(4.8,0.9,4.8),"564a49")
+		else:
+			for x in range(-3,4):
+				_box(distant,Vector3(x*4,3,1.6),Vector3(1.6,7,2.5),"737675")
+				_box(distant,Vector3(x*4,6.6,1.6),Vector3(2.2,0.55,2.7),"999184")
+
+
+func highlight(place: String, active: bool) -> void:
+	if shown.has(place):
+		for mesh in shown[place].find_children("*","MeshInstance3D",true,false):
+			mesh.material_overlay = _outline if active else null
+
+
+func frame_tower(eye: Vector3, party: Vector3, overview: bool) -> void:
+	if not shown.has("TOWER"):
+		return
+	var tower: Node3D = shown.TOWER
+	var inside := not overview and party.distance_to(tower.position)<3.1
+	if not inside and not _cutaway:
+		return
+	_cutaway = inside
+	var towards := (eye-tower.position).slide(Vector3.UP).normalized()
+	for stone: Node3D in tower.get_children():
+		stone.visible = not inside or (stone.position.y<3.0 and stone.position.dot(towards)<-0.3)
 
 
 func update_sight(view: Dictionary) -> void:
@@ -64,7 +151,18 @@ func update_sight(view: Dictionary) -> void:
 			var root := Node3D.new()
 			add_child(root)
 			root.position = point(int(view.markers[place]))
+			if place in ["BRIDGE","SPAN"]:
+				root.rotation.y = _river_yaw
+			elif place in ["FORK","CREST"]:
+				root.rotation.y = _road_yaw
+				# Keep the sign and cairn on the verge instead of in the walking lane.
+				root.translate_object_local(Vector3(1.6,-0.07,0))
+			elif place=="SHORE":
+				root.rotation.y = _road_yaw
 			_landmark(root, place)
+			if place == "SPAN":
+				for id in view.planks:
+					heights[int(id)] = 0.19
 			if place == "FORD":
 				for id in view.stones:
 					var i := int(id)
@@ -197,10 +295,14 @@ func _scatter(cells: String) -> void:
 			var batch := MultiMesh.new()
 			batch.transform_format = MultiMesh.TRANSFORM_3D
 			batch.use_colors = true
+			batch.use_custom_data = true
 			batch.mesh = piece
 			batch.instance_count = groups[key].size()
 			for j in batch.instance_count:
 				batch.set_instance_transform(j, groups[key][j])
+				var base: Vector3 = groups[key][j].origin
+				var ground := heights[roundi(base.z)*width+roundi(base.x)]
+				batch.set_instance_custom_data(j,Color(ground,0,0,0))
 				var tone := colour.lerp(Color("afbf44"), 0.0 if bark or key=="stone" else _rng.randf_range(0, 0.45))
 				batch.set_instance_color(j, tone.srgb_to_linear()*_rng.randf_range(0.76, 1.13))
 			var grove := MultiMeshInstance3D.new()
@@ -251,6 +353,40 @@ func _prop(parent: Node3D, key: String, at: Vector3, scale_factor: float) -> voi
 
 func _landmark(root: Node3D, key: String) -> void:
 	match key:
+		"CREST":
+			for j in 4:
+				var r := 0.58 - 0.095*j
+				_rock(root,Vector3(0,j*0.27,0),Vector3(r,0.20,r*0.82),"b19e82")
+			_box(root,Vector3(0,1.34,0),Vector3(0.08,1.65,0.08),"68472a")
+			_box(root,Vector3(0.3,1.91,0),Vector3(0.62,0.35,0.045),"b75431")
+		"FORK":
+			_box(root,Vector3(0,1,0),Vector3(0.18,2.6,0.18),"60442f")
+			for side in [-1,1]:
+				var h: float = 1.71+side*0.26
+				_box(root,Vector3(side*0.37,h,0.13),Vector3(1.45,0.32,0.11),"a76c35")
+				_box(root,Vector3(side*1.08,h,0.13),Vector3(0.23,0.23,0.10),"d5aa66").rotation.z = PI/4
+				_box(root,Vector3(side*0.54,h,0.21),Vector3(0.52,0.05,0.025),"eed7a0")
+		"SHORE":
+			_box(root,Vector3(0,0.56,0),Vector3(0.73,1.65,0.75),"ad9983")
+			_box(root,Vector3(0,1.26,0),Vector3(0.83,0.16,0.85),"e8c791")
+			_rock(root,Vector3(0.61,0.01,0.19),Vector3(0.64,0.36,0.44),"918375")
+			for j in range(1,6):
+				var pos := root.to_global(Vector3(-j*0.52,0,-j*3.2))
+				var i := roundi(pos.z)*width+roundi(pos.x)
+				pos.y = heights[i] if i>=0 and i<heights.size() else 0.0
+				_box(root,root.to_local(pos),Vector3(0.67,2.6-j*0.23,0.61),"b6a380").rotation.z = 0.08*j
+		"TRAIL":
+			for side in [-1,1]:
+				_box(root,Vector3(0,0.028,0.56*side),Vector3(1.76,0.052,0.1),"775439")
+			_box(root,Vector3(0.6,0.38,0.49),Vector3(0.13,1,0.16),"67432b").rotation.z = -0.38
+			_box(root,Vector3(0.74,0.67,0.49),Vector3(0.2,0.15,0.21),"2892c2")
+		"SPAN":
+			for j in 16:
+				_box(root,Vector3(0,-0.06,-0.18-j*0.38),Vector3(2.95,0.13,0.36),"a57a4d")
+			for side in [-1,1]:
+				_box(root,Vector3(side*1.4,0.59,-3),Vector3(0.1,0.12,6),"866242")
+				for j in 4:
+					_box(root,Vector3(side*1.4,0.29,-j*2),Vector3(0.19,0.92,0.19),"6b503e")
 		"POST", "LAMP":
 			_box(root,Vector3(0,0.9,0),Vector3(0.13,2.1,0.13),"65442b")
 			_box(root,Vector3(0.26,1.8,0),Vector3(0.76,0.12,0.15),"754c2c")

@@ -3,6 +3,8 @@ package dm.woodland;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import dm.model.PartyMember;
+import dm.content.ContentLoader;
+import dm.region.RegionGenerator;
 import dm.wire.Json;
 import java.io.*;
 import java.nio.file.*;
@@ -18,14 +20,21 @@ final class Journey implements AutoCloseable {
             @JsonSubTypes.Type(WaypointSet.class)})
     sealed interface Change permits Started, Departed, Arrived, Inspected, WaypointSet {}
     record Started(int version, Woodland land, List<PartyMember> party) implements Change {}
-    record Departed(String actorId, List<Integer> route, Place inspect) implements Change {}
+    record Departed(String actorId, List<Integer> route, Place inspect, boolean following) implements Change {}
     record Arrived(String actorId, int cell, int cost, boolean pause) implements Change {}
     record Inspected(String actorId, Place place, int cost) implements Change {}
     record WaypointSet(String actorId, int cell) implements Change {} // -1 clears the mark.
 
     record State(Woodland land, List<PartyMember> party, int at, int spent, BitSet known,
                  BitSet visible, Set<Place> found, Set<Place> read, List<Integer> route, Place inspect,
-                 int waypoint) {}
+                 int waypoint, int steps, boolean following) {
+        boolean matches(State other) {
+            // The terrain contains a primitive height array. Compare its contents on replay.
+            return Json.MAPPER.valueToTree(land).equals(Json.MAPPER.valueToTree(other.land))
+                    && equals(new State(land,other.party,other.at,other.spent,other.known,other.visible,
+                        other.found,other.read,other.route,other.inspect,other.waypoint,other.steps,other.following));
+        }
+    }
 
     private final BufferedWriter writer;
     private State state;
@@ -56,60 +65,77 @@ final class Journey implements AutoCloseable {
     private static State fold(State s,Change event) {
         return switch (event) {
             case Started(int version, var land, var party) -> {
-                if (version!=1) throw new IllegalArgumentException("Unknown woodland log");
-                yield observe(land,party,land.start(),0,new BitSet(),Set.of(),Set.of(),List.of(),null,-1);
+                if (version!=(land.vale()==null?1:2)) throw new IllegalArgumentException("Unknown woodland log");
+                yield observe(land,party,land.start(),0,new BitSet(),Set.of(),Set.of(),List.of(),null,-1,0,false);
             }
             case WaypointSet w -> new State(s.land,s.party,s.at,s.spent,s.known,s.visible,
-                    s.found,s.read,s.route,s.inspect,w.cell);
+                    s.found,s.read,s.route,s.inspect,w.cell,s.steps,s.following);
             case Departed d -> new State(s.land,s.party,s.at,s.spent,s.known,s.visible,
-                    s.found,s.read,d.route,d.inspect,s.waypoint);
+                    s.found,s.read,d.route,d.inspect,s.waypoint,s.steps,d.following);
             case Arrived a -> observe(s.land,s.party,a.cell,s.spent+a.cost,s.known,s.found,s.read,
-                    a.pause ? List.of() : s.route.subList(1,s.route.size()),a.pause ? null : s.inspect,s.waypoint);
+                    a.pause ? List.of() : s.route.subList(1,s.route.size()),a.pause ? null : s.inspect,s.waypoint,
+                    s.steps+1,s.following && !a.pause && s.route.size()>1);
             case Inspected i -> {
                 var read=EnumSet.noneOf(Place.class);
                 read.addAll(s.read);
                 read.add(i.place);
                 yield new State(s.land,s.party,s.at,s.spent+i.cost,s.known,s.visible,
-                        s.found,Set.copyOf(read),List.of(),null,s.waypoint);
+                        s.found,Set.copyOf(read),List.of(),null,s.waypoint,s.steps,false);
             }
         };
     }
 
     private static State observe(Woodland land, List<PartyMember> party, int at, int spent,
                                  BitSet known, Set<Place> found, Set<Place> read,
-                                 List<Integer> route, Place inspect, int waypoint) {
+                                 List<Integer> route, Place inspect, int waypoint,int steps,boolean following) {
         var visible=Trails.visible(land,at);
         var explored=(BitSet)known.clone();
         explored.or(visible);
         var discoveries=EnumSet.noneOf(Place.class);
         discoveries.addAll(found);
-        for (var p:Place.values()) {
+        for (var p:land.places().keySet()) {
             int cell=land.places().get(p);
             boolean seen=switch (p) {
-                case TOWER -> land.distance(at,cell)<=34 && Trails.sight(land,at,cell,590);
+                case TOWER -> land.distance(at,cell)<=(land.vale()==null ? 34 : 48) && Trails.sight(land,at,cell,590);
                 case CAVE -> land.distance(at,cell)<=4 && visible.get(cell);
                 case FORD -> land.distance(at,cell)<=6 && visible.get(cell);
+                case CREST -> land.distance(at,cell)<=7 && visible.get(cell);
+                case SHORE -> visible.get(cell) || land.vale().atCrest(land,at) && Trails.sight(land,at,cell,180);
+                case BRIDGE,SPAN -> visible.get(cell) && (land.vale()==null || land.distance(at,cell)<=10);
+                case LAMP,TRAIL,CAMP -> visible.get(cell) && (land.vale()==null || land.distance(at,cell)<=12);
                 default -> visible.get(cell);
             };
             if (seen) discoveries.add(p);
         }
         // Seeing water from above doesn't disclose the ford.
-        if (!discoveries.contains(FORD)) {
-            for (int i=explored.nextSetBit(0);i>=0;i=explored.nextSetBit(i+1))
-                if (land.ground().charAt(i)=='f') explored.clear(i);
+        for (int i=explored.nextSetBit(0);i>=0;i=explored.nextSetBit(i+1)) {
+            char ground=land.ground().charAt(i);
+            if (ground=='f' && !discoveries.contains(FORD) || ground=='=' && !discoveries.contains(SPAN))
+                explored.clear(i);
         }
-        return new State(land,party,at,spent,explored,visible,Set.copyOf(discoveries),read,route,inspect,waypoint);
+        return new State(land,party,at,spent,explored,visible,Set.copyOf(discoveries),read,route,inspect,
+                waypoint,steps,following);
     }
 
     void start(int seed,int width) throws IOException {
         emit(new Started(1,Woodland.generate(seed,width),List.of(new PartyMember("knight"))));
     }
 
+    void startVale(int seed,int width,ValeWalk.Stretch stretch) throws IOException {
+        var region=new RegionGenerator(new ContentLoader()).generate(seed);
+        startVale(ValeTerrain.build(region,width,stretch));
+    }
+
+    void startVale(Woodland land) throws IOException {
+        emit(new Started(2,land,List.of(new PartyMember("knight"))));
+    }
+
     record Request(String action,String actorId,int cell,String place,int seed,int width,int id) {}
     record Preview(int id,List<Integer> route,int cost,String label) {}
     record View(int at, int spent, int[] known, int[] visible, Map<Place,Integer> markers,
-                List<Integer> route, String cue, String note, Set<Place> read, List<Integer> stones,
-                int waypoint, boolean waypointNearby, int reachedWaypoint) {}
+                List<Integer> route, String cue, String note, Set<Place> read, List<Integer> stones, List<Integer> planks,
+                int waypoint, boolean waypointNearby, int reachedWaypoint, Map<Place,String> labels,
+                Set<Place> nearby, boolean atCrest, boolean following, int steps) {}
 
     private View view(String cue,String note) {
         return view(cue,note,-1);
@@ -118,19 +144,36 @@ final class Journey implements AutoCloseable {
     private View view(String cue,String note,int reachedWaypoint) {
         var s=state;
         Map<Place,Integer> markers=new EnumMap<>(Place.class);
-        for (var p:s.found) markers.put(p,s.land.places().get(p));
+        Map<Place,String> labels=new EnumMap<>(Place.class);
+        var close=EnumSet.noneOf(Place.class);
+        for (var p:s.found) {
+            int cell=s.land.places().get(p);
+            markers.put(p,cell);
+            labels.put(p,p.title);
+            if (s.land.distance(cell,s.at)<=15 && s.visible.get(cell)) close.add(p);
+        }
         var stones = new ArrayList<Integer>();
-        if (s.found.contains(FORD)) {
-            for (int i=0;i<s.land.ground().length();i++)
-                if (s.land.ground().charAt(i)=='f') stones.add(i);
+        var planks = new ArrayList<Integer>();
+        // The surface remembers water uniformly. Gaps in the explored mask would betray a crossing.
+        var surface=(BitSet)s.known.clone();
+        for (int i=0;i<s.land.ground().length();i++) {
+            switch (s.land.ground().charAt(i)) {
+                case 'w' -> { if (s.land.vale()!=null) surface.clear(i); }
+                case 'f' -> { if (s.found.contains(FORD)) stones.add(i); }
+                case '=' -> { if (s.found.contains(SPAN)) planks.add(i); }
+            }
         }
         boolean nearby=s.waypoint>=0 && s.visible.get(s.waypoint) && s.land.distance(s.at,s.waypoint)<=6;
-        return new View(s.at,s.spent,s.known.stream().toArray(),s.visible.stream().toArray(),
-                markers,s.route,cue,note,s.read,stones,s.waypoint,nearby,reachedWaypoint);
+        return new View(s.at,s.spent,surface.stream().toArray(),s.visible.stream().toArray(),
+                markers,s.route,cue,note,s.read,stones,planks,s.waypoint,nearby,reachedWaypoint,labels,close,
+                s.land.vale()!=null && s.land.vale().atCrest(s.land,s.at),s.following,s.steps);
     }
 
-    private static String description(Place p, Set<Place> read) {
+    private String description(Place p) {
+        var read=state.read;
         var text=p.text;
+        if (p==TOWER && state.land.vale()!=null && !state.found.contains(BRIDGE))
+            text="Blue thread marks a page in the log. The last entry reads, “Carry the light downstream.”";
         if (read.contains(POST) && read.contains(LAMP) && (p==POST || p==LAMP))
             text+=" The wool on the hook and the wool on the trees share a silver thread.";
         if (read.contains(BRIDGE) && read.contains(FORD) && (p==BRIDGE || p==FORD))
@@ -144,9 +187,9 @@ final class Journey implements AutoCloseable {
         var p=state.route.isEmpty() ? state.inspect : null;
         String note="";
         if (p!=null) {
-            emit(new Inspected(actor,p,state.read.contains(p) ? 0 : 6));
+            emit(new Inspected(actor,p,state.read.contains(p) || p==CREST ? 0 : 6));
             cue=p.title;
-            note=description(p,state.read);
+            note=description(p);
         }
         int mark=state.waypoint;
         if (mark>=0 && state.visible.get(mark) && Trails.atWaypoint(state.land,state.at,mark,state.known)) {
@@ -163,7 +206,9 @@ final class Journey implements AutoCloseable {
             throw new IllegalArgumentException("Unknown party member");
         return switch (r.action) {
             case "reset" -> {
-                start(r.seed,r.width);
+                if (s.land.vale()==null) start(r.seed,r.width);
+                else startVale(r.seed,r.width,r.place==null || r.place.isEmpty()
+                        ? s.land.vale().stretch() : ValeWalk.Stretch.valueOf(r.place));
                 yield initial();
             }
             case "waypoint" -> {
@@ -174,21 +219,41 @@ final class Journey implements AutoCloseable {
                 yield r.cell==s.at ? afterStep(actor,"") : view("","");
             }
             case "stop" -> {
-                emit(new Departed(actor,List.of(),null));
+                emit(new Departed(actor,List.of(),null,false));
                 yield view("Walk stopped","");
             }
             case "advance" -> {
                 if (s.route.isEmpty() || r.cell!=s.route.getFirst()) yield view("","");
                 int next=s.route.getFirst();
+                if (s.following && !Trails.legalStep(s.land,s.at,next)) {
+                    emit(new Departed(actor,List.of(),null,false));
+                    yield view("Stopped · The old road ends here","");
+                }
                 var arrival=new Arrived(actor,next,s.land.cost(next),false);
                 var found=fold(s,arrival).found;
                 var fresh=EnumSet.noneOf(Place.class);
                 fresh.addAll(found);
                 fresh.removeAll(s.found);
-                boolean pause=fresh.contains(CAVE) || fresh.contains(BRIDGE);
+                boolean fork=s.following && s.route.size()==1 && Objects.equals(s.land.places().get(FORK),next);
+                boolean pause=fresh.contains(CAVE) || fresh.contains(BRIDGE) || fork;
                 emit(pause ? new Arrived(actor,next,arrival.cost,true) : arrival);
                 var names=fresh.stream().map(p->p.title).toList();
+                if (fork) yield afterStep(actor,"Crossroads · Shift-click a branch to continue");
                 yield afterStep(actor,(pause ? "Stopped · " : "")+String.join(" · ",names));
+            }
+            case "followPreview","follow" -> {
+                if (s.land.vale()==null) throw new IllegalArgumentException("No survey here");
+                var course=s.land.vale().follow(s,r.cell);
+                String label=course.isEmpty() ? "Point along a charted road"
+                        : Objects.equals(s.land.places().get(FORK),course.getLast())
+                            ? "Follow to crossroads" : "Follow road";
+                if (r.action.equals("followPreview")) {
+                    int cost=course.stream().mapToInt(i->s.land.ground().charAt(i)=='w'?2:s.land.cost(i)).sum();
+                    yield new Preview(r.id,course,cost,label);
+                }
+                if (course.isEmpty()) yield view(label,"");
+                emit(new Departed(actor,course,null,true));
+                yield view("","");
             }
             case "preview","walk" -> {
                 var p=r.place==null || r.place.isEmpty() ? null : Place.valueOf(r.place);
@@ -199,11 +264,11 @@ final class Journey implements AutoCloseable {
                 if (p!=null && !path.isEmpty()) path=path.subList(0,path.size()-1);
                 String title=!reached ? "No known route" : p==null ? "Walk" : "Inspect · "+p.title;
                 if (r.action.equals("preview")) {
-                    int inspection = reached && p!=null && !s.read.contains(p) ? 6 : 0;
+                    int inspection = reached && p!=null && p!=CREST && !s.read.contains(p) ? 6 : 0;
                     yield new Preview(r.id,path,inspection+path.stream().mapToInt(s.land::cost).sum(),title);
                 }
                 if (!reached) yield view(title,"");
-                emit(new Departed(actor,List.copyOf(path),p));
+                emit(new Departed(actor,List.copyOf(path),p,false));
                 yield path.isEmpty() ? afterStep(actor,"") : view("","");
             }
             default -> throw new IllegalArgumentException("Unknown action");
@@ -215,9 +280,27 @@ final class Journey implements AutoCloseable {
         // of the river until its stepping stones arrive as a discovered marker.
         var m=state.land;
         int[] surface=m.heights().clone();
-        for (int i=0;i<surface.length;i++) if (m.ground().charAt(i)=='f') surface[i]=-22;
-        var land=Map.of("width",m.width(),"rows",m.rows(),"seed",m.seed(),
-                "ground",m.ground().replace('f','w').replace('#','g'),"heights",surface);
+        for (int i=0;i<surface.length;i++) if ("f=".indexOf(m.ground().charAt(i))>=0) surface[i]=-22;
+        var land=new LinkedHashMap<String,Object>();
+        land.put("width",m.width());
+        land.put("rows",m.rows());
+        land.put("seed",m.seed());
+        land.put("size",m.scale());
+        land.put("ground",m.ground().replace('f','w').replace('=','w').replace('#','g'));
+        land.put("heights",surface);
+        if (m.vale()!=null) {
+            var v=m.vale();
+            land.put("stretch",v.stretch());
+            land.put("heading",v.heading());
+            land.put("riverYaw",v.riverYaw());
+            land.put("lakeYaw",v.lakeYaw());
+            land.put("horizon",v.horizon());
+            land.put("origin",v.other());
+            String note=v.stretch()==ValeWalk.Stretch.RIDGE
+                    ? "The order’s expedition has fallen silent. Follow the old road out of the woods. Hold Shift over the road to look ahead."
+                    : "Mark the watchtower across the water on M. Look for blue wool along the bank.";
+            return Map.of("land",land,"party",state.party,"view",view("The Drowned Vale",note));
+        }
         return Map.of("land",land,"party",state.party,
                 "view",view("The Borrowed Light","At dusk the keeper’s post stands empty. Find the crossing. Look for a blue light in the pines."));
     }

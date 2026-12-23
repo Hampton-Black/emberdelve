@@ -8,7 +8,14 @@ import static java.lang.Math.*;
 
 /** One point-up hex. Row-major cell ids, heights in centimetres, one world unit per square. */
 record Woodland(int seed, int width, int rows, int start, int[] heights, String ground,
-                Map<Place, Integer> places) {
+                Map<Place, Integer> places, ValeWalk vale) {
+    Woodland(int seed, int width, int rows, int start, int[] heights, String ground,
+             Map<Place, Integer> places) {
+        this(seed,width,rows,start,heights,ground,places,null);
+    }
+
+    int scale() { return vale == null ? width : vale.size(); }
+
     enum Place {
         POST("Empty hook", "A strip of blue wool hangs from the hook. The knot points away from the road."),
         LAMP("Blue lantern", "A blue lamp swings in the pines. Knots of wool lead down to the water."),
@@ -16,7 +23,12 @@ record Woodland(int seed, int width, int rows, int start, int[] heights, String 
         FORD("Shepherd’s ford", "White stones mark a shallow crossing. Two sets of boots flank a row of small bare footprints."),
         CAMP("Keeper’s camp", "Cold ashes. A coil of blue wool lies beside a little bag of unused bridge nails."),
         TOWER("Watchtower", "A logbook lies open. The last entry reads, “No crossing at the bridge. Carry the light downstream.”"),
-        CAVE("Hidden entrance", "Boot prints disappear beneath the ridge. A second lantern hangs inside, cold and empty.");
+        CAVE("Hidden entrance", "Boot prints disappear beneath the ridge. A second lantern hangs inside, cold and empty."),
+        CREST("Take in the view", "The trees give way to the flooded valley."),
+        FORK("Old crossroads", "A carved bell points down the bridge road. The other arm follows the old trade road towards the water."),
+        TRAIL("Cart tracks", "One wheel has split the turf. Someone pushed a loaded cart off the road here."),
+        SPAN("Stone bridge", "Fresh planks span the old abutments. The keeper has been at work."),
+        SHORE("Half-buried milestone", "A line of stones vanishes into the water. One still bears the mark of the order.");
 
         final String title, text;
         Place(String title, String text) { this.title = title; this.text = text; }
@@ -32,7 +44,7 @@ record Woodland(int seed, int width, int rows, int start, int[] heights, String 
     // Prototype travel units. A straight road crossing spends one watch at every width.
     int cost(int i) {
         return switch (ground.charAt(i)) {
-            case 'p' -> 2;
+            case 'p', '=' -> 2;
             case 'f', 'b' -> 4;
             default -> 3;
         };

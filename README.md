@@ -107,6 +107,10 @@ play, capture, fix, keep — is the whole point of the architecture.
 
 ## Commands
 
+For the [M6 overworld playtest](docs/evidence/m6/phase-1b.md), run
+`cd server && ./gradlew vale`. It starts its own local server and opens
+Godot on the ridge road without model keys.
+
 ```bash
 cd server && ./gradlew run                          # server on :7070
 cd server && ./gradlew test                         # the suite, including a replayed real session

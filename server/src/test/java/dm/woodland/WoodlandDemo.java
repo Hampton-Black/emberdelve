@@ -9,10 +9,12 @@ import java.util.*;
 /** Dev-only loopback server and matching Godot scene. No campaign, model keys or live game port. */
 public final class WoodlandDemo {
     public static void main(String[] args) throws Exception {
-        var directory=Files.createDirectories(Path.of("sessions/woodland"));
+        boolean vale=Boolean.getBoolean("emberdelve.vale");
+        var directory=Files.createDirectories(Path.of(vale ? "sessions/vale" : "sessions/woodland"));
         var log=directory.resolve(UUID.randomUUID()+".jsonl");
         try (var journey=new Journey(log)) {
-            journey.start(7,96);
+            if (vale) journey.startVale(6,96,ValeWalk.Stretch.RIDGE);
+            else journey.start(7,96);
             var server=Javalin.create();
             server.ws("/ws",ws->{
                 ws.onConnect(ctx->{
@@ -20,6 +22,7 @@ public final class WoodlandDemo {
                     ctx.session.setIdleTimeout(Duration.ZERO);
                     ctx.send(Json.MAPPER.writeValueAsString(
                             Map.of("type","woodland","data",journey.initial())));
+                    System.out.println("Godot connected to "+(vale?"The Drowned Vale":"The Borrowed Light"));
                 });
                 ws.onMessage(ctx->{
                     try {
@@ -39,6 +42,7 @@ public final class WoodlandDemo {
                 var binary=System.getenv().getOrDefault("GODOT",Files.isExecutable(Path.of(mac)) ? mac : "godot");
                 var cmd=new ArrayList<>(List.of(binary,"--path","../godot","dev/woodland/woodland.tscn"));
                 cmd.addAll(List.of(args));
+                if (vale && cmd.contains("--exercise")) cmd.add("--vale");
                 var builder=new ProcessBuilder(cmd).inheritIO();
                 builder.environment().put("EMBERDELVE_SERVER","http://127.0.0.1:"+server.port());
                 System.out.println("Prototype log: "+log);
@@ -49,7 +53,9 @@ public final class WoodlandDemo {
                 server.stop();
             }
             var replay=Journey.replay(log);
-            System.out.printf("Replayed at %d, time %d, read %s%n",replay.at(),replay.spent(),replay.read());
+            if (!journey.state().matches(replay)) throw new IllegalStateException("Prototype replay differed");
+            System.out.printf("Replayed %d steps at %d, time %d, read %s%n",
+                    replay.steps(),replay.at(),replay.spent(),replay.read());
         }
     }
 }

@@ -14,7 +14,7 @@ The spec holds the decisions. The examples here illustrate possibilities. The
 [phase 0 session](../evidence/m6/phase-0.md) demonstrated one party across delves.
 The wilderness views and story below are studies. Try the [playable woodland](../evidence/m6/woodland.md)
 to test movement and discoveries on different seeds. The [phase 1 revision](../specs/2026-12-16-m6-overworld-design.md#13-a-playable-region-before-the-watch-loop-2026-12-22)
-extends that trial to two neighbours and then the whole region.
+extends that trial to [two neighbours](../evidence/m6/phase-1b.md) and then the whole region.
 
 **Exploration time.** The party spends time covering ground and undertaking substantial
 activities. The [comparison](#what-spends-a-watch) explains why we chose both.
@@ -59,6 +59,35 @@ The live dungeon still opens indoors. DESCEND AGAIN after extraction still gener
 an independent delve. The regional mine and prison layouts are available to the server
 and the replay tests. Their objectives are story premises at this stage. The ward in
 the prison is provisional. No cache quantities, ward effect or travel rules run yet.
+
+## The two-hex walk in phase 1B
+
+`cd server && ./gradlew vale` opens the [Drowned Vale playtest](../evidence/m6/phase-1b.md).
+It reuses the woodland scene and `Journey` log. The regular game and
+`./gradlew woodland` keep their own starting points.
+
+`ValeTerrain` takes the opening, orientation, bridge road, current span and
+upstream ford from `RegionGenerator`. Ridge road joins the start to the bridge.
+River walk joins that bridge hex to its upstream neighbour. These are separate
+starts. Each samples two hexes into a single north-up grid. The grid's stride
+can exceed the selected hex width. Travel uses the selected width. Neither a
+load nor an event happens just for changing hexes. `ValeWalk.hex` identifies
+which side a step reached for the tests.
+
+`Trails.route` uses party knowledge for ordinary walking. `ValeWalk.follow`
+traces the surveyed road to a fork or along an explicitly chosen branch.
+The survey can be out of date. `Journey` checks the next step against the
+ground and ends the order on discovering a broken span. Unseen bridge decks
+and ford stones share the surface and height of water in the client data.
+Previews, camera movement and labels add no events. `Departed` records the
+chosen course, `Arrived` the completed step and its charge. A stop discards
+the remainder. The launcher's replay compares the recorded terrain and final
+state, including visibility, discoveries, waypoint and unfinished route.
+
+The scene reads `Table.woodland`. M uses the same geometry and party position.
+The skyline beyond the playable shore is scenery. It suggests the generated
+opening's landmarks and has no picking surface. Regional planning, connecting
+all 37 hexes, dungeon entry and the watch loop remain ahead.
 
 ## Two views of one journey
 

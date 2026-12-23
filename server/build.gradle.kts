@@ -78,3 +78,11 @@ tasks.register<JavaExec>("woodland") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("dm.woodland.WoodlandDemo")
 }
+
+tasks.register<JavaExec>("vale") {
+    group = "application"
+    description = "Walk two neighbouring hexes of the Drowned Vale with a local server and Godot"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dm.woodland.WoodlandDemo")
+    systemProperty("emberdelve.vale", "true")
+}

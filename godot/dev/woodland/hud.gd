@@ -1,6 +1,8 @@
 extends CanvasLayer
 
 signal rebuild(seed_value: int, size: int)
+signal switch_walk
+signal take_view
 signal stop
 signal overview
 signal inspect(place: String)
@@ -24,6 +26,14 @@ var compass_button := Button.new()
 var controls := HBoxContainer.new()
 var help := Label.new()
 var pins := {}
+var head := Label.new()
+var switch_button := Button.new()
+var vista_button := Button.new()
+var _vale := false
+var _panorama := false
+var _on_map := false
+var _captions := {}
+var _noticed := {}
 var _expiry := 0
 var _random := RandomNumberGenerator.new()
 
@@ -78,7 +88,7 @@ func _ready() -> void:
 	top.position = Vector2(25,24)
 	var chapter := VBoxContainer.new()
 	top.add_child(chapter)
-	var head := _label(Label.new(),26,ChromeFonts.label(26,0.05),GOLD)
+	_label(head,26,ChromeFonts.label(26,0.05),GOLD)
 	head.text = "THE BORROWED LIGHT"
 	chapter.add_child(head)
 	chapter.add_child(_label(watch,21,ChromeFonts.ui(500),Color.WHITE))
@@ -108,6 +118,15 @@ func _ready() -> void:
 	controls.add_child(_button(compass_button,"",toggle_compass))
 	controls.add_child(_button(overview_button,"Overview",overview.emit))
 	controls.add_child(_button(Button.new(),"Stop",stop.emit))
+	add_child(_button(switch_button,"",switch_walk.emit))
+	switch_button.hide()
+	switch_button.position = Vector2(25,114)
+	switch_button.tooltip_text = "Start the other walk with the same seed. This resets the current walk."
+	add_child(_button(vista_button,"Take in the view   ·   F",take_view.emit))
+	vista_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	vista_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	vista_button.offset_top = 96
+	vista_button.hide()
 	add_child(message)
 	message.add_theme_stylebox_override("panel",_style(INK))
 	message.position = Vector2(25,139)
@@ -122,6 +141,7 @@ func _ready() -> void:
 	text.custom_minimum_size.x = 430
 	message.hide()
 	add_child(_label(cue,29,ChromeFonts.narration(),Color.WHITE))
+	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cue.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cue.offset_top = 160
@@ -153,12 +173,17 @@ func _layout_compass() -> void:
 	if not compass_button.visible:
 		var compass_hint := "C for compass mode" if compass.always else "Alt for compass"
 		help.text = "Click to walk or inspect ◆   ·   Space to stop   ·   Right drag to orbit   ·   Wheel to zoom   ·   Q / E to turn   ·   %s   ·   M for overview" % compass_hint
+		if _vale:
+			help.text = "Click to walk or inspect   ·   Shift-click to follow road   ·   Space to stop   ·   Alt for labels   ·   Right drag or Q / E to turn   ·   M for overview"
+			if _panorama:
+				help.text = "Click to mark   ·   Right drag to orbit   ·   Wheel to zoom   ·   M for overview   ·   F to return"
 	var right := -160 if compass.always and not compass_button.visible else -24
 	controls.offset_left = right - controls.get_combined_minimum_size().x
 	controls.offset_right = right
 
 
 func set_overview(on_map: bool) -> void:
+	_on_map = on_map
 	overview_button.text = "Follow" if on_map else "Overview"
 	compass_button.visible = on_map
 	_layout_compass()
@@ -167,6 +192,13 @@ func set_overview(on_map: bool) -> void:
 		help.text = "Click to mark   ·   Right click to clear   ·   C to switch compass   ·   M to return"
 	else:
 		compass.reveal()
+
+
+func set_panorama(active: bool) -> void:
+	_panorama = active
+	vista_button.text = "Return to the road   ·   F" if active else "Take in the view   ·   F"
+	hint.text = ""
+	_layout_compass()
 
 
 func _generate(fresh: bool) -> void:
@@ -190,19 +222,32 @@ func show_note(heading: String, body: String) -> void:
 func update_view(rebuilt: bool) -> void:
 	var data: Dictionary = Table.woodland
 	var view: Dictionary = data.view
+	var scale_width := int(data.land["size"])
 	if rebuilt:
+		_vale = data.land.has("stretch")
+		switch_button.visible = _vale
+		if _vale:
+			var ridge: bool = data.land.stretch == "RIDGE"
+			head.text = "THE DROWNED VALE    /    " + ("RIDGE ROAD" if ridge else "RIVER WALK")
+			switch_button.text = "Try river walk" if ridge else "Try ridge road"
+			message.position.y = 178
+			set_overview(_on_map)
 		seed_input.text = str(int(data.land.seed))
-		sizes.selected = sizes.get_item_index(int(data.land.width))
+		sizes.selected = sizes.get_item_index(scale_width)
 		for b in pins.values():
 			b.queue_free()
 		pins.clear()
+		_captions.clear()
+		_noticed.clear()
 		cue.text = ""
 	watch.text = "Seed %d    /    %d squares    ·    %.2f watches" % [
-		data.land.seed,data.land.width,view.spent/(2.0*data.land.width)]
+		data.land.seed,scale_width,view.spent/(2.0*scale_width)]
+	if _vale:
+		watch.text += "    ·    %d steps" % view.steps
 	if not view.note.is_empty():
 		cue.text = ""
 		show_note(view.cue,view.note)
-	elif not view.cue.is_empty():
+	elif not view.cue.is_empty() and (not _vale or view.cue not in view.labels.values()):
 		cue.text = view.cue
 		_expiry = Time.get_ticks_msec()+3500
 	for p in view.markers:
@@ -219,6 +264,14 @@ func update_view(rebuilt: bool) -> void:
 			pin.mouse_entered.connect(point_at.emit.bind(p))
 			pin.mouse_exited.connect(point_at.emit.bind(""))
 			pins[p] = pin
+			if _vale:
+				var caption := _label(Label.new(),22,ChromeFonts.ui(700),GOLD)
+				caption.text = view.labels[p]
+				caption.add_theme_stylebox_override("normal",_style(INK))
+				caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				pin.add_child(caption)
+				_captions[p] = caption
+				_noticed[p] = Time.get_ticks_msec()
 		pins[p].text = "◇" if p in view.read else "◆"
 
 
@@ -226,13 +279,35 @@ func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map
 	if Time.get_ticks_msec()>_expiry:
 		cue.text = ""
 	party_pin.visible = on_map
+	var view: Dictionary = Table.woodland.view
+	vista_button.visible = not on_map and (_panorama or view.atCrest)
 	if on_map:
 		party_pin.position = camera.unproject_position(party) - party_pin.size*Vector2(0.5,0.88)
 	for p in pins:
 		var pos: Vector3 = markers[p].global_position
 		var high: bool = p=="TOWER" and party.distance_to(pos)>5.0
-		pos.y += 6.8 if high else 2.9 if p=="CAVE" else 2.45 if p in ["POST","LAMP","TOWER"] else 1.75
 		var b: Button = pins[p]
+		if _vale:
+			var nearby: bool = p in view.nearby
+			var caption: Label = _captions[p]
+			var age := Time.get_ticks_msec()-int(_noticed[p])
+			var highlight := b.is_hovered() or (not on_map and nearby and Input.is_key_pressed(KEY_ALT))
+			caption.modulate.a = 1.0 if highlight else clampf((2200-age)/600.0,0,1) if nearby and not on_map else 0.0
+			caption.visible = caption.modulate.a>0
+			caption.position = Vector2((b.size.x-caption.size.x)*0.5,-caption.size.y-6)
+			b.self_modulate.a = 1.0 if on_map else 0.0
+			b.size = b.get_combined_minimum_size() if on_map else Vector2(54,62)
+			if not on_map and not nearby and not _panorama and p not in ["TOWER","SHORE"]:
+				b.visible = false
+				continue
+			pos.y += 0 if on_map else 3.6 if high else 0.8
+		else:
+			pos.y += 6.8 if high else 2.9 if p=="CAVE" else 2.45 if p in ["POST","LAMP","TOWER"] else 1.75
 		b.visible = not camera.is_position_behind(pos)
 		if b.visible:
 			b.position = camera.unproject_position(pos) - b.size*0.5
+			if _vale and not on_map:
+				var caption: Label = _captions[p]
+				var body := camera.unproject_position(party + Vector3.UP*0.9)
+				if caption.get_global_rect().grow(40).has_point(body):
+					caption.position.y = body.y-b.position.y-caption.size.y-55

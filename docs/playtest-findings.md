@@ -11,6 +11,27 @@ here: a finding that needs doing gets a bead, and its id goes on the line.
 New findings go at the top of the section they belong to, with the date and the session file that
 shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth keeping).
 
+## M6 Drowned Vale
+
+**2026-12-23 · Five crossings on foot (`emberdelve-m6o.8`).**
+Hampton didn't notice any change of hex on the [seed 6 walk](evidence/m6/vale-play.jsonl)
+at 96 squares. The recorded positions cross the shared edge three times on
+Ridge road and twice on River walk. He reached the tower by the ford.
+He noticed awkward diagonal detours around some objects (`emberdelve-m6o.16`)
+and slopes with open sides above large bodies of water (`emberdelve-m6o.17`).
+The route issue still needs diagnosis. Try a cliff face where a high bank
+meets the water. Both are for a later polish pass.
+
+**2026-12-22 · The view from the road (`emberdelve-m6o.8`).**
+On the scripted [seed 6 approach](../server/src/test/resources/sessions/vale-ridge.jsonl),
+trees obscured the party at the fork and screened the reservoir. The generator
+now thins trees along the sightline and starts the descent earlier. The client
+fades whole foreground trees. The [river walk](../server/src/test/resources/sessions/vale-river.jsonl)
+initially framed the bridge with the tower off screen. The starting view now
+includes the tower, and the near wall cuts away when the party reaches it.
+The [recorded runs](evidence/m6/phase-1b.md#recorded-walks) include the
+updated views. The first player impression is recorded above.
+
 ## M6 woodland
 
 **2026-12-22 · Two squares worked on the next walk (`emberdelve-m6o.15`).**

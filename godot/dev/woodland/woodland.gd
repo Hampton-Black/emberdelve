@@ -18,6 +18,11 @@ var hovered := -1
 var marker := ""
 var serial := 0
 var pending := false
+var panorama := false
+var _pullback_done := false
+var _framing: Tween
+var _before_view := Vector3.ZERO
+var _following := false
 var _shot := ""
 var environment := Environment.new()
 
@@ -55,15 +60,20 @@ func _ready() -> void:
 	hud.overview.connect(_toggle_map)
 	hud.stop.connect(_stop)
 	hud.rebuild.connect(_reset)
+	hud.switch_walk.connect(_switch_walk)
+	hud.take_view.connect(_panorama)
 	hud.inspect.connect(_pick_landmark)
-	hud.point_at.connect(func(p): marker = p; hovered = -1)
+	hud.point_at.connect(_point_at)
 	Net.error.connect(func(e): pending = false; hud.show_note("Woodland error",e))
 	Net.disconnected.connect(func(e): hud.show_note("Disconnected",e))
 	Table.woodland_changed.connect(_update)
 	Table.woodland_preview.connect(_preview)
 	_make_dots()
 	if "--exercise" in OS.get_cmdline_user_args():
-		add_child(preload("res://dev/woodland/exercise.gd").new())
+		if "--vale" in OS.get_cmdline_user_args():
+			add_child(preload("res://dev/woodland/vale_exercise.gd").new())
+		else:
+			add_child(preload("res://dev/woodland/exercise.gd").new())
 	if not Table.woodland.is_empty():
 		_update(true)
 
@@ -90,7 +100,7 @@ func _send(action: String, cell := -1, place := "", seed_value := 0, size := 0) 
 	if Table.woodland.is_empty():
 		return
 	serial += 1
-	if action != "preview":
+	if action not in ["preview","followPreview"]:
 		pending = true
 		hovered = -1
 	Net.send({"action":action,"id":serial,"actorId":Table.woodland.party[0].entityId,
@@ -101,24 +111,75 @@ func _reset(value: int, size: int) -> void:
 	_send("reset",-1,"",value,size)
 
 
+func _switch_walk() -> void:
+	var land: Dictionary = Table.woodland.land
+	_send("reset",-1,"RIVER" if land.stretch=="RIDGE" else "RIDGE",int(land.seed),int(land["size"]))
+
+
 func _stop() -> void:
 	_send("stop")
 
 
+func _point_at(place: String) -> void:
+	if terrain and Table.woodland.land.has("stretch"):
+		terrain.highlight(marker,false)
+		terrain.highlight(place,not overview)
+	marker = place
+	hovered = -1
+
+
 func _pick_landmark(place: String) -> void:
-	if overview:
+	if overview or panorama:
 		_send("waypoint",int(Table.woodland.view.markers[place]))
+	elif place == "CREST" and Table.woodland.view.atCrest:
+		_panorama()
 	else:
+		hud.message.hide()
 		_send("walk",-1,place)
+
+
+func _take_control() -> void:
+	if _framing:
+		_framing.kill()
+		_framing = null
+
+
+func _ease_to(framing: Vector3, seconds: float) -> void:
+	_take_control()
+	_framing = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_framing.tween_property(self,"yaw",yaw+angle_difference(yaw,framing.x),seconds)
+	_framing.tween_property(self,"pitch",framing.y,seconds)
+	_framing.tween_property(self,"distance",framing.z,seconds)
+
+
+func _panorama() -> void:
+	if overview or not (panorama or Table.woodland.view.atCrest):
+		return
+	panorama = not panorama
+	if panorama:
+		if not Table.woodland.view.route.is_empty():
+			_stop()
+		_before_view = Vector3(yaw,pitch,distance)
+		_ease_to(Vector3(Table.woodland.land.lakeYaw,25,34),1.25)
+		hud.message.hide()
+	else:
+		_ease_to(_before_view,0.55)
+	serial += 1
+	hovered = -1
+	_route([])
+	hud.set_panorama(panorama)
 
 
 func _toggle_map() -> void:
 	overview = not overview
+	if Table.woodland.land.has("stretch"):
+		environment.background_color = Color("1f323b") if overview else Color("93b5bb")
 	environment.fog_density = 0 if overview else 0.002
 	hud.set_overview(overview)
+	if panorama and not overview:
+		hud.set_panorama(true)
 	serial += 1
-	marker = ""
-	hovered = -1
+	_point_at("")
 	dots.visible = not overview
 	if terrain:
 		_route(Table.woodland.view.route)
@@ -130,6 +191,15 @@ func _update(rebuilt: bool) -> void:
 	hovered = -1
 	var data: Dictionary = Table.woodland
 	if rebuilt:
+		_take_control()
+		_pullback_done = false
+		panorama = false
+		if data.land.has("stretch"):
+			yaw = data.land.heading
+			pitch = 42 if data.land.stretch == "RIDGE" else 25
+			distance = 16 if data.land.stretch == "RIDGE" else 35
+			environment.background_color = Color("93b5bb") if not overview else Color("1f323b")
+			hud.set_panorama(false)
 		hud.compass.reveal()
 		marker = ""
 		if terrain:
@@ -142,7 +212,7 @@ func _update(rebuilt: bool) -> void:
 		add_child(hero)
 		hero.configure({"id":data.party[0].entityId,"kind":"fighter","isPlayerControlled":true,
 			"hp":28,"maxHp":28})
-		hero.face_towards(0,-1)
+		hero.face_towards(-sin(yaw),-cos(yaw))
 		if not _shot.is_empty() and not "--exercise" in OS.get_cmdline_user_args():
 			_capture()
 	var view: Dictionary = data.view
@@ -153,6 +223,11 @@ func _update(rebuilt: bool) -> void:
 		hud.waypoint.pulse(terrain.point(int(view.reachedWaypoint)))
 	if view.route.is_empty():
 		hero._play("idle")
+		hud.hint.text = ""
+	if not _pullback_done and view.markers.has("CREST"):
+		_pullback_done = true
+		if not overview and not orbiting:
+			_ease_to(Vector3(yaw,minf(pitch,28),maxf(distance,24)),1.8)
 	terrain.update_sight(view)
 	hud.update_view(rebuilt)
 	_route(view.route)
@@ -173,16 +248,21 @@ func _frame() -> void:
 	terrain.leaves.set_shader_parameter("focus",focus)
 	var angle := deg_to_rad(pitch)
 	var offset := Vector3(sin(yaw)*cos(angle),sin(angle),cos(yaw)*cos(angle))
+	var span := float(terrain.rows)
+	terrain.horizon.visible = not overview
 	if overview:
 		focus = Vector3(terrain.width*0.5,0,terrain.rows*0.5)
 		offset = Vector3(0,0.98,0.2)
-	camera.position = focus + offset * (terrain.rows*1.72 if overview else distance)
+		span = maxf(span,terrain.width/get_viewport().get_visible_rect().size.aspect())
+	camera.position = focus + offset * (span*1.78 if overview else distance)
 	camera.look_at(focus)
+	if Table.woodland.land.has("stretch"):
+		terrain.frame_tower(camera.position,hero.position,overview)
 	hud.position_pins(camera,terrain.shown,hero.position,overview)
 	var mark := int(Table.woodland.view.waypoint)
 	var target := terrain.point(mark) if mark >= 0 else Vector3.INF
 	hud.compass.frame(yaw,hero.position,target,overview)
-	hud.waypoint.frame(camera,target,Table.woodland.view.waypointNearby,overview)
+	hud.waypoint.frame(camera,target,Table.woodland.view.waypointNearby,overview or panorama)
 
 
 func _cell(mouse: Vector2) -> int:
@@ -199,31 +279,38 @@ func _route(cells: Array) -> void:
 	dots.multimesh.visible_instance_count = mini(256,cells.size())
 	for j in dots.multimesh.visible_instance_count:
 		var pos := terrain.point(int(cells[j])) + Vector3.UP*0.1
+		pos.y = maxf(pos.y,0.10)
 		dots.multimesh.set_instance_transform(j,Transform3D(Basis.IDENTITY,pos))
 
 
 func _preview(data: Dictionary) -> void:
-	if overview or int(data.id) != serial:
+	if overview or panorama or int(data.id) != serial:
 		return
-	_route(data.route)
+	_route(Table.woodland.view.route if data.route.is_empty() else data.route)
 	hud.hint.text = data.label
 	if data.cost:
-		hud.hint.text += "    ·    %.2f watches" % (data.cost/(terrain.width*2.0))
+		hud.hint.text += "    ·    %.2f watches" % (data.cost/(Table.woodland.land["size"]*2.0))
 
 
 func _physics_process(_delta: float) -> void:
-	if not terrain or overview or orbiting or pending:
+	if not terrain or overview or panorama or orbiting or pending:
 		return
 	var cell := -1
 	if marker.is_empty() and not get_viewport().gui_get_hovered_control():
 		cell = _cell(get_viewport().get_mouse_position())
 	if not marker.is_empty():
 		cell = int(Table.woodland.view.markers.get(marker,-1))
-	if hovered == cell:
+	_hover(cell,Input.is_key_pressed(KEY_SHIFT))
+
+
+func _hover(cell: int, shift: bool) -> void:
+	var follow: bool = shift and marker.is_empty() and Table.woodland.land.has("stretch")
+	if hovered == cell and _following == follow:
 		return
+	_following = follow
 	hovered = cell
 	if cell>=0:
-		_send("preview",cell,marker)
+		_send("followPreview" if follow else "preview",cell,marker)
 	else:
 		serial += 1
 		_route(Table.woodland.view.route)
@@ -256,6 +343,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not terrain:
 		return
 	if event is InputEventMouseMotion and orbiting and not overview:
+		_take_control()
 		yaw -= event.relative.x*0.006
 		pitch = clampf(pitch+event.relative.y*0.18,25,58)
 	if event is InputEventMouseButton and event.pressed:
@@ -268,22 +356,34 @@ func _unhandled_input(event: InputEvent) -> void:
 					cell = _cell(event.position + Vector2(0.1,0.1))
 				if cell>=0:
 					hud.message.hide()
-					_send("waypoint" if overview else "walk",cell)
+					if overview or panorama:
+						_send("waypoint",cell)
+					else:
+						var follow: bool = event.shift_pressed and Table.woodland.land.has("stretch")
+						_send("follow" if follow else "walk",cell)
 			MOUSE_BUTTON_RIGHT:
 				if overview:
 					_send("waypoint",-1)
 				else:
+					_take_control()
 					orbiting = true
 			MOUSE_BUTTON_WHEEL_UP:
+				_take_control()
 				distance = maxf(8,distance-2)
 			MOUSE_BUTTON_WHEEL_DOWN:
+				_take_control()
 				distance = minf(36,distance+2)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_ESCAPE when panorama and not overview:
+				_panorama()
 			KEY_SPACE, KEY_ESCAPE:
 				_stop()
 			KEY_Q, KEY_E:
+				_take_control()
 				yaw = roundf((yaw-PI/4)/(PI/2))*PI/2 + PI/4 + (PI/2 if event.keycode==KEY_E else -PI/2)
+			KEY_F:
+				_panorama()
 			KEY_C:
 				hud.toggle_compass()
 			KEY_M:
