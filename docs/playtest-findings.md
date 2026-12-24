@@ -13,6 +13,17 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Wren tests short combat introductions (`emberdelve-m6o.29`).**
+Hampton [played the mine](evidence/m6/phase-4-wren.md) and reported that
+combat started much faster. In four fights where an enemy went first, the
+median time from `CombatStarted` to its first action was 6.44 s, down from
+31.43 s in Isolde’s three. Estimated median opening speech fell from 26.50 s
+to 3.15 s. DeepSeek’s 12 combat replies reached their first token in a median
+0.86 s against Gemini’s 1.45 s over 20 replies. The DM had Pock lift the
+chest after he died and treated Tatter as alive during Rizzle’s fight
+(`emberdelve-43t`). All 1,209 compared events
+[replay](evidence/m6/20261224-233038-062422b4.jsonl).
+
 **2026-12-24 · Isolde walks while the DM speaks (`emberdelve-m6o.27`).**
 Hampton [played the prison and abbey](evidence/m6/phase-4-isolde.md) and
 reported that walking during speech felt much better. All 1,197 compared
@@ -22,6 +33,15 @@ first line on seven of ten dungeon arrivals without combat (`emberdelve-zlr`).
 In the three fights where enemies won initiative, their first moves took
 29–39 seconds while the opening description played (`emberdelve-77c`).
 Skreel fled, survived and drew no initiative on return (`emberdelve-c2p`).
+
+**Combat introduction follow-up, 2026-12-24 (`emberdelve-m6o.28`).**
+`CombatIntroductionTest` fed the four recorded dungeon introductions back
+through the [new speech selection](notes/voice.md#combat-introductions).
+All four needed the roster line. The original 404, 545, 441 and 267 characters
+stayed in the journal. The spoken lines were 16, 24, 18 and 20 characters.
+The old return at line 1261 ended at “clutching a notched” (`emberdelve-ft9`).
+The test measures the handling of the old replies. [Wren’s run](evidence/m6/phase-4-wren.md)
+measures the new prompt and time to initiative with live speech.
 
 **2026-12-24 · Corwin’s first live expedition (`emberdelve-m6o.26`).**
 Hampton [played the mine and abbey](evidence/m6/phase-4-corwin.md) and won

@@ -50,6 +50,10 @@ The integration pass before Phase 5A starts with
 [walking during narration](notes/voice.md#on-the-road) from
 [Corwin's playtest](evidence/m6/phase-4-corwin.md). The route still stops
 at a sign. The next walking order can go through while the DM speaks.
+[Isolde’s run](evidence/m6/phase-4-isolde.md) confirmed movement on the road
+and inside both sites. With [short combat introductions](notes/voice.md#combat-introductions),
+the median wait for the first enemy action fell from 31.43 s in Isolde’s three
+enemy-first crossings to 6.44 s in [Wren’s four](evidence/m6/phase-4-wren.md).
 
 [Phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
 adds wetlands, exposed lakebed and reusable environment pieces to the Vale.
