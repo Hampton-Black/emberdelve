@@ -59,6 +59,18 @@ final class RegionRun {
     Walk.State walk() { return travel().walk(); }
     boolean lost() { return travel().ending().orElse(null) == RegionEnding.LOST; }
 
+    /** Follow the old cart road until a hostile reaction opens the board. Leave initiative to the player. */
+    void approachFight(boolean campAtSign) {
+        int mine = land.places().get(MINE);
+        while (!engine.combat().isActive()) {
+            int from = walk().at();
+            order("follow", "ORE_CARTS", mine);
+            while (!walk().route().isEmpty()) advance();
+            if (campAtSign && travel().warning().isPresent()) camp();
+            if (walk().at() == from) throw new IllegalStateException("No meeting on the cart road");
+        }
+    }
+
     Object order(String action, String place, int cell) {
         return engine.road().act(new Walk.Request(action, actor, cell, place, 0, 0, 0));
     }
@@ -67,17 +79,19 @@ final class RegionRun {
 
     void finish() {
         while (!walk().route().isEmpty()) advance();
+        fight();
     }
 
     void camp() { order("camp", null, -1); }
 
     void mine() {
         follow("ORE_CARTS", land.places().get(MINE));
-        walkTo(walk().target(MINE));
+        if (!lost()) walkTo(walk().target(MINE));
     }
 
     void abbey() {
         if (walk().at() != land.start()) follow("RETRACE", land.places().get(FORK));
+        if (lost()) return;
         int goal = land.places().get(ABBEY);
         if (land.region().chart().roads().stream().anyMatch(r -> r.id().equals("PILGRIMAGE"))) {
             follow("PILGRIMAGE", goal);
@@ -92,10 +106,11 @@ final class RegionRun {
                 while (target > i && !walk().paths().get(road.get(target))) target--;
                 if (target <= i) throw new IllegalStateException("Lost the pilgrim road");
                 walkTo(road.get(target));
+                if (lost()) return;
                 i = target;
             }
         }
-        walkTo(walk().target(ABBEY));
+        if (!lost()) walkTo(walk().target(ABBEY));
     }
 
     private void follow(String road, int target) {
@@ -103,6 +118,7 @@ final class RegionRun {
             int from = walk().at();
             order("follow", road, target);
             finish();
+            if (lost()) return;
             if (walk().at() == from) throw new IllegalStateException("Blocked " + road + " at " + from);
         }
     }
@@ -112,6 +128,7 @@ final class RegionRun {
             int from = walk().at();
             order("walk", null, target);
             finish();
+            if (lost()) return;
             if (walk().at() == from) throw new IllegalStateException("No known way to " + target);
         }
     }
@@ -120,6 +137,7 @@ final class RegionRun {
         while (!walk().read().contains(BUNDLE)) {
             order("walk", BUNDLE.name(), -1);
             finish();
+            if (lost()) return;
             if (travel().warning().isEmpty()) break;
         }
         order("takeBundle", null, -1);
@@ -178,10 +196,15 @@ final class RegionRun {
     private void cross(String room) {
         engine.crossExit(engine.room().exits().stream().filter(e -> e.toRoomId().equals(room))
                 .findFirst().orElseThrow().id());
+        fight();
+    }
+
+    void fight() {
         var combat = engine.combat();
+        if (!combat.isActive()) return;
         var sink = new CombatSink.Buffer();
         for (int turn = 0; combat.isActive(); turn++) {
-            if (turn > 200) throw new IllegalStateException("Fight stalled in " + room);
+            if (turn > 200) throw new IllegalStateException("Fight stalled in " + engine.state().roomId());
             if (actor.equals(combat.activeId())) {
                 HeroPolicy.FIGHTER.takeTurn(combat, log, actor, sink);
                 if (combat.isActive() && actor.equals(combat.activeId())) combat.endTurn(actor, sink);

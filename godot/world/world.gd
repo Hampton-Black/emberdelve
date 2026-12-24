@@ -206,7 +206,10 @@ func _on_site_reset() -> void:
 func _on_scene_changed() -> void:
 	var room_id := String(Table.scene.get("roomId", ""))
 	_register_rooms()
-	if backdrop:
+	if backdrop and Table.room().get("floorType") == "GRASS":
+		if not backdrop.floors.is_empty():
+			backdrop.clear()
+	elif backdrop:
 		var changed := backdrop.sync(Table.scene.get("rooms", []), Table.scene.get("backdrop", "ABYSS"))
 		if changed and room_id == _room_id:
 			_update_wall_view(true)
@@ -668,7 +671,7 @@ func _ensure_party_light() -> OmniLight3D:
 
 func _update_party_light() -> void:
 	var light := _ensure_party_light()
-	var level := String(Table.scene.get("partyLight", "FULL"))
+	var level := "OUT" if Table.room().get("floorType") == "GRASS" else String(Table.scene.get("partyLight", "FULL"))
 	_sync_carried_torches(level)
 	if Table.scene.is_empty() or level == "OUT":
 		light.visible = false

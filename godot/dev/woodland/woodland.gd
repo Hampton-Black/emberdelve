@@ -251,8 +251,8 @@ func _update(rebuilt: bool) -> void:
 			sheet.rebuild(terrain)
 		hero = FIGURE.instantiate()
 		add_child(hero)
-		hero.configure({"id":data.party[0].entityId,"kind":"fighter","isPlayerControlled":true,
-			"hp":28,"maxHp":28})
+		hero.configure(data.get("hero", {"id":data.party[0].entityId,"kind":"fighter","isPlayerControlled":true,
+			"hp":28,"maxHp":28}))
 		hero.face_towards(-sin(yaw),-cos(yaw))
 		if not _shot.is_empty() and not "--exercise" in OS.get_cmdline_user_args():
 			_capture()

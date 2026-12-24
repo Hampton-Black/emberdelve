@@ -341,6 +341,7 @@ class SiteTest {
 
     private static int gloom(LightingPreset preset) {
         return switch (preset) {
+            case DAYLIGHT, MOONLIT -> throw new AssertionError("An authored dungeon cannot be outdoors");
             case TORCHLIT -> 0;
             case BRAZIERLIT -> 1;
             case DIM -> 2;

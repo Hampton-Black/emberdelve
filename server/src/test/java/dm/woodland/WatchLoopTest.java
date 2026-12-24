@@ -144,6 +144,35 @@ class WatchLoopTest {
         }
     }
 
+    @Test void aFightOnTheExitWatchKeepsTheMinesReportAndCostsNoExtraWatch() {
+        try (var writer = SessionWriter.open(directory)) {
+            var road = new ScriptedDiceRoller(1, 1, 1, 6);
+            var hit = new ScriptedDiceRoller(20);
+            var r = new RegionRun(VALE, LAND, req -> switch (req.purpose()) {
+                case ENCOUNTER, REACTION -> road.roll(req);
+                default -> hit.roll(req);
+            }, writer, "fighter");
+            r.mine();
+            int arrival = r.travel().watches();
+            r.enter(ABANDONED_MINE);
+            r.leave();
+            assertTrue(r.travel().warning().isPresent());
+            r.enter(ABANDONED_MINE);
+            var door = r.engine.room().exits().stream().filter(Exit::wayOut).findFirst().orElseThrow();
+            var diffs = r.engine.crossExit(door.id());
+            var report = assertInstanceOf(Diff.DelveEnded.class, diffs.getFirst()).ending();
+            assertEquals(5, report.roomsInSite());
+            assertEquals(0, report.fights());
+            assertTrue(r.engine.combat().isActive());
+            assertEquals(WatchLoop.CampStage.NONE, r.travel().clearing().orElseThrow().camp());
+            r.fight();
+            assertTrue(r.travel().atEntrance(ABANDONED_MINE));
+            assertEquals(arrival + 2, r.travel().watches());
+            assertEquals(2, r.engine.state().delveNumber());
+            replay(r, writer.path());
+        }
+    }
+
     @Test void campChecksOnceAndTheMeetingRollPrecedesItsProse() {
         for (int die : List.of(1, 3, 6)) {
             try (var writer = SessionWriter.open(directory)) {
@@ -168,8 +197,150 @@ class WatchLoopTest {
                         .stream().filter(Event.WatchSpent.class::isInstance).count());
                 assertTrue(night.subList(night.indexOf(roll), night.size()).stream()
                         .anyMatch(e -> e instanceof Event.NarrationLogged n && n.text().startsWith(roll.encounter().subject)));
+                assertEquals(die == 1, r.engine.combat().isActive());
+                assertEquals(die != 1, night.stream().anyMatch(Event.Camped.class::isInstance));
                 replay(r, writer.path());
             }
+        }
+    }
+
+    @Test void thePlayedCartRoadFightAndTheNextThreeStepsReplay() {
+        var file = Path.of("../docs/evidence/m6/cart-road.jsonl");
+        var replay = ReplayRunner.replay(file);
+        assertTrue(replay.matched(), replay::firstDivergence);
+        assertEquals(630, replay.compared());
+        var state = EventLog.load(file).state();
+        var t = state.travel().orElseThrow();
+        assertTrue(t.outdoors());
+        assertEquals(3, t.watches());
+        assertEquals(291, t.walk().steps());
+        assertEquals(20, state.find("fighter").orElseThrow().hp());
+        assertTrue(state.find("wolf").isEmpty());
+    }
+
+    @Test void thePlayedNightRestoresActionSurgeAndHitPointsOnlyAtDawn() {
+        var file = Path.of("../docs/evidence/m6/cart-camp.jsonl");
+        var replay = ReplayRunner.replay(file);
+        assertTrue(replay.matched(), replay::firstDivergence);
+        assertEquals(446, replay.compared());
+        var night = EventLog.load(file);
+        var before = new EventLog();
+        night.events().stream().takeWhile(e -> !(e instanceof Event.Camped)).forEach(before::append);
+        assertFalse(before.state().combat().isPresent());
+        assertEquals(12, before.state().find("fighter").orElseThrow().hp());
+        assertEquals(0, before.state().featureUses("fighter", Feature.ACTION_SURGE));
+        assertEquals(28, night.state().find("fighter").orElseThrow().hp());
+        assertEquals(1, night.state().featureUses("fighter", Feature.ACTION_SURGE));
+        assertEquals(4, night.state().travel().orElseThrow().watches());
+        assertEquals(192, night.state().travel().orElseThrow().walk().steps());
+    }
+
+    @Test void hostileRoadMeetingHasASolidEdgeAndReturnsToTheSameStep() {
+        try (var writer = SessionWriter.open(directory)) {
+            var vale = new RegionGenerator(new ContentLoader()).generate(1);
+            var road = new ScriptedDiceRoller(1, 1, 1, 6, 6, 6);
+            var hit = new ScriptedDiceRoller(20);
+            var r = new RegionRun(vale, RegionTerrain.build(vale, 96), req -> switch (req.purpose()) {
+                case ENCOUNTER, REACTION -> road.roll(req);
+                default -> hit.roll(req);
+            }, writer, "fighter");
+            r.approachFight(false);
+            var here = r.walk();
+            var scene = r.engine.scene();
+            assertTrue(here.route().isEmpty());
+            assertEquals(1, scene.rooms().size());
+            var room = scene.currentRoom();
+            assertEquals(FloorType.GRASS, room.floorType());
+            assertEquals(WallType.THICKET, room.wallType());
+            assertEquals(LightingPreset.DAYLIGHT, room.lighting());
+            assertTrue(room.exits().isEmpty());
+            assertTrue(room.props().isEmpty());
+            assertEquals(2, scene.entities().size());
+            assertThrows(IllegalArgumentException.class, r::camp);
+            assertThrows(IllegalArgumentException.class, () -> r.order("stop", null, -1));
+            assertThrows(IllegalArgumentException.class, () -> r.engine.crossExit("path"));
+            assertThrows(IllegalStateException.class, r.engine.road()::wonFight);
+            var sink = new CombatSink.Buffer();
+            r.engine.combat().runAutomaticTurns(sink, () -> {});
+            assertEquals(r.actor, r.engine.combat().activeId());
+            for (var p : List.of(new Square(-1, 1), new Square(1, -1),
+                    new Square(room.width(), 1), new Square(1, room.height()))) {
+                assertThrows(IllegalArgumentException.class, () -> r.engine.combat().moveTo(r.actor, p.x(), p.y(), sink));
+            }
+            var clocks = r.engine.state().clocks();
+            r.fight();
+            assertTrue(r.travel().outdoors());
+            assertFalse(r.engine.canRest(), "On the road the party must camp");
+            assertEquals(here, r.walk());
+            var returned = RegionHarness.afterFight(r.engine);
+            assertEquals(here.at(), ((Walk.View) returned.get("view")).at());
+            assertEquals(0, returned.get("stationaryWatches"));
+            assertEquals(clocks, r.log.state().clocks());
+            assertEquals(0, r.log.state().delveNumber());
+            assertEquals(1, r.log.state().entities().size());
+            assertTrue(r.log.events().stream().noneMatch(Event.DelveEnded.class::isInstance));
+            var remaining = r.log.state().find(r.actor).orElseThrow().hp();
+            r.mine();
+            r.enter(ABANDONED_MINE);
+            assertEquals(remaining, r.log.state().find(r.actor).orElseThrow().hp());
+            replay(r, writer.path());
+        }
+    }
+
+    @Test void anInterruptedNightRecoversOnlyAfterTheLastFight() {
+        for (boolean priorWarning : List.of(false, true)) {
+            try (var writer = SessionWriter.open(directory)) {
+                var road = new ScriptedDiceRoller(1, 1, 1, 1, 1, 1);
+                var hit = new ScriptedDiceRoller(20);
+                var r = new RegionRun(VALE, LAND, req -> switch (req.purpose()) {
+                    case ENCOUNTER, REACTION -> road.roll(req);
+                    default -> hit.roll(req);
+                }, writer, "fighter");
+                r.mine();
+                if (priorWarning) {
+                    r.enter(ABANDONED_MINE);
+                    r.leave();
+                    assertTrue(r.travel().warning().isPresent());
+                }
+                int before = r.travel().watches();
+                r.camp();
+                assertTrue(r.engine.combat().isActive());
+                assertEquals(LightingPreset.MOONLIT, r.engine.room().lighting());
+                assertEquals(before + (priorWarning ? 1 : 2), r.travel().watches());
+                assertTrue(r.log.events().stream().noneMatch(Event.Camped.class::isInstance));
+                r.fight();
+                assertTrue(r.travel().outdoors());
+                assertEquals(before + 2, r.travel().watches());
+                assertEquals(priorWarning ? 2 : 1, r.log.events().stream().filter(Event.ClearingLeft.class::isInstance).count());
+                assertEquals(1, r.log.events().stream().filter(Event.Camped.class::isInstance).count());
+                var hero = r.log.state().find(r.actor).orElseThrow();
+                assertEquals(hero.maxHp(), hero.hp());
+                var returned = RegionHarness.afterFight(r.engine);
+                assertEquals(hero.toView(), returned.get("hero"));
+                assertEquals(priorWarning ? 3 : 2, returned.get("stationaryWatches"));
+                replay(r, writer.path());
+            }
+        }
+    }
+
+    @Test void dyingAtCampEndsOnlyTheRegionAndNeverHealsTheParty() {
+        try (var writer = SessionWriter.open(directory)) {
+            var low = new ScriptedDiceRoller(1);
+            var high = new ScriptedDiceRoller(20);
+            var r = new RegionRun(VALE, LAND, req -> (req.actorId().equals("fighter") ? low : high).roll(req),
+                    writer, "fighter");
+            r.mine();
+            r.camp();
+            r.fight();
+            assertTrue(r.lost());
+            assertEquals(RegionEnding.LOST, RegionHarness.afterFight(r.engine).get("ending"));
+            assertThrows(IllegalStateException.class, r.engine.road()::wonFight);
+            assertFalse(r.log.state().find(r.actor).orElseThrow().isAlive());
+            assertFalse(r.engine.combat().isActive());
+            assertTrue(r.log.events().stream().noneMatch(e -> e instanceof Event.Camped
+                    || e instanceof Event.ClearingLeft || e instanceof Event.DelveEnded));
+            assertThrows(IllegalArgumentException.class, r::camp);
+            replay(r, writer.path());
         }
     }
 

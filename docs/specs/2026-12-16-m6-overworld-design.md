@@ -107,7 +107,9 @@ bead:
   deadline until it fills. The party keeps spending watches after the deadline.
 - `EncounterChecked`, `SignShown`, `EncounterAvoided`, `ReactionRolled` (the 2d6 faces,
   invariant 5) and `HexRevealed` record the evidence for the narrator.
-- `Camped`: the long rest, with its encounter check.
+- `ClearingEntered` records the generated room, opponent and which watch of camp
+  was interrupted, if any. `ClearingLeft` returns the survivors to their position on foot.
+- `Camped` records recovery at the end of a night the party survived.
 - `SiteChosen` identifies the entrance. A site's own events sit between `SiteEntered` and
   `SiteLeft`, so one log holds several delves. `DelveEnded` keeps its meaning for one site.
   `EquipmentRecovered` records either share of the mine supplies. `RelicHint` records the
@@ -476,8 +478,16 @@ that left the entrance signs. Compare any additional hostiles in play before
 changing that budget. The deadline never ends the run.
 
 The [phase 2 trials](../evidence/m6/phase-2.md) use 11 watches to the deadline
-and two watches per night. Phase 3 puts hostile meetings in a clearing (§8 Q6).
-Phase 4 links the two persistent worlds (§8 Q7).
+and two watches per night.
+
+**Interrupted camp, settled 2026-12-24.** Fight first with the resources the
+party has. Survivors finish the night and recover once. A warning from the
+road may come due in the first watch of camp. The second watch still happens,
+including a meeting due from the night's own check. A fatal attack ends the
+expedition immediately. The fight itself costs no extra watch.
+
+The [phase 3 trial](../evidence/m6/phase-3.md) puts the creature behind the
+sign in a generated clearing (§8 Q6). Phase 4 links the two persistent worlds (§8 Q7).
 
 ## 12. Playable wilderness prototype, 2026-12-20
 

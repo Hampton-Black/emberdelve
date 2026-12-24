@@ -142,6 +142,10 @@ func set_scene(state: Dictionary) -> void:
 		# Extraction opens the next site directly. A fresh session waits for a title click.
 		reset(int(state.get("delveNumber", 1)) > 1)
 		site_reset.emit()
+	elif mode != "COMBAT" and room().get("floorType") == "GRASS":
+		# Two fights during one camp can open consecutive boards called "clearing".
+		# A finished board's tokens and dimensions belong only to that fight.
+		site_reset.emit()
 	var arriving_combat = state.get("combat", null)
 	if _crossing and arriving_combat != null and (mode != "COMBAT" or combat_held()):
 		_held_combat = {"mode": String(state.get("mode", "COMBAT")), "combat": arriving_combat}

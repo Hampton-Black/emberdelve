@@ -1,6 +1,28 @@
-# Crypt kit
+# Environment art
 
 [Reimport evidence](../evidence/m55-crypt-kit.md) · [Existing wall family](room-interiors.md#taller-walls-and-doorways) · [Asset handling](../../art/ASSET_PIPELINE.md)
+
+## The clearing
+
+The [road fight](../evidence/m6/phase-3.md) uses the existing dungeon world.
+`Room.build` sends a `GRASS` floor to `world/clearing.gd`. The KayKit
+`Hill_8x8x2` plateau meets the walking plane at zero. `clearing.gdshader`
+marks the grid from the room's width and height. `THICKET` describes the
+solid edge. Two overlapping stones per edge square and extra corner pieces
+sit outside the floor. `WallBay.cut` lowers the near course of stones and
+shrinks the near canopy as the camera turns. There are no pickable thresholds.
+
+Use the Color1 assets from KayKit Forest Nature Pack 1.0 in
+`premium/runtime/environment/forest/`. The trial uses the hill, trees 1A,
+4A and 5A, rocks 1A, 3A and 3C, bushes 2A and 3A and grass 1A with their
+shared atlas. Keep the models and imports in the private checkout. A plain
+checkout uses a plane and low-poly silhouettes with the same edge treatment.
+
+`DAYLIGHT` and `MOONLIT` select the ambient light for travel and camp.
+The directional light belongs to the clearing so leaving it removes the
+light. `World` suppresses the site backdrop and carried light. `Table`
+clears the old board on a fresh scene after combat even when the next
+fight has the same room id.
 
 ## One backdrop per site
 

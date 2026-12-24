@@ -111,6 +111,8 @@ public final class ClockTables {
         return switch (preset) {
             case TORCHLIT -> "the wall torches.";
             case BRAZIERLIT -> "the braziers.";
+            case DAYLIGHT -> "daylight through the trees.";
+            case MOONLIT -> "moonlight through the trees.";
             case DIM -> "a little light, enough to see the room by and no more.";
             case DARK -> "";
         };

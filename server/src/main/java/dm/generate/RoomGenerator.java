@@ -1,7 +1,13 @@
 package dm.generate;
 
 import dm.content.ContentLoader;
+import dm.content.RoomDefinition;
+import dm.model.Entity;
+import dm.model.FloorType;
+import dm.model.LightingPreset;
 import dm.model.Square;
+import dm.model.WallType;
+import dm.region.Encounter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,6 +32,27 @@ public final class RoomGenerator {
 
     public RoomGenerator(ContentLoader content) {
         this.content = content;
+    }
+
+    /** Record the actual opponent along with the floor. Replay needs neither a kit nor a stat draw. */
+    public record Clearing(RoomDefinition room, Entity opponent) {}
+
+    public Clearing clearing(long seed, Encounter encounter, boolean camping) {
+        var random = new GenRandom(seed);
+        var shape = new RoomShape(random.between(8, 10), random.between(7, 9),
+                FloorType.GRASS, WallType.THICKET, camping ? LightingPreset.MOONLIT : LightingPreset.DAYLIGHT);
+        var start = new Square(random.between(2, shape.width() - 3), 1);
+        var violations = SpatialValidator.check(shape, List.of(), start);
+        if (!violations.isEmpty()) throw new IllegalStateException(violations.toString());
+        var hero = new RoomDefinition.Point(start.x(), start.y());
+        var foe = new RoomDefinition.Point(random.between(1, shape.width() - 2), shape.height() - 2);
+        var room = new RoomDefinition("clearing", "Woodland Clearing", shape.width(), shape.height(),
+                shape.floorType(), shape.wallType(), shape.lighting(), List.of(), List.of(),
+                new RoomDefinition.StartPositions(List.of(hero), foe),
+                new RoomDefinition.DmNotes("A clearing ringed by rock and tangled trees.",
+                        "Leaves rustle overhead.", null, null, null));
+        String kind = encounter.name().toLowerCase(java.util.Locale.ROOT);
+        return new Clearing(room, content.entity(kind).spawn(kind, room.roomId(), foe.x(), foe.y()));
     }
 
     public GeneratedRoom generate(String kitId, long seed) {

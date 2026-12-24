@@ -3,7 +3,6 @@ package dm.woodland;
 import dm.content.ContentLoader;
 import dm.engine.*;
 import dm.model.*;
-import dm.region.Encounter;
 import dm.region.RegionGenerator;
 import dm.replay.ReplayRunner;
 import dm.state.SessionWriter;
@@ -21,8 +20,38 @@ public final class RegionHarness {
 
     private enum Route { DIRECT, MINE, LATE }
 
+    /** One warning and a hostile reaction. Win initiative, then play with ordinary combat dice. */
+    public static GameEngine clearing(SessionWriter writer, boolean campAtSign) {
+        var region = new RegionGenerator(new ContentLoader()).generate(1);
+        var low = new ScriptedDiceRoller(1);
+        var high = new ScriptedDiceRoller(20);
+        var combat = RandomDiceRoller.seeded(123);
+        var first = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var run = new RegionRun(region, RegionTerrain.build(region, 96), request -> switch (request.purpose()) {
+            case ENCOUNTER -> (first.getAndSet(false) ? low : high).roll(request);
+            case REACTION -> low.roll(request);
+            case INITIATIVE -> (request.actorId().equals("fighter") ? high : low).roll(request);
+            default -> combat.roll(request);
+        }, writer, "fighter");
+        run.approachFight(campAtSign);
+        return run.engine;
+    }
+
+    public static Map<String,Object> afterFight(GameEngine engine) {
+        var t = engine.state().travel().orElseThrow();
+        if (t.ending().isPresent()) return Map.of("land", Map.of(), "ending", t.ending().get());
+        if (!t.outdoors()) throw new IllegalStateException("Still in the clearing");
+        var hero = engine.state().find(t.walk().party().getFirst().entityId()).orElseThrow();
+        int stationary = t.watches() - t.walk().spent() / t.watchCost();
+        var data = new LinkedHashMap<>(Walk.initial(t.walk(), stationary > 0 ? "Dawn on the cart road" : "Back on the cart road",
+                "%s has %d/%d HP. Press M to check the survey.".formatted(hero.name(), hero.hp(), hero.maxHp())));
+        data.put("hero", hero.toView());
+        data.put("stationaryWatches", stationary);
+        return data;
+    }
+
     private record Result(int seed, Route route, boolean lost, int arrival, int delves, int camps,
-                          int safeNights, int campFights, int roadFights, int siteFights) {}
+                          int safeNights, int campFights, int roadFights, int siteFights, int outdoorDamage) {}
 
     /** Print the evidence beside the narration, which the mechanical replay deliberately skips. */
     public static void record() {
@@ -71,7 +100,7 @@ public final class RegionHarness {
         }
         String report = report(results);
         System.out.println(report);
-        if (!quick) Files.writeString(Path.of("../docs/evidence/m6/phase-2-harness.md"), report);
+        if (!quick) Files.writeString(Path.of("../docs/evidence/m6/phase-3-harness.md"), report);
     }
 
     private static Result play(RegionRun r, int seed, Route route) {
@@ -79,44 +108,52 @@ public final class RegionHarness {
             while (r.travel().watches() < Clock.DEADLINE) r.camp();
         } else if (route == Route.MINE) {
             r.mine();
-            r.bundle();
-            r.delve(ABANDONED_MINE);
-            if (!r.lost()) r.camp();
+            if (!r.lost()) r.bundle();
+            if (!r.lost()) r.delve(ABANDONED_MINE);
+            r.fight(); // The watch on leaving the mine can bring a meeting.
+            if (!r.lost()) {
+                r.camp();
+                r.fight();
+            }
         }
         int arrival = -1;
+        if (!r.lost()) r.abbey();
         if (!r.lost()) {
-            r.abbey();
             arrival = r.travel().watches();
             r.delve(DROWNED_ABBEY);
         }
         if (r.travel().ending().isEmpty()) throw new IllegalStateException("No ending");
         int camps = 0, safeNights = 0, campFights = 0, roadFights = 0, siteFights = 0;
-        boolean campCheck = false;
+        boolean inClearing = false;
+        int outdoorDamage = 0;
         for (var e : r.log.events()) {
-            if (e instanceof Event.CombatStarted) siteFights++;
-            if (e instanceof Event.Camped c) {
+            if (e instanceof Event.ClearingEntered fight) {
+                inClearing = true;
+                // A meeting in the first watch came from tracks seen before making camp.
+                if (fight.camp() == WatchLoop.CampStage.SECOND_WATCH) campFights++;
+                else roadFights++;
+            }
+            if (e instanceof Event.ClearingLeft) inClearing = false;
+            if (inClearing && e instanceof Event.AttackResolved hit && hit.targetId().equals(r.actor)) {
+                outdoorDamage += hit.damageDealt();
+            }
+            if (e instanceof Event.CombatStarted && !inClearing) siteFights++;
+            if (e instanceof Event.EncounterChecked c && c.camping()) {
                 if (c.hex().equals(dm.region.Hex.START)) safeNights++;
                 else camps++;
             }
-            // A party can make camp just after seeing tracks. The previous check caused that meeting.
-            if (e instanceof Event.EncounterChecked check) {
-                campCheck = check.camping();
-                if (check.hex().equals(dm.region.Hex.START) && check.roll().isPresent()) {
-                    throw new IllegalStateException("Encounter roll on safe ground");
-                }
-            }
-            if (e instanceof Event.ReactionRolled m && m.reaction() == Encounter.Reaction.HOSTILE) {
-                if (campCheck) campFights++;
-                else roadFights++;
+            if (e instanceof Event.EncounterChecked check && check.hex().equals(dm.region.Hex.START)
+                    && check.roll().isPresent()) {
+                throw new IllegalStateException("Encounter roll on safe ground");
             }
         }
         return new Result(seed, route, r.lost(), arrival, r.engine.state().delveNumber(),
-                camps, safeNights, campFights, roadFights, siteFights);
+                camps, safeNights, campFights, roadFights, siteFights, outdoorDamage);
     }
 
     private static String report(List<Result> results) {
         var out = new StringBuilder("""
-                # The watch loop in the Drowned Vale
+                # Road fights in the Drowned Vale
 
                 Run `cd server && ./gradlew sim --args='--region'`. The full run takes ten dice
                 streams per route on each of seeds 1–20, at 96 squares across a hex. The fighter
@@ -126,11 +163,11 @@ public final class RegionHarness {
                 to the fork. The late control camps at the safe start until the deadline, then
                 repeats the direct route with the same combat dice.
 
-                All delves use the live engine with the M5 fighter policy. The pilot leaves
-                wary guards alone and continues after signs. Road and camp fights count hostile
-                meetings, counted against the check that produced the sign. Phase 3 supplies
-                the clearing, so these fights cost no HP here.
-                The late control is excluded from the combined row.
+                The M5 fighter policy plays every fight, including each clearing. The pilot
+                leaves wary guards alone and continues after signs. The check that produced
+                a warning determines whether the fight belongs to the road or the camp.
+                Outdoor damage sums hits against the fighter before recovery. The late control
+                is excluded from the combined row.
 
                 """);
         out.append("WATCH fills after ").append(Clock.DEADLINE).append(" watches. A late party without the ward starts the abbey at ALERT 2.\n");
@@ -141,8 +178,8 @@ public final class RegionHarness {
                 at least 90% direct and 10–70% via the mine arriving before the deadline,
                 1.35–1.50 delves per run and 1–12% of nights away from home starting a fight.
 
-                | Route | Runs | Lost | Early arrivals | Delves/run | Camp fights/nights away | Other hostile meetings | Site fights |
-                |---|---:|---:|---:|---:|---:|---:|---:|
+                | Route | Runs | Lost | Early arrivals | Delves/run | Camp fights/nights away | Road fights | Site fights | Outdoor damage |
+                |---|---:|---:|---:|---:|---:|---:|---:|---:|
                 """);
         for (Route route : Route.values()) row(out, route.name(), results.stream().filter(r -> r.route == route).toList());
         row(out, "Combined", results.stream().filter(r -> r.route != Route.LATE).toList());
@@ -172,10 +209,11 @@ public final class RegionHarness {
         int nights = runs.stream().mapToInt(Result::camps).sum();
         int fights = runs.stream().mapToInt(Result::campFights).sum();
         out.append(String.format(Locale.ROOT,
-                "| %s | %d | %d (%.1f%%) | %d (%.1f%%) | %.2f | %s | %d | %d |%n",
+                "| %s | %d | %d (%.1f%%) | %d (%.1f%%) | %.2f | %s | %d | %d | %d |%n",
                 route, n, lost, 100.0 * lost / n, early, 100.0 * early / n,
                 runs.stream().mapToInt(Result::delves).average().orElseThrow(),
                 nights == 0 ? "—" : String.format(Locale.ROOT, "%d/%d (%.1f%%)", fights, nights, 100.0 * fights / nights),
-                runs.stream().mapToInt(Result::roadFights).sum(), runs.stream().mapToInt(Result::siteFights).sum()));
+                runs.stream().mapToInt(Result::roadFights).sum(), runs.stream().mapToInt(Result::siteFights).sum(),
+                runs.stream().mapToInt(Result::outdoorDamage).sum()));
     }
 }

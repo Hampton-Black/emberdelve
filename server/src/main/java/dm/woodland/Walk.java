@@ -177,11 +177,10 @@ public abstract class Walk {
     }
 
     View view(String cue,String note) {
-        return view(cue,note,-1);
+        return view(state(),cue,note,-1);
     }
 
-    private View view(String cue,String note,int reachedWaypoint) {
-        var s=state();
+    private static View view(State s,String cue,String note,int reachedWaypoint) {
         Map<Place,Integer> markers=new EnumMap<>(Place.class);
         Map<Place,String> labels=new EnumMap<>(Place.class);
         var fronts=new EnumMap<Place,ValeStories.Front>(Place.class);
@@ -260,7 +259,7 @@ public abstract class Walk {
         int mark=state().waypoint;
         if (mark>=0 && state().visible.get(mark) && Trails.atWaypoint(state().land,state().at,mark,state().paths())) {
             emit(new WaypointSet(actor,-1));
-            return view(cue,note,mark);
+            return view(state(),cue,note,mark);
         }
         return view(cue,note);
     }
@@ -355,9 +354,14 @@ public abstract class Walk {
     }
 
     Map<String,Object> initial() {
+        return initial(state(), "The order’s commission",
+                "Recover the reliquary at the Drowned Abbey. Bring news of the missing crew if you can.\n\n"
+                +"“If we become separated, we’ll regroup at the old mine. I’ve left the spare torches and healing draughts there.”\n— Nell");
+    }
+
+    static Map<String,Object> initial(State state, String regionCue, String regionNote) {
         // Send the surface, never the answer key. The ford looks like the rest
         // of the river until its stepping stones arrive as a discovered marker.
-        var state=state();
         var m=state.land;
         int[] surface=m.heights().clone();
         for (int i=0;i<surface.length;i++) if ("f=".indexOf(m.ground().charAt(i))>=0) surface[i]=-22;
@@ -375,9 +379,7 @@ public abstract class Walk {
             land.put("lakeYaw",atlas.vistaYaw());
             land.put("riverYaw",atlas.riverYaw());
             land.put("chart",atlas.chart());
-            return Map.of("land",land,"party",state.party,"view",view("The order’s commission",
-                    "Recover the reliquary at the Drowned Abbey. Bring news of the missing crew if you can.\n\n"
-                    +"“If we become separated, we’ll regroup at the old mine. I’ve left the spare torches and healing draughts there.”\n— Nell"));
+            return Map.of("land",land,"party",state.party,"view",view(state,regionCue,regionNote,-1));
         }
         if (m.vale()!=null) {
             var v=m.vale();
@@ -390,9 +392,9 @@ public abstract class Walk {
             String note=v.stretch()==ValeWalk.Stretch.RIDGE
                     ? "The order’s expedition has fallen silent. Follow the old road out of the woods. Hold Shift over the road to look ahead."
                     : "Mark the watchtower across the water on M. Look for blue wool along the bank.";
-            return Map.of("land",land,"party",state.party,"view",view("The Drowned Vale",note));
+            return Map.of("land",land,"party",state.party,"view",view(state,"The Drowned Vale",note,-1));
         }
         return Map.of("land",land,"party",state.party,
-                "view",view("The Borrowed Light","At dusk the keeper’s post stands empty. Find the crossing. Look for a blue light in the pines."));
+                "view",view(state,"The Borrowed Light","At dusk the keeper’s post stands empty. Find the crossing. Look for a blue light in the pines.",-1));
     }
 }

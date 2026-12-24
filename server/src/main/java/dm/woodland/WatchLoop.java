@@ -1,6 +1,7 @@
 package dm.woodland;
 
 import dm.engine.GameEngine;
+import dm.generate.RoomGenerator;
 import dm.model.*;
 import dm.region.Encounter;
 import dm.region.Hex;
@@ -20,6 +21,7 @@ public final class WatchLoop {
     }
 
     private final GameEngine engine;
+    private Iterator<RoomGenerator.Clearing> recordedClearings;
     private Narrator narrator;
     private Consumer<NarrationSegment> output = ignored -> {};
 
@@ -38,6 +40,10 @@ public final class WatchLoop {
 
     public void start(Region region, int width) {
         start(region, RegionTerrain.build(region, width));
+    }
+
+    public void replayClearings(Iterator<RoomGenerator.Clearing> clearings) {
+        recordedClearings = clearings;
     }
 
     void start(Region region, Woodland land) {
@@ -80,7 +86,7 @@ public final class WatchLoop {
             order.begin();
             // One check for the night. The first watch gives warning, the second brings the meeting.
             spend(actor, Activity.CAMP, true, List.of());
-            spend(actor, Activity.CAMP, false, List.of());
+            if (travel().outdoors()) spend(actor, Activity.CAMP, false, List.of());
             return order.view("Camp", "");
         }
         return order.act(request);
@@ -141,6 +147,27 @@ public final class WatchLoop {
     }
 
     public enum Activity { TRAVEL, DELVE, CAMP }
+    public enum CampStage { NONE, FIRST_WATCH, SECOND_WATCH }
+
+    /** A warning from the road can come due in the first watch of a night. */
+    public void wonFight() {
+        var t = travel();
+        var entry = t.clearing().orElseThrow();
+        if (engine.combat().isActive() || t.ending().isPresent()) {
+            throw new IllegalStateException("Only survivors of a finished fight can leave the clearing.");
+        }
+        append(new Event.ClearingLeft(Instant.now(), entry.actorId()));
+        switch (entry.camp()) {
+            case NONE -> { }
+            case FIRST_WATCH -> spend(entry.actorId(), Activity.CAMP, false, List.of());
+            case SECOND_WATCH -> narrate(List.of(finishCamp(entry.actorId(), t.hex(t.walk().at()))));
+        }
+    }
+
+    private String finishCamp(String actor, Hex hex) {
+        append(new Event.Camped(Instant.now(), actor, hex));
+        return "Your night in camp restores your strength.";
+    }
 
     private void spend(String actor, Activity activity, boolean check, List<String> sights) {
         var t = travel();
@@ -155,6 +182,7 @@ public final class WatchLoop {
         if (deadline != null) facts.add(deadline);
 
         boolean pause = false;
+        Encounter hostile = null;
         if (t.warning().isPresent()) {
             var sign = t.warning().get();
             if (hex.equals(Hex.START) || turnedAway(t.walk(), sign)) {
@@ -164,6 +192,7 @@ public final class WatchLoop {
                 var dice = engine.dice().roll(RollRequest.reaction(actor));
                 var reaction = Encounter.Reaction.of(dice.total());
                 append(new Event.ReactionRolled(Instant.now(), sign.encounter(), dice, reaction, camping));
+                if (reaction == Encounter.Reaction.HOSTILE) hostile = sign.encounter();
                 facts.add(sign.encounter().subject + switch (reaction) {
                     case HOSTILE -> " moves to attack.";
                     case WARY -> " watches warily and keeps its distance.";
@@ -187,10 +216,7 @@ public final class WatchLoop {
         if (pause && (!t.walk().route().isEmpty() || t.walk().inspect() != null)) {
             append(new Event.OnFoot(Instant.now(), new Departed(actor, List.of(), null, false)));
         }
-        if (camping && !check) {
-            append(new Event.Camped(Instant.now(), actor, hex));
-            facts.add("Your night in camp restores your strength.");
-        }
+        if (camping && !check && hostile == null) facts.add(finishCamp(actor, hex));
         if (facts.isEmpty()) {
             say(NarrationSegment.narrator(switch (activity) {
                 case TRAVEL -> "A watch passes on the road.";
@@ -199,6 +225,17 @@ public final class WatchLoop {
             }));
         } else {
             narrate(facts);
+        }
+        if (hostile != null) {
+            var stage = !camping ? CampStage.NONE : check ? CampStage.FIRST_WATCH : CampStage.SECOND_WATCH;
+            long seed = engine.state().region().orElseThrow().seed() * 7919L + at;
+            var clearing = recordedClearings == null
+                    ? new RoomGenerator(engine.content()).clearing(seed, hostile, camping)
+                    : recordedClearings.next();
+            if (!clearing.opponent().kind().equalsIgnoreCase(hostile.name())) {
+                throw new IllegalStateException("The clearing does not match the encounter");
+            }
+            engine.enterClearing(new Event.ClearingEntered(Instant.now(), actor, clearing, stage));
         }
     }
 

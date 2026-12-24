@@ -94,3 +94,10 @@ tasks.register<JavaExec>("region") {
     mainClass.set("dm.woodland.WoodlandDemo")
     systemProperty("emberdelve.region", "true")
 }
+
+tasks.register<JavaExec>("clearing") {
+    group = "application"
+    description = "Play a road fight and return to the Drowned Vale with a local server and Godot"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dm.ClearingDemo")
+}

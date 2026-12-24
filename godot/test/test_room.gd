@@ -39,6 +39,47 @@ func _room() -> Node3D:
 	return _world_tree().get_node("Room") as Node3D
 
 
+func test_clearing_has_a_continuous_bank_and_its_own_sun() -> void:
+	var view := CRYPT.duplicate(true)
+	view.merge({"roomId": "clearing", "width": 9, "height": 8,
+			"lighting": "DAYLIGHT", "floorType": "GRASS", "wallType": "THICKET"}, true)
+	var world := _world_with_scene(SceneFixtures.scene(view)) as World
+	var room := world.get_node("Room")
+	var clearing := room.get_node("Floor/Clearing")
+	var ground := clearing.get_node("Hill_8x8x2") as MeshInstance3D
+	assert_almost_eq(ground.get_aabb().end.y * ground.scale.y + ground.position.y, 0.0, 0.01)
+	if ResourceLoader.exists(clearing.KIT + "Hill_8x8x2_Color1.gltf"):
+		assert_true(ground.mesh is ArrayMesh)
+	assert_true(clearing.get_node("Sun") is DirectionalLight3D)
+	assert_true(room.get_node("Lighting/DAYLIGHT").visible)
+	for group in ["Walls", "Corners", "Torches", "Textiles"]:
+		assert_eq(room.get_node(group).get_child_count(), 0, group)
+	assert_true(world.backdrop.floors.is_empty())
+	var bank := clearing.get_node("Bank")
+	assert_eq(bank.get_child_count(), 2 * (9 + 8))
+	for eye in [Vector3(1, 1, 1), Vector3(-1, 1, 1), Vector3(-1, 1, -1), Vector3(1, 1, -1)]:
+		room.set_wall_view(world.current_floor_rect(), eye)
+		var lowered := 0
+		for span: Node3D in bank.get_children():
+			if span.scale.y < 1.0:
+				lowered += 1
+			assert_gt(span.scale.y, 0.5, "The stones stay visible")
+		assert_gt(lowered, 0)
+		assert_lt(lowered, bank.get_child_count())
+	Table.scene_changed.emit()
+	assert_same(clearing, room.get_node("Floor/Clearing"), "Chrome refresh keeps the same clearing")
+	view.width = 10
+	view.lighting = "MOONLIT"
+	Table.set_scene(SceneFixtures.scene(view))
+	assert_eq(room.get_node("Floor/Clearing/Bank").get_child_count(), 2 * (10 + 8))
+	assert_true(room.get_node("Floor/Clearing/Moon") is DirectionalLight3D)
+	assert_true(room.get_node("Lighting/MOONLIT").visible)
+	assert_false(room.get_node("Lighting/DAYLIGHT").visible)
+	Table.set_scene(SceneFixtures.scene(CRYPT))
+	assert_true(world.find_children("*", "DirectionalLight3D", true, false).is_empty())
+	assert_gt(room.get_node("Walls").get_child_count(), 0)
+
+
 func test_hash32_matches_three_js_fnv1a() -> void:
 	# assets.ts:183 — unsigned FNV-1a, the seed every tile and wall segment is picked from.
 	assert_eq(RoomScript.hash32("crypt:floor:0,0"), 173827589)

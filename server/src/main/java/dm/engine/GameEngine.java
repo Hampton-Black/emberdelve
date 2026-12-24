@@ -100,7 +100,7 @@ public final class GameEngine {
         this.rooms = rooms;
         this.draw = draw;
         this.combat = new CombatEngine(log, dice, this::room, this::onFightStart,
-                this::canRest, this::withCanRestIfChanged, this::endingReport);
+                this::canRest, this::withCanRestIfChanged, this::endingReport, road::wonFight);
         this.combat.fleeHook(new FleeHook() {
             @Override
             public boolean leadsSomewhere(dm.model.Exit exit) {
@@ -258,6 +258,7 @@ public final class GameEngine {
     }
 
     private void onFightStart(CombatSink sink) {
+        if (state().travel().flatMap(t -> t.clearing()).isPresent()) return;
         // An arrival on this tick is included in the initiative roll already under way.
         sink.diffs(tickClock(ClockId.ALERT, true));
     }
@@ -463,6 +464,16 @@ public final class GameEngine {
 
     public WatchLoop road() {
         return road;
+    }
+
+    /** One temporary board. No site crossing, dressing, clock ticks or new supplies. */
+    public void enterClearing(Event.ClearingEntered entry) {
+        if (!state().travel().orElseThrow().outdoors()) {
+            throw new IllegalStateException("A road fight needs a party on the road.");
+        }
+        rooms = Rooms.of(entry.clearing().room());
+        log.append(entry);
+        combat.start(new CombatSink.Buffer());
     }
 
     /** The same pregens and supplies, with the first landing in the Vale instead of a room. */
@@ -824,7 +835,7 @@ public final class GameEngine {
 
     /** Exploration-only; no living hostile in this room. Spec §5b. */
     public boolean canRest() {
-        if (combat.isActive()) {
+        if (combat.isActive() || state().travel().filter(t -> t.inside().isEmpty()).isPresent()) {
             return false;
         }
         return state().entitiesHere().stream()
@@ -1018,6 +1029,7 @@ public final class GameEngine {
                     ? dm.model.Ending.EXTRACTED_WITH_OBJECTIVE
                     : dm.model.Ending.EXTRACTED_WITHOUT;
             log.append(new Event.DelveEnded(Instant.now(), ending, exitId));
+            var report = endingReport();
             var entry = state().travel().flatMap(t -> t.entry());
             log.append(new Event.SiteLeft(Instant.now(), rooms.seed()));
             directives.clear();
@@ -1030,7 +1042,7 @@ public final class GameEngine {
                             + "The order’s contract is fulfilled.");
                 }
             });
-            return List.of(new Diff.DelveEnded(endingReport()));
+            return List.of(new Diff.DelveEnded(report));
         }
 
         if (!rooms.has(exit.toRoomId())) {
@@ -1414,7 +1426,7 @@ public final class GameEngine {
     }
 
     private void requireOpen() {
-        if (state().travel().filter(t -> t.inside().isEmpty()).isPresent()) {
+        if (state().travel().filter(t -> t.outdoors() || t.ending().isPresent()).isPresent()) {
             throw new IllegalArgumentException("The party is outside.");
         }
         if (state().ending().isPresent()) {

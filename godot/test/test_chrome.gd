@@ -2159,6 +2159,21 @@ func test_the_lintel_drops_the_objective_line_in_combat() -> void:
 	assert_not_null(lintel.find_child("LightMeter", true, false))
 
 
+func test_clearing_names_the_place_without_delve_clocks_or_objective() -> void:
+	var lintel := _lintel()
+	var field := CRYPT.duplicate(true)
+	field.merge({"roomId": "clearing", "name": "Woodland Clearing", "floorType": "GRASS",
+			"wallType": "THICKET", "lighting": "DAYLIGHT"}, true)
+	Table.set_scene(SceneFixtures.scene(field))
+	assert_eq(lintel.location_text(), "WOODLAND CLEARING")
+	assert_false(lintel.get_node("LightMeter").visible)
+	assert_false(lintel.get_node("Divider").visible)
+	assert_false(lintel.get_node("Text/ObjectiveLine").visible)
+	Table.set_scene(SceneFixtures.scene(CRYPT))
+	assert_true(lintel.get_node("LightMeter").visible)
+	assert_true(lintel.get_node("Text/ObjectiveLine").visible)
+
+
 # ---- chr.5: the veil ----
 
 func _veil_chrome() -> Node:

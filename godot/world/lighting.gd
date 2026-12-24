@@ -1,8 +1,7 @@
 extends Node3D
 
-## Three editor-authored groups, one per LightingPreset. Table picks which is visible.
-## Ambient and background live here; wall-torch OmniLights are generated in `room.gd`
-## because they follow the room's size. No DirectionalLight3D — a sun undoes the crypt.
+## One editor-authored group per LightingPreset. Table picks which is visible.
+## The room builds its own wall torches indoors. Clearings supply sun or moonlight.
 
 func _ready() -> void:
 	Table.scene_changed.connect(apply)

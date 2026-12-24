@@ -13,6 +13,20 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Recovering after a camp attack (`emberdelve-m6o.4`).**
+In the [moonlit fight](evidence/m6/cart-camp.jsonl) Roderick reached 12 HP
+and spent Action Surge. He recovered both HP and the feature at dawn. The
+fight took four combat rounds inside a two-watch night. `WatchLoopTest`
+checks the fold just before and after `Camped`.
+
+**2026-12-24 · The edge of a clearing (`emberdelve-m6o.4`).**
+In the [cart road trial](evidence/m6/phase-3.md), flattening the nearest
+trees left broad discs across the foreground. Shrinking the canopy in all
+three axes left a continuous bank of stones visible from all four combat
+corners. Clicks on the rocks at the left and right ends produced no move
+or exit. The [recording](evidence/m6/cart-road.jsonl) includes the fight
+and the first three steps after it.
+
 **2026-12-23 · How wet should the Vale look? (`emberdelve-m6o.24`).**
 After the [seed 6 walk](evidence/m6/region-stories.jsonl), Hampton suggested
 trying darker, greyer wetlands and expanding the reusable environment kit.

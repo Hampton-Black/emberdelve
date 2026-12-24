@@ -1,6 +1,7 @@
 package dm.generate;
 
 import dm.content.ContentLoader;
+import dm.region.Encounter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -11,6 +12,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class RoomGeneratorTest {
 
     private static final RoomGenerator GENERATOR = new RoomGenerator(new ContentLoader());
+
+    @Test
+    void everySignHasItsOwnOpponentInsideTheBank() {
+        for (var encounter : Encounter.values()) {
+            for (long seed = 0; seed < 50; seed++) {
+                var field = GENERATOR.clearing(seed, encounter, false);
+                var room = field.room();
+                var foe = field.opponent();
+                var hero = room.startPositions().party().getFirst();
+                assertEquals(field, GENERATOR.clearing(seed, encounter, false));
+                assertEquals(encounter.name(), foe.kind().toUpperCase(java.util.Locale.ROOT));
+                assertEquals(room.roomId(), foe.roomId());
+                assertTrue(room.exits().isEmpty() && room.props().isEmpty());
+                assertTrue(foe.x() >= 0 && foe.x() < room.width());
+                assertTrue(foe.y() >= 0 && foe.y() < room.height());
+                assertTrue(hero.x() != foe.x() || hero.y() != foe.y());
+            }
+        }
+    }
 
     @Test
     @DisplayName("the same seed generates the same room, every time")

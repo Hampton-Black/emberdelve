@@ -64,6 +64,7 @@ const WALL_VARIANTS_CARVED: Array[Dictionary] = [
 const WALL_DOORWAY := "kaykit_dungeon/wall_doorway"
 
 const Appearances := preload("res://world/appearances.gd")
+const Clearing := preload("res://world/clearing.gd")
 
 ## All floor variants share the two-unit flag and its walking plane.
 ## The top of decoration (candles, stones) is not the top of the paving.
@@ -84,6 +85,7 @@ enum Level {
 }
 
 var _room_id := ""
+var _clearing: Clearing
 var _packed: Dictionary = {}
 
 
@@ -134,12 +136,18 @@ func build(view: Dictionary, current_room_id: String) -> void:
 	var level := level_for(view, current_room_id)
 	var party_is_here := _room_id == current_room_id
 	_clear(_ensure_group("Floor"))
+	_clearing = null
 	_clear(_ensure_group("Textiles"))
 	_clear(_ensure_group("Walls"))
 	_clear(_ensure_group("Corners"))
 	_clear(_ensure_group("Torches"))
 	var size := Vector2i(int(view.get("width", 0)), int(view.get("height", 0)))
 	if size.x <= 0 or size.y <= 0:
+		return
+	if view.get("floorType") == "GRASS":
+		_clearing = Clearing.new()
+		$Floor.add_child(_clearing)
+		_clearing.build(size, view.get("lighting") == "MOONLIT")
 		return
 	var feature := _feature(view)
 	_build_floor(view, size, feature)
@@ -157,6 +165,8 @@ func build(view: Dictionary, current_room_id: String) -> void:
 ## roomId change, so the combat pull-back can play. Two calls, the same ones
 ## {@code light_shots.gd} already drives: clear Torches, then _build_wall_torches.
 func rebuild_fires(view: Dictionary, current_room_id: String) -> void:
+	if _clearing:
+		return
 	var level := level_for(view, current_room_id)
 	_clear(_ensure_group("Torches"))
 	if level == Level.BLACK:
@@ -645,6 +655,9 @@ func _bracket_fits(face: Vector3, at: Vector2i, exits: Array) -> bool:
 ## WallBay.cut uses ratios, so a perspective ray needs no normalization.
 ## Look from each wall plane to the eye, or along the parallel combat rays.
 func set_wall_view(floor_rect: Rect2, eye: Vector3, perspective := false) -> void:
+	if _clearing:
+		_clearing.set_view(floor_rect, eye, perspective)
+		return
 	for bay: WallBay in $Walls.get_children():
 		bay.set_view(floor_rect, eye - bay.position if perspective else eye)
 	for pier: WallBay in $Corners.get_children():

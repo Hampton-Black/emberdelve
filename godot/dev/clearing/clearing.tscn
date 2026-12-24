@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://dev/clearing/clearing_trial.gd" id="1_trial"]
+[ext_resource type="PackedScene" path="res://chrome/chrome.tscn" id="2_chrome"]
+
+[node name="ClearingTrial" type="Node"]
+script = ExtResource("1_trial")
+
+[node name="Chrome" parent="." instance=ExtResource("2_chrome")]

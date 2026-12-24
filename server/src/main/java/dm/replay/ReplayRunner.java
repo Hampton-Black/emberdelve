@@ -66,6 +66,8 @@ public final class ReplayRunner {
                 .region().site(dm.region.Region.Place.DROWNED_ABBEY).toRooms() : roomsIn(recorded);
         var engine = new GameEngine(content, log, dice, initial,
                 drawIn(recorded), (id, options) -> names.getOrDefault(id, options.getFirst()));
+        engine.road().replayClearings(recorded.stream().filter(Event.ClearingEntered.class::isInstance)
+                .map(Event.ClearingEntered.class::cast).map(Event.ClearingEntered::clearing).iterator());
         // A player's answers to reaction prompts, read back in order rather than asked (§5d).
         var answers = new java.util.ArrayDeque<>(recorded.stream()
                 .filter(Event.ReactionAnswered.class::isInstance)

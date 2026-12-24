@@ -17,6 +17,7 @@ import dm.model.Outcome;
 import dm.model.Ending;
 import dm.model.PartyMember;
 import dm.model.PropRef;
+import dm.model.Square;
 import dm.region.Region;
 import dm.woodland.Travel;
 
@@ -230,7 +231,16 @@ public record WorldState(
                     facts, consecutiveFailedChecks, clocks, lighting, consumables, holdingObjective,
                     takenProps, ending, markers, featureUses, spellSlots);
             case Event.SiteLaidOut ignored -> this;
-            case Event.SiteEntered e -> enterSite(e);
+            case Event.SiteEntered e -> placeParty(e.roomId(), e.landings(), true);
+            case Event.ClearingEntered e -> {
+                var room = e.clearing().room();
+                var starts = room.startPositions().party().stream().map(p -> new Square(p.x(), p.y())).toList();
+                var foe = e.clearing().opponent();
+                yield travelling(e).placeParty(room.roomId(), starts, false).withEntity(foe)
+                        .withFeaturesOf(List.of(foe)).withSlotsOf(List.of(foe));
+            }
+            case Event.ClearingLeft e -> travelling(e).placeParty("road",
+                    party.stream().map(ignored -> new Square(0, 0)).toList(), false);
             case Event.SiteLeft ignored -> travel.isEmpty() ? this
                     : withTravel(travel.get().leave(holdingObjective, takenProps), clocks);
             case Event.OnFoot e when travel.isEmpty() -> {
@@ -288,15 +298,15 @@ public record WorldState(
 
     // ---- The cases ----
 
-    /** Room ids can repeat across sites. Carry only the party and its resources. */
-    private WorldState enterSite(Event.SiteEntered entry) {
+    /** Drop the previous board's occupants. Only an actual site starts a delve and resets ALERT. */
+    private WorldState placeParty(String destination, List<Square> landings, boolean delve) {
         var members = new LinkedHashMap<String, Entity>();
         var uses = new LinkedHashMap<String, Map<Feature, Integer>>();
         var slots = new LinkedHashMap<String, Map<Integer, Integer>>();
         for (int i = 0; i < party.size(); i++) {
             var id = party.get(i).entityId();
-            var at = entry.landings().get(i);
-            members.put(id, entities.get(id).movedToRoom(entry.roomId(), at.x(), at.y()));
+            var at = landings.get(i);
+            members.put(id, entities.get(id).movedToRoom(destination, at.x(), at.y()));
             if (featureUses.containsKey(id)) {
                 uses.put(id, featureUses.get(id));
             }
@@ -305,10 +315,11 @@ public record WorldState(
             }
         }
         var nextClocks = new LinkedHashMap<>(clocks);
-        nextClocks.put(ClockId.ALERT, STARTING_CLOCKS.get(ClockId.ALERT));
-        return new WorldState(region, travel, delveNumber + 1, loot, entry.roomId(), members, party,
-                Mode.EXPLORATION, Set.of(), Set.of(entry.roomId()), Map.of(), Optional.empty(),
-                List.of(), 0, nextClocks, Map.of(), consumables, false, travel.map(Travel::takenHere).orElse(Set.of()),
+        if (delve) nextClocks.put(ClockId.ALERT, STARTING_CLOCKS.get(ClockId.ALERT));
+        return new WorldState(region, travel, delve ? delveNumber + 1 : delveNumber, loot, destination, members, party,
+                Mode.EXPLORATION, Set.of(), Set.of(destination), Map.of(), Optional.empty(),
+                List.of(), 0, nextClocks, Map.of(), consumables, false,
+                delve ? travel.map(Travel::takenHere).orElse(Set.of()) : Set.of(),
                 Optional.empty(), List.of(), uses, slots);
     }
 

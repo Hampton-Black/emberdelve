@@ -92,5 +92,7 @@ func _refresh() -> void:
 	visible = not Table.scene.is_empty()
 	_location.text = location_text()
 	_objective.text = objective_text()
-	# In combat the objective line drops; the location and the meter stay (§6.1).
-	_objective.get_parent().visible = Table.combat_beat == null
+	var outside: bool = Table.room().get("floorType") == "GRASS"
+	_objective.get_parent().visible = not outside and Table.combat_beat == null
+	_meter.visible = not outside
+	$Divider.visible = not outside

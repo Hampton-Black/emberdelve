@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://world/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://world/camera_rig.gd" id="2_cam"]
@@ -31,6 +31,24 @@ background_color = Color(0.0156863, 0.0156863, 0.0235294, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.235294, 0.227451, 0.321569, 1)
 ambient_light_energy = 0.35
+reflected_light_source = 1
+tonemap_mode = 3
+
+[sub_resource type="Environment" id="EnvDaylight"]
+background_mode = 1
+background_color = Color(0.065, 0.136, 0.15, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.78, 0.87, 0.97, 1)
+ambient_light_energy = 0.58
+reflected_light_source = 1
+tonemap_mode = 3
+
+[sub_resource type="Environment" id="EnvMoonlit"]
+background_mode = 1
+background_color = Color(0.05, 0.066, 0.132, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.52, 0.63, 0.95, 1)
+ambient_light_energy = 0.45
 reflected_light_source = 1
 tonemap_mode = 3
 
@@ -77,6 +95,18 @@ visible = false
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Room/Lighting/DARK"]
 environment = SubResource("EnvDark")
+
+[node name="DAYLIGHT" type="Node3D" parent="Room/Lighting"]
+visible = false
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Room/Lighting/DAYLIGHT"]
+environment = SubResource("EnvDaylight")
+
+[node name="MOONLIT" type="Node3D" parent="Room/Lighting"]
+visible = false
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Room/Lighting/MOONLIT"]
+environment = SubResource("EnvMoonlit")
 
 [node name="Floor" type="Node3D" parent="Room"]
 

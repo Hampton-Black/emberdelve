@@ -30,8 +30,15 @@ entrances.
 the road, turn away from signs, camp and enter the surveyed sites. Both region
 endings replay. Run `cd server && ./gradlew sim --args='--region --record'` for
 the two scripted journeys. The [harness](evidence/m6/phase-2-harness.md) measures
-the deadline and hostile meetings. Phase 3 adds the outdoor fight and the return
-to the map. The live client still opens indoors until phase 4.
+the deadline and hostile meetings.
+
+**[Phase 3](evidence/m6/phase-3.md) is playable in a local trial.** Run
+`cd server && ./gradlew clearing` for a road fight or add `--args='--camp'`
+for an interrupted night. A victory returns the party to the same spot on foot.
+The [road fight](evidence/m6/cart-road.jsonl) and the
+[camp attack](evidence/m6/cart-camp.jsonl) replay identically.
+The [region harness](evidence/m6/phase-3-harness.md) now
+plays the outdoor fights. The normal client still opens indoors until phase 4.
 
 After the first integrated journey in phase 4,
 [phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)

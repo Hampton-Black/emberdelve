@@ -211,8 +211,8 @@ walk pauses. At the next watch the party avoids the meeting if back in the safe
 hex or moving back towards the approach. `WatchLoop.turnedAway` compares net
 directions on either side of the sign. A single sidestep around a rock has no
 special effect. Otherwise the reaction is hostile on 2–5, wary on 6–8 and
-friendly on 9–12. `ReactionRolled` records both dice before narration. A hostile
-meeting is the point where phase 3 will open the clearing.
+friendly on 9–12. `ReactionRolled` records both dice before narration. Only a
+hostile reaction opens a clearing.
 
 `Travel.atEntrance` requires the party to stop at the approach. The sealed doorway
 also needs identification. The mine's outside bundle adds one potion and one
@@ -228,6 +228,31 @@ the party brought out the prison ward. The other entrances start at ALERT 0.
 Taking the reliquary produces three knocks. Only leaving with it fulfils the
 contract. An empty-handed exit returns the party to the Vale. The last party
 member's death ends the region immediately.
+
+## Road fights in phase 3
+
+Run `cd server && ./gradlew clearing` for the [cart road trial](../evidence/m6/phase-3.md).
+Add `--args='--camp'` to make camp at the tracks. Both paths use the same
+watch loop, combat engine and session writer as the [region harness](../evidence/m6/phase-3-harness.md).
+The trial hands the surviving party back to the phase 1D survey.
+
+`WatchLoop.spend` stops the walk and hands a hostile reaction to
+`RoomGenerator.clearing`. Each approach has a repeatable board from the region
+seed and the cell. `ClearingEntered` records the whole room, the creature from
+the sign and `CampStage`. `ReplayRunner` supplies the recorded boards in order.
+The only rolls after the reaction are the usual watch check when due and the
+fight's own rolls. The edge uses no playable squares.
+
+`Travel` keeps the expedition's position, partial watch, survey and completed
+sites during the fight. Victory emits `ClearingLeft`. A road fight leaves damage
+and resource use in force. If the meeting falls on an optional site's exit
+watch, `GameEngine.crossExit` collects the site's report before the board
+changes. The fight belongs to the road and costs no additional watch.
+
+In camp, `FIRST_WATCH` resumes the second watch,
+which can itself bring a second fight. `SECOND_WATCH` finishes the night.
+Only one `Camped` event grants recovery after the last victory. Defeat emits
+`RegionEnded.LOST` with no recovery. A clearing never starts or ends a delve.
 
 ## Two views of one journey
 

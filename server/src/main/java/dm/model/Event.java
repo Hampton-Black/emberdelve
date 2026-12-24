@@ -28,6 +28,8 @@ import java.util.Optional;
         @JsonSubTypes.Type(value = Event.SignShown.class, name = "sign_shown"),
         @JsonSubTypes.Type(value = Event.EncounterAvoided.class, name = "encounter_avoided"),
         @JsonSubTypes.Type(value = Event.ReactionRolled.class, name = "reaction_rolled"),
+        @JsonSubTypes.Type(value = Event.ClearingEntered.class, name = "clearing_entered"),
+        @JsonSubTypes.Type(value = Event.ClearingLeft.class, name = "clearing_left"),
         @JsonSubTypes.Type(value = Event.HexRevealed.class, name = "hex_revealed"),
         @JsonSubTypes.Type(value = Event.Camped.class, name = "camped"),
         @JsonSubTypes.Type(value = Event.EquipmentRecovered.class, name = "equipment_recovered"),
@@ -145,6 +147,9 @@ public sealed interface Event {
     record EncounterAvoided(Instant at, Encounter encounter) implements Event {}
     record ReactionRolled(Instant at, Encounter encounter, RollResult roll, Encounter.Reaction reaction,
                           boolean camping) implements Event {}
+    record ClearingEntered(Instant at, String actorId, dm.generate.RoomGenerator.Clearing clearing,
+                           dm.woodland.WatchLoop.CampStage camp) implements Event {}
+    record ClearingLeft(Instant at, String actorId) implements Event {}
     /** Only the observations made on this step, never the whole contents of a hex. */
     record HexRevealed(Instant at, Hex hex, List<String> observations) implements Event {
         public HexRevealed { observations = List.copyOf(observations); }

@@ -106,6 +106,10 @@ pre-flood survey describes its former course. Its present condition is a separat
 contribute to the next watch. A camp spends two watches and leaving an optional site
 spends one. A sign on the road gives the party one watch to turn away from a meeting.
 
+**Clearing** — the single outdoor room for a hostile meeting on the road or in camp.
+The party fights within a solid bank and returns to the same spot on the road.
+A clearing has no exits, costs no extra watch and adds no delve.
+
 **Room** — one place, authored (`RoomDefinition`) or generated (`GeneratedRoom`). Terrain
 belongs to the room, not to combat — `isObstructed` holds whether or not anyone has rolled
 initiative.
@@ -256,7 +260,8 @@ _Not: a free reset. Healing is scarce because the model always says yes._
 
 **Camp** — a long rest outdoors. One night restores living party members' hit points,
 class feature uses and spell slots. The party keeps its remaining light and consumables.
-Only the starting hex guarantees a safe night.
+Only the starting hex guarantees a safe night. An interrupted party fights with its
+current resources. Survivors finish the night before recovering.
 
 **Square** — one grid cell (`Square`). Distance is **Chebyshev everywhere**: a diagonal costs
 one. Two metrics in one combat system is how "why can it hit me from there" starts.

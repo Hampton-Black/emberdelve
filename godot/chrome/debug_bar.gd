@@ -49,7 +49,7 @@ func _send(message: Dictionary) -> void:
 
 
 func _relock() -> void:
-	visible = not (Table.scene.get("ending") is Dictionary)
+	visible = Table.room().get("floorType") != "GRASS" and not (Table.scene.get("ending") is Dictionary)
 	for button in get_children():
 		(button as Button).disabled = Table.awaiting_dm
 

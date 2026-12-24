@@ -72,6 +72,7 @@ public final class CombatEngine {
     private final Supplier<Boolean> canRestSnapshot;
     private final BiFunction<List<Diff>, Boolean, List<Diff>> withCanRestHint;
     private final Supplier<dm.model.EndingReport> endingReport;
+    private final Runnable onClearingWon;
 
     /**
      * Who is asked at each {@link Window}. Phase 0: nobody answers, so this only observes. Phase 1
@@ -182,13 +183,13 @@ public final class CombatEngine {
     CombatEngine(EventLog log, DiceRoller dice, Supplier<RoomDefinition> currentRoom,
                  Consumer<CombatSink> onFightStart, Supplier<Boolean> canRestSnapshot,
                  BiFunction<List<Diff>, Boolean, List<Diff>> withCanRestHint) {
-        this(log, dice, currentRoom, onFightStart, canRestSnapshot, withCanRestHint, () -> null);
+        this(log, dice, currentRoom, onFightStart, canRestSnapshot, withCanRestHint, () -> null, () -> {});
     }
 
     CombatEngine(EventLog log, DiceRoller dice, Supplier<RoomDefinition> currentRoom,
                  Consumer<CombatSink> onFightStart, Supplier<Boolean> canRestSnapshot,
                  BiFunction<List<Diff>, Boolean, List<Diff>> withCanRestHint,
-                 Supplier<dm.model.EndingReport> endingReport) {
+                 Supplier<dm.model.EndingReport> endingReport, Runnable onClearingWon) {
         this.log = log;
         this.dice = dice;
         this.currentRoom = currentRoom;
@@ -196,6 +197,7 @@ public final class CombatEngine {
         this.canRestSnapshot = canRestSnapshot;
         this.withCanRestHint = withCanRestHint;
         this.endingReport = endingReport;
+        this.onClearingWon = onClearingWon;
     }
 
     /**
@@ -222,7 +224,7 @@ public final class CombatEngine {
     }
 
     private void requireOpen() {
-        if (state().travel().filter(t -> t.inside().isEmpty()).isPresent()) {
+        if (state().travel().filter(t -> t.outdoors() || t.ending().isPresent()).isPresent()) {
             throw new IllegalArgumentException("The party is outside.");
         }
         if (state().ending().isPresent()) {
@@ -616,6 +618,12 @@ public final class CombatEngine {
             return false;
         }
         boolean players = livingEntities().stream().anyMatch(Entity::isPlayerControlled);
+        if (state().travel().flatMap(t -> t.clearing()).isPresent()) {
+            if (!players) log.append(new Event.RegionEnded(Instant.now(), dm.model.RegionEnding.LOST));
+            end(sink);
+            if (players) onClearingWon.run();
+            return true;
+        }
         if (!players) {
             log.append(new Event.DelveEnded(Instant.now(), Ending.PARTY_LOST, ""));
             if (state().travel().isPresent()) {

@@ -27,6 +27,7 @@ var compass := preload("res://dev/woodland/compass.gd").new()
 var waypoint := preload("res://dev/woodland/waypoint.gd").new()
 var compass_button := Button.new()
 var controls := HBoxContainer.new()
+var allow_rebuild := true
 var help := Label.new()
 var pins := {}
 var head := Label.new()
@@ -121,6 +122,9 @@ func _ready() -> void:
 	controls.add_child(_button(sizes,"",func(): pass))
 	controls.add_child(_button(Button.new(),"Rebuild",_generate.bind(false)))
 	controls.add_child(_button(Button.new(),"New seed",_generate.bind(true)))
+	if not allow_rebuild:
+		for control in controls.get_children():
+			control.hide()
 	controls.add_child(_button(compass_button,"",toggle_compass))
 	controls.add_child(_button(overview_button,"Overview",overview.emit))
 	controls.add_child(_button(Button.new(),"Stop",stop.emit))
@@ -260,7 +264,7 @@ func update_view(rebuilt: bool) -> void:
 		_noticed.clear()
 		cue.text = ""
 	watch.text = "Seed %d    /    %d squares    ·    %.2f watches" % [
-		data.land.seed,scale_width,view.spent/(2.0*scale_width)]
+		data.land.seed,scale_width,data.get("stationaryWatches",0) + view.spent/(2.0*scale_width)]
 	if _vale:
 		watch.text += "    ·    %d steps" % view.steps
 	stock.visible = view.get("supplies")!=null

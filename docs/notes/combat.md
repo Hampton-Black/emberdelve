@@ -14,6 +14,12 @@ limit, on a repeat save, or with the fight. A prone creature stands for half its
 can move. Stat blocks derive the hero's attack (`CombatStats`); damage carries a type and
 defenses apply.
 
+**M6 road fights** use that same initiative order, legal moves, actions and enemy
+turns. The [clearing](overworld-exploration.md#road-fights-in-phase-3) has no
+exits. `GameEngine.onFightStart` skips the dungeon ALERT tick. On victory,
+`CombatEngine.settle` closes combat before `WatchLoop.wonFight` resumes the road
+or the interrupted night. On death only the region ends.
+
 **Since M5 phase 2** (spec §16b, beads `m5c.9`–`m5c.15`): saving throws name their ability (schema
 7) and go through one path, `CombatEngine.savingThrow`. A stat block may carry `onHit` effects,
 read by a small interpreter (`Effect`: apply a condition, or make a save that branches), and
