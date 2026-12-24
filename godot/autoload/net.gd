@@ -12,7 +12,7 @@ extends Node
 signal hello(demo_mode: bool, voice: bool, dm: bool)
 signal scene(state: Dictionary)
 signal diffs(list: Array)
-signal narration(segment: Dictionary)
+signal narration(segment: Dictionary, journal_only: bool)
 signal journey(segment: Dictionary, journal_only: bool)
 signal narration_end()
 signal roll(result: Dictionary)
@@ -135,7 +135,7 @@ func dispatch(message: Dictionary) -> void:
 			# One signal per batch. Table applies the whole list, then emits once.
 			diffs.emit(message["diffs"])
 		"narration":
-			narration.emit(message["segment"])
+			narration.emit(message["segment"], bool(message.get("journalOnly", false)))
 		"journey":
 			journey.emit(message["segment"], message["journalOnly"])
 		"narrationEnd":

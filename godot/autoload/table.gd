@@ -171,7 +171,8 @@ func _ready() -> void:
 		dm_configured = has_dm)
 	Net.scene.connect(_receive_scene)
 	Net.diffs.connect(apply_diffs)
-	Net.narration.connect(append_narration)
+	Net.narration.connect(func(segment: Dictionary, journal_only: bool) -> void:
+		append_narration(segment, false, journal_only))
 	Net.journey.connect(_journey)
 	Net.narration_end.connect(end_narration)
 	Net.roll.connect(add_roll)
@@ -237,7 +238,8 @@ func set_scene(state: Dictionary) -> void:
 		site_reset.emit()
 	var arriving_combat = state.get("combat", null)
 	if _crossing and arriving_combat != null and (mode != "COMBAT" or combat_held()):
-		_held_combat = {"mode": String(state.get("mode", "COMBAT")), "combat": arriving_combat}
+		_held_combat = {"mode": String(state.get("mode", "COMBAT")), "combat": arriving_combat,
+				"held_since_ms": Time.get_ticks_msec()}
 		state["mode"] = "EXPLORATION"
 		state["combat"] = null
 	scene = state
@@ -660,8 +662,8 @@ func _finish_narration(serial: int) -> void:
 		Net.spoken()
 
 
-## The room has been said; now the fight. The same opening a fight started mid-room gets: the
-## drums, the initiative bar, and everything after them waiting behind the ceremony.
+## The threat has been heard. Measure the whole hold, including any words already in the
+## queue, before the drums and initiative bar start.
 func _release_held_combat() -> void:
 	if not combat_held():
 		return
@@ -669,6 +671,8 @@ func _release_held_combat() -> void:
 	_held_combat = {}
 	if held["combat"] == null or String(held["mode"]) != "COMBAT":
 		return
+	print("[combat] %s held %d ms before initiative" % [
+			scene.get("roomId", ""), Time.get_ticks_msec() - int(held.held_since_ms)])
 	scene["combat"] = held["combat"]
 	mode = "COMBAT"
 	_settle_combat(true, false)

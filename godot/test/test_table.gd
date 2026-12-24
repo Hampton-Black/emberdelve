@@ -672,6 +672,31 @@ func test_the_held_fight_opens_with_its_ceremony_after_the_last_word() -> void:
 	await _ceremony_over()
 
 
+func test_combat_waits_for_one_spoken_threat_and_keeps_the_sign_in_the_journal() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Clock.set_enabled(true)
+	_crossed_into_a_fight()
+	Net.dispatch({"type": "narration", "segment": {"speakerId": "narrator",
+			"text": "The skeleton grips the archway."}})
+	Net.dispatch({"type": "narration", "journalOnly": true, "segment": {"speakerId": "narrator",
+			"text": "Your torch gutters."}})
+	Net.dispatch({"type": "narrationEnd"})
+	await wait_process_frames(3)
+	assert_true(Table.combat_held())
+	assert_eq(voice.spoken, ["The skeleton grips the archway."])
+	assert_true(voice.primed.is_empty(), "a journal entry costs no synthesis")
+	assert_eq(Net.outbound.size(), 1, "only enterExit until the voice finishes")
+	voice.release()
+	await wait_process_frames(3)
+	assert_eq(voice.spoken.size(), 1)
+	assert_eq(Table.transcript.back().text, "The skeleton grips the archway. Your torch gutters.")
+	assert_eq(Table.mode, "COMBAT")
+	assert_eq(Net.outbound.map(func(m): return m.type), ["enterExit", "spoken"])
+	Clock.use_backend(VoiceBackend.new())
+	await _ceremony_over()
+
+
 func test_combat_diffs_during_the_hold_update_the_held_fight_not_the_board() -> void:
 	_crossed_into_a_fight()
 	var later := _combat()

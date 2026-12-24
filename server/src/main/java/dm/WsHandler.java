@@ -1,6 +1,7 @@
 package dm;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dm.ai.CombatIntroduction;
 import dm.ai.DmService;
 import dm.ai.TurnSink;
 import dm.engine.CombatSink;
@@ -754,17 +755,19 @@ public final class WsHandler {
         synchronized boolean openFight(WsContext ctx) {
             if (collected.isEmpty()) return false;
             var cue = take(ctx);
-            int at = generation.get();
             var sink = turnSink(ctx);
+            var intro = new CombatIntroduction(engine.state(), (line, journalOnly) -> {
+                if (sink.stale()) return;
+                engine.log().append(Event.narration(line.speakerId(), line.text()));
+                if (journalOnly) sink.journal(line);
+                else sink.narration(line);
+            });
             Runnable opening = () -> {
                 try {
                     for (var observation : cue.observations()) {
-                        engine.road().narrate(observation, line -> {
-                            if (at != generation.get()) return;
-                            engine.log().append(Event.narration(line.speakerId(), line.text()));
-                            sink.narration(line);
-                        });
+                        engine.road().narrate(observation, intro);
                     }
+                    intro.finish();
                 } catch (RuntimeException failure) {
                     log.error("clearing narration failed", failure);
                     sink.error(failure);
@@ -856,8 +859,8 @@ public final class WsHandler {
     /**
      * The hand-off at the end of a DM turn, held until the client has finished saying it.
      *
-     * <p>The stream ends in about three seconds and the voice takes fifteen or twenty to read it.
-     * Walking into a room that starts a fight used to run the enemy's first turn, and offer
+     * <p>Even a one-sentence opening has to finish. Walking into a room that starts a fight
+     * used to run the enemy's first turn, and offer
      * Shield against it, while the narrator was still describing the room (playtest 2026-12-17).
      * The client sends {@code spoken} once its voice reaches the turn's end and its combat
      * ceremony has started; that runs {@link #handOff}. The timer is only the backstop.
@@ -1176,6 +1179,11 @@ public final class WsHandler {
                     return;
                 }
                 send(ctx, new ServerMessage.Narration(segment));
+            }
+
+            @Override
+            public void journal(NarrationSegment segment) {
+                if (!stale()) send(ctx, new ServerMessage.Narration(segment, true));
             }
 
             @Override

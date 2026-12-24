@@ -11,7 +11,8 @@ func before_each() -> void:
 	socket.scene.connect(func(s): seen.append({"kind": "scene", "value": s}))
 	socket.diffs.connect(func(d): seen.append({"kind": "diffs", "value": d}))
 	socket.roll.connect(func(r): seen.append({"kind": "roll", "value": r}))
-	socket.narration.connect(func(s): seen.append({"kind": "narration", "value": s}))
+	socket.narration.connect(func(s, journal_only): seen.append({"kind": "narration",
+		"value": s, "journal_only": journal_only}))
 	socket.narration_end.connect(func(): seen.append({"kind": "narrationEnd", "value": null}))
 	socket.error.connect(func(m): seen.append({"kind": "error", "value": m}))
 	socket.hello.connect(func(d, v, x): seen.append({"kind": "hello",

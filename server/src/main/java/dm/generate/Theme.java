@@ -69,7 +69,8 @@ public enum Theme {
         return String.join(" and ", parts);
     }
 
-    private static String noun(String kind, int n) {
+    /** The same creature names for dressing a site and announcing its defenders. */
+    public static String noun(String kind, int n) {
         var one = switch (kind) {
             case "bat" -> "giant bat";
             case "rat" -> "giant rat";

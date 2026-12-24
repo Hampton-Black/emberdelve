@@ -191,6 +191,10 @@ class ExpeditionTest {
         }
         var arrival = assertInstanceOf(ServerMessage.Narration.class, frames.poll(2, TimeUnit.SECONDS));
         assertEquals("Inside the mine.", arrival.segment().text());
+        assertTrue(arrival.journalOnly(), "the new room's scenery stays in the journal");
+        var foe = assertInstanceOf(ServerMessage.Narration.class, frames.poll(2, TimeUnit.SECONDS));
+        assertFalse(foe.journalOnly());
+        assertEquals("You face a zombie.", foe.segment().text());
         assertInstanceOf(ServerMessage.NarrationEnd.class, frames.poll(2, TimeUnit.SECONDS));
         assertNull(frames.poll(150, TimeUnit.MILLISECONDS));
         assertTrue(engine.log().delveEvents().stream().noneMatch(e -> e instanceof Event.NarrationLogged n
@@ -353,6 +357,11 @@ class ExpeditionTest {
                 .map(ServerMessage.Scene.class::cast).findFirst().orElseThrow().scene();
         assertEquals("clearing", board.roomId());
         assertEquals("rogue", board.combat().activeId());
+        var spoken = frames.stream().filter(ServerMessage.Narration.class::isInstance)
+                .map(ServerMessage.Narration.class::cast).filter(n -> !n.journalOnly()).toList();
+        assertEquals(1, spoken.size());
+        assertTrue(spoken.getFirst().segment().text().endsWith("moves to attack."));
+        assertInstanceOf(ServerMessage.NarrationEnd.class, List.copyOf(frames).getLast());
         assertEquals(0, engine.state().delveNumber());
         frames.clear();
         assertEquals(step, travel().walk().at());

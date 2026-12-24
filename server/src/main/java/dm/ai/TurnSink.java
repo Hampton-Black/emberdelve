@@ -15,6 +15,9 @@ public interface TurnSink {
 
     void narration(NarrationSegment segment);
 
+    /** Visible in the transcript, with no subtitles or speech to hold up initiative. */
+    default void journal(NarrationSegment segment) {}
+
     void diffs(List<Diff> diffs);
 
     void roll(RollResult result);

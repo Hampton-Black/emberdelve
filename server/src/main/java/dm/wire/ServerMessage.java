@@ -58,7 +58,9 @@ public sealed interface ServerMessage {
     record Diffs(List<Diff> diffs) implements ServerMessage {}
 
     /** One speaker-attributed span of narration, emitted as soon as its sentence completes. */
-    record Narration(NarrationSegment segment) implements ServerMessage {}
+    record Narration(NarrationSegment segment, boolean journalOnly) implements ServerMessage {
+        public Narration(NarrationSegment segment) { this(segment, false); }
+    }
 
     /** The DM's turn is over. Separate from {@link Narration} so "final" is never ambiguous. */
     record NarrationEnd() implements ServerMessage {}

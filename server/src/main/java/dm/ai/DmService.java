@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -82,6 +83,8 @@ public final class DmService {
     static final String ARRIVAL_FIRST = "The party has just come through into this room. "
             + "Open it: what they walk into.";
 
+    private static final String ARRIVAL_FIGHT = "The fight begins as you cross the threshold.";
+
     /**
      * And on coming back. The six-turn window has dropped the first visit, so without this the
      * narrator rebuilds the room from its dressing as though it had never been here — which is
@@ -95,23 +98,33 @@ public final class DmService {
      * And on passing back through a room where nothing has changed: no fight, no arrival, no
      * clock moving. Playtest 2026-12-13: the retreat with the reliquary heard 411-457 characters
      * on every such crossing, over twenty seconds each, against ARRIVAL_RETURN's "a sentence or
-     * two". The prompt asks for one sentence; {@link #QUIET_RETURN_MAX_CHARS} holds it there.
+     * two". The prompt asks for one sentence and the cap holds it there.
      */
     static final String ARRIVAL_QUIET = "The party passes back through a room they know, and "
             + "nothing in it has changed. One short sentence: what they pass on the way through. "
             + "Nothing else.";
 
-    /** Where a quiet return's narration is cut: the first sentence end past this, or here. */
-    static final int QUIET_RETURN_MAX_CHARS = 160;
+    /** Combat keeps extra sentences in the journal. Only ordinary returns cut the stream. */
+    private enum Register {
+        NORMAL(0, 0, "Three sentences at most."),
+        QUIET_RETURN(1, 160, "One sentence."),
+        RETURN(2, 280, "Two sentences at most."),
+        FIGHT(0, 0, "Lead with the immediate threat. Identify the foes and their position "
+                + "in one vivid sentence under 15 words. No dialogue, turns or attacks. "
+                + "Keep any other signs brief.");
 
-    /**
-     * Where any return's narration is cut: news on the way back still gets its say, in two
-     * sentences rather than the four it was taking. A first visit is not capped.
-     */
-    static final int RETURN_MAX_CHARS = 280;
+        final int sentences;
+        final int chars;
+        final String instruction;
 
-    /** The next click crossing's length cap, or 0 for none. Set by {@link #noteCrossing}. */
-    private volatile int arrivalCap;
+        Register(int sentences, int chars, String instruction) {
+            this.sentences = sentences;
+            this.chars = chars;
+            this.instruction = instruction;
+        }
+    }
+
+    private volatile Register arrivalRegister = Register.NORMAL;
 
     /**
      * The last narration of a delve. Two or three sentences, no numbers, no verdict.
@@ -363,7 +376,8 @@ public final class DmService {
             var opening = engine.state().delveNumber() > 1
                     ? "The same party has entered a new site. Open this delve with what they walk into."
                     : OPENING;
-            var prose = runProsePhase(opening, List.of(), sink, failed, false);
+            var prose = runProsePhase(opening, List.of(), sink, failed, false, null, true,
+                    engine.combat().isActive() ? Register.FIGHT : Register.NORMAL);
             if (failed[0]) {
                 return;
             }
@@ -405,7 +419,7 @@ public final class DmService {
 
     /** A rest whose beat says what else came back with it, such as Arcane Recovery's slots. */
     public void narrateRest(String beat, TurnSink sink) {
-        narrateRail(beat, sink);
+        narrateRail(beat, sink, engine.combat().isActive() ? Register.FIGHT : Register.NORMAL);
     }
 
     /** "a level 2 spell slot", "two level 1 spell slots": a recovery said in words. */
@@ -441,14 +455,14 @@ public final class DmService {
      * <p>{@link #noteCrossing} already appended the threshold marker; only the reply is kept.
      */
     public void narrateArrival(TurnSink sink) {
-        narrateRail("The party crosses the threshold.", sink, arrivalCap);
+        narrateRail("The party crosses the threshold.", sink, arrivalRegister);
     }
 
     private void narrateRail(String stageDirection, TurnSink sink) {
-        narrateRail(stageDirection, sink, 0);
+        narrateRail(stageDirection, sink, Register.NORMAL);
     }
 
-    private void narrateRail(String stageDirection, TurnSink sink, int maxChars) {
+    private void narrateRail(String stageDirection, TurnSink sink, Register register) {
         narrating.lock();
         try {
             // A second door click can overtake an arrival waiting on the first room's voice.
@@ -460,7 +474,7 @@ public final class DmService {
             }
             var failed = new boolean[]{false};
             var prose = runProsePhase(stageDirection, List.of(), sink, failed, false,
-                    directive, true, maxChars);
+                    directive, true, register);
             if (!failed[0]) {
                 history.add(DmClient.ChatMessage.assistant(prose.text()));
             }
@@ -540,7 +554,8 @@ public final class DmService {
             var failed = new boolean[]{false};
             // No repeat directive. Clicking a glyph twice is looking twice, and "narrate what is
             // different now" is an invitation to invent the difference.
-            var prose = runProsePhase(line, List.of(), sink, failed, false, MARKER_RECALL, false);
+            var prose = runProsePhase(line, List.of(), sink, failed, false,
+                    MARKER_RECALL, false, Register.NORMAL);
             if (failed[0]) {
                 return;
             }
@@ -580,6 +595,7 @@ public final class DmService {
         boolean inSite = engine.state().travel().flatMap(t -> t.inside()).isPresent();
         String previousRoomName = engine.room().name();
         var visitedBefore = Set.copyOf(engine.state().visitedRoomIds());
+        boolean alreadyFighting = engine.combat().isActive();
         var mechanics = runToolPhase(text, sink, failed);
         long toolPhaseMs = (System.nanoTime() - toolStart) / 1_000_000;
 
@@ -607,8 +623,9 @@ public final class DmService {
         // A creature does not get the benefit of the doubt on an unmarked quotation when the
         // player might also be talking. When they plainly are not, it does.
         boolean playerMightBeSpeaking = soundsLikeSpeech(text);
+        boolean startingFight = !alreadyFighting && engine.combat().isActive();
         var prose = runProsePhase(text, mechanics.results(), sink, failed,
-                !playerMightBeSpeaking, arrival);
+                !playerMightBeSpeaking, arrival, true, startingFight ? Register.FIGHT : Register.NORMAL);
         long proseMs = (System.nanoTime() - proseStart) / 1_000_000;
 
         if (failed[0]) {
@@ -743,26 +760,13 @@ public final class DmService {
      */
     private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
                                 boolean[] failed, boolean inferUnmarkedQuotes) {
-        return runProsePhase(text, mechanics, sink, failed, inferUnmarkedQuotes, null);
-    }
-
-    private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
-                                boolean[] failed, boolean inferUnmarkedQuotes,
-                                String arrivalDirective) {
         return runProsePhase(text, mechanics, sink, failed, inferUnmarkedQuotes,
-                arrivalDirective, true);
+                null, true, Register.NORMAL);
     }
 
     private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
                                 boolean[] failed, boolean inferUnmarkedQuotes,
-                                String arrivalDirective, boolean checkRepeat) {
-        return runProsePhase(text, mechanics, sink, failed, inferUnmarkedQuotes,
-                arrivalDirective, checkRepeat, 0);
-    }
-
-    private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
-                                boolean[] failed, boolean inferUnmarkedQuotes,
-                                String arrivalDirective, boolean checkRepeat, int maxChars) {
+                                String arrivalDirective, boolean checkRepeat, Register register) {
         if (sink.stale()) {
             failed[0] = true;
             return new Prose("", -1);
@@ -770,24 +774,33 @@ public final class DmService {
         int at = session.get();
         var narrated = new StringBuilder();
         var seed = inferUnmarkedQuotes ? soleCreature() : null;
-        var parser = new NarrationParser(liveSpeakers(), seed, segment -> {
+        BiConsumer<NarrationSegment, Boolean> publish = (segment, journalOnly) -> {
             if (session.get() != at || sink.stale()) {
                 return;
             }
-            narrated.append(segment.text());
+            if (register == Register.FIGHT) {
+                if (!narrated.isEmpty()) narrated.append(' ');
+                narrated.append(segment.text().strip());
+            } else {
+                narrated.append(segment.text());
+            }
             engine.log().append(Event.narration(segment.speakerId(), segment.text()));
             // The transcript, in the server log, one segment per line. The log recorded every
             // tool call, every timing and every rejection, and not one word of what was actually
             // said — so "the DM quoted its own prompt" and "there was an empty line from
             // Roderick" were reports that could only be reasoned about, never checked.
-            log.info("| {} | {}", segment.speakerId(), segment.text().strip());
-            sink.narration(segment);
-        });
+            log.info("| {}{} | {}", segment.speakerId(), journalOnly ? " (journal)" : "",
+                    segment.text().strip());
+            if (journalOnly) sink.journal(segment);
+            else sink.narration(segment);
+        };
+        var intro = register == Register.FIGHT ? new CombatIntroduction(engine.state(), publish) : null;
+        var parser = new NarrationParser(liveSpeakers(), seed,
+                intro == null ? segment -> publish.accept(segment, false) : intro);
 
         long started = System.nanoTime();
         var firstTokenAt = new long[]{0};
-        var cap = new SentenceCap(maxChars <= QUIET_RETURN_MAX_CHARS ? 1 : 2, maxChars,
-                parser::accept);
+        var cap = new SentenceCap(register.sentences, register.chars, parser::accept);
 
         var listener = new DmClient.DmListener() {
             @Override
@@ -856,14 +869,13 @@ public final class DmService {
                     + "action against a room that has changed, or the same obstacle refusing "
                     + "them a second time and what that costs.\n\n");
         }
-        directive.append(maxChars > 0 && maxChars <= QUIET_RETURN_MAX_CHARS
-                ? "One sentence."
-                : maxChars > 0 ? "Two sentences at most." : "Three sentences at most.");
+        directive.append(register.instruction);
         conversation.add(DmClient.ChatMessage.user(directive.toString()));
 
         // No tools in this phase: narration only.
         proseClient.streamTurn(conversation, null, listener);
         parser.finish();
+        if (intro != null && !failed[0]) intro.finish();
         if (session.get() != at || sink.stale()) {
             // Counted as a failure so no caller keeps it in the new history or reconciles the new
             // board against it.
@@ -1485,15 +1497,19 @@ public final class DmService {
     public void noteCrossing(String fromRoomName, String toRoomName, boolean returning) {
         history.add(DmClient.ChatMessage.user(thresholdMarker(fromRoomName, toRoomName)));
         String roomId = engine.room().roomId();
-        // Anything on the rail that survives the crossing is news — a clock sign, an ALERT
-        // arrival, the party's light — and news gets its full say. So does a fight, and so does
-        // anything hostile standing in the room.
+        // Only a fight the engine actually started gets a combat introduction. A wary
+        // occupant alone still gets the room description, even on a return.
+        if (engine.combat().isActive()) {
+            arrivalRegister = Register.FIGHT;
+            engine.directives().crossedInto(roomId, ARRIVAL_FIGHT);
+            return;
+        }
         boolean news = engine.directives().snapshot().stream()
                 .anyMatch(d -> !d.isAboutRoom() || roomId.equals(d.roomId()));
-        boolean quiet = returning && !news && !engine.combat().isActive()
+        boolean quiet = returning && !news
                 && engine.state().entitiesHere().stream()
                         .noneMatch(e -> e.isAlive() && !e.isPlayerControlled());
-        arrivalCap = quiet ? QUIET_RETURN_MAX_CHARS : returning ? RETURN_MAX_CHARS : 0;
+        arrivalRegister = quiet ? Register.QUIET_RETURN : returning ? Register.RETURN : Register.NORMAL;
         engine.directives().crossedInto(roomId,
                 quiet ? ARRIVAL_QUIET : returning ? ARRIVAL_RETURN : ARRIVAL_FIRST);
     }

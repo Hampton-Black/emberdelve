@@ -483,6 +483,13 @@ description the same way. In a dungeon, an ordinary walk can proceed once
 the room is known and the rules have settled. Rolls, pending changes to the
 board, reactions and the opening of combat keep their order.
 
+**Combat introductions, 2026-12-24.** When a crossing opens a fight,
+announce the immediate threat in one short sentence before initiative.
+Keep additional observations and signs in the journal. A wary occupant
+alone still gets ordinary exploration prose. The same speech rule applies
+in a clearing. Preserve the existing wait for the voice and start any
+timed reaction only when the player sees it.
+
 The abbey starts two ALERT segments higher once WATCH fills. Bringing the ward
 out of the Ancient Prison cancels one of those two segments. Keep the occupants
 that left the entrance signs. Compare any additional hostiles in play before

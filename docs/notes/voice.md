@@ -32,9 +32,10 @@ correct if the voice changes. With voice off, lines reveal on arrival, which is 
 Dropped lines are still revealed. Interrupting stops the *speech*, not the *record* — text that
 vanished from the transcript because nobody got round to saying it would be a bug.
 
-`VoiceBackend` is the seam. OS TTS today (free, local, and the dev default); ElevenLabs Flash
-v2.5 next, synthesised **server-side** because the key must never reach the client. `speak()`
-resolves on end, error, or cancel and never rejects — a rejection would stall every line behind it.
+`VoiceBackend` is the seam. With a voice key, `TtsClient` requests ElevenLabs
+Flash v2.5 on the server. The key stays there. Godot uses OS TTS when no key
+is configured or an HTTP request fails. The queue advances on completion,
+error or cancellation.
 
 Casting is a small closed table matched by name prefix, so it degrades to pitch and rate on a
 machine without those voices. On macOS: **Daniel** narrates, **Ralph** is the skeleton.
@@ -92,11 +93,10 @@ streaming prose call.
   (the opening, a typed turn) waits on the lock, because dropping it would silently swallow
   something they did. Narration the *engine* generated gives up, because a swing narrated ten
   seconds late is worse than one not narrated at all. Dropped beats are logged.
-- **Walking into a fight narrates the room first** (playtest 2026-12-17, `emberdelve-hwn`). A
-  crossing that starts combat arrives as a scene already in combat; the client holds that fight
-  back as exploration until the arrival's last word is spoken, then opens it with the ceremony.
-  The server's first enemy turn after any DM turn waits for the client's `spoken` (60s backstop),
-  so the creature no longer swings under the description of the room it is standing in.
+- **Walking into a fight announces the threat first** (`emberdelve-hwn`, `emberdelve-m6o.28`).
+  A scene that arrives in combat stays in exploration until the introduction
+  finishes. The client opens the initiative ceremony and sends `spoken`.
+  The first enemy turn waits for that acknowledgement (60 s backstop).
 - **A reaction's window starts when its panel shows, not when it is sent** (`emberdelve-3zf`).
   The panel queues behind the voice; counted from the wire, Shield's 8s ran out unseen twice in
   one fight. The client sends `reactionShown`, the server's 8s start there (45s backstop), and an
@@ -109,6 +109,36 @@ Still open: attacking during an enemy-turn narration drops the kill's own narrat
 stays correct and goes silent, which reads as the DM losing interest. Rare — the window is about a
 second and a half. Carried out of M0 undecided: either the board locks during narration or the
 beat queues. See *Known, unfixed* below.
+
+### Combat introductions
+
+[Isolde’s expedition](../evidence/m6/phase-4-isolde.md#what-still-waits)
+spent 25–35 seconds of speech on each of three enemy-first arrivals. In the
+bat room all the text was in after 1.61 s. At 128 kbit/s the clips contained
+35 s of audio. `TtsClient` measures the time to fetch each complete clip.
+[ElevenLabs measures time to first audio](https://elevenlabs.io/docs/overview/intro)
+and lists both Flash v2.5 and v4 Turbo at about 100 ms median before network
+and application overhead. Changing models would leave the words to read.
+
+When a crossing starts combat, `DmService` requests a single sentence locating
+the immediate threat. A wary occupant alone keeps the normal room description.
+The same short opening applies when a rest or a typed action starts a fight
+before prose. Later combat beats keep their usual length.
+
+`CombatIntroduction` takes the first complete narrator sentence that names
+a living opponent or its kind in at most 96 characters. That limit is about
+six seconds at the pace of Isolde’s three introductions. If no sentence fits,
+the server names the opponents from the initiative order. The usual return
+cutoff would risk losing the threat halfway through a sentence. Road and camp
+fights use the same selection on the watch’s narration.
+
+The other lines keep their original speakers and order in the log and journal.
+`Narration.journalOnly` skips subtitles, synthesis and playback. For a live
+check, compare the server’s `COMBAT INTRO` character count and source
+(`sentence` or `roster`) with Godot’s `[combat]` time from holding the
+incoming fight in `Table.set_scene` to releasing it for initiative. That
+interval includes any earlier speech still playing and excludes the
+initiative animation.
 
 ## On the road
 
