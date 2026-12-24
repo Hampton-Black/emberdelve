@@ -34,7 +34,7 @@ var _gen := 0
 
 
 func delay_for(report: Dictionary) -> float:
-	if String(report.get("ending", "")) == "PARTY_LOST":
+	if String(report.get("ending", "")) in ["PARTY_LOST", "LOST"]:
 		return IMPACT_SECONDS + DEATH_A_SECONDS
 	return 0.0
 
@@ -272,12 +272,21 @@ func _reveal(fade: bool) -> void:
 
 
 func _fill(report: Dictionary) -> void:
+	var regional := report.has("sites")
+	_panel.get_node("Col/Lead").text = "THE DROWNED VALE" if regional else "THE DELVE ENDS"
+	_restart.tooltip_text = "NEW EXPEDITION" if regional else "DESCEND AGAIN"
+	_restart.get_node("Face/Word").text = _restart.tooltip_text
+	_working.get_node("Text").text = "Returning to the title…" if regional else LAYING_OUT
 	var names := _join_names(report.get("partyNames", []))
 	var kind := String(report.get("ending", ""))
 	var room := _room_in_the(String(report.get("roomName", "")))
 	var objective := _objective(report)
-	var lost := kind == "PARTY_LOST"
+	var lost := kind in ["PARTY_LOST", "LOST"]
 	match kind:
+		"WON":
+			_sentence.text = "You brought out the reliquary and fulfilled the order’s contract."
+		"LOST":
+			_sentence.text = "The party fell in the Drowned Vale."
 		"PARTY_LOST":
 			_sentence.text = "%s fell in the %s." % [names, room]
 		"EXTRACTED_WITH_OBJECTIVE":
@@ -299,7 +308,7 @@ func _fill(report: Dictionary) -> void:
 
 func _row(label: String, value: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.name = label.capitalize().replace(" ", "")
+	row.name = (value if label.is_empty() else label).capitalize().replace(" ", "")
 	row.mouse_filter = MOUSE_FILTER_IGNORE
 	var l := _label("Label", ChromeFonts.label(Palette.px(12), 0.18), Palette.px(12),
 		Palette.DIM_GOLD)
@@ -319,6 +328,13 @@ static func _objective(report: Dictionary) -> String:
 
 ## The ledger as label and value, in the order of spec §6.9. Every figure is the report's.
 static func ledger(report: Dictionary) -> Array:
+	if report.has("sites"):
+		var rows := [["SITES COMPLETED", str(report.sites.size())]]
+		for site in report.sites:
+			rows.append(["", site])
+		rows.append(["LOOT", str(int(report.loot))])
+		rows.append(["WATCHES SPENT", str(int(report.watches))])
+		return rows
 	var fate := "left where it lay"
 	match String(report.get("objective", "")):
 		"CARRIED_OUT":

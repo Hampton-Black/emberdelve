@@ -204,6 +204,9 @@ func _on_site_reset() -> void:
 
 
 func _on_scene_changed() -> void:
+	# A client joining after the expedition ended receives the ledger alone.
+	if not Table.scene.has("roomId"):
+		return
 	var room_id := String(Table.scene.get("roomId", ""))
 	_register_rooms()
 	if backdrop and Table.room().get("floorType") == "GRASS":

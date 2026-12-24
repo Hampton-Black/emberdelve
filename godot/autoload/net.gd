@@ -24,6 +24,8 @@ signal footprints(spell: String, list: Array)
 signal reaction_prompt(prompt: Dictionary)
 signal connected()
 signal woodland(message: Dictionary)
+signal region_title()
+signal region_over(report: Dictionary)
 signal disconnected(reason: String)
 
 const RECONNECT_DELAY_SECONDS := 1.0
@@ -59,6 +61,13 @@ static func started_for_tests() -> bool:
 func open() -> void:
 	_want_connection = true
 	_retry_at = 0.0
+
+
+func close() -> void:
+	_want_connection = false
+	if _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_socket.close()
+		_socket.poll()
 
 
 func _process(_delta: float) -> void:
@@ -106,6 +115,10 @@ func receive(raw: String) -> void:
 
 func dispatch(message: Dictionary) -> void:
 	match String(message.get("type", "")):
+		"regionTitle":
+			region_title.emit()
+		"regionOver":
+			region_over.emit(message)
 		"woodland":
 			woodland.emit(message.data)
 		"hello":

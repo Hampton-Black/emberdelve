@@ -49,7 +49,7 @@ public final class SiteGenerator {
 
     /** A generated site: what {@code SiteLaidOut} records, plus how it was made. */
     public record GeneratedSite(long seed, SiteLayout layout, List<RoomDefinition> rooms,
-                                Map<String, String> kits) {
+                                Map<String, String> kits) implements SiteDresser.Layout {
 
         public Rooms toRooms() {
             return Rooms.site(seed, rooms);

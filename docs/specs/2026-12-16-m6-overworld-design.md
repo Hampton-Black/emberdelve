@@ -87,9 +87,9 @@ next step.
   check, safe at the start.
 - **Road fights** (§8 Q6): a hostile meeting becomes a one-room outdoor clearing made by the room
   generator. M5's combat runs in it unchanged, and the party returns to the map when it ends.
-- **Two worlds** (§8 Q7, Q10): the region map is a 3D world of its own, beside the dungeon world,
-  each created once; one is shown at a time with a fade between. Hex tiles, the clearing's ground
-  and its solid edge are KayKit pieces first.
+- **Two worlds** (§8 Q7, Q10 and §13). Create the region and dungeon worlds once and
+  fade between them. The overview shows the landscape with survey lines. Use KayKit
+  pieces for scenery on foot and for the clearing's ground and solid edge.
 - **Two endings** (§8 Q9): the hero dies, or leaves the required site with its objective.
 
 ## 4. Recorded and measured
@@ -164,9 +164,9 @@ it.
 edge, M5's combat in it, and the return to the map. *Check:* a road fight that never reads as a
 crypt room, and no edge the player tries to walk through.
 
-**Phase 4 — The region world in the client.** The second world: KayKit hex tiles, its own camera
-and light, hex picking for a direction, the fade into and out of a site, and the region's ending
-page. *Check:* a region played in the client.
+**Phase 4 — The region world in the client.** The second world has its own camera, sky
+and light. Walk on the landscape and plan on the survey (§§11–13). Fade into and
+out of a site. Show the region's ending page. *Check:* a region played in the client.
 
 **Phase 5A — Landscape and atmosphere (§15).** Use the first integrated
 journey from phase 4 to test a darker, wetter Vale with the existing roster.
@@ -326,6 +326,8 @@ its date, kept in place.
     **Settled 2026-12-16:** KayKit first. The project's own look replaces it biome by biome under
     the art pipeline, outside this milestone. Which pieces the private `godot/premium` packs hold
     is checked when the art bead is written.
+    **Revised 2026-12-24 (§13).** Keep the actual landscape and survey lines on M.
+    KayKit supplies scenery on foot and the clearing.
 11. **The region's lore and objectives.** Added by Hampton on 2026-12-16: an authored, hardcoded
     premise for the region that explains its objectives, some required and some optional, so the
     road has urgency and direction. Open: what it says, which sites it makes required, what
@@ -375,8 +377,8 @@ its date, kept in place.
 - **Q9 (2026-12-16):** two endings, the hero dies or leaves the required site with its objective;
   the win ends the session at once, with no walk across the map.
 - **Q12 (2026-12-16):** passive perception stays out of M6; `emberdelve-pp4` is its own spec later.
-- **Q10 (2026-12-16):** hex tiles and the clearing use KayKit pieces first; the project's own look
-  replaces them biome by biome, outside M6.
+- **Q10 (revised 2026-12-24 in §13).** The overview keeps the landscape and
+  survey lines. The scenery and clearing use KayKit first.
 - **Q6 (2026-12-16):** a road fight is a one-room generated clearing with outdoor art (ground and a
   solid edge of trees or rocks), never a crypt room. A friendly or wary reaction means no fight.
 
@@ -928,8 +930,13 @@ or give away the obstruction through a preview.
 then follow the terrain on foot. The third site stays hidden until discovered.
 The overview and route preview must respect what the party knows. Keep the
 96-square default and 64 and 128 comparisons. Test the simplified regional view
-in the prototype. The production art and two-world decisions (§8 Q7 and Q10)
-remain in force for phase 4.
+in the prototype. The two-world decision (§8 Q7) remains in force for phase 4.
+
+**Phase 4, settled 2026-12-24.** Start a normal game on foot in the Vale after
+hero selection. Keep `--site authored`, `--site generated` and `--generate <seed>`
+as direct dungeon launches. Keep the actual landscape and survey lines on M,
+with KayKit scenery on the ground. This supersedes the stock overview tiles
+in §8 Q10. Use the same landscape and camera for planning and following a route.
 
 **Boundary with later phases.** Keep the prototype travel readout for comparison.
 The deadline, watch rolls, encounters, camping and live travel narration come

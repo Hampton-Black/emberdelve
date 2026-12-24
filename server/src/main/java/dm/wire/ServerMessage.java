@@ -19,6 +19,9 @@ import java.util.List;
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 @JsonSubTypes({
         @JsonSubTypes.Type(value = ServerMessage.Hello.class, name = "hello"),
+        @JsonSubTypes.Type(value = ServerMessage.RegionTitle.class, name = "regionTitle"),
+        @JsonSubTypes.Type(value = ServerMessage.Woodland.class, name = "woodland"),
+        @JsonSubTypes.Type(value = ServerMessage.RegionOver.class, name = "regionOver"),
         @JsonSubTypes.Type(value = ServerMessage.Scene.class, name = "scene"),
         @JsonSubTypes.Type(value = ServerMessage.Diffs.class, name = "diffs"),
         @JsonSubTypes.Type(value = ServerMessage.Narration.class, name = "narration"),
@@ -38,6 +41,13 @@ public sealed interface ServerMessage {
      *              worth the client knowing which one it is about to use.
      */
     record Hello(boolean demoMode, boolean voice, boolean dm) implements ServerMessage {}
+
+    record RegionTitle() implements ServerMessage {}
+
+    record Woodland(Object data) implements ServerMessage {}
+
+    record RegionOver(dm.model.RegionEnding ending, List<String> sites, int loot,
+                      int watches) implements ServerMessage {}
 
     record Scene(SceneState scene) implements ServerMessage {}
 

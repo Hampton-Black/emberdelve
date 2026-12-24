@@ -18,12 +18,16 @@ public record Region(long seed, Lore lore, Geography land, List<Site> sites, Hex
     }
 
     public enum Place {
-        DROWNED_ABBEY(Objective.RELIQUARY),
-        ABANDONED_MINE(Objective.EQUIPMENT),
-        ANCIENT_PRISON(Objective.WARD);
+        DROWNED_ABBEY("Drowned Abbey", Objective.RELIQUARY),
+        ABANDONED_MINE("Abandoned Mine", Objective.EQUIPMENT),
+        ANCIENT_PRISON("Ancient Prison", Objective.WARD);
 
+        public final String title;
         public final Objective objective;
-        Place(Objective objective) { this.objective = objective; }
+        Place(String title, Objective objective) {
+            this.title = title;
+            this.objective = objective;
+        }
     }
 
     /** Authored once. The order's brief and the abbey's public premise are safe for the opening. */

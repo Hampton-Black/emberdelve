@@ -8,11 +8,11 @@ the rules, and every fact about the world, and the model reaches that world only
 tool calls with closed enums. When the DM says a goblin climbs out of the sarcophagus, a goblin
 climbs out of the sarcophagus — or the call is rejected and nothing happens. Nothing in between.
 
-**Status: a playable delve.** Each delve is a generated site of connected rooms with a monster theme,
-a level 3 hero picked on the title screen, clocks and a way to lose, and a condensed SRD-shaped rules
-engine for the fights. It is played from a terminal and a Godot window, it is not packaged, and it is a solo
-evenings project. Where it stands right now is in [docs/roadmap.md](docs/roadmap.md). What it is *not* short of is foundations: state is an append-only event
-log, sessions record themselves, and a session that went wrong can be replayed offline as a test.
+**The Drowned Vale is playable from hero selection to extraction.** Pick a level 3 hero,
+plan a route across a generated region and bring the reliquary out of the abbey.
+The same party carries its wounds and supplies through road fights, camps and delves.
+Each session records itself for offline replay. See the [roadmap](docs/roadmap.md)
+for the current milestone.
 
 ---
 
@@ -22,8 +22,12 @@ A plain clone includes the public artwork and needs no submodule credentials.
 For the complete character lineup and editable sources, see
 [public and full checkouts](art/ASSET_PIPELINE.md#public-and-full-checkouts).
 
-**You need:** JDK 25 (the Gradle toolchain will fetch one if it can), [Godot 4.7](https://godotengine.org),
-and a [Venice.ai](https://venice.ai) API key. The Gradle wrapper handles Gradle itself.
+You need JDK 25 and [Godot 4.7](https://godotengine.org). The Gradle wrapper handles
+Gradle itself. To try the [whole expedition](docs/evidence/m6/phase-4.md) without
+model keys, run `cd server && ./gradlew expedition`. It opens Godot and starts its
+own local server.
+
+For a live DM, set a [Venice.ai](https://venice.ai) API key.
 
 ```bash
 cp .env.example .env    # then put your Venice key in it
@@ -42,6 +46,10 @@ cd godot && godot .
 ```
 
 The client talks to `http://127.0.0.1:7070`. Point it somewhere else with `EMBERDELVE_SERVER`.
+
+After hero selection, press **M** to see the terrain and survey lines. Select a
+road to preview its length and cost. Click to walk or inspect, and press Space
+to stop. Camp while stationary. At a site, walk up to the entrance to go inside.
 
 **Without a Venice key** the world still renders and combat still works; there is just no DM. Without
 an ElevenLabs key the narration falls back to your OS voice. Neither is fatal, and the server says
@@ -107,17 +115,19 @@ play, capture, fix, keep — is the whole point of the architecture.
 
 ## Commands
 
-Run `cd server && ./gradlew region` for the [M6 regional playtest](docs/evidence/m6/phase-1c.md).
-It starts its own local server and opens Godot on a wooded road in the Drowned
-Vale without model keys. Shift-click the road to walk to the crossroads. Press
-M to plan a route. The [two shorter walks](docs/evidence/m6/phase-1b.md)
-are still available with `cd server && ./gradlew vale`.
+For the earlier [survey trial](docs/evidence/m6/phase-1d.md) that stops at
+the entrances, run `cd server && ./gradlew region`. The [two shorter walks](docs/evidence/m6/phase-1b.md)
+are available with `cd server && ./gradlew vale`.
 
 ```bash
-cd server && ./gradlew run                          # server on :7070
+cd server && ./gradlew run                          # the Vale on :7070
+cd server && ./gradlew expedition                   # local server and Godot, no model keys
+cd server && ./gradlew expedition --args='--exercise' # scripted journey and replay
 cd server && ./gradlew test                         # the suite, including a replayed real session
 cd server && ./gradlew run --args='--demo'          # scripted dice, reproducible
-cd server && ./gradlew run --args='--generate 7'    # a seeded, procedurally generated room
+cd server && ./gradlew run --args='--site authored' # start inside the authored dungeon
+cd server && ./gradlew run --args='--site generated' # start inside a generated dungeon
+cd server && ./gradlew run --args='--generate 7'    # start inside generated site 7
 cd server && ./gradlew run --args='--replay <file>' # re-run a recorded session, offline
 
 cd godot && godot .                                 # the editor
@@ -135,10 +145,13 @@ cd godot && godot --headless -d -s addons/gut/gut_cmdln.gd -gdir=res://test -gex
 | `server/src/main/java/dm/engine/` | Dice, attack resolution, combat, the enemies' heuristics |
 | `server/src/main/java/dm/ai/` | The two model clients, the three-phase turn, tool schemas, TTS |
 | `server/src/main/java/dm/generate/` | Procedural room generation — shapes, props, spatial validation |
+| `server/src/main/java/dm/region/` | The Vale's geography, survey and sites |
+| `server/src/main/java/dm/woodland/` | Terrain, discoveries, movement, watches and camp |
 | `server/src/main/java/dm/replay/` | Replaying a recorded session against the engine |
 | `server/src/main/resources/prompts/` | The DM's system prompts, as Markdown |
 | `server/src/main/resources/content/` | Rooms, entities, and tile kits, as data |
-| `godot/world/` | The isometric table — one scene, created once |
+| `godot/world/` | Dungeon rooms and outdoor combat clearings |
+| `godot/dev/woodland/` | The Vale on foot and the survey on M |
 | `godot/chrome/` | Overlay: dice tray, combat bar, transcript, debug |
 | `godot/autoload/` | `Table` holds all client state; `Net` owns the one socket; `Link` the one URL |
 

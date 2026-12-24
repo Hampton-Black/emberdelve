@@ -66,6 +66,24 @@ RichTextLabel/font_sizes/bold_font_size = 13
 [node name="Chrome" type="CanvasLayer"]
 script = ExtResource("1_chrome")
 
+[node name="RegionView" type="SubViewportContainer" parent="."]
+visible = false
+process_mode = 4
+texture_filter = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="RegionView"]
+own_world_3d = true
+handle_input_locally = false
+size = Vector2i(1920, 1080)
+render_target_update_mode = 0
+snap_2d_transforms_to_pixel = false
+
 [node name="Frame" type="Control" parent="."]
 layout_mode = 3
 anchors_preset = 15
@@ -436,6 +454,15 @@ offset_bottom = 198.0
 grow_horizontal = 2
 mouse_filter = 2
 script = ExtResource("7_bar")
+
+[node name="Fade" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.035, 0.049, 0.055, 1)
 
 [node name="Overlay" type="Control" parent="."]
 layout_mode = 3

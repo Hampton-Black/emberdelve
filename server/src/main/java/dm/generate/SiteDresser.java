@@ -70,8 +70,13 @@ public final class SiteDresser {
         return dress(site, siteDressing);
     }
 
+    /** Room dressing only needs the surveyed structure, never another run of the generator. */
+    public interface Layout {
+        List<RoomDefinition> rooms();
+    }
+
     /** A place named by the regional history already has its premise. */
-    public DressedSite dress(SiteGenerator.GeneratedSite site, SiteDressing siteDressing) {
+    public DressedSite dress(Layout site, SiteDressing siteDressing) {
         var rooms = new LinkedHashMap<String, Dressing>();
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var futures = new LinkedHashMap<String, Future<Dressing>>();
@@ -205,7 +210,7 @@ public final class SiteDresser {
         return sb.toString();
     }
 
-    static String describeRoom(SiteGenerator.GeneratedSite site, RoomDefinition room,
+    static String describeRoom(Layout site, RoomDefinition room,
                                SiteDressing siteDressing) {
         var sb = new StringBuilder();
         sb.append("The site: ").append(siteDressing.name()).append(". ")
@@ -283,13 +288,14 @@ public final class SiteDresser {
     }
 
     /** The doors of this room with something behind them, and what. */
-    public static Map<String, Danger> dangers(SiteGenerator.GeneratedSite site, RoomDefinition room) {
+    public static Map<String, Danger> dangers(Layout site, RoomDefinition room) {
         var out = new LinkedHashMap<String, Danger>();
         for (var exit : room.exits()) {
             if (exit.wayOut()) {
                 continue;
             }
-            var danger = Danger.of(site.room(exit.toRoomId()));
+            var danger = Danger.of(site.rooms().stream()
+                    .filter(r -> r.roomId().equals(exit.toRoomId())).findFirst().orElseThrow());
             if (danger != Danger.NOTHING) {
                 out.put(exit.id(), danger);
             }
@@ -346,12 +352,12 @@ public final class SiteDresser {
                 required(node, "whyTheReliquary"));
     }
 
-    static Dressing parseRoom(String reply, SiteGenerator.GeneratedSite site,
+    static Dressing parseRoom(String reply, Layout site,
                               RoomDefinition room) {
         return parseRoom(reply, site, room, () -> { });
     }
 
-    static Dressing parseRoom(String reply, SiteGenerator.GeneratedSite site,
+    static Dressing parseRoom(String reply, Layout site,
                               RoomDefinition room, Runnable onDropped) {
         var node = json(reply);
         var known = room.props().stream()

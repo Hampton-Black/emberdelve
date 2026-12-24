@@ -73,6 +73,32 @@ public final class WatchLoop {
         engine.log().append(event);
     }
 
+    /** The client gets the public surface once. A return from a board only updates the walk. */
+    public Map<String, Object> picture(boolean full, Object response) {
+        var t = travel();
+        var state = engine.state();
+        var data = new LinkedHashMap<String, Object>();
+        if (full) {
+            data.putAll(commission(t.walk()));
+        } else {
+            data.put("view", response == null ? view(t.walk(), "", "", -1) : response);
+        }
+        var members = state.party().stream().map(member -> state.find(member.entityId()).orElseThrow())
+                .map(Entity::toView).toList();
+        data.put("members", members);
+        data.put("watches", t.watches());
+        data.put("fraction", (t.walk().spent() % t.watchCost()) / (double) t.watchCost());
+        data.put("deadline", state.clock(ClockId.WATCH).segments());
+        data.put("potions", state.consumableCount(Consumable.POTION));
+        data.put("torches", state.consumableCount(Consumable.TORCH));
+        data.put("warning", t.warning().map(e -> e.encounter().sign).orElse(""));
+        data.put("canCamp", t.outdoors() && t.walk().route().isEmpty());
+        data.put("entrance", Arrays.stream(Region.Place.values()).filter(t::atEntrance)
+                .findFirst().map(place -> Map.of("id", place.name(), "name", place.title,
+                        "completed", t.completed().contains(place))).orElse(Map.of()));
+        return data;
+    }
+
     public Object act(Request request) {
         var t = travel();
         var actor = request.actorId();

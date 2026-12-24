@@ -4,6 +4,12 @@ extends Node3D
 const MIST := preload("res://dev/woodland/mist.gdshader")
 const StoryLandmarks := preload("res://dev/woodland/story_landmarks.gd")
 const RUINS := "res://world/kits/ruins/"
+const FOREST := preload("res://world/clearing.gd").KIT
+const SCENERY := {
+	"Tree_1": "Tree_1_A", "Tree_2": "Tree_4_A", "Tree_3": "Tree_5_A",
+	"Bush_1x1": "Bush_3_A", "Grass": "Grass_1_A", "stone": "Rock_3_A"
+}
+var _forest := false
 const COLOURS := {
 	"T": "668047", "r": "868155", "p": "cfaa70", "f": "8cb8a0",
 	"g": "97ac54", "b": "889747", "w": "386b6e", "-": "3c514c",
@@ -57,6 +63,9 @@ func build(data: Dictionary) -> void:
 	sight = ImageTexture.create_from_image(image)
 	mist = surface(false, false)
 	leaves = surface(true, false)
+	_forest = Table.expedition and ResourceLoader.exists(FOREST + "forest_texture.png")
+	if _forest:
+		leaves.set_shader_parameter("forest", load(FOREST + "forest_texture.png"))
 	water = surface(false, true)
 	if data.has("stretch"):
 		_river_yaw = data.riverYaw
@@ -192,6 +201,7 @@ func _patch(cells: String, area: Rect2i) -> void:
 
 func _nearby(at: int) -> void:
 	var data: Dictionary = Table.woodland.land
+	@warning_ignore("integer_division") # Whole patches on a square lattice.
 	var centre := Vector2i(at%width,floori(float(at)/width))/PATCH
 	for z in range(centre.y-2,centre.y+3):
 		for x in range(centre.x-2,centre.x+3):
@@ -253,6 +263,7 @@ func _canopy(cells: String) -> void:
 			var cell := z*width+x
 			if cells[cell]!="T":
 				continue
+			@warning_ignore("integer_division")
 			var key := Vector2i(x,z)/PATCH
 			if not groups.has(key):
 				groups[key] = []
@@ -398,16 +409,17 @@ func _ground(cells: String,indices: PackedInt32Array) -> void:
 	add_child(river)
 
 
-func _kit(key: String) -> Mesh:
-	if not _models.has(key):
-		var scene := load(RUINS + key + ".glb") as PackedScene
+func _kit(key: String, forest := false) -> Mesh:
+	var path: String = FOREST + SCENERY[key] + "_Color1.gltf" if forest else RUINS + key + ".glb"
+	if not _models.has(path):
+		var scene := load(path) as PackedScene
 		var model := scene.instantiate()
 		var part := model as MeshInstance3D
 		if part == null:
 			part = model.find_children("*", "MeshInstance3D")[0]
-		_models[key] = part.mesh
+		_models[path] = part.mesh
 		model.free()
-	return _models[key]
+	return _models[path]
 
 
 func _scatter(cells: String,indices: PackedInt32Array) -> void:
@@ -449,13 +461,16 @@ func _scatter(cells: String,indices: PackedInt32Array) -> void:
 				size = _rng.randf_range(0.18, 0.41)
 			_:
 				continue
-		var basis := Basis(Vector3.UP, _rng.randf()*TAU).scaled(Vector3.ONE*size)
+		var rotation_scale := Basis(Vector3.UP, _rng.randf()*TAU).scaled(Vector3.ONE*size)
 		if not groups.has(key):
 			groups[key] = []
-		groups[key].append(Transform3D(basis, point(i) - Vector3.UP*0.055))
+		groups[key].append(Transform3D(rotation_scale, point(i) - Vector3.UP*0.055))
 	for key in groups:
 		var mesh: Mesh
-		if key in ["pine","trunk"]:
+		var in_kit := _forest and SCENERY.has(key) and ResourceLoader.exists(FOREST + SCENERY[key] + "_Color1.gltf")
+		if in_kit:
+			mesh = _kit(key, true)
+		elif key in ["pine","trunk"]:
 			var cone := CylinderMesh.new()
 			cone.radial_segments = 7
 			cone.height = 2.15 if key=="pine" else 1.8
@@ -494,8 +509,10 @@ func _scatter(cells: String,indices: PackedInt32Array) -> void:
 				if _regional and key=="stone":
 					_stones[roundi(base.z)*width+roundi(base.x)] = [batch,j]
 				var ground := heights[roundi(base.z)*width+roundi(base.x)]
-				batch.set_instance_custom_data(j,Color(ground,detail,0,0))
+				batch.set_instance_custom_data(j,Color(ground,detail,1.0 if in_kit else 0.0,0))
 				var tone := colour.lerp(Color("afbf44"), 0.0 if bark or key=="stone" else _rng.randf_range(0, 0.45))
+				if in_kit:
+					tone = Color("93a6af") if key.begins_with("Tree") else Color("b6c2b9")
 				batch.set_instance_color(j, tone.srgb_to_linear()*_rng.randf_range(0.76, 1.13))
 			var grove := MultiMeshInstance3D.new()
 			grove.multimesh = batch

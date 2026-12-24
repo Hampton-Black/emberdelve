@@ -76,22 +76,29 @@ public final class App {
         var eventLog = new EventLog(writer);
         Runtime.getRuntime().addShutdownHook(new Thread(writer::close));
 
-        // What each delve is played on (M1 spec §9). A generated site since the M1 gate passed;
-        // --site authored keeps the fixed point every M4 measurement was taken in.
-        var sites = siteSource(cli, config, content, eventLog);
-        var first = firstSite(sites, cli);
-        var engine = new GameEngine(content, eventLog, dice, first.rooms(),
-                dm.engine.ClockDraw.random(),
-                cli.generateSeed() != null
-                        ? dm.engine.NameDraw.seeded(cli.generateSeed())
-                        : dm.engine.NameDraw.random());
-        engine.useSite(first);
-        eventLog.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION,
-                engine.rooms().seed(),
-                config.orElse("DM_MODEL_TOOLS", "none"),
-                config.orElse("DM_MODEL_PROSE", "none")));
-        if (sites.generated()) engine.startInRegion();
-        else engine.start();
+        GameEngine engine;
+        SiteSource sites = null;
+        Expedition expedition = null;
+        var tools = config.orElse("DM_MODEL_TOOLS", "none");
+        var prose = config.orElse("DM_MODEL_PROSE", "none");
+        if (cli.site() == Args.SiteKind.REGION) {
+            // The first PartySpawned is the hero picked at the title.
+            engine = new GameEngine(content, eventLog, dice);
+            var random = new SecureRandom();
+            expedition = new Expedition(() -> random.nextLong(1, 1_000_000_000L),
+                    dresser(config, content), tools, prose);
+        } else {
+            sites = siteSource(cli, config, content, eventLog);
+            var first = firstSite(sites, cli);
+            engine = new GameEngine(content, eventLog, dice, first.rooms(),
+                    dm.engine.ClockDraw.random(), cli.generateSeed() != null
+                    ? dm.engine.NameDraw.seeded(cli.generateSeed()) : dm.engine.NameDraw.random());
+            engine.useSite(first);
+            eventLog.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION,
+                    engine.rooms().seed(), tools, prose));
+            if (sites.generated()) engine.startInRegion();
+            else engine.start();
+        }
 
         // Everything up to T5 runs without a key; only narration needs one.
         DmService dm = null;
@@ -183,8 +190,8 @@ public final class App {
                     + "speech synthesis.");
         }
 
-        var handler = new WsHandler(engine, dm, demoMode, tts != null,
-                sites.generated() ? sites : null);
+        var handler = new WsHandler(engine, dm, demoMode, tts != null, null,
+                sites != null && sites.generated() ? sites : null, expedition);
         app.ws("/ws", handler::register);
 
         // Warm-check both endpoints off the startup path. A degraded Venice model looks exactly
@@ -198,7 +205,7 @@ public final class App {
         app.start("127.0.0.1", cli.port());
         log.info("Emberdelve on 127.0.0.1:{} — room '{}', {} entities, dm={}{}",
                 cli.port(),
-                engine.room().name(),
+                expedition == null ? engine.room().name() : "Drowned Vale",
                 engine.state().entities().size(),
                 dm == null ? "disabled" : dm.modelId(),
                 demoMode ? ", demo dice" : "");

@@ -90,5 +90,5 @@ func _redraw() -> void:
 	visible = true
 	custom_minimum_size = Vector2(196, 0)
 	var holding := bool(Table.leave_confirm.get("holding", false))
-	_prompt.text = "Leave the site, with the reliquary?" if holding \
-			else "Leave the site, without the reliquary?"
+	_prompt.text = "Leave the site, %s the %s?" % [
+		"with" if holding else "without", Table.scene.get("objectiveName", "reliquary")]

@@ -157,7 +157,7 @@ public abstract class Walk {
     }
 
     public record Request(String action,String actorId,int cell,String place,int seed,int width,int id) {}
-    record Preview(int id,List<Integer> route,int cost,String label) {}
+    public record Preview(int id,List<Integer> route,int cost,String label) {}
     record View(int at, int spent, int[] known, int[] visible, Map<Place,Integer> markers,
                 List<Integer> route, String cue, String note, Set<Place> read, List<Integer> stones, List<Integer> planks,
                 int waypoint, boolean waypointNearby, int reachedWaypoint, Map<Place,String> labels,
@@ -180,7 +180,7 @@ public abstract class Walk {
         return view(state(),cue,note,-1);
     }
 
-    private static View view(State s,String cue,String note,int reachedWaypoint) {
+    static View view(State s,String cue,String note,int reachedWaypoint) {
         Map<Place,Integer> markers=new EnumMap<>(Place.class);
         Map<Place,String> labels=new EnumMap<>(Place.class);
         var fronts=new EnumMap<Place,ValeStories.Front>(Place.class);
@@ -354,7 +354,11 @@ public abstract class Walk {
     }
 
     Map<String,Object> initial() {
-        return initial(state(), "The order’s commission",
+        return commission(state());
+    }
+
+    static Map<String,Object> commission(State state) {
+        return initial(state, "The order’s commission",
                 "Recover the reliquary at the Drowned Abbey. Bring news of the missing crew if you can.\n\n"
                 +"“If we become separated, we’ll regroup at the old mine. I’ve left the spare torches and healing draughts there.”\n— Nell");
     }

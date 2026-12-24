@@ -101,3 +101,10 @@ tasks.register<JavaExec>("clearing") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("dm.ClearingDemo")
 }
+
+tasks.register<JavaExec>("expedition") {
+    group = "application"
+    description = "Play the integrated Vale in Godot with a local keyless server"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("dm.ExpeditionDemo")
+}

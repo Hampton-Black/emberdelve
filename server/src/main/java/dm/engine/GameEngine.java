@@ -581,6 +581,16 @@ public final class GameEngine {
         restart(null);
     }
 
+    /** Between expeditions there is no party until the player chooses a hero. */
+    public void returnToTitle() {
+        if (state().travel().flatMap(t -> t.ending()).isEmpty()) {
+            throw new IllegalStateException("The expedition is still under way.");
+        }
+        combat.reset();
+        directives.clear();
+        log.clear();
+    }
+
     /**
      * The pregenerated heroes a delve can start with (M5 spec §3 item 13, §16a phase 3a): content
      * ids, each a level 3 build transcribed from SRD 5.2.1: two martial classes from 3a, two
@@ -722,7 +732,7 @@ public final class GameEngine {
                 state().mode(), combat.view(), state().consumableCount(Consumable.POTION),
                 state().consumableCount(Consumable.TORCH),
                 state().consumableCount(Consumable.ROPE), canSpendTorch(), canRest(),
-                partyLight(), state().holdingObjective(),
+                partyLight(), state().holdingObjective(), Objective.of(rooms.all()).label,
                 state().ending().isPresent() ? endingReport() : null,
                 state().markersHere().stream().map(dm.model.Marker::toView).toList());
     }

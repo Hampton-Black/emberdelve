@@ -15,6 +15,7 @@ The spec holds the decisions. The examples here illustrate possibilities. The
 The wilderness views and story below are studies. Try the [playable woodland](../evidence/m6/woodland.md)
 to test movement and discoveries on different seeds. The [phase 1 revision](../specs/2026-12-16-m6-overworld-design.md#13-a-playable-region-before-the-watch-loop-2026-12-22)
 extends that trial to [two neighbours](../evidence/m6/phase-1b.md) and then the whole region.
+For the normal client, see [the integrated journey](#the-integrated-journey-in-phase-4).
 
 **Exploration time.** The party spends time covering ground and undertaking substantial
 activities. The [comparison](#what-spends-a-watch) explains why we chose both.
@@ -47,7 +48,7 @@ work with that cut closed and without visiting the mine. The server keeps the tw
 and their cue for inspection. Showing those complete routes in play would give away
 unexplored ground.
 
-On generated boot, `GameEngine.startInRegion` records `RegionLaidOut` before
+On a direct generated dungeon launch, `GameEngine.startInRegion` records `RegionLaidOut` before
 `SiteLaidOut`. The first generated delve supplies the abbey's rooms. The regional
 history in [drowned-vale.json](../../server/src/main/resources/content/regions/drowned-vale.json)
 supplies its public premise to the room dress pass. `DmService.worldState` adds the order's
@@ -55,9 +56,9 @@ brief to the projection. The hidden history and the evidence outside other sites
 out of the prompt. Each sign records the supporting room and occupant. `WorldState` keeps
 the region across delves and `ReplayRunner` reads the recorded layouts directly.
 
-The live dungeon still opens indoors. DESCEND AGAIN after extraction still generates
-an independent delve. The [phase 2 server run](#the-watch-loop-in-phase-2) uses the
-three surveyed layouts and their individual objectives.
+In that launch mode DESCEND AGAIN after extraction generates an independent
+delve. The [watch loop](#the-watch-loop-in-phase-2) and normal client use
+the three surveyed layouts and their individual objectives.
 
 ## The two-hex walk in phase 1B
 
@@ -190,7 +191,7 @@ rebuild. Taking them leaves the underground cache untouched.
 Run `cd server && ./gradlew sim --args='--region --record'` to record and replay both
 endings without keys. [The trial](../evidence/m6/phase-2.md) includes the narration
 check and the [harness results](../evidence/m6/phase-2-harness.md). The Godot entrance
-trial still uses `./gradlew region`. The integrated journey belongs to phase 4.
+trial still uses `./gradlew region`. The integrated journey uses `./gradlew expedition`.
 
 `Walk` holds the rules shared by the trial's `Journey` and the server's `WatchLoop`.
 The trial keeps its original log names. A region session records the survey and
@@ -254,6 +255,40 @@ which can itself bring a second fight. `SECOND_WATCH` finishes the night.
 Only one `Camped` event grants recovery after the last victory. Defeat emits
 `RegionEnded.LOST` with no recovery. A clearing never starts or ends a delve.
 
+## The integrated journey in phase 4
+
+In a normal launch (`cd server && ./gradlew run`), choose a hero to start on
+foot in the Vale. For the same client with a local server and no model keys,
+run `cd server && ./gradlew expedition`. The [recorded journey](../evidence/m6/phase-4.md)
+starts on seed 1. The earlier `--site authored`, `--site generated` and
+`--generate <seed>` options to `run` still take the party straight into a dungeon.
+
+`WsHandler` sends `regionTitle` until the player chooses a hero. On `begin`,
+`Expedition` generates a region and `WatchLoop.start` provisions the party once
+at 96 squares per hex. `WatchLoop.picture` sends the public landscape when
+the party sets out or a client connects. Subsequent updates carry the view,
+members, supplies, elapsed watches, deadline and available actions. The
+server answers route previews without changing the log. Movement, inspections,
+camp and entry all carry the acting party member's id.
+
+Press M to plan on the landscape. Click a road on the survey for a preview,
+then follow it or close the map. On foot, click to walk or inspect, hold Alt
+for labels and press Space to stop. Camp while stationary. A sign pauses
+the walk and leaves the party free to turn back. At a discovered entrance
+the server offers entry. The room layout is the one that supplied the
+entrance signs. With a DM, `SiteDresser` gets that layout and the Vale premise.
+
+`Table.woodland` holds the survey while `Table.scene` presents the active board.
+`Table.world_changed` switches the two [viewports](camera.md#the-vale).
+Leaving a site by click or through `use_exit` returns the party to its approach
+unless the exit triggers a fight or fulfils the contract. At the end of combat
+the server checks the destination again, including any remaining camp watch.
+The last blow plays before the next board or the return to the road.
+
+Only `regionOver` opens the expedition ledger. `Expedition.report` reads the
+completed sites, loot and whole watches from the fold. New Expedition returns
+to hero selection. The next `begin` starts a fresh survey and log.
+
 ## Two views of one journey
 
 The appeal of *Baldur's Gate 3* in this discussion was the freedom to notice something
@@ -282,8 +317,8 @@ In the [2026-12-22 playtest](../playtest-findings.md#m6-woodland), Hampton liked
 seeing the actual landscape from above with M. The woodland study shows one hex
 from above. After trying the flat regional survey on 2026-12-23, he preferred
 the generated landscape with the survey lines retained. Phase 1C now tests
-that view across all 37 hexes. The production art decision still calls for
-KayKit hex tiles (§8 Q10).
+that view across all 37 hexes. On 2026-12-24 Hampton kept that landscape
+and its survey lines for the main client (§13). KayKit scenery appears on foot.
 
 ### The first view of the Vale
 

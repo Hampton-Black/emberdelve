@@ -24,6 +24,16 @@ light. `World` suppresses the site backdrop and carried light. `Table`
 clears the old board on a fresh scene after combat even when the next
 fight has the same room id.
 
+## The landscape on foot
+
+The [Vale survey](../evidence/m6/expedition-survey.png) shows the actual
+terrain with the survey lines over it. On foot, `dev/woodland/landscape.gd`
+uses trees 1A, 4A and 5A, bush 3A, grass 1A and rock 3A from the clearing's
+Forest kit. `mist.gdshader` reads the Color1 atlas for those instances.
+The public checkout and the earlier standalone walks retain the Ruins
+meshes and procedural scenery. The server supplies the same ground, sight
+and legal routes in either checkout.
+
 ## One backdrop per site
 
 `Rooms` derives `Backdrop` from the seed in `SiteLaidOut`. Zero, including

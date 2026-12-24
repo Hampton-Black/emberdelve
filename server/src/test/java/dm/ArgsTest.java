@@ -57,10 +57,11 @@ class ArgsTest {
     }
 
     @Test
-    @DisplayName("a generated site is the default since the M1 gate passed")
-    void generatedByDefault() {
+    @DisplayName("a normal game starts in the Vale, including with demo dice")
+    void regionByDefault() {
         var plain = Args.parse(new String[] {});
-        assertEquals(Args.SiteKind.GENERATED, plain.site());
+        assertEquals(Args.SiteKind.REGION, plain.site());
+        assertEquals(Args.SiteKind.REGION, Args.parse(new String[]{"--demo"}).site());
         assertNull(plain.generateSeed());
     }
 

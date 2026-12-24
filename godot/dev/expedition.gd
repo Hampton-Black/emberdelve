@@ -1,0 +1,181 @@
+extends Node
+
+## ./gradlew expedition --args='--exercise'. Drive the real socket and both worlds on seed 1.
+var vale
+var dungeon
+var terrain
+var _shot := ""
+var _step := "opening the title"
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			_shot = arg.trim_prefix("--shot=").get_basename()
+	Net.error.connect(_fail)
+	Net.disconnected.connect(_fail)
+	get_tree().create_timer(140).timeout.connect(_fail.bind("Timed out"))
+	_run.call_deferred()
+
+
+func _fail(reason: String) -> void:
+	push_error("Expedition failed while %s. %s" % [_step, reason])
+	get_tree().quit(1)
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		_fail(message)
+
+
+func _capture(tag: String) -> void:
+	if _shot.is_empty():
+		return
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_shot + "-" + tag + ".png")
+
+
+func _settle() -> void:
+	await get_tree().process_frame
+	while Table.actions_held() or $Chrome/Fade.visible or (Table.on_foot and vale.pending):
+		await get_tree().process_frame
+	_check($Chrome/RegionView.visible == Table.on_foot and $Chrome/Frame.visible != Table.on_foot,
+			"Both worlds visible or wrong viewport")
+	_check(dungeon == $Chrome/Frame/Playfield/WorldView/SubViewport/World, "Recreated dungeon")
+	_check(vale == $Chrome/RegionView/SubViewport/Vale, "Recreated region")
+	if terrain:
+		_check(terrain == vale.terrain, "Rebuilt the landscape")
+	print("Expedition · ", _step, " · ", Table.scene.get("roomId", "on foot"))
+
+
+func _key(code: Key) -> void:
+	for down in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.pressed = down
+		Input.parse_input_event(key)
+		await get_tree().process_frame
+
+
+func _cross(destination: String) -> void:
+	_step = "crossing to " + destination
+	for door in Table.room().exits:
+		if (door.wayOut and destination == "Vale") or door.toRoomId == destination:
+			Table.cross_exit(door.id)
+			if door.wayOut:
+				_check(not Table.leave_confirm.is_empty(), "Missing exit confirmation")
+				Table.confirm_leave()
+			await _settle()
+			return
+	_fail("No such door")
+
+
+func _run() -> void:
+	while not Table.expedition:
+		await get_tree().process_frame
+	Clock.set_enabled(false)
+	if $Chrome/Overlay/Toast.text == $Chrome/Overlay/Toast.NO_DM:
+		$Chrome/Overlay/Toast.hide()
+	vale = $Chrome/RegionView/SubViewport/Vale
+	dungeon = $Chrome/Frame/Playfield/WorldView/SubViewport/World
+	_step = "choosing the rogue"
+	await _key(KEY_2)
+	while not Table.on_foot:
+		await get_tree().process_frame
+	await _settle()
+	_check(Table.woodland.members[0].kind == "rogue", "Wrong hero")
+	terrain = vale.terrain
+	await _capture("start")
+	_step = "camping at the safe start"
+	vale.hud.camp_button.pressed.emit()
+	await _settle()
+	_check(Table.woodland.watches == 2, "Camp did not spend two watches")
+	_step = "opening the survey"
+	await _key(KEY_M)
+	_check(vale.sheet.visible, "M did not open the survey")
+	vale.sheet.buttons.PILGRIMAGE.pressed.emit()
+	while not Table.woodland.has("plan"):
+		await get_tree().process_frame
+	_check(not vale.sheet.go.disabled, "Pilgrim road unavailable")
+	await _capture("survey")
+	_step = "walking the pilgrim road"
+	vale.sheet.go.pressed.emit()
+	await _finish_walk()
+	_check(vale.hud.warning.visible, "No sign ahead of the meeting")
+	var cell := int(Table.woodland.view.at)
+	var watch := int(Table.woodland.watches)
+	_step = "camping by the tracks"
+	vale.hud.camp_button.pressed.emit()
+	while Table.on_foot or Table.combat_held():
+		await get_tree().process_frame
+	await _settle()
+	_check(Table.scene.roomId == "clearing", "No clearing")
+	await get_tree().create_timer(1.5).timeout
+	await _capture("camp")
+	_step = "shooting the ambusher"
+	var combat: Dictionary = Table.scene.combat
+	_check(combat.activeId == "rogue" and not combat.rangedTargets.is_empty(), "No shot")
+	Net.shoot(combat.activeId, combat.rangedTargets[0])
+	while not Table.on_foot:
+		await get_tree().process_frame
+	await _settle()
+	_check(Table.woodland.view.at == cell and Table.woodland.watches == watch + 2,
+			"The camp changed the position or spent another night")
+	_step = "resuming the pilgrim road"
+	vale._send("follow", -1, "PILGRIMAGE")
+	await _finish_walk()
+	# The surveyed destination is the road end. Inspect the discovered entrance on foot.
+	vale._pick_landmark("ABBEY")
+	await _finish_walk()
+	_check(vale.hud.enter_button.visible, "No entrance on approach")
+	await _capture("door")
+	for trip in 2:
+		_step = "entering the abbey"
+		vale.hud.enter_button.pressed.emit()
+		while Table.on_foot:
+			await get_tree().process_frame
+		await _settle()
+		_check(Table.scene.roomId == "entrance", "Lost the entrance")
+		if trip == 0:
+			await _cross("Vale")
+			_check(Table.on_foot and vale.hud.enter_button.visible, "Did not return to the door")
+			await _capture("return")
+	await _cross("objective")
+	await _capture("objective")
+	Net.use_prop("reliquary", "take")
+	while not Table.scene.holdingObjective:
+		await get_tree().process_frame
+	await _cross("entrance")
+	await _cross("Vale")
+	while not $Chrome/Overlay/Ending.visible:
+		await get_tree().process_frame
+	_check(Table.scene.ending.ending == "WON" and Table.scene.ending.sites == ["Drowned Abbey"],
+			"Incorrect ending")
+	await _capture("ending")
+	_step = "starting another expedition"
+	await _key(KEY_ENTER)
+	while Table.started:
+		await get_tree().process_frame
+	_check(Table.woodland.is_empty() and $Chrome/Overlay/Title.visible, "Stale expedition")
+	terrain = null
+	await _key(KEY_1)
+	while not Table.on_foot:
+		await get_tree().process_frame
+	await _settle()
+	_check(Table.woodland.land.seed == 2 and Table.woodland.watches == 0, "Old survey or watches")
+	_check(Table.woodland.members[0].kind == "fighter", "Hero selection did not reset")
+	print("Expedition exercise passed")
+	Net.disconnected.disconnect(_fail)
+	Net.close()
+	await get_tree().process_frame
+	get_tree().quit()
+
+
+func _finish_walk() -> void:
+	# Only shorten the animation. Every individual arrival must be accepted by the server.
+	while vale.pending or not Table.woodland.view.route.is_empty():
+		if not vale.pending:
+			vale._process(1.0)
+		await get_tree().process_frame
+	await _settle()

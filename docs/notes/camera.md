@@ -31,6 +31,20 @@ turns. Leaving combat restores the exploration view unless the player chose a ne
 Camera motion re-evaluates the last WorldView pointer as a hover. Leaving the view, losing
 window focus or opening a modal cancels the drag. No camera gesture sends a command.
 
+## The Vale
+
+`chrome.tscn` keeps the dungeon in `WorldView` and the Vale in `RegionView`.
+Each SubViewport has its own World3D, camera and lighting. Only the visible
+world processes input. `Table.world_changed` starts a 0.16 s fade to black,
+switches viewports, then fades back in over 0.24 s. `site_reset` clears the
+previous board's room ids and framing when the next board arrives.
+
+On foot, M switches the Vale camera between perspective and an orthographic
+survey of the same landscape. `survey.gd` handles framing, pan and zoom.
+The player can see how a surveyed route follows the road. Both world nodes
+and the survey survive a crossing or a chrome redraw. The client tests in
+`test_expedition.gd` check their identity.
+
 ## Area spells
 
 When Table has armed an area spell, `World.pick_at` uses the intersection with the current

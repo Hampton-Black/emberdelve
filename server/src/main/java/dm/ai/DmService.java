@@ -577,11 +577,16 @@ public final class DmService {
 
         long toolStart = System.nanoTime();
         String previousRoomId = engine.room().roomId();
+        boolean inSite = engine.state().travel().flatMap(t -> t.inside()).isPresent();
         String previousRoomName = engine.room().name();
         var visitedBefore = Set.copyOf(engine.state().visitedRoomIds());
         var mechanics = runToolPhase(text, sink, failed);
         long toolPhaseMs = (System.nanoTime() - toolStart) / 1_000_000;
 
+        if (inSite && engine.state().travel().flatMap(t -> t.inside()).isEmpty()) {
+            sink.leftSite();
+            return;
+        }
         if (failed[0]) {
             return;
         }
@@ -701,6 +706,10 @@ public final class DmService {
                 }
 
                 if (outcome.replacesScene()) {
+                    // No more tools or room prose after leaving a regional site.
+                    if (engine.state().travel().filter(t -> t.inside().isEmpty()).isPresent()) {
+                        return new Mechanics(List.copyOf(results), calls, applied, rejected, firstFeedback);
+                    }
                     sink.scene(engine.scene());
                 }
                 if (!outcome.diffs().isEmpty()) {

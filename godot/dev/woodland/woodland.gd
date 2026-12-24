@@ -1,6 +1,6 @@
 extends Node3D
 
-## Run via ./gradlew region, vale or woodland. The scene renders the isolated server's fold in Table.
+## The live region and the standalone walks render the same survey from Table.
 const Terrain := preload("res://dev/woodland/landscape.gd")
 const Hud := preload("res://dev/woodland/hud.gd")
 const FIGURE := preload("res://world/tokens/token.tscn")
@@ -32,7 +32,7 @@ var sun := DirectionalLight3D.new()
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--shot="):
+		if hud.allow_rebuild and arg.begins_with("--shot="):
 			_shot = arg.trim_prefix("--shot=")
 	var sky := WorldEnvironment.new()
 	sky.environment = environment
@@ -72,20 +72,26 @@ func _ready() -> void:
 	hud.take_view.connect(_panorama)
 	hud.inspect.connect(_pick_landmark)
 	hud.take_bundle.connect(func(): _send("takeBundle"))
+	hud.enter_site.connect(func(): _send("enter", -1, Table.woodland.entrance.id))
+	hud.camp.connect(func(): _send("camp"))
 	hud.point_at.connect(_point_at)
-	Net.error.connect(func(e): pending = false; hud.show_note("Woodland error",e))
+	Net.error.connect(func(e):
+		pending = false
+		if not Table.expedition or Table.on_foot:
+			hud.show_note("On the road", e)
+			hud.hint.text = "")
 	Net.disconnected.connect(func(e): hud.show_note("Disconnected",e))
 	Table.woodland_changed.connect(_update)
 	Table.woodland_preview.connect(_preview)
 	_make_dots()
-	if "--exercise" in OS.get_cmdline_user_args():
+	if hud.allow_rebuild and "--exercise" in OS.get_cmdline_user_args():
 		if "--region" in OS.get_cmdline_user_args():
 			add_child(preload("res://dev/woodland/region_exercise.gd").new())
 		elif "--vale" in OS.get_cmdline_user_args():
 			add_child(preload("res://dev/woodland/vale_exercise.gd").new())
 		else:
 			add_child(preload("res://dev/woodland/exercise.gd").new())
-	if not Table.woodland.is_empty():
+	if not Table.expedition and not Table.woodland.is_empty():
 		_update(true)
 
 
@@ -108,14 +114,23 @@ func _make_dots() -> void:
 
 
 func _send(action: String, cell := -1, place := "", seed_value := 0, size := 0) -> void:
-	if Table.woodland.is_empty():
+	if Table.woodland.is_empty() or (Table.expedition and not Table.on_foot):
 		return
+	if action in ["enter", "camp"]:
+		if pending:
+			return
+		hud.hint.text = "Entering %s…" % Table.woodland.entrance.name if action == "enter" else "Making camp…"
 	serial += 1
 	if action not in ["preview","followPreview"]:
 		pending = true
 		hovered = -1
-	Net.send({"action":action,"id":serial,"actorId":Table.woodland.party[0].entityId,
-		"cell":cell,"place":place,"seed":seed_value,"width":size})
+	var order := {"action":action,"id":serial,"actorId":Table.woodland.party[0].entityId,
+		"cell":cell,"place":place}
+	if Table.expedition:
+		order.type = "travel"
+	else:
+		order.merge({"seed":seed_value,"width":size})
+	Net.send(order)
 
 
 func _reset(value: int, size: int) -> void:
@@ -203,7 +218,7 @@ func _toggle_map() -> void:
 	overview = not overview
 	if Table.woodland.land.has("stretch"):
 		environment.background_color = Color("1f323b") if overview else Color("93b5bb")
-	environment.fog_density = 0 if overview else 0.002
+	environment.fog_density = 0.0 if overview else 0.002
 	hud.set_overview(overview)
 	if Table.woodland.land.has("chart"):
 		terrain.show_survey(overview)
@@ -226,6 +241,12 @@ func _update(rebuilt: bool) -> void:
 	var data: Dictionary = Table.woodland
 	if rebuilt:
 		_take_control()
+		if overview:
+			overview = false
+			sheet.hide()
+			dots.show()
+			environment.fog_density = 0.002
+			hud.set_overview(false)
 		if _lens:
 			_lens.kill()
 		camera.fov = 38
@@ -251,8 +272,11 @@ func _update(rebuilt: bool) -> void:
 			sheet.rebuild(terrain)
 		hero = FIGURE.instantiate()
 		add_child(hero)
-		hero.configure(data.get("hero", {"id":data.party[0].entityId,"kind":"fighter","isPlayerControlled":true,
-			"hp":28,"maxHp":28}))
+		if data.has("members"):
+			hero.configure(data.members[0])
+		else:
+			hero.configure(data.get("hero", {"id":data.party[0].entityId,"kind":"fighter","isPlayerControlled":true,
+				"hp":28,"maxHp":28}))
 		hero.face_towards(-sin(yaw),-cos(yaw))
 		if not _shot.is_empty() and not "--exercise" in OS.get_cmdline_user_args():
 			_capture()
@@ -365,7 +389,7 @@ func _preview(data: Dictionary) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not terrain or overview or panorama or orbiting or pending:
+	if not terrain or overview or panorama or orbiting or pending or Table.woodland.is_empty():
 		return
 	var cell := -1
 	if not get_viewport().gui_get_hovered_control():
@@ -395,7 +419,7 @@ func _hover(cell: int, shift: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if not terrain:
+	if not terrain or Table.woodland.is_empty():
 		return
 	var view: Dictionary = Table.woodland.view
 	if not pending and view.route.is_empty():

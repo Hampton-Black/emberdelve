@@ -33,21 +33,75 @@ signal leave_confirm_changed()
 ## back in a room called `entrance` that is not the one it left.
 signal site_reset()
 
-# M6 dev scene. The main game never sends this message.
+# Both the standalone walks and an expedition use the same surface and survey.
 signal woodland_changed(rebuilt: bool)
 signal woodland_preview(preview: Dictionary)
+signal world_changed()
 var woodland: Dictionary = {}
+var expedition := false
+var on_foot := false
+
+
+func _region_title() -> void:
+	reset()
+	expedition = true
+	site_reset.emit()
+	world_changed.emit()
+	scene_changed.emit()
+
+
+func _region_over(report: Dictionary) -> void:
+	# Damage, the fall and the end of initiative all precede the report.
+	Clock.mark(func():
+		expedition = true
+		if not started:
+			started = true
+			started_changed.emit()
+		scene.ending = report
+		_dismiss_leave_confirm()
+		scene_changed.emit())
 
 
 func _woodland_message(data: Dictionary) -> void:
 	if data.has("label"):
 		woodland_preview.emit(data)
 		return
+	if data.has("members"):
+		if not data.has("land") and not on_foot:
+			# The last strike in a clearing still belongs to the dungeon viewport.
+			Clock.mark(_arrive_on_foot.bind(data))
+		else:
+			_arrive_on_foot(data)
+		return
 	if data.has("land"):
 		woodland = data
 	else:
 		woodland.view = data
 	woodland_changed.emit(data.has("land"))
+
+
+func _arrive_on_foot(data: Dictionary) -> void:
+	var rebuilt: bool = data.has("land") and (woodland.is_empty() or woodland.land.seed != data.land.seed)
+	if rebuilt:
+		woodland = data
+	else:
+		woodland.merge(data, true)
+	var crossing := not on_foot
+	expedition = true
+	on_foot = true
+	if not started:
+		started = true # A new client attached to a running game.
+		started_changed.emit()
+	if crossing:
+		scene = {}
+		mode = "EXPLORATION"
+		combat_beat = null
+		_crossing = false
+		_held_combat = {}
+		stay()
+		world_changed.emit()
+		scene_changed.emit()
+	woodland_changed.emit(rebuilt)
 
 var connected := false
 var demo_mode := false
@@ -101,11 +155,13 @@ func expect_restart() -> void:
 
 func _ready() -> void:
 	Net.woodland.connect(_woodland_message)
+	Net.region_title.connect(_region_title)
+	Net.region_over.connect(_region_over)
 	Clock.motion_finished.connect(func() -> void: scene_changed.emit())
 	Net.hello.connect(func(demo: bool, _voice: bool, has_dm: bool) -> void:
 		demo_mode = demo
 		dm_configured = has_dm)
-	Net.scene.connect(set_scene)
+	Net.scene.connect(_receive_scene)
 	Net.diffs.connect(apply_diffs)
 	Net.narration.connect(append_narration)
 	Net.narration_end.connect(end_narration)
@@ -121,6 +177,9 @@ func _ready() -> void:
 
 func reset(continuing: bool = false) -> void:
 	_restarting = false
+	woodland = {}
+	expedition = false
+	on_foot = false
 	scene = {}
 	mode = "EXPLORATION"
 	started = continuing
@@ -135,10 +194,22 @@ func reset(continuing: bool = false) -> void:
 	_reset_talk()
 
 
+func _receive_scene(state: Dictionary) -> void:
+	if expedition and (on_foot or room().get("floorType") == "GRASS"):
+		Clock.mark(set_scene.bind(state))
+	else:
+		set_scene(state)
+
+
 ## Mode rides with the scene rather than being left to the diff that changed it: a client that
 ## connects mid-fight gets one message, and it has to be the whole truth.
 func set_scene(state: Dictionary) -> void:
-	if _restarting:
+	var from_road := on_foot
+	if from_road:
+		on_foot = false
+		_crossing = true
+		site_reset.emit()
+	elif _restarting:
 		# Extraction opens the next site directly. A fresh session waits for a title click.
 		reset(int(state.get("delveNumber", 1)) > 1)
 		site_reset.emit()
@@ -155,6 +226,8 @@ func set_scene(state: Dictionary) -> void:
 	mode = String(state.get("mode", "EXPLORATION"))
 	_dismiss_leave_confirm()
 	_adopt_combat_from_scene()   # Task 8
+	if from_road:
+		world_changed.emit()
 	scene_changed.emit()
 	mode_changed.emit(mode)
 

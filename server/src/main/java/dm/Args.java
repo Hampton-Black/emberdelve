@@ -13,11 +13,8 @@ import java.util.Optional;
 public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path> replay,
                    Long dumpSeed, SiteKind site, Integer measureDress, Long dumpRegionSeed) {
 
-    /**
-     * What a delve is played on (M1 spec §9). Generated is the default since the M1 gate passed;
-     * {@code --site authored} boots the authored five, the fixed point the fixtures replay in.
-     */
-    public enum SiteKind { AUTHORED, GENERATED }
+    /** A normal session sets out on foot. Explicit dungeon launches keep their old entry points. */
+    public enum SiteKind { REGION, AUTHORED, GENERATED }
 
     public Args(boolean demoMode, int port, Long generateSeed, Optional<Path> replay) {
         this(demoMode, port, generateSeed, replay, null);
@@ -86,7 +83,7 @@ public record Args(boolean demoMode, int port, Long generateSeed, Optional<Path>
                     + "it cannot be combined with --site authored");
         }
         if (site == null) {
-            site = SiteKind.GENERATED;
+            site = seed == null ? SiteKind.REGION : SiteKind.GENERATED;
         }
         return new Args(demo, port, seed, replay, dump, site, measure, dumpRegion);
     }

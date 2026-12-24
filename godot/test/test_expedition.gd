@@ -1,0 +1,118 @@
+extends GutTest
+
+const Fixtures := preload("res://test/scene_fixtures.gd")
+const Ending := preload("res://chrome/ending.gd")
+const HERO := {"id":"rogue", "kind":"rogue", "name":"Wren", "x":2, "y":2,
+	"hp":19, "maxHp":24, "isPlayerControlled":true, "ac":14}
+
+
+func before_each() -> void:
+	Table.reset()
+	await wait_process_frames(2)
+	Clock.use_backend(VoiceBackend.new())
+	Net.outbound.clear()
+
+
+func after_each() -> void:
+	Clock.silence_now()
+	Table.reset()
+
+
+func _road(full: bool) -> Dictionary:
+	var data := {"view":{"at":36, "spent":54, "explored":[0,64], "known":[], "visible":[36],
+		"markers":{}, "fronts":{}, "route":[], "read":[], "cue":"", "note":"", "waypoint":-1,
+		"waypointNearby":false, "reachedWaypoint":-1, "atCrest":false, "nearby":[], "canTake":false},
+		"members":[HERO], "entrance":{"id":"ABANDONED_MINE", "name":"Abandoned Mine", "completed":false},
+		"watches":3, "fraction":0.5, "deadline":11, "warning":"", "canCamp":true, "potions":2, "torches":1}
+	if full:
+		var heights := []
+		heights.resize(64)
+		heights.fill(0)
+		data.land = {"width":8,"rows":8,"size":96,"seed":1,"ground":"p".repeat(64),"heights":heights}
+		data.party = [{"entityId":"rogue"}]
+	return {"type":"woodland","data":data}
+
+
+func _board() -> Dictionary:
+	return Fixtures.scene({"roomId":"entrance", "name":"Pit head", "width":12, "height":12,
+		"mode":"EXPLORATION", "combat":null, "objectiveName":"equipment cache", "entities":[HERO],
+		"floorType":"STONE", "wallType":"CARVED", "lighting":"TORCHLIT"})
+
+
+func test_chrome_and_crossings_keep_both_worlds_and_the_survey_alive() -> void:
+	var chrome := preload("res://chrome/chrome.tscn").instantiate()
+	add_child_autofree(chrome)
+	Net.dispatch({"type":"regionTitle"})
+	Table.set_started()
+	Net.dispatch(_road(true))
+	await wait_seconds(0.5)
+	var surface := chrome.get_node("RegionView") as SubViewportContainer
+	var frame := chrome.get_node("Frame") as Control
+	var vale := surface.get_node("SubViewport/Vale")
+	var dungeon := chrome.get_node("%WorldView/SubViewport/World")
+	var landscape: Node = vale.terrain
+	var camera: Camera3D = vale.camera
+	assert_ne(landscape.get_world_3d(), dungeon.get_world_3d())
+	assert_true(surface.visible and not frame.visible)
+	assert_true(vale.hud.enter_button.visible)
+	assert_false(vale.hud.seed_input.visible)
+	assert_string_contains(vale.hud.watch.text, "3.50 / 11")
+	vale.hud.enter_button.pressed.emit()
+	assert_eq(Net.outbound.back().type, "travel")
+	assert_eq(Net.outbound.back().actorId, "rogue")
+	assert_eq(Net.outbound.back().place, "ABANDONED_MINE")
+	Net.dispatch({"type":"scene","scene":_board()})
+	Net.dispatch({"type":"narrationEnd"})
+	await wait_seconds(0.5)
+	assert_true(frame.visible and not surface.visible)
+	assert_false(vale.can_process())
+	assert_string_contains(chrome.get_node("Frame/Lintel").objective_text(), "equipment cache")
+	Table.scene_changed.emit()
+	Table.transcript_changed.emit()
+	Net.dispatch(_road(false))
+	await wait_seconds(0.5)
+	assert_true(surface.visible and not frame.visible)
+	assert_false(dungeon.can_process())
+	assert_same(landscape, vale.terrain)
+	assert_same(camera, vale.camera)
+	assert_same(vale, surface.get_node("SubViewport/Vale"))
+	assert_same(dungeon, chrome.get_node("%WorldView/SubViewport/World"))
+	assert_eq(Table.woodland.view.at, 36)
+	assert_eq(Table.woodland.land.seed, 1)
+
+
+func test_a_client_joining_after_defeat_needs_no_board_or_survey() -> void:
+	var chrome := preload("res://chrome/chrome.tscn").instantiate()
+	add_child_autofree(chrome)
+	Net.dispatch({"type":"regionOver","ending":"LOST","sites":[],"loot":0,"watches":4})
+	await wait_seconds(1.2)
+	assert_true(chrome.get_node("Overlay/Ending").visible)
+	assert_false(chrome.get_node("Overlay/Title").visible)
+	assert_false(Table.scene.has("roomId"))
+	assert_true(Table.woodland.is_empty())
+
+
+func test_only_the_region_report_ends_the_journey_and_restart_clears_the_survey() -> void:
+	Net.dispatch({"type":"regionTitle"})
+	Net.dispatch(_road(true))
+	Table.set_scene(_board())
+	var page := Ending.new()
+	add_child_autofree(page)
+	var report := {"type":"regionOver","ending":"WON","sites":["Abandoned Mine","Drowned Abbey"],
+			"loot":1,"watches":14}
+	Net.dispatch(report)
+	await wait_process_frames(3)
+	assert_true(page.visible)
+	assert_eq(Ending.ledger(report), [["SITES COMPLETED","2"],["","Abandoned Mine"],
+			["","Drowned Abbey"],["LOOT","1"],["WATCHES SPENT","14"]])
+	assert_true(page._rows.has_node("AbandonedMine"))
+	assert_true(page._rows.has_node("DrownedAbbey"))
+	assert_eq(page._restart.tooltip_text, "NEW EXPEDITION")
+	assert_gt(page.delay_for({"ending":"LOST"}), 0.0)
+	page._restart.pressed.emit()
+	assert_eq(Net.outbound.back().type, "restart")
+	Net.dispatch({"type":"regionTitle"})
+	assert_false(Table.started)
+	assert_true(Table.woodland.is_empty())
+	assert_true(Table.scene.is_empty())
+	assert_false(page.visible)

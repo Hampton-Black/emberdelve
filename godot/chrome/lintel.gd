@@ -4,10 +4,7 @@ extends HBoxContainer
 ## how much light you carry. Reads Table; holds no facts of its own (invariant #3).
 ##
 ## The room's name is the server's (`RoomView.name`, emberdelve-eql), so a generated room reads
-## as itself and the line changes on a crossing. The objective line is a client caption switched
-## on `holdingObjective`; the objective's name reaches the client only in the ending report, and
-## every site's objective is the reliquary. In combat the objective line drops and the location
-## and the meter stay.
+## as itself and the line changes on a crossing. Each site names its own prize.
 
 const LightMeter := preload("res://chrome/light_meter.gd")
 
@@ -85,7 +82,8 @@ func location_text() -> String:
 
 
 func objective_text() -> String:
-	return CARRYING if bool(Table.scene.get("holdingObjective", false)) else SEEKING
+	var line := CARRYING if bool(Table.scene.get("holdingObjective", false)) else SEEKING
+	return line.replace("reliquary", Table.scene.get("objectiveName", "reliquary"))
 
 
 func _refresh() -> void:

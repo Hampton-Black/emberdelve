@@ -43,6 +43,7 @@ func _ready() -> void:
 		_refresh())
 	# Table mirrors `connected` but has no signal of its own; Net is what actually flips.
 	Net.connected.connect(_refresh)
+	Table.world_changed.connect(_refresh)
 	Net.disconnected.connect(func(_reason: String) -> void: _refresh())
 	gui_input.connect(_on_click)
 	visible = not Table.started
@@ -50,6 +51,8 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
+	$Plate/Line.text = "The water is falling. The abbey doors are open." if Table.expedition else LINE
+	$Plate/Choose.text = "CHOOSE WHO SETS OUT" if Table.expedition else CHOOSE
 	var up := Table.connected
 	for card in _cards:
 		card.disabled = not up

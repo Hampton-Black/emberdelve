@@ -7,6 +7,8 @@ signal stop
 signal overview
 signal inspect(place: String)
 signal take_bundle
+signal enter_site
+signal camp
 signal point_at(place: String)
 
 const GOLD := Color("efc589")
@@ -16,6 +18,9 @@ var sizes := OptionButton.new()
 var watch := Label.new()
 var stock := Label.new()
 var take_button := Button.new()
+var enter_button: Button
+var camp_button: Button
+var warning: Label
 var title := Label.new()
 var text := Label.new()
 var cue := Label.new()
@@ -128,6 +133,25 @@ func _ready() -> void:
 	controls.add_child(_button(compass_button,"",toggle_compass))
 	controls.add_child(_button(overview_button,"Overview",overview.emit))
 	controls.add_child(_button(Button.new(),"Stop",stop.emit))
+	if not allow_rebuild:
+		enter_button = Button.new()
+		camp_button = Button.new()
+		warning = Label.new()
+		controls.add_child(_button(camp_button, "Camp  ·  2 watches", camp.emit))
+		camp_button.tooltip_text = "Rest for the night. An attack can interrupt your rest."
+		camp_button.hide()
+		chapter.add_child(_label(warning, 19, ChromeFonts.ui(700), Color("ffba8c")))
+		warning.hide()
+		chapter.add_child(_button(enter_button, "Enter", enter_site.emit))
+		enter_button.hide()
+		var subtitles := preload("res://chrome/subtitles.gd").new()
+		add_child(subtitles)
+		subtitles.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		subtitles.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		subtitles.offset_left = -470
+		subtitles.offset_right = 470
+		subtitles.offset_top = -126
+		subtitles.offset_bottom = -126
 	add_child(_button(switch_button,"",switch_walk.emit))
 	switch_button.hide()
 	switch_button.position = Vector2(25,114)
@@ -199,6 +223,8 @@ func _layout_compass() -> void:
 
 func set_overview(on_map: bool) -> void:
 	_on_map = on_map
+	if Table.woodland.has("members"):
+		_show_expedition(Table.woodland)
 	overview_button.text = "Follow" if on_map else "Overview"
 	compass_button.visible = on_map
 	_layout_compass()
@@ -238,6 +264,23 @@ func show_note(heading: String, body: String,offer := false) -> void:
 	message.show()
 
 
+func _show_expedition(data: Dictionary) -> void:
+	var adventurer: Dictionary = data.members[0]
+	watch.text = "WATCH  %.2f / %d" % [data.watches + data.fraction, data.deadline]
+	watch.text += "    ·    Bell sounded" if data.watches >= data.deadline else "    ·    Before the bell"
+	stock.show()
+	stock.text = "%s    %d/%d HP    ·    %d potions    ·    %d torches" % [
+		adventurer.name, adventurer.hp, adventurer.maxHp, data.potions, data.torches]
+	warning.visible = not _on_map and not data.warning.is_empty()
+	warning.text = data.warning + "\nTurn back to avoid the meeting."
+	camp_button.visible = not _on_map
+	camp_button.disabled = not data.canCamp
+	enter_button.visible = not _on_map and not data.entrance.is_empty()
+	if enter_button.visible:
+		enter_button.text = ("Revisit " if data.entrance.completed else "Enter ") + data.entrance.name
+	_layout_compass()
+
+
 func update_view(rebuilt: bool) -> void:
 	var data: Dictionary = Table.woodland
 	var view: Dictionary = data.view
@@ -270,7 +313,10 @@ func update_view(rebuilt: bool) -> void:
 	stock.visible = view.get("supplies")!=null
 	if stock.visible:
 		stock.text = "Packed    ·    %d torch    ·    %d healing potion" % [view.supplies.torches,view.supplies.potions]
-	if _regional:
+	if data.has("members"):
+		_show_expedition(data)
+		message.position.y = 148 + (55 if warning.visible else 0) + (52 if enter_button.visible else 0)
+	elif _regional:
 		message.position.y = 148 if stock.visible else 128
 	if not view.get("canTake",false):
 		take_button.hide()
@@ -346,7 +392,7 @@ func position_pins(camera: Camera3D, markers: Dictionary, party: Vector3, on_map
 			if not on_map and not nearby and not _panorama and p not in ["TOWER","SHORE"]:
 				b.visible = false
 				continue
-			pos.y += 0 if on_map else 3.6 if high else 4.0 if p=="ABBEY" else 1.9 if p in ["MINE","DAM"] else 0.8
+			pos.y += 0.0 if on_map else 3.6 if high else 4.0 if p=="ABBEY" else 1.9 if p in ["MINE","DAM"] else 0.8
 		else:
 			pos.y += 6.8 if high else 2.9 if p=="CAVE" else 2.45 if p in ["POST","LAMP","TOWER"] else 1.75
 		b.visible = not camera.is_position_behind(pos)

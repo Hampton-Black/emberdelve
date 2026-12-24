@@ -13,6 +13,34 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Corwin’s first live expedition (`emberdelve-m6o.26`).**
+Hampton [played the mine and abbey](evidence/m6/phase-4-corwin.md) and won
+after the bell. All 2,027 compared events [replay](evidence/m6/20261224-203643-17ed2e34.jsonl).
+The first sign took 14.65 seconds to reach narration while movement appeared
+stuck (`emberdelve-zlr`). In the hoard, initiative started in 7.5 ms but the
+first enemy moved after 53 seconds (`emberdelve-77c`). The entrance click
+and time to control still need separate measurements.
+
+Hampton liked seeing wounded enemies change tactics. Snikkit’s second
+escape left a live goblin in a visited room without triggering initiative
+on return (`emberdelve-c2p`). Greyfang’s retreat and death looked like an
+escape (`emberdelve-b6r`). Nine of eleven goblin attacks used shortbows.
+The weapon shown and spoken did not match (`emberdelve-m5k`).
+
+Nell promised white marks that were absent inside the mine (`emberdelve-4ny`).
+The narrator invented two companions (`emberdelve-isc`) and closed the contract
+before extraction (`emberdelve-efb`). A return line ended at “Somewhere behind”
+(`emberdelve-ft9`). Hampton suggested a spoken brief and clue readings
+(`emberdelve-s3j`), shared travel controls (`emberdelve-yya`) and a later
+backdrop pass for clearings (`emberdelve-1yt`).
+
+**2026-12-24 · The first integrated expedition (`emberdelve-m6o.5`).**
+The first automated Godot run reached extraction but tried to give the
+completed site's row an empty node name. The ledger now names that row for
+the site. `test_expedition.gd` checks both the displayed list and the row names.
+The [recorded run](evidence/m6/phase-4.md) includes a camp interruption,
+an empty-handed exit, extraction and a fresh hero selection.
+
 **2026-12-24 · Recovering after a camp attack (`emberdelve-m6o.4`).**
 In the [moonlit fight](evidence/m6/cart-camp.jsonl) Roderick reached 12 HP
 and spent Action Surge. He recovered both HP and the feature at dawn. The

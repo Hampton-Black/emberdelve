@@ -53,6 +53,7 @@ public record SceneState(
         PartyLight partyLight,
         /** Whether the party is carrying the site's objective. Spec §4c, §10. */
         boolean holdingObjective,
+        String objectiveName,
         /** How the delve ended — sentence parts and ledger — or null while it is still running. Spec §4, §9, §10. */
         EndingReport ending,
         /**

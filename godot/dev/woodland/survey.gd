@@ -208,7 +208,7 @@ func _survey_mask(land: Dictionary) -> ImageTexture:
 		var tint := Color(1.0,coverage,0.0)
 		var radius := floori(n/sqrt(3.0))
 		for dz in range(-radius,radius+1):
-			var dx := mini(n/2,floori(n+1-abs(dz)*sqrt(3.0)))
+			var dx := mini(floori(n*0.5),floori(n+1-abs(dz)*sqrt(3.0)))
 			image.fill_rect(Rect2i(c.x-dx,c.y+dz,dx*2+1,1),tint)
 	for road in land.chart.roads:
 		for cell in road.cells:

@@ -22,6 +22,9 @@ import dm.model.Skill;
 import dm.model.Mode;
 import dm.wire.Json;
 import dm.wire.ServerMessage;
+import dm.region.Region;
+import dm.woodland.Travel;
+import dm.woodland.Walk;
 import io.javalin.websocket.WsConfig;
 import io.javalin.websocket.WsContext;
 import org.slf4j.Logger;
@@ -78,6 +81,7 @@ public final class WsHandler {
      * on the authored site, which restarts in place.
      */
     private final dm.generate.SiteSource sites;
+    private final Expedition expedition;
     private final SessionGuard guard = new SessionGuard();
 
     public WsHandler(GameEngine engine, DmService dm, boolean demoMode, boolean voice) {
@@ -96,6 +100,12 @@ public final class WsHandler {
 
     WsHandler(GameEngine engine, DmService dm, boolean demoMode, boolean voice,
             Consumer<ServerMessage> testOutbound, dm.generate.SiteSource sites) {
+        this(engine, dm, demoMode, voice, testOutbound, sites, null);
+    }
+
+    WsHandler(GameEngine engine, DmService dm, boolean demoMode, boolean voice,
+            Consumer<ServerMessage> testOutbound, dm.generate.SiteSource sites, Expedition expedition) {
+        this.expedition = expedition;
         this.sites = sites;
         this.engine = engine;
         this.dm = dm;
@@ -207,6 +217,10 @@ public final class WsHandler {
     }
 
     public void register(WsConfig ws) {
+        register(ws, true);
+    }
+
+    void register(WsConfig ws, boolean keepAlive) {
         ws.onConnect(ctx -> {
             if (!guard.claim(ctx.sessionId())) {
                 // Not an error the client should retry. Say which one is already attached to,
@@ -215,10 +229,12 @@ public final class WsHandler {
                 ctx.closeSession(4001, "Another client is already at this table.");
                 return;
             }
-            ctx.enableAutomaticPings();
+            // The demo server lives exactly as long as its Godot process. Javalin's automatic
+            // ping thread would outlive both the socket and that one-shot server.
+            if (keepAlive) ctx.enableAutomaticPings();
+            else ctx.session.setIdleTimeout(java.time.Duration.ZERO);
             log.info("client connected: {}", ctx.sessionId());
-            send(ctx, new ServerMessage.Hello(demoMode, voice, dm != null));
-            send(ctx, new ServerMessage.Scene(engine.scene()));
+            connect(ctx);
             // Deliberately does NOT open the scene. See the `begin` case below.
         });
 
@@ -238,6 +254,27 @@ public final class WsHandler {
         });
 
         ws.onError(ctx -> log.error("ws error", ctx.error()));
+    }
+
+    void connect(WsContext ctx) {
+        send(ctx, new ServerMessage.Hello(demoMode, voice, dm != null));
+        if (expedition == null) {
+            send(ctx, new ServerMessage.Scene(engine.scene()));
+            return;
+        }
+        engine.road().onNarration(segment -> send(ctx, new ServerMessage.Narration(segment)));
+        var travel = engine.state().travel();
+        if (travel.isEmpty()) {
+            send(ctx, new ServerMessage.RegionTitle());
+        } else if (travel.get().ending().isPresent()) {
+            send(ctx, Expedition.report(engine));
+        } else {
+            // A reconnect needs its own copy of the landscape, even from inside a site.
+            send(ctx, new ServerMessage.Woodland(engine.road().picture(true, null)));
+            if (!travel.get().outdoors()) send(ctx, new ServerMessage.Scene(engine.scene()));
+            send(ctx, new ServerMessage.NarrationEnd());
+            handOffAfterVoice(ctx);
+        }
     }
 
     private void handle(WsContext ctx, JsonNode message) {
@@ -260,7 +297,8 @@ public final class WsHandler {
 
     private void dispatch(WsContext ctx, JsonNode message) {
         String type = message.path("type").asText();
-        if (engine.state().ending().isPresent() && !"restart".equals(type)) {
+        if (expedition != null && regional(ctx, message, type)) return;
+        if (expedition == null && engine.state().ending().isPresent() && !"restart".equals(type)) {
             // Table acknowledges the close too. There is no enemy turn to hand off.
             if (!"spoken".equals(type)) {
                 send(ctx, new ServerMessage.Error("The delve is over."));
@@ -535,6 +573,80 @@ public final class WsHandler {
         }
     }
 
+    /** Only a live board may reach the dungeon dispatcher. A finished delve can still be outdoors. */
+    private boolean regional(WsContext ctx, JsonNode message, String type) {
+        var current = engine.state().travel();
+        if ("spoken".equals(type)) return current.isEmpty() || current.get().outdoors()
+                || current.get().ending().isPresent();
+        if (current.isEmpty()) {
+            if (!"begin".equals(type)) throw new IllegalArgumentException("Choose a hero first.");
+            expedition.begin(engine, message.path("pregen").asText(""));
+            send(ctx, new ServerMessage.Woodland(engine.road().picture(true, null)));
+            send(ctx, new ServerMessage.NarrationEnd());
+            return true;
+        }
+        var t = current.get();
+        if (t.ending().isPresent()) {
+            if (!"restart".equals(type)) throw new IllegalArgumentException("The expedition is over.");
+            resetNarrator();
+            engine.returnToTitle();
+            send(ctx, new ServerMessage.RegionTitle());
+            return true;
+        }
+        if ("begin".equals(type) || "restart".equals(type)) {
+            throw new IllegalArgumentException("The party has already set out.");
+        }
+        if (!"travel".equals(type)) {
+            if (t.outdoors()) throw new IllegalArgumentException("The party is on the road.");
+            return false;
+        }
+        if (!t.outdoors()) throw new IllegalArgumentException("Finish the encounter or leave the site first.");
+        var action = message.path("action").asText();
+        var actor = message.path("actorId").asText();
+        var place = message.path("place").asText("");
+        if ("enter".equals(action)) {
+            resetNarrator();
+            expedition.enter(engine, actor, Region.Place.valueOf(place));
+            send(ctx, new ServerMessage.Scene(engine.scene()));
+            openScene(ctx);
+        } else {
+            var response = engine.road().act(new Walk.Request(action, actor, message.path("cell").asInt(-1),
+                    place, 0, 0, message.path("id").asInt()));
+            if (response instanceof Walk.Preview preview) {
+                send(ctx, new ServerMessage.Woodland(preview));
+            } else if (engine.combat().isActive()) {
+                showDestination(ctx);
+            } else {
+                send(ctx, new ServerMessage.Woodland(engine.road().picture(false, response)));
+                var after = engine.state().travel().orElseThrow();
+                if (t.watches() != after.watches() || !t.walk().found().equals(after.walk().found())) {
+                    send(ctx, new ServerMessage.NarrationEnd());
+                }
+            }
+        }
+        return true;
+    }
+
+    private void resetNarrator() {
+        generation.incrementAndGet();
+        if (dm != null) dm.reset();
+    }
+
+    /** The same hand-off follows an exit, a final player hit or an enemy turn, even mid-camp. */
+    private void showDestination(WsContext ctx) {
+        resetNarrator();
+        var travel = engine.state().travel().orElseThrow();
+        if (travel.ending().isPresent()) {
+            send(ctx, Expedition.report(engine));
+        } else if (travel.outdoors()) {
+            send(ctx, new ServerMessage.Woodland(engine.road().picture(false, null)));
+        } else {
+            send(ctx, new ServerMessage.Scene(engine.scene()));
+        }
+        send(ctx, new ServerMessage.NarrationEnd());
+        handOffAfterVoice(ctx);
+    }
+
     private void enterExit(WsContext ctx, JsonNode message) {
         enterExit(message, msg -> send(ctx, msg), ctx);
     }
@@ -547,6 +659,10 @@ public final class WsHandler {
         String fromName = engine.room().name();
         var visitedBefore = Set.copyOf(engine.state().visitedRoomIds());
         engine.crossExit(message.path("exitId").asText(""));
+        if (expedition != null && engine.state().travel().flatMap(Travel::inside).isEmpty()) {
+            showDestination(ctx);
+            return;
+        }
         deliver.accept(new ServerMessage.Scene(engine.scene()));
         if (engine.state().ending().isPresent()) {
             if (dm == null) {
@@ -577,6 +693,7 @@ public final class WsHandler {
     private void act(WsContext ctx, Consumer<CombatSink> action) {
         var mine = new Beats(ctx);
         action.accept(mine);
+        if (mine.changedBoard()) return;
 
         // The player's own swing is narrated only when it is worth stopping for. Every ordinary
         // hit would put combat on a five-second-per-click clock, and design doc §7's "dramatic
@@ -675,6 +792,7 @@ public final class WsHandler {
                 automatic.set(false);
             }
 
+            if (theirs.changedBoard()) return;
             // The enemy's whole turn as one call — move and swing together, never one call
             // each. The client is still animating it, which is the cover the prose model
             // needs, exactly as the dice cover an exploration turn.
@@ -719,10 +837,7 @@ public final class WsHandler {
 
     private void restartOn(WsContext ctx, dm.engine.Site next) {
         boolean continuing = engine.canDescend();
-        generation.incrementAndGet();
-        if (dm != null) {
-            dm.reset();
-        }
+        resetNarrator();
         if (continuing) {
             engine.descend(next);
         } else {
@@ -774,12 +889,21 @@ public final class WsHandler {
     private final class Beats implements CombatSink {
 
         private final WsContext ctx;
+        private final Optional<Event.ClearingEntered> clearing = engine.state().travel().flatMap(Travel::clearing);
         private final List<String> facts = new java.util.ArrayList<>();
         private boolean dramatic;
         private String promptId;
 
         Beats(WsContext ctx) {
             this.ctx = ctx;
+        }
+
+        boolean changedBoard() {
+            if (expedition == null) return false;
+            var t = engine.state().travel().orElseThrow();
+            if (t.ending().isEmpty() && clearing.equals(t.clearing())) return false;
+            showDestination(ctx);
+            return true;
         }
 
         @Override
@@ -953,6 +1077,11 @@ public final class WsHandler {
             }
 
             @Override
+            public void leftSite() {
+                if (!stale()) showDestination(ctx);
+            }
+
+            @Override
             public void error(Throwable error) {
                 if (stale()) {
                     return;
@@ -963,6 +1092,9 @@ public final class WsHandler {
     }
 
     private void sendDiffs(WsContext ctx, List<Diff> diffs) {
+        if (expedition != null) {
+            diffs = diffs.stream().filter(d -> !(d instanceof Diff.DelveEnded)).toList();
+        }
         if (diffs.isEmpty()) {
             return;
         }

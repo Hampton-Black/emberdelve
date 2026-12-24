@@ -108,11 +108,20 @@ model without tools or room history. It uses the same narration lock and
 `NarrationParser` with an empty speaker list. The server logs each segment
 after the event it describes. The keyless trial speaks the engine facts directly.
 
+In the integrated client, `WsHandler.connect` sends those segments to the
+same narration queue as room prose. The Vale HUD has its own subtitles.
+The final strike and lines already in the queue play before a return to the
+road. A typed `use_exit` that leaves a site ends that room's turn immediately.
+`TurnSink.leftSite` hands the destination back to the socket.
+
 ## The opening
 
-The player clicks the title to open the first delve (§2 step 2). Since M6 phase 0,
-`WsHandler.restartOn` opens the next site after extraction. It sends the scene before the
-opening. Godot's `Table` keeps the party in play and holds input until `NarrationEnd`.
+In an expedition the title click starts the walk. Entering a site resets the DM,
+sends its scene and calls `openScene`. After the regional ending the player picks
+a fresh hero. A direct dungeon launch still opens the first delve on the title
+click (§2 step 2). In that mode `WsHandler.restartOn` opens the next site after
+extraction. It sends the scene before the opening. Godot's `Table` keeps the
+party in play and holds input until `NarrationEnd`.
 A keyless server sends that message immediately. After `PARTY_LOST` a new session starts
 at the title.
 `DmService.openScene` runs the prose phase alone — there is nothing to adjudicate yet, so the

@@ -38,10 +38,15 @@ for an interrupted night. A victory returns the party to the same spot on foot.
 The [road fight](evidence/m6/cart-road.jsonl) and the
 [camp attack](evidence/m6/cart-camp.jsonl) replay identically.
 The [region harness](evidence/m6/phase-3-harness.md) now
-plays the outdoor fights. The normal client still opens indoors until phase 4.
+plays the outdoor fights.
 
-After the first integrated journey in phase 4,
-[phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
+**[Phase 4](evidence/m6/phase-4.md) connects the journey in the normal client.**
+Choose a hero and start on foot in the Vale. Press M for the landscape with
+survey lines. Run `cd server && ./gradlew expedition` to play without model keys.
+In a scripted Godot run the Rogue survived a camp attack, returned to the
+abbey and extracted with the reliquary. All 687 events matched on replay.
+
+[Phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
 adds wetlands, exposed lakebed and reusable environment pieces to the Vale.
 [Phase 5B](specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)
 introduces the first regional creatures on that same journey before the M6 gate.

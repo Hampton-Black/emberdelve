@@ -3,6 +3,7 @@ render_mode cull_disabled;
 
 // The server supplies explored and current sight. Soft edges only affect presentation.
 uniform sampler2D sight : filter_linear_mipmap, repeat_disable;
+uniform sampler2D forest : source_color, filter_linear_mipmap;
 uniform vec2 extent;
 uniform vec3 focus;
 uniform bool foliage = false;
@@ -13,11 +14,13 @@ uniform vec4 lake = vec4(0.0);
 varying vec3 world;
 varying flat vec3 root;
 varying flat float ground_detail;
+varying flat float forest_piece;
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	root = vec3(MODEL_MATRIX[3].x, INSTANCE_CUSTOM.r, MODEL_MATRIX[3].z);
 	ground_detail = INSTANCE_CUSTOM.g;
+	forest_piece = INSTANCE_CUSTOM.b;
 }
 
 void fragment() {
@@ -46,6 +49,9 @@ void fragment() {
 			tone = mix(vec3(0.027,0.25,0.31), vec3(0.26,0.69,0.72), smoothstep(1.81,2.0,wave));
 		}
 	} else if (foliage) {
+		if (forest_piece > 0.5) {
+			tone *= texture(forest, UV).rgb;
+		}
 		// Keep the tree canopy as a landmark. Small props require a sighting.
 		if (survey && ground_detail > 0.5 && textureLod(sight,(root.xz+0.5)/extent,0.0).r < 0.25) {
 			discard;

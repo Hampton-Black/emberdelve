@@ -10,6 +10,7 @@ extends CanvasLayer
 
 var _orbiting := false
 var _pointer: Variant = null
+var _fade: Tween
 
 
 func _ready() -> void:
@@ -53,6 +54,11 @@ func _ready() -> void:
 	for panel in [%JournalPanel, %ReactionPanel, %CheckOverlay, $Overlay/Ending, $Overlay/Title]:
 		panel.visibility_changed.connect(_leave_world)
 	Table.site_reset.connect(_leave_world)
+	Table.world_changed.connect(_switch_world)
+	if Table.expedition:
+		_switch_world()
+		if not Table.woodland.is_empty():
+			$RegionView/SubViewport/Vale._update(true)
 	var world := get_node_or_null("%WorldView/SubViewport/World")
 	if world != null:
 		world.rig.view_changed.connect(_refresh_hover)
@@ -70,6 +76,39 @@ func _ready() -> void:
 	Table.scene_changed.connect(_place_input)
 	Table.started_changed.connect(_place_input)
 	_place_input()
+
+
+## One viewport per world. Neither the camera nor the survey is recreated at a door.
+func _switch_world() -> void:
+	_leave_world()
+	if not $RegionView/SubViewport.has_node("Vale"):
+		var vale := preload("res://dev/woodland/woodland.tscn").instantiate()
+		vale.name = "Vale"
+		vale.hud.allow_rebuild = false
+		$RegionView/SubViewport.add_child(vale)
+	if _fade:
+		_fade.kill()
+	$Frame.process_mode = Node.PROCESS_MODE_DISABLED
+	$RegionView.process_mode = Node.PROCESS_MODE_DISABLED
+	if not Table.started:
+		$Fade.hide()
+		$Frame.hide()
+		$RegionView.hide()
+		return
+	$Fade.show()
+	$Fade.modulate.a = 0.0
+	_fade = create_tween()
+	_fade.tween_property($Fade, "modulate:a", 1.0, 0.16)
+	_fade.tween_callback(_reveal_world)
+	_fade.tween_property($Fade, "modulate:a", 0.0, 0.24)
+	_fade.tween_callback($Fade.hide)
+
+
+func _reveal_world() -> void:
+	$Frame.visible = not Table.on_foot
+	$RegionView.visible = Table.on_foot
+	var active: Control = $RegionView if Table.on_foot else $Frame
+	active.process_mode = Node.PROCESS_MODE_INHERIT
 
 
 ## The chin is the combat dress; the veil holds the input the rest of the time.
@@ -108,7 +147,8 @@ func _process(_delta: float) -> void:
 
 
 func _modal() -> bool:
-	return %JournalPanel.visible or %ReactionPanel.visible or %CheckOverlay.visible or $Overlay/Ending.visible
+	return Table.on_foot or $Fade.visible or %JournalPanel.visible or %ReactionPanel.visible \
+			or %CheckOverlay.visible or $Overlay/Ending.visible
 
 
 func _leave_world() -> void:
