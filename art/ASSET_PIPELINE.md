@@ -61,7 +61,7 @@ Choose a fresh version before writing. Keep gameplay assets in place until integ
 
 ## 2. Reference and Tripo
 
-Follow [art direction](ART_DIRECTION.md). Check the pose against the intended skeleton. Save the chosen single image as `concept.png`. For a first pass like these studies, use HD 3.1, standard geometry and texture, delight on, PBR and quads off. The two source limits were 16k and 18k triangles. Prefer testing a 1K base color at board scale before increasing resolution. Treat these as starting points.
+Follow [art direction](ART_DIRECTION.md). Check the pose against the intended skeleton. Save the chosen single image as `concept.png`. To generate one through Venice, run `python3 art/tools/venice_concept.py VERSION_DIR --model MODEL --prompt-file PROMPT`: it quotes the listed price and spends nothing until rerun with `--yes`, then writes `concept.png` and a key-free `concept.json` manifest. For a first pass like these studies, use HD 3.1, standard geometry and texture, delight on, PBR and quads off. The two source limits were 16k and 18k triangles. Prefer testing a 1K base color at board scale before increasing resolution. Treat these as starting points.
 
 Check approval for each chargeable operation. State uncertainty where the connector cannot quote an exact price. Record a unique idempotency key tied to the intended submission, the image hash, settings, job and model IDs. Keep keys for retries of the same request only. If a call times out, recover its status before submitting anything else. A completed model can still have a queued export. Poll by export task ID and request another export only within approval. Never regenerate a finished model to fix a download.
 
