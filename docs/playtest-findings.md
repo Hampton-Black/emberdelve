@@ -13,6 +13,16 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Isolde walks while the DM speaks (`emberdelve-m6o.27`).**
+Hampton [played the prison and abbey](evidence/m6/phase-4-isolde.md) and
+reported that walking during speech felt much better. All 1,197 compared
+events [replay](evidence/m6/20261224-223250-48376849.jsonl). Isolde took
+three steps before the DM described the wolf tracks and moved before the
+first line on seven of ten dungeon arrivals without combat (`emberdelve-zlr`).
+In the three fights where enemies won initiative, their first moves took
+29–39 seconds while the opening description played (`emberdelve-77c`).
+Skreel fled, survived and drew no initiative on return (`emberdelve-c2p`).
+
 **2026-12-24 · Corwin’s first live expedition (`emberdelve-m6o.26`).**
 Hampton [played the mine and abbey](evidence/m6/phase-4-corwin.md) and won
 after the bell. All 2,027 compared events [replay](evidence/m6/20261224-203643-17ed2e34.jsonl).
@@ -20,6 +30,13 @@ The first sign took 14.65 seconds to reach narration while movement appeared
 stuck (`emberdelve-zlr`). In the hoard, initiative started in 7.5 ms but the
 first enemy moved after 53 seconds (`emberdelve-77c`). The entrance click
 and time to control still need separate measurements.
+
+**Movement follow-up, 2026-12-24.** `ExpeditionTest` replays Corwin's session.
+With a deliberately stalled narrator it also checks that a sign shows up,
+the party can head back and late prose cannot enter the next room.
+`test_expedition.gd` and `test_overlay.gd` hold the voice mid-sentence to check
+the journal, walking and combat hand-off. See [voice](notes/voice.md#on-the-road).
+Isolde’s expedition above was the first live test of the change.
 
 Hampton liked seeing wounded enemies change tactics. Snikkit’s second
 escape left a live goblin in a visited room without triggering initiative
