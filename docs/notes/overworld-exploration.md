@@ -654,9 +654,53 @@ These are examples for the [M6 premise](../specs/2026-12-16-m6-overworld-design.
 The present shoreline is enough to test the walk. Whether the water changes
 during a session is a separate question.
 
+### A wetter Vale
+
+**[Phase 5A, chosen 2026-12-24](../specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24).**
+Could a player at the [overlook](../evidence/m6/vale-overlook.png) tell where the lake used
+to reach? Keep the wooded ridge green enough to frame the view. Try slate
+water, overcast light and low mist in the hollows. Let the mine lantern and
+abbey candles keep their warmth.
+
+The flood lasted decades. The drawdown is recent. Use the two water levels
+in `Geography`, the slope and shelter of each bank to suggest that difference.
+Try reed beds in sheltered shallows along the old margin and pockets of
+waterlogged woodland at the river bends. Leave newly exposed ground mostly
+bare, with slick silt, stranded timber and the tops of old paving stones.
+A pale stain across a pier and a dead trunk at the same elevation could
+connect the two sides of a road that now ends in water.
+
+**Pieces to try together.** The public ruins kit has dead trees, carts,
+bridge sections and broken arches. The optional KayKit Forest Nature and
+RPG Tools packs include cliff sections, bare trees, rope, tools and journals.
+Check their size beside the party and keep a public equivalent for each
+optional piece. The [crypt kit](environment-art.md#sockets) shows how to
+give interchangeable parts a common size and attachment point.
+
+| Pieces | One use in the Vale | Another use |
+|---|---|---|
+| Blended mud, gravel and worn stone, plus bank edges | An old road emerging from silt | A quarry track or river ford |
+| Reeds, rushes, bare roots and broken stumps | A drowned orchard | A millpond or flooded wood |
+| Post, beam, brace, pulley and chain | A mine hoist | A sluice gate or dock crane |
+| Wall span, pier, cap and steps | The dam face | A bridge abutment or abbey landing |
+| Canvas, poles, rope, crate and removable lid | Nell's supply cache | The stretcher described at the dam |
+| Mud prints, ruts, chalk marks and scraps of paper | Signs on the mine approach | Evidence at a camp or crossing |
+
+An expedition camp could tell different stories with the same pieces.
+A crew that left in a hurry might leave the tent open and a pot overturned.
+At a flooded camp the canvas might have collapsed, with driftwood caught
+between the poles. Choose the arrangement from the history of the place.
+
+In the [mine trial](../evidence/m6/phase-1d.md#before-investigating-the-mine),
+seed 6 has paw prints and seed 5 has gnawed wood. Both can share the same
+wet ground. Only the sign supported by the generated occupants belongs
+there. Keep story evidence separate from random dressing. Compare what a
+player notices before using Alt, what inspection adds and what remains
+hidden on M.
+
 ### Inhabitants of the Vale
 
-The [roster decision](../specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)
+The [phase 5B roster decision](../specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)
 leaves individual creatures open. Consider what the player could learn on
 the walk from the exposed shore to the old workings.
 

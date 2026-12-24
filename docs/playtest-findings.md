@@ -13,6 +13,15 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-23 · How wet should the Vale look? (`emberdelve-m6o.24`).**
+After the [seed 6 walk](evidence/m6/region-stories.jsonl), Hampton suggested
+trying darker, greyer wetlands and expanding the reusable environment kit.
+In the [mine comparison](evidence/m6/vale-camp6.png), the observation
+describes paw prints in mud while the ground looks dry and sunlit.
+On 2026-12-24 Hampton chose [option C](notes/overworld-exploration.md#a-wetter-vale).
+Phase 5A adds overcast light, generated wetlands and traces of the receding
+flood. Phase 5B follows with the first regional creatures (`emberdelve-m6o.11`).
+
 **2026-12-23 · A reason to return to the shore (`emberdelve-m6o.10`).**
 Hampton [walked to all three entrances](evidence/m6/phase-1d.md#hamptons-walk)
 on seed 6. He said that exploration felt rewarding and the clues suggested

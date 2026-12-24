@@ -8,8 +8,9 @@ ever open a door.
 
 **Status:** Approved by Hampton, 2026-12-16. §10 applied to `AGENTS.md` the same day.
 On 2026-12-22 Hampton expanded phase 1 to a playable region after the woodland trial
-(§§11–13). The two-hex walk is the intermediate checkpoint. §14 records the
-creature library decision and proposed timing. Epic `emberdelve-m6o` tracks
+(§§11–13). The two-hex walk is the intermediate checkpoint. On 2026-12-24
+Hampton chose a wetter Vale and split phase 5 into environment work followed
+by regional creatures (§§14–15). Epic `emberdelve-m6o` tracks
 the phases in §5. The original twelve decisions are in §8. Two calls
 were marked as Claude's to confirm in review and stand as approved: Q9 (the win lands on leaving the
 required site) and Q11 (the required site is one of the two known at the start, and each site keeps
@@ -159,11 +160,17 @@ crypt room, and no edge the player tries to walk through.
 and light, hex picking for a direction, the fade into and out of a site, and the region's ending
 page. *Check:* a region played in the client.
 
-**Proposed phase 5 — Inhabitants of the Drowned Vale (§14).** Choose a small
-first group after playing the integrated region with the existing roster.
-Try the additions on the same journey before the milestone playtest.
+**Phase 5A — Landscape and atmosphere (§15).** Use the first integrated
+journey from phase 4 to test a darker, wetter Vale with the existing roster.
+Build a small reusable environment kit around the evidence of the flood.
+Can the player tell where the water used to reach and still pick
+out the routes and clues?
 
-**The milestone gate** is played after phase 4, in the real client:
+**Phase 5B — Inhabitants of the Drowned Vale (§14).** Introduce a small first
+group of creatures in the landscape from 5A. Repeat the same journey and
+compare what the party notices and how it responds.
+
+Play **the milestone gate** in the real client after phase 5B.
 
 1. §1's criterion: a choice between two known sites or routes for a reason the map gave, a cost
    carried into the next delve, and an identical replay.
@@ -911,11 +918,11 @@ original exclusion of monster art beyond `emberdelve-2dk`. The larger library
 will grow over multiple milestones. [Candidate inhabitants](../notes/overworld-exploration.md#inhabitants-of-the-vale)
 illustrate the choices. The first group is still open.
 
-**Proposed timing.** Keep phases 1–4 independent of new creature assets. First
-play a journey with the existing roster, including travel, a road fight and a
-delve. Identify where an encounter could tell the player something about the
-place or change a decision on the road. Use that evidence to select the first
-group for phase 5.
+**Phase 5B, settled 2026-12-24.** Play through travel, a road fight and a
+delve with the existing roster in phase 4. Repeat the route in the wetter
+Vale in phase 5A (§15). Use those walks to choose the first group for 5B.
+Look for places where an encounter could tell the player something about
+the landscape or change a decision on the road.
 
 **Play check.** Repeat the route on the same seed and compare the two journeys.
 Could the player recognise the creature at normal zoom and decide what to do
@@ -926,3 +933,29 @@ four pregens and replay the session. The milestone question in §1 stands.
 or abilities to the game. Once the first group is chosen, specify any changes
 to the cast, rules and encounter tables here and apply the corresponding
 `AGENTS.md` changes before implementing them (§10, invariant 10).
+
+## 15. A wetter Vale, 2026-12-24
+
+**Phase 5A.** Hampton chose option C after the [phase 1D walk](../evidence/m6/phase-1d.md#hamptons-walk).
+Keep the wooded approach and the open view across the reservoir. Give the
+Vale cooler, overcast light, darker water and low mist. Let the warm mine
+lantern and abbey candles stand out. The landscape should show that the
+flood lasted decades and the water has only recently begun to recede.
+
+Use the old high-water mark, today's shore, slope and shelter to place
+wetlands across hex boundaries. Cluster reeds and waterlogged trees along
+established wet margins. Leave freshly exposed lakebed mostly bare, with
+wet silt, stranded debris and sections of the old road emerging from it.
+Keep the old survey true to its date and the prison hidden until discovered.
+
+Start with the existing kits (§8 Q10). Reuse ground treatments, vegetation,
+timber and masonry across the camp, mine, dam and abbey. The [kit examples](../notes/overworld-exploration.md#a-wetter-vale)
+are candidates. Only the server's observations can establish a clue. This
+pass leaves terrain costs, passability and discovery rules unchanged.
+
+**Play check.** Compare the same seed and camera positions in the current
+Vale (A), under overcast light with damp ground and mist (B), and with the
+generated wetlands and flood traces added (C). Check a second layout.
+At the overlook, ask where the lake used to reach. On foot, check which
+signs the player notices before pressing Alt. Verify that the overview
+preserves unknown ground and the recorded routes and discoveries replay.

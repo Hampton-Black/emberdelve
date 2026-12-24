@@ -4,7 +4,7 @@ Where Emberdelve stands, what each milestone settled, and what comes next. **Upd
 gate passes, a milestone starts, or a phase merges.** Work items live in beads (`bd ready`); this
 file names the epics, not the tasks.
 
-*Last updated 2026-12-23.*
+*Last updated 2026-12-24.*
 
 ## Now
 
@@ -26,8 +26,11 @@ up on earlier clues. All 912 events matched on replay. Run
 `cd server && ./gradlew region` to walk the Vale. The trial ends at the
 entrances. The phase 2 watch loop is next.
 
-The [proposed phase 5](specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)
-would start the Vale's creature library after the first integrated region playtest.
+After the first integrated journey in phase 4,
+[phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
+adds wetlands, exposed lakebed and reusable environment pieces to the Vale.
+[Phase 5B](specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)
+introduces the first regional creatures on that same journey before the M6 gate.
 
 Hampton signed the [M5.5 gate](milestones/m5.5-evaluation.md) on 2026-12-18 after two generated
 delves. Keep the perspective orbit for exploration and orthographic combat
