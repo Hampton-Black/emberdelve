@@ -2,6 +2,7 @@ package dm.region;
 
 import dm.content.RoomDefinition;
 import dm.engine.Rooms;
+import dm.model.Objective;
 import dm.generate.SiteDressing;
 import dm.region.Geography.Position;
 import dm.region.Geography.Tile;
@@ -16,7 +17,14 @@ public record Region(long seed, Lore lore, Geography land, List<Site> sites, Hex
         roads = List.copyOf(roads);
     }
 
-    public enum Place { DROWNED_ABBEY, ABANDONED_MINE, ANCIENT_PRISON }
+    public enum Place {
+        DROWNED_ABBEY(Objective.RELIQUARY),
+        ABANDONED_MINE(Objective.EQUIPMENT),
+        ANCIENT_PRISON(Objective.WARD);
+
+        public final Objective objective;
+        Place(Objective objective) { this.objective = objective; }
+    }
 
     /** Authored once. The order's brief and the abbey's public premise are safe for the opening. */
     public record Lore(String id, SiteDressing abbey, String brief, String history, List<Premise> premises) {

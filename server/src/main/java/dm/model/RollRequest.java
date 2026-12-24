@@ -84,6 +84,16 @@ public record RollRequest(
                 Optional.empty());
     }
 
+    public static RollRequest encounter(String actorId) {
+        return new RollRequest("1d6", 0, Advantage.NORMAL, RollPurpose.ENCOUNTER, actorId,
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+    }
+
+    public static RollRequest reaction(String actorId) {
+        return new RollRequest("2d6", 0, Advantage.NORMAL, RollPurpose.REACTION, actorId,
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+    }
+
     public static RollRequest initiative(String actorId, int modifier) {
         return new RollRequest("1d20", modifier, Advantage.NORMAL, RollPurpose.INITIATIVE,
                 actorId, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());

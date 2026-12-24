@@ -21,6 +21,7 @@ import dm.model.Exit;
 import dm.model.MarkerTag;
 import dm.model.Mode;
 import dm.model.ObjectiveFate;
+import dm.model.Objective;
 import dm.model.PartyLight;
 import dm.model.Appearances;
 import dm.model.Prop;
@@ -33,6 +34,9 @@ import dm.model.SceneState;
 import dm.model.Square;
 import dm.model.WallSegment;
 import dm.region.RegionGenerator;
+import dm.region.Region;
+import dm.model.RegionEnding;
+import dm.woodland.WatchLoop;
 import dm.state.EventLog;
 import dm.state.WorldState;
 
@@ -57,6 +61,7 @@ public final class GameEngine {
     /** The site call's words, recorded as {@code SiteDressed} at start. None for the authored site. */
     private java.util.Optional<dm.generate.SiteDressing> siteDressing = java.util.Optional.empty();
     private final CombatEngine combat;
+    private final WatchLoop road = new WatchLoop(this);
     private final ClockDraw draw;
     private final NameDraw names;
     /**
@@ -216,7 +221,7 @@ public final class GameEngine {
     private List<Diff> tickClock(ClockId id, boolean startingFight) {
         var clock = state().clock(id);
         int previous = clock.filled();
-        if (id == ClockId.LIGHT && previous >= clock.segments()) {
+        if (id != ClockId.ALERT && previous >= clock.segments()) {
             return List.of();
         }
         boolean torchBefore = id == ClockId.LIGHT && canSpendTorch();
@@ -259,6 +264,11 @@ public final class GameEngine {
 
     private List<Diff> fireFill(ClockId id, boolean startingFight) {
         var diffs = new ArrayList<Diff>();
+        if (id == ClockId.WATCH) {
+            // The abbey reads the filled clock when the party enters it, never in the fold.
+            fire(id, ConsequenceId.ABBEY_STIRS);
+            return diffs;
+        }
         if (id == ClockId.LIGHT) {
             // The torch clock owns the party's light and nothing else: the room's fires are ALERT's
             // (emberdelve-ujz). The clause says what is still burning, so a dead torch under lit
@@ -438,6 +448,7 @@ public final class GameEngine {
 
     /** Phase 1A keeps the existing dungeon entry while recording the surrounding region. */
     public void startInRegion() {
+        if (state().travel().isPresent()) throw new IllegalStateException("The party has already set out.");
         var region = new RegionGenerator(content).generate(rooms);
         log.append(new Event.RegionLaidOut(Instant.now(), region));
         start();
@@ -445,22 +456,61 @@ public final class GameEngine {
 
     /** Spawn and provision the party once, at the start of the session. */
     public void start() {
+        if (state().travel().isPresent()) throw new IllegalStateException("The party has already set out.");
         var entrance = enterSite();
+        provision(entrance.roomId(), entrance.startPositions().party());
+    }
+
+    public WatchLoop road() {
+        return road;
+    }
+
+    /** The same pregens and supplies, with the first landing in the Vale instead of a room. */
+    public void startOnRoad() {
+        if (state().region().isEmpty() || !state().party().isEmpty()) {
+            throw new IllegalStateException("The party must set out once, after the survey.");
+        }
+        provision("road", List.of(new RoomDefinition.Point(0, 0)));
+    }
+
+    private void provision(String roomId, List<RoomDefinition.Point> starts) {
         var hero = content.entity(pregen);
-        var starts = entrance.startPositions().party();
         var members = new ArrayList<Entity>();
         for (int i = 0; i < starts.size(); i++) {
             var at = starts.get(i);
             String id = starts.size() == 1 ? hero.id() : hero.id() + "-" + i;
-            members.add(hero.spawn(id, entrance.roomId(), at.x(), at.y()));
+            members.add(hero.spawn(id, roomId, at.x(), at.y()));
         }
         log.append(new Event.PartySpawned(Instant.now(), List.copyOf(members)));
         log.append(new Event.ConsumablesGranted(Instant.now(), WorldState.STARTING_CONSUMABLES));
         log.append(new Event.ModeEntered(Instant.now(), Mode.EXPLORATION));
     }
 
+    /** Only the discovered entrance underfoot can start a regional delve. */
+    public void enterFromRoad(String actorId, Region.Place place, Site site) {
+        var travel = state().travel().orElseThrow();
+        var surveyed = state().region().orElseThrow().site(place);
+        if (!travel.atEntrance(place) || !travel.walk().party().contains(new dm.model.PartyMember(actorId))
+                || !state().find(actorId).orElseThrow().isAlive()
+                || surveyed.seed() != site.rooms().seed()) {
+            throw new IllegalArgumentException("The party cannot enter this site here.");
+        }
+        useSite(site);
+        log.append(new Event.SiteChosen(Instant.now(), actorId, place));
+        enterSite();
+        // WATCH never ticks ALERT from within a consequence. Arrival owns these ticks (ADR-0012).
+        var watch = state().clock(ClockId.WATCH);
+        if (place == Region.Place.DROWNED_ABBEY && watch.filled() == watch.segments()) {
+            tickClock(ClockId.ALERT);
+            if (!travel.completed().contains(Region.Place.ANCIENT_PRISON)) {
+                tickClock(ClockId.ALERT);
+            }
+        }
+        log.append(new Event.ModeEntered(Instant.now(), Mode.EXPLORATION));
+    }
+
     public boolean canDescend() {
-        return state().ending().filter(e -> e != Ending.PARTY_LOST).isPresent();
+        return state().travel().isEmpty() && state().ending().filter(e -> e != Ending.PARTY_LOST).isPresent();
     }
 
     /** Continue after extraction. Authored play repeats the same layout. */
@@ -545,7 +595,7 @@ public final class GameEngine {
         if (id.equals(pregen)) {
             return;
         }
-        if (state().delveNumber() > 1) {
+        if (state().travel().isPresent() || state().delveNumber() > 1) {
             throw new IllegalArgumentException("The party has already set out.");
         }
         pregen = id;
@@ -681,23 +731,29 @@ public final class GameEngine {
         int torchesUsed = 0;
         int fights = 0;
         int lootTaken = 0;
+        int potionsFound = 0;
+        int torchesFound = 0;
         for (var event : log.delveEvents()) {
             switch (event) {
                 case Event.ItemUsed used when used.item() == Consumable.POTION -> potionsUsed++;
                 case Event.ItemUsed used when used.item() == Consumable.TORCH -> torchesUsed++;
                 case Event.CombatStarted ignored -> fights++;
                 case Event.PropTaken ignored -> lootTaken++;
+                case Event.EquipmentRecovered e -> {
+                    potionsFound += e.potions();
+                    torchesFound += e.torches();
+                }
                 default -> { }
             }
         }
-        // Supplies are granted only once. What we brought is what remains plus this delve's spend.
-        int potionsBrought = state().consumableCount(Consumable.POTION) + potionsUsed;
-        int torchesBrought = state().consumableCount(Consumable.TORCH) + torchesUsed;
+        // A recovered cache was not part of what the party brought in.
+        int potionsBrought = state().consumableCount(Consumable.POTION) + potionsUsed - potionsFound;
+        int torchesBrought = state().consumableCount(Consumable.TORCH) + torchesUsed - torchesFound;
         // Every takeable but the objective: the hoard's prize and each alcove's cache.
         int lootInSite = (int) rooms.all().stream()
                 .flatMap(r -> r.props().stream())
                 .filter(p -> p.actions().contains("take"))
-                .filter(p -> !EndingReport.OBJECTIVE_NAME.equals(p.id()))
+                .filter(p -> !Objective.isObjective(p.id()))
                 .count();
         String hurt = null;
         if (ending != Ending.PARTY_LOST) {
@@ -716,7 +772,7 @@ public final class GameEngine {
                     ? ObjectiveFate.FELL_WITH_HIM
                     : ObjectiveFate.LEFT_WHERE_IT_LAY;
         };
-        return new EndingReport(ending, names, room().name(), EndingReport.OBJECTIVE_NAME,
+        return new EndingReport(ending, names, room().name(), Objective.of(rooms.all()).label,
                 state().visitedRoomIds().size(), rooms.size(),
                 potionsUsed, potionsBrought, torchesUsed, torchesBrought, fights, fate, hurt,
                 lootTaken, lootInSite);
@@ -742,16 +798,28 @@ public final class GameEngine {
         if (state().takenHere().contains(propId)) {
             throw new IllegalArgumentException("'" + propId + "' has already been taken");
         }
-        boolean objective = EndingReport.OBJECTIVE_NAME.equals(propId);
+        boolean objective = Objective.isObjective(propId);
+        var diffs = new ArrayList<Diff>();
         if (objective) {
             log.append(new Event.ObjectiveTaken(Instant.now(), state().roomId(), propId));
+            if (Objective.EQUIPMENT.id.equals(propId)) {
+                log.append(new Event.EquipmentRecovered(Instant.now(), Region.Share.MAIN, 2, 2));
+                diffs.add(consumablesDiff());
+            }
+            if (state().travel().flatMap(t -> t.inside()).orElse(null) == Region.Place.DROWNED_ABBEY) {
+                var hint = new Event.RelicHint(Instant.now(),
+                        "As you lift the reliquary, three knocks sound beneath the stone. Then silence.");
+                log.append(hint);
+                road.announce(hint.observation());
+            }
         } else {
             log.append(new Event.PropTaken(Instant.now(), state().roomId(), propId));
         }
         directives.latch(Directive.aboutRoom(state().roomId(),
                 ClockTables.taken(definition.description(), objective)));
-        return List.of(new Diff.PropRemoved(propId, state().holdingObjective(),
+        diffs.add(new Diff.PropRemoved(propId, state().holdingObjective(),
                 state().loot(), scene().blocked()));
+        return List.copyOf(diffs);
     }
 
     /** Exploration-only; no living hostile in this room. Spec §5b. */
@@ -950,8 +1018,18 @@ public final class GameEngine {
                     ? dm.model.Ending.EXTRACTED_WITH_OBJECTIVE
                     : dm.model.Ending.EXTRACTED_WITHOUT;
             log.append(new Event.DelveEnded(Instant.now(), ending, exitId));
+            var entry = state().travel().flatMap(t -> t.entry());
             log.append(new Event.SiteLeft(Instant.now(), rooms.seed()));
             directives.clear();
+            entry.ifPresent(e -> {
+                if (e.place() != Region.Place.DROWNED_ABBEY) {
+                    road.leftOptionalSite(e.actorId());
+                } else if (ending == Ending.EXTRACTED_WITH_OBJECTIVE) {
+                    log.append(new Event.RegionEnded(Instant.now(), RegionEnding.WON));
+                    road.announce("You carry the reliquary out of the Drowned Abbey. "
+                            + "The order’s contract is fulfilled.");
+                }
+            });
             return List.of(new Diff.DelveEnded(endingReport()));
         }
 
@@ -1336,6 +1414,9 @@ public final class GameEngine {
     }
 
     private void requireOpen() {
+        if (state().travel().filter(t -> t.inside().isEmpty()).isPresent()) {
+            throw new IllegalArgumentException("The party is outside.");
+        }
         if (state().ending().isPresent()) {
             throw new IllegalArgumentException("The delve is over.");
         }

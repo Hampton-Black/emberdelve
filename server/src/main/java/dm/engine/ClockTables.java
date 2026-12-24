@@ -26,6 +26,9 @@ public final class ClockTables {
             4, ConsequenceId.THE_FLAME_LEANS,
             5, ConsequenceId.IT_IS_CLOSE);
 
+    public static final Map<Integer, ConsequenceId> WATCH_SIGNS = Map.of(
+            dm.model.Clock.DEADLINE - 2, ConsequenceId.WATER_RECEDES);
+
     public static final ConsequenceId LIGHT_FILL = ConsequenceId.LIGHT_OUT;
 
     public static final List<ConsequenceId> ALERT_FILL = List.of(
@@ -35,6 +38,7 @@ public final class ClockTables {
             ConsequenceId.DRAWN_BY_THE_NOISE);
 
     private static final Set<ConsequenceId> EMPTY_BUNDLES = Set.of(
+            ConsequenceId.WATER_RECEDES, ConsequenceId.ABBEY_STIRS,
             ConsequenceId.LIGHT_LOW,
             ConsequenceId.LIGHT_GUTTERING,
             ConsequenceId.LIGHT_FAILING,
@@ -45,7 +49,11 @@ public final class ClockTables {
             ConsequenceId.IT_PASSES_BY);
 
     public static Map<Integer, ConsequenceId> signs(ClockId id) {
-        return id == ClockId.LIGHT ? LIGHT_SIGNS : ALERT_SIGNS;
+        return switch (id) {
+            case LIGHT -> LIGHT_SIGNS;
+            case ALERT -> ALERT_SIGNS;
+            case WATCH -> WATCH_SIGNS;
+        };
     }
 
     public static boolean bundleIsEmpty(ConsequenceId id) {
@@ -111,6 +119,8 @@ public final class ClockTables {
     /** Narrator clause for a sign or {@code LIGHT_OUT}. Spec §6c "About". */
     public static String clause(ConsequenceId id) {
         return switch (id) {
+            case WATER_RECEDES -> "Another line of wet stone shows above the water. The abbey bell stirs.";
+            case ABBEY_STIRS -> "The abbey bell rings across the Vale. The watch inside is roused.";
             case LIGHT_LOW -> "The ring of light has drawn in.";
             case LIGHT_GUTTERING -> "The flame stutters; the shadows swing.";
             case LIGHT_FAILING -> "Light at arm's length. One more and it is gone.";

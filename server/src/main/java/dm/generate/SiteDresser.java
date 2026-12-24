@@ -7,6 +7,7 @@ import dm.ai.DmClient;
 import dm.content.RoomDefinition;
 import dm.model.LightingPreset;
 import dm.model.PropType;
+import dm.model.Objective;
 import dm.model.RoomRole;
 import dm.wire.Json;
 import org.slf4j.Logger;
@@ -194,8 +195,9 @@ public final class SiteDresser {
                 .append(". Make the place's name from these sounds: ").append(draw.first())
                 .append(", ").append(draw.second()).append(".\n\n");
         sb.append("The site has five rooms, entered from above.\n\n");
+        var prize = Objective.of(site.rooms()).label;
         for (var room : site.rooms()) {
-            sb.append("- ").append(roleLine(room.role()));
+            sb.append("- ").append(roleLine(room.role(), prize));
             var kit = site.kits().get(room.roomId());
             sb.append(" Dressed from the ").append(kit).append(" kit.");
             sb.append(" Holds: ").append(occupantLine(room)).append(".\n");
@@ -209,7 +211,7 @@ public final class SiteDresser {
         sb.append("The site: ").append(siteDressing.name()).append(". ")
                 .append(siteDressing.premise()).append(' ')
                 .append(siteDressing.whyTheReliquary()).append("\n\n");
-        sb.append("This room's job: ").append(roleLine(room.role())).append("\n\n");
+        sb.append("This room's job: ").append(roleLine(room.role(), Objective.of(site.rooms()).label)).append("\n\n");
         sb.append("The room is ").append(room.width()).append(" by ").append(room.height())
                 .append(" squares. The floor is ")
                 .append(room.floorType().name().toLowerCase().replace('_', ' '))
@@ -295,12 +297,12 @@ public final class SiteDresser {
         return out;
     }
 
-    private static String roleLine(RoomRole role) {
+    private static String roleLine(RoomRole role, String objective) {
         return switch (role) {
             case ENTRANCE -> "the entrance, where the stair comes down and the way out is.";
-            case PASSAGE -> "a passage between the entrance and the reliquary's room.";
-            case OBJECTIVE -> "the room that holds the reliquary.";
-            case DEPTH -> "a room deeper in than the reliquary.";
+            case PASSAGE -> "a passage between the entrance and the " + objective + "'s room.";
+            case OBJECTIVE -> "the room that holds the " + objective + ".";
+            case DEPTH -> "a room deeper in than the " + objective + ".";
             case HOARD -> "the deepest room, where gold is kept and something guards it.";
         };
     }

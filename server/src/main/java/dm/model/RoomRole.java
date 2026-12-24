@@ -14,7 +14,7 @@ public enum RoomRole {
     ENTRANCE,
     /** Between the entrance and the objective. Something to find, maybe a wary mob. */
     PASSAGE,
-    /** Holds the reliquary. Empty, or mobs in about one site in three; never a brute. */
+    /** Holds this site's objective. Empty, or mobs in about one site in three. Never a brute. */
     OBJECTIVE,
     /** Beyond the objective. The mobs. */
     DEPTH,

@@ -222,6 +222,9 @@ public final class CombatEngine {
     }
 
     private void requireOpen() {
+        if (state().travel().filter(t -> t.inside().isEmpty()).isPresent()) {
+            throw new IllegalArgumentException("The party is outside.");
+        }
         if (state().ending().isPresent()) {
             throw new IllegalArgumentException("The delve is over.");
         }
@@ -615,6 +618,9 @@ public final class CombatEngine {
         boolean players = livingEntities().stream().anyMatch(Entity::isPlayerControlled);
         if (!players) {
             log.append(new Event.DelveEnded(Instant.now(), Ending.PARTY_LOST, ""));
+            if (state().travel().isPresent()) {
+                log.append(new Event.RegionEnded(Instant.now(), dm.model.RegionEnding.LOST));
+            }
             var report = endingReport.get();
             if (report != null) {
                 sink.diffs(List.of(new Diff.DelveEnded(report)));

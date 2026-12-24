@@ -4,7 +4,7 @@ import dm.content.ContentLoader;
 import dm.content.RoomDefinition;
 import dm.model.Direction;
 import dm.model.Disposition;
-import dm.model.EndingReport;
+import dm.model.Objective;
 import dm.model.LightingPreset;
 import dm.model.Prop;
 import dm.model.PropType;
@@ -22,7 +22,7 @@ import java.util.Set;
  * What goes in each room of a packed site, by role. M1 spec §7.
  *
  * <ul>
- *   <li>Props from the kit's appearance layer (§7a). The objective gets the reliquary; the hoard
+ *   <li>Props from the kit's appearance layer (§7a). The objective gets its prize; the hoard
  *       its greed prize, a second takeable.</li>
  *   <li>Every room a hidden {@code ALCOVE} beside a host a player would search (§7b).</li>
  *   <li>Occupants inside §7c's bounds and the site budget: the objective holds mobs about one
@@ -42,7 +42,6 @@ final class SiteFurnisher {
     /** A dim room may have fires to put out; a torchlit one always does. */
     static final double DIM_FIRES_CHANCE = 0.5;
 
-    static final String RELIQUARY = EndingReport.OBJECTIVE_NAME;
     static final String GREED_PRIZE = "gold-chest";
     static final String ALCOVE = "alcove";
     static final String CACHE = "cache";
@@ -54,7 +53,7 @@ final class SiteFurnisher {
     /** Every room furnished, or null when one cannot be: the caller reseeds. */
     static List<RoomDefinition> furnish(GenRandom random, ContentLoader content,
                                         SiteLayout layout,
-                                        List<SiteGenerator.PlacedRoom> placed,
+                                        List<SiteGenerator.PlacedRoom> placed, Objective objective,
                                         Theme theme, GenRandom themeRandom) {
         var mobs = budget(random, layout);
         var rooms = new ArrayList<RoomDefinition>();
@@ -65,7 +64,7 @@ final class SiteFurnisher {
 
             var role = room.node().role();
             if (role == RoomRole.OBJECTIVE
-                    && !placeAgainstWall(random, room, reserved, props, RELIQUARY, "chest")) {
+                    && !placeAgainstWall(random, room, reserved, props, objective.id, "chest")) {
                 return null;
             }
             if (role == RoomRole.HOARD
@@ -103,11 +102,6 @@ final class SiteFurnisher {
             return null;
         }
         return rooms;
-    }
-
-    /** Every site-level rule (§5a): a furnished site is held to the whole of SiteRules. */
-    static List<String> rulesFor(List<RoomDefinition> rooms) {
-        return SiteRules.check(rooms);
     }
 
     // ---- Takeables (§7a) ------------------------------------------------------------------
@@ -267,7 +261,7 @@ final class SiteFurnisher {
         if (open.size() < kinds.size()) {
             return null;
         }
-        // Occupants outside the objective attack on sight. Only the reliquary's guard is wary,
+        // Occupants outside the objective attack on sight. Only the objective's guard is wary,
         // which keeps the authored crypt's one parley without leaving the party sharing rooms
         // with skeletons that never move (playtest 2026-12-13: five turns beside two wary ones,
         // and nothing happened).

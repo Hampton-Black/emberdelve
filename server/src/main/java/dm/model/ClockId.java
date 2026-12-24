@@ -1,4 +1,4 @@
 package dm.model;
 
-/** One of the two clocks a delve runs. Enums for WATCH/FRONT exist on {@link ClockScale} only. */
-public enum ClockId { LIGHT, ALERT }
+/** LIGHT follows the party, ALERT the site and WATCH the expedition. */
+public enum ClockId { LIGHT, ALERT, WATCH }

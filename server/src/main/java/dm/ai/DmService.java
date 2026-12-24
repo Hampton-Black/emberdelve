@@ -8,6 +8,7 @@ import dm.model.Combatant;
 import dm.model.Consumable;
 import dm.model.Event;
 import dm.model.Marker;
+import dm.model.NarrationSegment;
 import dm.model.Outcome;
 import dm.model.PartyLight;
 import dm.model.PartyMember;
@@ -24,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -184,6 +186,26 @@ public final class DmService {
         this.toolPrompt = toolPrompt;
         this.prosePrompt = prosePrompt;
         this.reconcilePrompt = reconcilePrompt;
+        engine.road().narrateWith(this::narrateJourney);
+    }
+
+    /** The road has no tool pass. Give the narrator only the facts of this observation or watch. */
+    private void narrateJourney(List<String> facts, Consumer<NarrationSegment> sink) {
+        var prompt = List.of(DmClient.ChatMessage.system(
+                "Narrate the party's journey in the Drowned Vale in second person. One short sentence "
+                + "per fact. No dialogue. Add no discoveries, meetings, causes or outcomes."),
+                DmClient.ChatMessage.user(String.join("\n", facts)));
+        narrating.lock();
+        try {
+            var parser = new NarrationParser(Map.of(), null, sink);
+            proseClient.streamTurn(prompt, null, new DmClient.DmListener() {
+                @Override public void onTextDelta(String delta) { parser.accept(delta); }
+                @Override public void onError(Throwable error) { throw new IllegalStateException(error); }
+            });
+            parser.finish();
+        } finally {
+            narrating.unlock();
+        }
     }
 
     public String modelId() {

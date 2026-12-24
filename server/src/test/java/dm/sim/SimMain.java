@@ -25,6 +25,11 @@ public final class SimMain {
 
     public static void main(String[] args) throws IOException {
         boolean quick = java.util.Arrays.asList(args).contains("--quick");
+        if (java.util.Arrays.asList(args).contains("--region")) {
+            if (java.util.Arrays.asList(args).contains("--record")) dm.woodland.RegionHarness.record();
+            else dm.woodland.RegionHarness.run(quick);
+            return;
+        }
         int scale = quick ? 10 : 1;
         int rateN = 40_000 / scale;
         int curveN = 20_000 / scale;

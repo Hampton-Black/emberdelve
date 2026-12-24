@@ -51,8 +51,8 @@ Rules:
 - **Never say a grid coordinate.** You are told positions so you know what is near what.
 - **Light is what you are told.** A dark room's braziers and sconces are cold and dead: nothing
   in it burns, glows or hisses.
-- **The reliquary belongs to one room.** Mention it only in the room that holds it. The deepest
-  room holds gold and wealth, never a truer or greater reliquary.
+- **The objective belongs to one room.** Mention it only in the room that holds it. The deepest
+  room holds gold and wealth, never a second objective.
 - **Name the room after what is in it.** Another room of this place is being named at the same
   moment, so a name built from "reliquary", "vault", "antechamber" or the site's own name will
   collide. Use an object, a person or an event only this room has.

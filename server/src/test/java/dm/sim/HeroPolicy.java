@@ -21,7 +21,7 @@ import java.util.Optional;
  * The scripted player (M5 spec §9a). Close on the target, swing, end turn — through the same public calls
  * and the same shipped legal sets the client uses, so the hero can do nothing a player cannot.
  */
-enum HeroPolicy {
+public enum HeroPolicy {
 
     /**
      * Swing at the first foe still standing, in the order they were spawned. This is the Python
@@ -97,7 +97,7 @@ enum HeroPolicy {
     /** The hero's average damage, 1d8+3 rounded up: a foe at or under it likely falls to a hit. */
     private static final int LIKELY_KILL = 8;
 
-    void takeTurn(CombatEngine combat, EventLog log, String heroId, CombatSink sink) {
+    public void takeTurn(CombatEngine combat, EventLog log, String heroId, CombatSink sink) {
         if (this == FIGHTER) {
             fighterTurn(combat, log, heroId, sink);
             return;

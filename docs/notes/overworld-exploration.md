@@ -56,9 +56,8 @@ out of the prompt. Each sign records the supporting room and occupant. `WorldSta
 the region across delves and `ReplayRunner` reads the recorded layouts directly.
 
 The live dungeon still opens indoors. DESCEND AGAIN after extraction still generates
-an independent delve. The regional mine and prison layouts are available to the server
-and the replay tests. Their objectives are story premises at this stage. The ward in
-the prison is provisional. No cache quantities, ward effect or travel rules run yet.
+an independent delve. The [phase 2 server run](#the-watch-loop-in-phase-2) uses the
+three surveyed layouts and their individual objectives.
 
 ## The two-hex walk in phase 1B
 
@@ -171,7 +170,7 @@ suggest a passage. Inspecting the ivy exposes the entrance. Someone coming
 from the other side can find the gap by walking up to it. `State.passage`
 records the part seen in either direction independently of reading the clues.
 
-`Journey.State.found` drives the initial labels. `Inspected` adds to `read`.
+`Walk.State.found` drives the initial labels. `Inspected` adds to `read`.
 The first inspection costs six prototype units. Returning to an observation
 only costs the walk. Matches between accounts require reading both sources
 and work in either order. The chart still names two sites. The third gets a
@@ -181,10 +180,54 @@ inspecting the stonework changes its name on M and on foot.
 Each site contributes its generated `Region.Sign`. The room and occupant stay
 in the log. Godot receives a visual detail such as paw prints and the label
 the party knows. Hold Alt to click a nearby label. The same server preview
-supplies the hover description and inspection cost. `Journey.BundleTaken`
+supplies the hover description and inspection cost. `Walk.BundleTaken`
 records one torch and one healing potion after an explicit choice beside
 the opened bundle. The prototype displays the packed supplies until a
 rebuild. Taking them leaves the underground cache untouched.
+
+## The watch loop in phase 2
+
+Run `cd server && ./gradlew sim --args='--region --record'` to record and replay both
+endings without keys. [The trial](../evidence/m6/phase-2.md) includes the narration
+check and the [harness results](../evidence/m6/phase-2-harness.md). The Godot entrance
+trial still uses `./gradlew region`. The integrated journey belongs to phase 4.
+
+`Walk` holds the rules shared by the trial's `Journey` and the server's `WatchLoop`.
+The trial keeps its original log names. A region session records the survey and
+the actual terrain, then accepted orders and their effects in the same log as each
+delve. `WorldState.travel` keeps the expedition across sites. `ReplayRunner` uses
+the recorded field, layouts, orders and dice. A preview or stale advance writes nothing.
+
+`HexRevealed` records a new hex and each group of observations as they come into view.
+Small discoveries appear in the walking view. A site sighting can be narrated
+mid-watch. `DmService.narrateJourney` takes only the facts of the moment through
+the prose slot. There are no tools, hidden premises or dialogue on this pass.
+The engine writes a line for a quiet watch. Without a model the log contains
+the facts in plain words.
+
+On unsafe ground a 1 on 1d6 produces a sign. Grass and woods give wolf tracks,
+the hills and mountains a bat roost, and the shore and river goblin prints. The
+walk pauses. At the next watch the party avoids the meeting if back in the safe
+hex or moving back towards the approach. `WatchLoop.turnedAway` compares net
+directions on either side of the sign. A single sidestep around a rock has no
+special effect. Otherwise the reaction is hostile on 2–5, wary on 6–8 and
+friendly on 9–12. `ReactionRolled` records both dice before narration. A hostile
+meeting is the point where phase 3 will open the clearing.
+
+`Travel.atEntrance` requires the party to stop at the approach. The sealed doorway
+also needs identification. The mine's outside bundle adds one potion and one
+torch when explicitly taken. Taking the main cache adds two of each immediately.
+Only extraction with the cache completes the mine. Both shares are independent,
+and a return visit preserves the items already taken. Ordinary alcove caches
+and the optional hoard count as loot. `EndingReport` subtracts recovered supplies
+when calculating what the party brought in.
+
+At watch 9 the falling water gives warning. At 11 the bell sounds once. The
+expedition continues. The next abbey entrance starts at ALERT 2, or ALERT 1 if
+the party brought out the prison ward. The other entrances start at ALERT 0.
+Taking the reliquary produces three knocks. Only leaving with it fulfils the
+contract. An empty-handed exit returns the party to the Vale. The last party
+member's death ends the region immediately.
 
 ## Two views of one journey
 
@@ -837,14 +880,14 @@ required site harder. Camping takes a night's watches and is safe at the start.
 | C · Activities | Explicit actions such as travel, investigation and rest | Costs can be shown up front. Free wandering needs a definition of travel. |
 | D · Hybrid | Distance and terrain, plus substantial activities | Both detours and searches matter. Avoid charging twice for the same journey. |
 
-The costs and the list of activities that take time remain open. A useful comparison
-would be to walk straight to the bridge, follow the light to the ford, then repeat
-the detour with a thorough search.
-Would those costs give the player a reason to weigh daylight against curiosity?
-Daylight, weather and evolving local threats are future possibilities.
+**First tuning, 2026-12-24.** `Travel.watchCost` is twice the hex width in squares,
+192 units at the usual 96. `Woodland.cost` charges 2 for road or bridge, 4 for
+a ford or brush and 3 elsewhere. The first inspection costs 6 except at the
+crest. Re-reading and taking the opened bundle are free. A hex boundary has
+no charge. Stopping, camping or entering a site preserves partial progress.
 
-The original watch also included advance signs, encounter checks, a reaction roll
-before a meeting, DM narration for eventful watches and a short engine line for
-quiet ones. The on-foot revision still needs to reconcile that rhythm with exploration,
-where road fights happen, and how the map and wilderness fit the two persistent worlds.
-The existing [project rules](../../AGENTS.md) apply while those questions are open.
+Leaving the mine or prison takes one watch with or without the objective.
+Only LIGHT and ALERT run inside a site. Camping takes two watches with one
+encounter check for the night. A sign from that check appears in the first
+watch and resolves in the second. `Camped` restores living members' hit points,
+feature uses and spell slots. It leaves LIGHT, loot and carried supplies alone.

@@ -99,14 +99,14 @@ record ValeStories(Map<Place,Region.Sign> signs, Map<Place,Front> fronts, String
     String inspect(Place p,Set<Place> read,boolean taken) {
         if (signs.containsKey(p)) {
             var sign=signs.get(p);
-            return sign.observation()+" "+Trace.of(sign).detail+" The threshold is as far as you can go.";
+            return sign.observation()+" "+Trace.of(sign).detail;
         }
         String text=switch (p) {
-            case ABBEY -> "A candle burns behind the grille. A scrap of silver wrapping reads “Leave it. I can hear Nell.” A ledger lies outside. The doors stay shut.";
-            case MINE -> "White stripes lead down beside a painted torch and a bundle of bandages. On the mine section a new ore cut splits an older wall. The roof of the gallery bears a brass flood mark. The way in ends here for now.";
+            case ABBEY -> "A candle burns behind the grille. A scrap of silver wrapping reads “Leave it. I can hear Nell.” A ledger lies outside.";
+            case MINE -> "White stripes lead down beside a painted torch and a bundle of bandages. On the mine section a new ore cut splits an older wall. The roof of the gallery bears a brass flood mark.";
             case DAM -> "On the wheel, three chalk initials and a turn for each name. A silver crate lid serves as a stretcher. “Open another foot. We heard them calling.” "+sketch;
             case SHORE -> "Stone VI. The next stones vanish under water. A fresh strip of pale mud lies below the old tide stain.";
-            case DOOR -> "The outer bar bears a gaoler’s seal older than the dam. A pick has split it where a vein of ore runs through the stone. Carved below, “It speaks with the voices of those you love.” The door holds.";
+            case DOOR -> "The outer bar bears a gaoler’s seal older than the dam. A pick has split it where a vein of ore runs through the stone. Carved below, “It speaks with the voices of those you love.”";
             case BUNDLE -> taken ? "Only the wrapper is left. Nell’s note points to the larger cache below the white stripes." : p.text;
             case FORK,BELLS -> branch;
             default -> p.text;

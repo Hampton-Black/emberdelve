@@ -102,6 +102,10 @@ party has to go upstream and come back.
 **Survey** — the geography on the party's map when the expedition sets out. A road on a
 pre-flood survey describes its former course. Its present condition is a separate fact.
 
+**Watch** — a unit of expedition time. Ground covered, terrain and first inspections
+contribute to the next watch. A camp spends two watches and leaving an optional site
+spends one. A sign on the road gives the party one watch to turn away from a meeting.
+
 **Room** — one place, authored (`RoomDefinition`) or generated (`GeneratedRoom`). Terrain
 belongs to the room, not to combat — `isObstructed` holds whether or not anyone has rolled
 initiative.
@@ -180,8 +184,8 @@ there is exactly one. Every action carries an `actorId`.
 _Not: "the player" as a singleton in code — the word is fine in prose._
 
 **Clock** — a counter that ticks on a defined unit and fires a table when it fills
-(`dm.model.Clock`, design doc §9). One primitive at three scales — `DELVE`, `WATCH`, `FRONT` — of
-which only `DELVE` is in scope. It speaks twice: a threshold fires a **sign**, the fill fires the
+(`dm.model.Clock`, design doc §9). LIGHT and ALERT use the `DELVE` scale. The region's
+deadline uses `WATCH`. `FRONT` is reserved. A threshold fires a **sign**, the fill fires the
 consequence. Diegetic and unlabelled — never a segment counter on screen. Clocks cannot kill.
 _Not: the **narration queue**, which the client's code calls `Clock`. Unrelated._
 
@@ -220,6 +224,10 @@ happened, and a count of what was spent: rooms entered, potions and torches used
 the objective ended up. The DM narrates the close; nothing else on screen passes judgement.
 _Not: won / lost. Whether a delve went well is the campaign layer's question, not the delve's._
 
+**Region ending** — `RegionEnding.WON` when the party leaves the required site with
+its objective, `LOST` when no party member survives. The deadline changes the danger
+inside the abbey. An empty-handed extraction leaves the expedition open.
+
 **Delve** — one run through a **site**, from the party's first step inside to its **ending**. The
 party carries hit points, consumables, class feature uses, spell slots, loot and LIGHT into the
 next delve. ALERT, the objective and what the party has seen belong to the site.
@@ -242,9 +250,13 @@ _Not: a **fact**. An objective the narrator asserted would be a copper key — d
 and with nothing on the board behind it._
 
 **Rest** — the pressure valve: an action that trades clock segments for hit points. Allowed only in
-a room with no living hostile, it ticks every running clock one segment and restores a fixed amount.
+a room with no living hostile, it ticks LIGHT and ALERT one segment and restores a fixed amount.
 Never a roll — how much you recovered is not a question the DM answers.
 _Not: a free reset. Healing is scarce because the model always says yes._
+
+**Camp** — a long rest outdoors. One night restores living party members' hit points,
+class feature uses and spell slots. The party keeps its remaining light and consumables.
+Only the starting hex guarantees a safe night.
 
 **Square** — one grid cell (`Square`). Distance is **Chebyshev everywhere**: a diagonal costs
 one. Two metrics in one combat system is how "why can it hit me from there" starts.

@@ -3,6 +3,10 @@ package dm.model;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import dm.generate.Dressing;
+import dm.region.Encounter;
+import dm.region.Hex;
+import dm.region.Region;
+import dm.woodland.Walk;
 
 import java.time.Instant;
 import java.util.List;
@@ -16,6 +20,19 @@ import java.util.Optional;
 @JsonSubTypes({
         @JsonSubTypes.Type(value = Event.SessionStarted.class, name = "session_started"),
         @JsonSubTypes.Type(value = Event.RegionLaidOut.class, name = "region_laid_out"),
+        @JsonSubTypes.Type(value = Event.TravelOrdered.class, name = "travel_ordered"),
+        @JsonSubTypes.Type(value = Event.OnFoot.class, name = "on_foot"),
+        @JsonSubTypes.Type(value = Event.SiteChosen.class, name = "site_chosen"),
+        @JsonSubTypes.Type(value = Event.WatchSpent.class, name = "watch_spent"),
+        @JsonSubTypes.Type(value = Event.EncounterChecked.class, name = "encounter_checked"),
+        @JsonSubTypes.Type(value = Event.SignShown.class, name = "sign_shown"),
+        @JsonSubTypes.Type(value = Event.EncounterAvoided.class, name = "encounter_avoided"),
+        @JsonSubTypes.Type(value = Event.ReactionRolled.class, name = "reaction_rolled"),
+        @JsonSubTypes.Type(value = Event.HexRevealed.class, name = "hex_revealed"),
+        @JsonSubTypes.Type(value = Event.Camped.class, name = "camped"),
+        @JsonSubTypes.Type(value = Event.EquipmentRecovered.class, name = "equipment_recovered"),
+        @JsonSubTypes.Type(value = Event.RelicHint.class, name = "relic_hint"),
+        @JsonSubTypes.Type(value = Event.RegionEnded.class, name = "region_ended"),
         @JsonSubTypes.Type(value = Event.SiteLaidOut.class, name = "site_laid_out"),
         @JsonSubTypes.Type(value = Event.SiteEntered.class, name = "site_entered"),
         @JsonSubTypes.Type(value = Event.SiteLeft.class, name = "site_left"),
@@ -112,6 +129,30 @@ public sealed interface Event {
 
     /** Present once in a generated Vale session. The seed is an identifier, never a replay recipe. */
     record RegionLaidOut(Instant at, dm.region.Region region) implements Event {}
+
+    /** Player inputs. Route previews and stale advances never commit an order. */
+    record TravelOrdered(Instant at, Walk.Request request) implements Event {}
+    record OnFoot(Instant at, Walk.Change change) implements Event {}
+    record SiteChosen(Instant at, String actorId, Region.Place place) implements Event {}
+
+    /** One full watch. A partial walk stays in the on-foot fold, even through a camp. */
+    record WatchSpent(Instant at, String actorId, Hex from, Hex to, int cost, dm.woodland.WatchLoop.Activity activity)
+            implements Event {}
+    /** A safe watch has no die. A camp makes one check for the whole night. */
+    record EncounterChecked(Instant at, Hex hex, boolean camping, Optional<RollResult> roll)
+            implements Event {}
+    record SignShown(Instant at, int fromCell, int cell, Encounter encounter) implements Event {}
+    record EncounterAvoided(Instant at, Encounter encounter) implements Event {}
+    record ReactionRolled(Instant at, Encounter encounter, RollResult roll, Encounter.Reaction reaction,
+                          boolean camping) implements Event {}
+    /** Only the observations made on this step, never the whole contents of a hex. */
+    record HexRevealed(Instant at, Hex hex, List<String> observations) implements Event {
+        public HexRevealed { observations = List.copyOf(observations); }
+    }
+    record Camped(Instant at, String actorId, Hex hex) implements Event {}
+    record EquipmentRecovered(Instant at, Region.Share share, int potions, int torches) implements Event {}
+    record RelicHint(Instant at, String observation) implements Event {}
+    record RegionEnded(Instant at, RegionEnding ending) implements Event {}
 
     record NarrationLogged(Instant at, String speakerId, String text) implements Event {}
 

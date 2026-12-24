@@ -31,5 +31,4 @@ public record EndingReport(
         int lootTaken,
         int lootInSite
 ) {
-    public static final String OBJECTIVE_NAME = "reliquary";
 }

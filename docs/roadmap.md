@@ -24,7 +24,14 @@ from the bridge road towards the mine, then found the dam and the abbey.
 Hampton visited all three entrances and returned to the shore to follow
 up on earlier clues. All 912 events matched on replay. Run
 `cd server && ./gradlew region` to walk the Vale. The trial ends at the
-entrances. The phase 2 watch loop is next.
+entrances.
+
+**[Phase 2](evidence/m6/phase-2.md) runs on the server.** The party can follow
+the road, turn away from signs, camp and enter the surveyed sites. Both region
+endings replay. Run `cd server && ./gradlew sim --args='--region --record'` for
+the two scripted journeys. The [harness](evidence/m6/phase-2-harness.md) measures
+the deadline and hostile meetings. Phase 3 adds the outdoor fight and the return
+to the map. The live client still opens indoors until phase 4.
 
 After the first integrated journey in phase 4,
 [phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)

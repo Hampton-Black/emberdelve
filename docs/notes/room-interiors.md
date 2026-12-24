@@ -42,7 +42,9 @@ types and actions. It can match one pillar’s appearance to the other in the sa
   frames the approach or guards the prize. A lone statue keeps its drawn position.
 - Where the Halloween kit supplies a shrine, it goes on the far wall with its companion
   furnishing if present. A lone lantern stays a lantern.
-- The reliquary and gold chest favour the far end, one square in from the wall.
+- The objective and gold chest favour the far end, one square in from the wall.
+  `SiteFurnisher` uses the same chest for the reliquary, equipment cache and ward.
+  `SiteRules` checks that the objective matches the site and is visible and takeable.
 
 A group that would overlap another or crowd an exit keeps its original positions.
 Candle groups follow their hosts. If a group of candles cannot be seated again or the

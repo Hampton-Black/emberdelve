@@ -99,8 +99,8 @@ public final class RegionGenerator {
             var survey = survey(tiles, roads, cue, abbey, mine);
             var choice = choice(roads, riverRoute, cue);
             var delves = List.of(site(DROWNED_ABBEY, abbey, rooms),
-                    site(ABANDONED_MINE, mine, sites.generate(seed * 7919 + 1).toRooms()),
-                    site(ANCIENT_PRISON, prison, sites.generate(seed * 7919 + 2).toRooms()));
+                    site(ABANDONED_MINE, mine, sites.generate(seed * 7919 + 1, ABANDONED_MINE.objective).toRooms()),
+                    site(ANCIENT_PRISON, prison, sites.generate(seed * 7919 + 2, ANCIENT_PRISON.objective).toRooms()));
             var result = new Region(seed, lore, land, delves, dam, new Camp(mine, Share.SMALL, Share.MAIN),
                     opening(dam, abbey.hex()), roads, survey, choice);
             RegionRules.validate(result);

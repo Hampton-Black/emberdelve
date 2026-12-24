@@ -59,7 +59,12 @@ public final class ReplayRunner {
 
         var log = new EventLog();
         var names = new HashMap<String, String>();
-        var engine = new GameEngine(content, log, dice, roomsIn(recorded),
+        boolean onFoot = recorded.stream().anyMatch(Event.OnFoot.class::isInstance);
+        // A road-only log is complete even when the party never entered a site.
+        var initial = onFoot ? recorded.stream().filter(Event.RegionLaidOut.class::isInstance)
+                .map(Event.RegionLaidOut.class::cast).findFirst().orElseThrow()
+                .region().site(dm.region.Region.Place.DROWNED_ABBEY).toRooms() : roomsIn(recorded);
+        var engine = new GameEngine(content, log, dice, initial,
                 drawIn(recorded), (id, options) -> names.getOrDefault(id, options.getFirst()));
         // A player's answers to reaction prompts, read back in order rather than asked (§5d).
         var answers = new java.util.ArrayDeque<>(recorded.stream()
@@ -88,13 +93,21 @@ public final class ReplayRunner {
             }
             switch (event) {
                 case Event.RegionLaidOut e -> log.append(e);
+                case Event.OnFoot e when engine.state().travel().isEmpty() ->
+                        engine.road().startRecorded(e.change());
+                case Event.TravelOrdered e -> engine.road().act(e.request());
                 case Event.SiteLaidOut ignored -> {
                     int end = index + 1;
                     while (end < recorded.size() && !(recorded.get(end) instanceof Event.SiteLaidOut)) {
                         end++;
                     }
                     var site = siteIn(recorded.subList(index, end), names);
-                    if (engine.state().party().isEmpty()) {
+                    if (onFoot) {
+                        if (index == 0 || !(recorded.get(index - 1) instanceof Event.SiteChosen choice)) {
+                            return new Result(false, index, "Missing site choice before layout at event " + index);
+                        }
+                        engine.enterFromRoad(choice.actorId(), choice.place(), site);
+                    } else if (engine.state().party().isEmpty()) {
                         engine.useSite(site);
                     } else {
                         engine.descend(site);
@@ -103,7 +116,8 @@ public final class ReplayRunner {
                 }
                 case Event.PartySpawned e -> {
                     engine.usePregen(e.members().getFirst().kind());
-                    engine.start();
+                    if (onFoot) engine.startOnRoad();
+                    else engine.start();
                 }
                 case Event.EntitySpawned e -> engine.spawnRecorded(e.entity());
                 case Event.PropRevealed e -> engine.revealProp(e.propId(), false);
@@ -363,6 +377,8 @@ public final class ReplayRunner {
                     java.util.stream.Stream.of(e.attack()), e.damage().stream(),
                     e.bonusDice().stream(), e.fortitude().stream()).flatMap(x -> x);
             case Event.FeatureUsed e -> e.roll().stream();
+            case Event.EncounterChecked e -> e.roll().stream();
+            case Event.ReactionRolled e -> java.util.stream.Stream.of(e.roll());
             case Event.EffectDamage e -> java.util.stream.Stream.of(e.roll());
             case Event.Recharged e -> java.util.stream.Stream.of(e.roll());
             case Event.SpellCast e -> e.rolls().stream();
@@ -440,6 +456,9 @@ public final class ReplayRunner {
     private static boolean sameFact(Event a, Event b) {
         if (a instanceof Event.RegionLaidOut left && b instanceof Event.RegionLaidOut right) {
             return left.region().equals(right.region());
+        }
+        if (a instanceof Event.OnFoot left && b instanceof Event.OnFoot right) {
+            return left.change().equals(right.change());
         }
         // Map iteration order can change between recording and replay.
         if (a instanceof Event.ConsumablesGranted left && b instanceof Event.ConsumablesGranted right) {

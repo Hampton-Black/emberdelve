@@ -106,7 +106,7 @@ public final class RegionRules {
         var occupied = new HashSet<>(Set.of(Hex.START, region.dam()));
         for (var site : region.sites()) {
             require(occupied.add(site.entrance().hex()), "Keep sites distinct and the start safe");
-            var violations = SiteRules.check(site.rooms());
+            var violations = SiteRules.check(site.rooms(), site.place().objective);
             require(violations.isEmpty(), "Invalid " + site.place() + " " + violations);
             require(Sign.from(site.rooms()).equals(site.sign()), "Sign and occupants disagree");
         }

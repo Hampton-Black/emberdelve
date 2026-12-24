@@ -36,7 +36,7 @@ record ValeWalk(Stretch stretch, int size, Hex bridgeHex, Hex neighbour, int cen
     }
 
     /** Only a Shift-click on an arm selects it. A pin never enters this calculation. */
-    List<Integer> follow(Journey.State s,int target) {
+    List<Integer> follow(Walk.State s,int target) {
         var m=s.land();
         if (!m.contains(target)) return List.of();
         var aim=closest(m,target);

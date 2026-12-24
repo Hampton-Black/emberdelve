@@ -10,7 +10,11 @@ public record Clock(ClockId id, ClockScale scale, int filled, int segments, Cloc
 
     public static final int SEGMENTS = 6;
 
+    public static final int DEADLINE = 11;
+
     public static Clock empty(ClockId id, ClockKind kind) {
-        return new Clock(id, ClockScale.DELVE, 0, SEGMENTS, kind);
+        return kind == ClockKind.WATCH
+                ? new Clock(id, ClockScale.WATCH, 0, DEADLINE, kind)
+                : new Clock(id, ClockScale.DELVE, 0, SEGMENTS, kind);
     }
 }

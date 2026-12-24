@@ -99,6 +99,15 @@ stays correct and goes silent, which reads as the DM losing interest. Rare — t
 second and a half. Carried out of M0 undecided: either the board locks during narration or the
 beat queues. See *Known, unfixed* below.
 
+## On the road
+
+In the [phase 2 watch loop](overworld-exploration.md#the-watch-loop-in-phase-2),
+`WatchLoop` supplies the words for quiet watches. `DmService.narrateJourney`
+receives the observations of an eventful watch and sends them to the prose
+model without tools or room history. It uses the same narration lock and
+`NarrationParser` with an empty speaker list. The server logs each segment
+after the event it describes. The keyless trial speaks the engine facts directly.
+
 ## The opening
 
 The player clicks the title to open the first delve (§2 step 2). Since M6 phase 0,

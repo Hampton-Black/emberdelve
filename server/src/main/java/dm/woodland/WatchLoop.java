@@ -1,0 +1,237 @@
+package dm.woodland;
+
+import dm.engine.GameEngine;
+import dm.model.*;
+import dm.region.Encounter;
+import dm.region.Hex;
+import dm.region.Region;
+
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Consumer;
+
+import static dm.woodland.Walk.*;
+
+/** Accumulate walking cost between decisions. Pausing or previewing a route is free. */
+public final class WatchLoop {
+    @FunctionalInterface
+    public interface Narrator {
+        void narrate(List<String> facts, Consumer<NarrationSegment> sink);
+    }
+
+    private final GameEngine engine;
+    private Narrator narrator;
+    private Consumer<NarrationSegment> output = ignored -> {};
+
+    public WatchLoop(GameEngine engine) {
+        this.engine = engine;
+    }
+
+    /** The configured prose slot, never the tools client. The keyless harness reads the facts. */
+    public void narrateWith(Narrator narrator) {
+        this.narrator = narrator;
+    }
+
+    public void onNarration(Consumer<NarrationSegment> output) {
+        this.output = output;
+    }
+
+    public void start(Region region, int width) {
+        start(region, RegionTerrain.build(region, width));
+    }
+
+    void start(Region region, Woodland land) {
+        if (engine.state().region().isPresent() || !engine.state().party().isEmpty()) {
+            throw new IllegalStateException("An expedition needs a fresh session.");
+        }
+        append(new Event.RegionLaidOut(Instant.now(), region));
+        engine.startOnRoad();
+        startRecorded(new Started(versionOf(land), land, engine.state().party()));
+    }
+
+    /** Replay uses the recorded field, without running either generator. */
+    public void startRecorded(Change start) {
+        if (!(start instanceof Started s) || !s.party().equals(engine.state().party())
+                || engine.state().travel().isPresent()) {
+            throw new IllegalArgumentException("Invalid starting survey");
+        }
+        append(new Event.OnFoot(Instant.now(), start));
+        reveal(Set.of());
+    }
+
+    private Travel travel() {
+        return engine.state().travel().orElseThrow();
+    }
+
+    private void append(Event event) {
+        engine.log().append(event);
+    }
+
+    public Object act(Request request) {
+        var t = travel();
+        var actor = request.actorId();
+        if (!t.outdoors() || !t.walk().party().contains(new PartyMember(actor))
+                || !engine.state().find(actor).orElseThrow().isAlive()) {
+            throw new IllegalArgumentException("A living party member must be on the road.");
+        }
+        var order = new Order(request);
+        if (request.action().equals("camp")) {
+            if (!t.walk().route().isEmpty()) throw new IllegalArgumentException("Stop before camping.");
+            order.begin();
+            // One check for the night. The first watch gives warning, the second brings the meeting.
+            spend(actor, Activity.CAMP, true, List.of());
+            spend(actor, Activity.CAMP, false, List.of());
+            return order.view("Camp", "");
+        }
+        return order.act(request);
+    }
+
+    /** A preview, refusal or stale client advance never reaches emit, so it leaves no input either. */
+    private final class Order extends Walk {
+        private final Request request;
+        private boolean begun;
+
+        Order(Request request) { this.request = request; }
+        @Override State state() { return travel().walk(); }
+
+        void begin() {
+            if (!begun) append(new Event.TravelOrdered(Instant.now(), request));
+            begun = true;
+        }
+
+        @Override void emit(Change change) {
+            begin();
+            var before = state();
+            append(new Event.OnFoot(Instant.now(), change));
+            if (change instanceof BundleTaken bundle) {
+                var contents = bundle.contents();
+                append(new Event.EquipmentRecovered(Instant.now(), Region.Share.SMALL,
+                        contents.potions(), contents.torches()));
+            }
+            if (!(change instanceof Arrived || change instanceof Inspected)) return;
+
+            var seen = reveal(before.found());
+            int cost = travel().watchCost();
+            if (state().spent() / cost != before.spent() / cost) {
+                spend(request.actorId(), Activity.TRAVEL, true, seen);
+            } else if (!seen.isEmpty()) {
+                narrate(seen);
+            }
+        }
+    }
+
+    /** Record what came into view now, even halfway through a watch. Keep small finds as quiet cues. */
+    private List<String> reveal(Set<Woodland.Place> previous) {
+        var t = travel();
+        var s = t.walk();
+        var fresh = s.found().stream().filter(p -> !previous.contains(p)).sorted().toList();
+        var hex = t.hex(s.at());
+        if (!fresh.isEmpty() || !t.revealed().contains(hex)) {
+            var observations = fresh.stream().map(s.stories()::glimpse).toList();
+            append(new Event.HexRevealed(Instant.now(), hex, observations));
+        }
+        return fresh.stream().filter(p -> switch (p) {
+            case MINE, DOOR, ABBEY -> true;
+            default -> false;
+        }).map(p -> "In sight: " + s.label(p) + ".").toList();
+    }
+
+    public void leftOptionalSite(String actorId) {
+        spend(actorId, Activity.DELVE, true, List.of());
+    }
+
+    public enum Activity { TRAVEL, DELVE, CAMP }
+
+    private void spend(String actor, Activity activity, boolean check, List<String> sights) {
+        var t = travel();
+        int at = t.walk().at();
+        int from = activity == Activity.TRAVEL ? t.origin() : at;
+        var hex = t.hex(at);
+        boolean camping = activity == Activity.CAMP;
+        var facts = new ArrayList<>(sights);
+        append(new Event.WatchSpent(Instant.now(), actor, t.hex(from), hex, t.watchCost(), activity));
+        engine.tickClock(ClockId.WATCH);
+        String deadline = engine.directives().drain();
+        if (deadline != null) facts.add(deadline);
+
+        boolean pause = false;
+        if (t.warning().isPresent()) {
+            var sign = t.warning().get();
+            if (hex.equals(Hex.START) || turnedAway(t.walk(), sign)) {
+                append(new Event.EncounterAvoided(Instant.now(), sign.encounter()));
+                facts.add("You leave the trail behind.");
+            } else {
+                var dice = engine.dice().roll(RollRequest.reaction(actor));
+                var reaction = Encounter.Reaction.of(dice.total());
+                append(new Event.ReactionRolled(Instant.now(), sign.encounter(), dice, reaction, camping));
+                facts.add(sign.encounter().subject + switch (reaction) {
+                    case HOSTILE -> " moves to attack.";
+                    case WARY -> " watches warily and keeps its distance.";
+                    case FRIENDLY -> " greets you without hostility.";
+                });
+                pause = true;
+            }
+        }
+        if (check) {
+            var roll = hex.equals(Hex.START) ? Optional.<RollResult>empty()
+                    : Optional.of(engine.dice().roll(RollRequest.encounter(actor)));
+            append(new Event.EncounterChecked(Instant.now(), hex, camping, roll));
+            if (roll.isPresent() && roll.get().total() == 1) {
+                var terrain = engine.state().region().orElseThrow().land().tile(hex).terrain();
+                var encounter = Encounter.in(terrain);
+                append(new Event.SignShown(Instant.now(), approach(t), at, encounter));
+                facts.add(encounter.sign);
+                pause = true;
+            }
+        }
+        if (pause && (!t.walk().route().isEmpty() || t.walk().inspect() != null)) {
+            append(new Event.OnFoot(Instant.now(), new Departed(actor, List.of(), null, false)));
+        }
+        if (camping && !check) {
+            append(new Event.Camped(Instant.now(), actor, hex));
+            facts.add("Your night in camp restores your strength.");
+        }
+        if (facts.isEmpty()) {
+            say(NarrationSegment.narrator(switch (activity) {
+                case TRAVEL -> "A watch passes on the road.";
+                case DELVE -> "A watch has passed underground.";
+                case CAMP -> "The first watch in camp passes quietly.";
+            }));
+        } else {
+            narrate(facts);
+        }
+    }
+
+    /** A sign on leaving a site still points along the approach to that entrance. */
+    private int approach(Travel t) {
+        if (t.origin() != t.walk().at()) return t.origin();
+        for (var event : engine.log().events().reversed()) {
+            if (event instanceof Event.OnFoot e && e.change() instanceof Arrived a
+                    && a.cell() != t.walk().at()) return a.cell();
+        }
+        return t.walk().at();
+    }
+
+    /** Compare net headings across the warning, so a zigzag around one rock cannot dodge a meeting. */
+    private static boolean turnedAway(State s, Event.SignShown sign) {
+        var land = s.land();
+        int dx = land.x(sign.cell()) - land.x(sign.fromCell());
+        int dz = land.z(sign.cell()) - land.z(sign.fromCell());
+        return dx * (land.x(s.at()) - land.x(sign.cell()))
+                + dz * (land.z(s.at()) - land.z(sign.cell())) < 0;
+    }
+
+    public void announce(String text) {
+        say(NarrationSegment.narrator(text));
+    }
+
+    private void say(NarrationSegment segment) {
+        append(Event.narration(segment.speakerId(), segment.text()));
+        output.accept(segment);
+    }
+
+    private void narrate(List<String> facts) {
+        if (narrator == null) facts.forEach(this::announce);
+        else narrator.narrate(List.copyOf(facts), this::say);
+    }
+}

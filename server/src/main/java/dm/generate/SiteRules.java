@@ -1,7 +1,7 @@
 package dm.generate;
 
 import dm.content.RoomDefinition;
-import dm.model.EndingReport;
+import dm.model.Objective;
 import dm.model.Exit;
 import dm.model.LightingPreset;
 import dm.model.PropType;
@@ -67,6 +67,10 @@ public final class SiteRules {
     }
 
     public static List<String> check(List<RoomDefinition> rooms) {
+        return check(rooms, Objective.of(rooms));
+    }
+
+    public static List<String> check(List<RoomDefinition> rooms, Objective objective) {
         var violations = new ArrayList<String>();
         if (rooms.isEmpty()) {
             return List.of("A site needs rooms");
@@ -82,7 +86,7 @@ public final class SiteRules {
         var depth = depths(rooms.getFirst(), byId);
         roles(rooms, byId, depth, violations);
         for (var room : rooms) {
-            contents(room, violations);
+            contents(room, objective, violations);
             fires(room, violations);
         }
         budget(rooms, violations);
@@ -257,7 +261,7 @@ public final class SiteRules {
 
     // ---- Contents -------------------------------------------------------------------------
 
-    private static void contents(RoomDefinition room, List<String> violations) {
+    private static void contents(RoomDefinition room, Objective objective, List<String> violations) {
         var secrets = room.props().stream()
                 .filter(RoomDefinition.PropDefinition::hidden)
                 .filter(p -> p.type() == PropType.ALCOVE)
@@ -270,21 +274,24 @@ public final class SiteRules {
         }
         held(room, violations);
 
-        boolean reliquary = room.props().stream()
-                .anyMatch(p -> EndingReport.OBJECTIVE_NAME.equals(p.id()));
-        if (reliquary && room.role() != RoomRole.OBJECTIVE) {
-            violations.add("The " + EndingReport.OBJECTIVE_NAME + " is in " + room.roomId()
+        var prizes = room.props().stream().filter(p -> Objective.isObjective(p.id())).toList();
+        if (room.role() != RoomRole.OBJECTIVE && !prizes.isEmpty()) {
+            violations.add("The " + prizes.getFirst().id() + " is in " + room.roomId()
                     + ", which is not the OBJECTIVE");
         }
-        if (!reliquary && room.role() == RoomRole.OBJECTIVE) {
-            violations.add("The objective room, " + room.roomId() + ", has no "
-                    + EndingReport.OBJECTIVE_NAME);
+        if (room.role() == RoomRole.OBJECTIVE) {
+            if (prizes.size() != 1 || !prizes.getFirst().id().equals(objective.id)) {
+                violations.add("The objective room, " + room.roomId() + ", has no "
+                        + objective.id + " or more than one objective");
+            } else if (prizes.getFirst().hidden() || !prizes.getFirst().actions().contains("take")) {
+                violations.add("The " + objective.id + " must be visible and takeable");
+            }
         }
         if (room.role() == RoomRole.HOARD) {
             boolean prize = room.props().stream()
                     .filter(p -> !p.hidden())
                     .filter(p -> p.actions().contains("take"))
-                    .anyMatch(p -> !EndingReport.OBJECTIVE_NAME.equals(p.id()));
+                    .anyMatch(p -> !Objective.isObjective(p.id()));
             if (!prize) {
                 violations.add("The hoard, " + room.roomId() + ", has no greed prize");
             }
@@ -337,8 +344,8 @@ public final class SiteRules {
             if (prop.x() != alcove.x() || prop.y() != alcove.y()) {
                 violations.add(where + " is not on " + alcove.id() + "'s square");
             }
-            if (EndingReport.OBJECTIVE_NAME.equals(prop.id())) {
-                violations.add("The " + EndingReport.OBJECTIVE_NAME + " is hidden in "
+            if (Objective.isObjective(prop.id())) {
+                violations.add("The " + prop.id() + " is hidden in "
                         + alcove.id() + " in " + room.roomId());
             }
         }

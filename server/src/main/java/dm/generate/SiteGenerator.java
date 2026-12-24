@@ -7,6 +7,7 @@ import dm.engine.Rooms;
 import dm.model.Direction;
 import dm.model.Exit;
 import dm.model.Prop;
+import dm.model.Objective;
 import dm.model.PropType;
 import dm.model.RoomOrigin;
 import dm.model.Square;
@@ -61,6 +62,10 @@ public final class SiteGenerator {
     }
 
     public GeneratedSite generate(long seed) {
+        return generate(seed, Objective.RELIQUARY);
+    }
+
+    public GeneratedSite generate(long seed, Objective objective) {
         var layout = LayoutGenerator.generate(seed);
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             var random = new GenRandom(seed * 7919 + attempt);
@@ -71,7 +76,7 @@ public final class SiteGenerator {
                 log.debug("seed {} attempt {} packing rejected: {}", seed, attempt, packing);
                 continue;
             }
-            var rooms = SiteFurnisher.furnish(random, content, layout, placed,
+            var rooms = SiteFurnisher.furnish(random, content, layout, placed, objective,
                     Theme.draw(seed), new GenRandom(seed * 104_729 + 31 + attempt));
             if (rooms == null) {
                 continue;
@@ -80,7 +85,7 @@ public final class SiteGenerator {
             for (var room : rooms) {
                 violations.addAll(exitViolations(room));
             }
-            violations.addAll(SiteFurnisher.rulesFor(rooms));
+            violations.addAll(SiteRules.check(rooms, objective));
             if (!violations.isEmpty()) {
                 log.debug("seed {} attempt {} rejected: {}", seed, attempt, violations);
                 continue;

@@ -58,7 +58,7 @@ abstract class AbstractDiceRoller implements DiceRoller {
                         new IllegalArgumentException(request.purpose() + " needs a dc()"));
                 yield total >= dc ? Outcome.SUCCESS : Outcome.FAILURE;
             }
-            case DAMAGE, INITIATIVE -> Outcome.SUCCESS;
+            case DAMAGE, INITIATIVE, ENCOUNTER, REACTION -> Outcome.SUCCESS;
         };
     }
 }

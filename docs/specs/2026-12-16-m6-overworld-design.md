@@ -76,7 +76,7 @@ next step.
   Rivers can be crossed only at crossings. `RegionRules` checks that all three sites can be
   reached from the start under those rules, including the site discovered on the road.
 - **The watch loop** (§8 Q5, Q8 and §11): distance and terrain plus substantial activities
-  advance time. Each watch includes an encounter check,
+  advance time. Each travel watch and each night in camp includes an encounter check,
   a reaction roll before a meeting, signs a watch ahead of an encounter, and revealing what a hex
   holds. No getting lost, no supplies. The engine owns every roll and table; the DM narrates only
   a watch where something happened, and a quiet watch gets an engine-written line.
@@ -101,16 +101,22 @@ bead:
 - `RegionLaidOut`: the seed, the hexes and their terrain, the three sites with their seeds and
   hexes, which are known, the party's starting map (§13) and the lore id. Like
   `SiteLaidOut`, it records the generated layout so replay never regenerates it.
-- `WatchSpent`: from hex, to hex and the movement cost, with the `WATCH` clock tick as today's
-  `ClockTicked`.
-- `EncounterChecked`, `ReactionRolled` (the 2d6 faces, invariant 5), `SignShown`, `HexRevealed`.
+- `TravelOrdered` records accepted orders. `OnFoot` records the field, movement, observations
+  and actions. The field includes the current paths behind the pre-flood survey.
+- `WatchSpent` records activity, from and to hexes and cost. `ClockTicked` advances the
+  deadline until it fills. The party keeps spending watches after the deadline.
+- `EncounterChecked`, `SignShown`, `EncounterAvoided`, `ReactionRolled` (the 2d6 faces,
+  invariant 5) and `HexRevealed` record the evidence for the narrator.
 - `Camped`: the long rest, with its encounter check.
-- `SiteEntered` and `SiteLeft`: a site's own events sit between them, so one log holds several
-  delves. `DelveEnded` keeps its meaning for one site.
+- `SiteChosen` identifies the entrance. A site's own events sit between `SiteEntered` and
+  `SiteLeft`, so one log holds several delves. `DelveEnded` keeps its meaning for one site.
+  `EquipmentRecovered` records either share of the mine supplies. `RelicHint` records the
+  observation on lifting the reliquary.
 - `RegionEnded`: won (left the required site with its objective) or lost (the party died).
 
-**Harness.** `./gradlew sim` gains a region run: a scripted route across a generated region, every
-delve and road fight in it. It reports runs lost, runs that reach the required site before the
+**Harness.** `./gradlew sim --args='--region'` runs scripted routes across generated regions,
+including each delve. Phase 2 counts hostile meetings. Phase 3 plays the fights outdoors.
+The harness reports runs lost, runs that reach the required site before the
 `WATCH` clock fills, delves per run, and fights started by a camp. The camp encounter rate and the
 clock's size are tuned here (Q3, Q11), against a target written into the phase bead before the run.
 
@@ -304,7 +310,7 @@ its date, kept in place.
    *Pushback:* with no walk home, a wounded hero never has to plan the way back, and once the win
    lands the player cannot keep exploring the map, which is the feeling §1's second check looks
    for.
-   **Settled 2026-12-16:** end on the objective. *My call, to confirm when phase 2 is written:* the
+   **Settled 2026-12-16, applied in phase 2 on 2026-12-24.** The
    region is won when the party leaves the required site with its objective, as M4's
    `EXTRACTED_WITH_OBJECTIVE` is today, so the walk out of the site stays and only the walk across
    the map is dropped. Leaving any site without its objective returns the party to the map.
@@ -330,9 +336,9 @@ its date, kept in place.
     hardcoded content file the DM reads as a fixed prompt block, as a site's premise is today.
     *Pushback:* hardcoded lore tells the same story every session on a different map, which is
     enough for the gate and thin soon after, until the campaign layer generates it.
-    **Settled 2026-12-16:** required site and deadline, as recommended. *My call, to confirm when
-    the region's rules are written:* the required site is one of the two known at the start, and
-    each site keeps M4's one objective.
+    **Settled 2026-12-16, applied in phases 1 and 2.** The abbey is one of the two sites
+    known at the start. Each site keeps M4's one objective. §11 records the effect of
+    reaching the abbey late and the prison's ward.
 12. **Passive perception.** Added by Hampton on 2026-12-16 as a backlog item, bead
     `emberdelve-pp4`: a standing passive Perception score the engine compares against what is
     hidden or coming, so the DM may hint at a secret or foreshadow without the player asking for a
@@ -456,11 +462,22 @@ a real alternate crossing if the bridge was the only way to a site (§8 Q4).
 and terrain, including movement within a hex. Crossing a hex boundary adds no separate
 charge. Substantial activities such as a thorough search take additional time. Reading,
 deliberating and moving the camera are free. The [comparison](../notes/overworld-exploration.md#what-spends-a-watch)
-records the alternatives. Exact costs and which activities qualify remain open.
+records the alternatives and the initial tuning.
 
-**Under review.** The original watch loop, road clearing and two-world decisions
-(§8 Q5–Q8) need review against on-foot travel before implementation. The existing
-`AGENTS.md` rules remain in force.
+**Settled on foot, 2026-12-24.** A sign pauses a walk. It gives the party one watch
+to turn away and avoid the meeting. Continuing brings a reaction roll before any
+narration of the meeting. A night in camp has one check, safe at the start. Leaving
+an optional site spends one watch, even empty-handed. LIGHT and ALERT handle time
+underground. The party keeps any distance already covered towards the next watch.
+
+The abbey starts two ALERT segments higher once WATCH fills. Bringing the ward
+out of the Ancient Prison cancels one of those two segments. Keep the occupants
+that left the entrance signs. Compare any additional hostiles in play before
+changing that budget. The deadline never ends the run.
+
+The [phase 2 trials](../evidence/m6/phase-2.md) use 11 watches to the deadline
+and two watches per night. Phase 3 puts hostile meetings in a clearing (§8 Q6).
+Phase 4 links the two persistent worlds (§8 Q7).
 
 ## 12. Playable wilderness prototype, 2026-12-20
 

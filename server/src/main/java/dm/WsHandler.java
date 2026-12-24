@@ -756,7 +756,7 @@ public final class WsHandler {
         if (report != null) {
             out.add(switch (report.ending()) {
                 case PARTY_LOST -> "The party has fallen.";
-                case EXTRACTED_WITH_OBJECTIVE -> "The party left the site with the reliquary.";
+                case EXTRACTED_WITH_OBJECTIVE -> "The party left the site with the " + report.objectiveName() + ".";
                 case EXTRACTED_WITHOUT -> "The party left the site.";
             });
         }

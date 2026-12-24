@@ -19,17 +19,17 @@ record Atlas(Chart chart, List<Road> uncharted, List<Integer> span, List<Integer
                  List<Integer> river) {}
     record Plan(List<Integer> cells, String label, int cost) {}
 
-    BitSet paths(Journey.State s) {
-        var known=(BitSet)s.known().clone();
+    BitSet paths(Walk.State s) {
+        var known=s.known();
         if (!s.found().contains(SPAN)) span.forEach(known::clear);
         if (!s.found().contains(FORD)) stones.forEach(known::clear);
         for (int cell:cut) if (!s.passage().contains(cell)) known.clear(cell);
         return known;
     }
 
-    boolean knownBlock(Journey.State s,int cell) {
+    boolean knownBlock(Walk.State s,int cell) {
         return s.land().ground().charAt(cell)=='w'
-                && (span.contains(cell) ? s.found().contains(BRIDGE) : s.known().get(cell));
+                && (span.contains(cell) ? s.found().contains(BRIDGE) : s.knows(cell));
     }
 
     private static Plan empty(String reason) { return new Plan(List.of(),reason,0); }
@@ -65,7 +65,7 @@ record Atlas(Chart chart, List<Road> uncharted, List<Integer> span, List<Integer
 
     /** Follow the indicated road until the next decision, or choose a whole surveyed
      * course on M. The pin and the real condition of unseen ground never choose an arm. */
-    Plan plan(Journey.State s,String choice,int target) {
+    Plan plan(Walk.State s,String choice,int target) {
         var m=s.land();
         var known=paths(s);
         if ("RETRACE".equals(choice)) {
