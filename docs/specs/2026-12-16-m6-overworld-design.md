@@ -474,6 +474,15 @@ narration of the meeting. A night in camp has one check, safe at the start. Leav
 an optional site spends one watch, even empty-handed. LIGHT and ALERT handle time
 underground. The party keeps any distance already covered towards the next watch.
 
+**Movement during narration, settled 2026-12-24.** Show the new position, watch
+and any sign immediately. A sign still stops the route. The player can give
+the next walking order while the DM finds the words or speaks. If another
+watch or discovery overtakes a line, finish the current sentence, keep earlier
+facts in the journal and speak the newest cue. Entering a site ends the road
+description the same way. In a dungeon, an ordinary walk can proceed once
+the room is known and the rules have settled. Rolls, pending changes to the
+board, reactions and the opening of combat keep their order.
+
 The abbey starts two ALERT segments higher once WATCH fills. Bringing the ward
 out of the Ancient Prison cancels one of those two segments. Keep the occupants
 that left the entrance signs. Compare any additional hostiles in play before

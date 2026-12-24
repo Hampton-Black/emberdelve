@@ -39,6 +39,100 @@ func _board() -> Dictionary:
 		"floorType":"STONE", "wallType":"CARVED", "lighting":"TORCHLIT"})
 
 
+func _words(texts: Array, journal_only := false) -> void:
+	for text in texts:
+		Net.dispatch({"type":"journey", "journalOnly":journal_only,
+			"segment":{"speakerId":"narrator", "text":text}})
+
+
+func test_the_sign_and_walk_arrive_under_speech_and_only_the_latest_cue_follows() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Clock.set_enabled(true)
+	Net.dispatch(_road(true))
+	_words(["High on the ridge.", "The mine comes into sight."])
+	await wait_process_frames(2)
+	assert_eq(voice.spoken, ["High on the ridge."])
+	var sign := _road(false)
+	sign.data.merge({"watches":4, "warning":"Fresh prints.", "newCue":true}, true)
+	sign.data.view.at = 37
+	Net.dispatch(sign)
+	assert_eq(Table.woodland.view.at, 37)
+	assert_eq(Table.woodland.warning, "Fresh prints.")
+	assert_eq(Table.woodland.watches, 4)
+	assert_true(Table.woodland.view.route.is_empty())
+	assert_false(Table.actions_held())
+	_words(["Fresh prints."])
+	var step := _road(false)
+	step.data.view.at = 38
+	Net.dispatch(step)
+	assert_eq(Table.woodland.view.at, 38)
+	assert_eq(voice.spoken, ["High on the ridge."], "finish this sentence")
+	voice.release()
+	await wait_process_frames(3)
+	assert_eq(voice.spoken, ["High on the ridge.", "Fresh prints."])
+	assert_eq(Table.transcript.map(func(line): return line.text),
+		["High on the ridge. The mine comes into sight.", "Fresh prints."])
+	assert_true(Net.outbound.is_empty(), "a watch cannot acknowledge a combat opening")
+	voice.release()
+	await wait_process_frames(2)
+
+
+func test_a_crossing_keeps_the_journal_but_drops_road_speech_and_shows_the_room() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Clock.set_enabled(true)
+	Net.dispatch(_road(true))
+	_words(["Still speaking.", "Last on the road."])
+	await wait_process_frames(2)
+	var sighting := _road(false)
+	sighting.data.newCue = true
+	Net.dispatch(sighting)
+	_words(["In sight: Abandoned Mine."], true)
+	Net.dispatch({"type":"scene", "scene":_board()})
+	Table.append_narration({"speakerId":"narrator", "text":"Inside."})
+	Table.end_narration()
+	await wait_process_frames(2)
+	assert_false(Table.on_foot)
+	assert_true(Table.can_walk())
+	assert_eq(voice.spoken, ["Still speaking."])
+	voice.release()
+	await wait_process_frames(3)
+	assert_eq(voice.spoken, ["Still speaking.", "Inside."])
+	assert_eq(Table.transcript.map(func(line): return line.text),
+		["Still speaking. Last on the road.", "In sight: Abandoned Mine.", "Inside."])
+	assert_true(Net.outbound.is_empty(), "the mine opening still has the floor")
+	voice.release()
+	await wait_process_frames(2)
+	assert_eq(Net.outbound.map(func(message): return message.type), ["spoken"])
+
+
+func test_an_old_end_of_turn_cannot_release_a_new_fight() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Clock.set_enabled(true)
+	Net.dispatch(_road(true))
+	_words(["A watch has passed underground."])
+	Net.dispatch({"type":"narrationEnd"}) # The return from the mine.
+	await wait_process_frames(2)
+	var fight := _board()
+	fight.mode = "COMBAT"
+	fight.combat = {"activeId":"wolf", "order":[]}
+	Net.dispatch({"type":"scene", "scene":fight})
+	Table.append_narration({"speakerId":"narrator", "text":"The wolf leaps."})
+	Table.end_narration()
+	voice.release()
+	await wait_process_frames(3)
+	assert_eq(voice.spoken, ["A watch has passed underground.", "The wolf leaps."])
+	assert_true(Table.combat_held())
+	assert_true(Net.outbound.is_empty(), "the clearing still needs its own spoken acknowledgement")
+	voice.release()
+	await wait_process_frames(3)
+	assert_eq(Table.mode, "COMBAT")
+	assert_eq(Net.outbound.map(func(message): return message.type), ["spoken"])
+	await wait_seconds(Table.CEREMONY_MS / 1000.0 + 0.2)
+
+
 func test_chrome_and_crossings_keep_both_worlds_and_the_survey_alive() -> void:
 	var chrome := preload("res://chrome/chrome.tscn").instantiate()
 	add_child_autofree(chrome)
@@ -57,6 +151,16 @@ func test_chrome_and_crossings_keep_both_worlds_and_the_survey_alive() -> void:
 	assert_true(vale.hud.enter_button.visible)
 	assert_false(vale.hud.seed_input.visible)
 	assert_string_contains(vale.hud.watch.text, "3.50 / 11")
+	_words(["In sight: Abandoned Mine."], true)
+	await wait_process_frames(2)
+	var journal := chrome.get_node("%JournalPanel") as Control
+	var press := InputEventKey.new()
+	press.keycode = KEY_L
+	press.pressed = true
+	journal._unhandled_input(press)
+	assert_true(journal.is_visible_in_tree(), "the road has access to the same journal")
+	assert_almost_eq(journal.anchor_top, 0.24, 0.001)
+	assert_string_contains(journal.transcript().get_parsed_text(), "Abandoned Mine.")
 	vale.hud.enter_button.pressed.emit()
 	assert_eq(Net.outbound.back().type, "travel")
 	assert_eq(Net.outbound.back().actorId, "rogue")
@@ -65,6 +169,11 @@ func test_chrome_and_crossings_keep_both_worlds_and_the_survey_alive() -> void:
 	Net.dispatch({"type":"narrationEnd"})
 	await wait_seconds(0.5)
 	assert_true(frame.visible and not surface.visible)
+	assert_false(journal.visible, "the journal closes when the party crosses")
+	assert_same(journal, chrome.get_node("%JournalPanel"))
+	journal._unhandled_input(press)
+	assert_almost_eq(journal.anchor_top, 0.12, 0.001)
+	journal.close_journal()
 	assert_false(vale.can_process())
 	assert_string_contains(chrome.get_node("Frame/Lintel").objective_text(), "equipment cache")
 	Table.scene_changed.emit()

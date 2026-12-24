@@ -21,6 +21,7 @@ import java.util.List;
         @JsonSubTypes.Type(value = ServerMessage.Hello.class, name = "hello"),
         @JsonSubTypes.Type(value = ServerMessage.RegionTitle.class, name = "regionTitle"),
         @JsonSubTypes.Type(value = ServerMessage.Woodland.class, name = "woodland"),
+        @JsonSubTypes.Type(value = ServerMessage.Journey.class, name = "journey"),
         @JsonSubTypes.Type(value = ServerMessage.RegionOver.class, name = "regionOver"),
         @JsonSubTypes.Type(value = ServerMessage.Scene.class, name = "scene"),
         @JsonSubTypes.Type(value = ServerMessage.Diffs.class, name = "diffs"),
@@ -45,6 +46,9 @@ public sealed interface ServerMessage {
     record RegionTitle() implements ServerMessage {}
 
     record Woodland(Object data) implements ServerMessage {}
+
+    /** A road observation never ends a dungeon turn or hands over initiative. */
+    record Journey(NarrationSegment segment, boolean journalOnly) implements ServerMessage {}
 
     record RegionOver(dm.model.RegionEnding ending, List<String> sites, int loot,
                       int watches) implements ServerMessage {}

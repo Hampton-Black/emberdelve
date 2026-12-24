@@ -103,6 +103,17 @@ func _run() -> void:
 	vale.sheet.go.pressed.emit()
 	await _finish_walk()
 	_check(vale.hud.warning.visible, "No sign ahead of the meeting")
+	_step = "reading the warning on the road"
+	await _key(KEY_L)
+	var journal := $Chrome.get_node("%JournalPanel")
+	_check(journal.is_visible_in_tree(), "L did not open the journal in the Vale")
+	_check(journal.position.y > vale.hud.cue.get_global_rect().end.y,
+			"The journal covers the discovery line")
+	_check(journal.transcript().get_parsed_text().contains(Table.woodland.warning),
+			"The journal lost the sign")
+	await _capture("journal")
+	await _key(KEY_L)
+	_check(not journal.visible, "L did not close the journal")
 	var cell := int(Table.woodland.view.at)
 	var watch := int(Table.woodland.watches)
 	_step = "camping by the tracks"

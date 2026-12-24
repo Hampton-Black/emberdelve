@@ -84,15 +84,9 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 		return {}
 	var combat = scene.get("combat", null)
 	var in_fight := combat != null and typeof(combat) == TYPE_DICTIONARY
-	# Arrival holds the exploration bar; doors stay live (spec §8d). Attacks, moves,
-	# and prop clicks wait. In a fight the board stays locked — a clicked door is
-	# refused server-side anyway, and 4h9.9 closed the attack-during-narration window.
-	if Table.actions_held():
-		if in_fight:
-			return {}
-		return _exit_intent(target_id)
-
 	if in_fight:
+		if Table.actions_held():
+			return {}
 		var actor := Table.entity(String(combat.get("activeId", "")))
 		# The skeleton's turn is not the player's to click through.
 		if actor.is_empty() or not bool(actor.get("isPlayerControlled", false)):
@@ -145,6 +139,10 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 			}
 		return {}
 
+	# Floors and doors stay live during speech once the room's rules have settled.
+	if not Table.can_walk():
+		return {}
+
 	# A door is a decision, not a move that happens to end somewhere, so it is the door you
 	# click and not the square it stands in. The combat branch above has already returned, so
 	# this is only ever reachable out of combat — which matches the server, where crossExit
@@ -155,11 +153,11 @@ func intent(entity_id: String, square: Variant = null, target_id: String = "") -
 
 	var prop := _prop_intent(target_id)
 	if not prop.is_empty():
-		return prop
+		return {} if Table.actions_held() else prop
 
 	var marker := _marker_intent(target_id)
 	if not marker.is_empty():
-		return marker
+		return {} if Table.actions_held() else marker
 
 	# Out of combat there is no turn and nothing to spend, so anywhere on the
 	# floor will do. The server still refuses squares with something solid on them.
@@ -258,9 +256,13 @@ func _marker_intent(target_id: String) -> Dictionary:
 func commit(action: Dictionary) -> void:
 	if action.is_empty():
 		return
-	if Table.actions_held() and String(action.get("kind", "")) != "exit":
+	var kind := String(action.get("kind", ""))
+	if Table.mode == "EXPLORATION" and not Table.can_walk():
 		return
-	match String(action.get("kind", "")):
+	var exploring := Table.mode == "EXPLORATION" and kind in ["move", "blocked", "exit"]
+	if Table.actions_held() and not exploring:
+		return
+	match kind:
 		"move", "blocked":
 			var at: Vector2i = action["square"]
 			var actor := String(action["actor_id"])

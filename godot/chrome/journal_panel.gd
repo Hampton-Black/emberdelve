@@ -19,6 +19,7 @@ func _ready() -> void:
 		return
 	visible = false
 	mouse_filter = MOUSE_FILTER_STOP
+	Table.world_changed.connect(close_journal)
 	_build()
 
 
@@ -88,6 +89,9 @@ func toggle() -> void:
 
 
 func open_journal() -> void:
+	# The Vale has a compass and a discovery line above the party.
+	set_anchor(SIDE_TOP, 0.24 if Table.on_foot else 0.12, true)
+	set_anchor(SIDE_BOTTOM, 0.74 if Table.on_foot else 0.62, true)
 	visible = true
 	_log.scroll_to_line(maxi(0, _log.get_line_count() - 1))
 
@@ -103,7 +107,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key.pressed or key.echo:
 		return
 	if key.keycode == KEY_L and not key.ctrl_pressed and not key.meta_pressed \
-			and not Table.scene.is_empty():
+			and (Table.on_foot or not Table.scene.is_empty()):
 		toggle()
 		get_viewport().set_input_as_handled()
 	elif key.keycode == KEY_ESCAPE and visible:

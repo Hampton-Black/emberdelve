@@ -44,6 +44,8 @@ survey of the same landscape. `survey.gd` handles framing, pan and zoom.
 The player can see how a surveyed route follows the road. Both world nodes
 and the survey survive a crossing or a chrome redraw. The client tests in
 `test_expedition.gd` check their identity.
+The journal sits in the shared `Overlay`. L opens it in either world.
+Crossing closes the panel and keeps its transcript.
 
 ## Area spells
 

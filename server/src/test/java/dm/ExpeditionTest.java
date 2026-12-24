@@ -11,6 +11,7 @@ import dm.model.Diff;
 import dm.model.Event;
 import dm.model.Exit;
 import dm.model.RegionEnding;
+import dm.region.Encounter;
 import dm.replay.ReplayRunner;
 import dm.state.EventLog;
 import dm.wire.Json;
@@ -21,8 +22,10 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,8 +39,14 @@ class ExpeditionTest {
     private WsHandler socket;
 
     private void connect(DiceRoller dice) {
+        connect(dice, null);
+    }
+
+    private void connect(DiceRoller dice, DmClient prose) {
         engine = new GameEngine(content, new EventLog(), dice);
-        socket = new WsHandler(engine, null, false, false, frames::add, null, game);
+        var dm = prose == null ? null : new DmService(new ScriptedDmClient(), prose, engine,
+                content.prompt("dm-tools"), content.prompt("dm"), content.prompt("dm-reconcile"));
+        socket = new WsHandler(engine, dm, false, false, frames::add, null, game);
         socket.connect(null);
         assertInstanceOf(ServerMessage.Hello.class, frames.remove());
         assertInstanceOf(ServerMessage.RegionTitle.class, frames.remove());
@@ -77,6 +86,172 @@ class ExpeditionTest {
             frames.clear();
             send("travel", "action", "advance", "cell", travel().walk().route().getFirst().toString());
         }
+    }
+
+    @Test void corwinsFirstWarningStopsTheRouteBeforeTheFriendlyMeeting() {
+        var file = Path.of("../docs/evidence/m6/20261224-203643-17ed2e34.jsonl");
+        var replay = ReplayRunner.replay(file);
+        assertTrue(replay.matched(), replay::firstDivergence);
+        assertEquals(2027, replay.compared());
+        var events = EventLog.load(file).events();
+        var sign = events.stream().filter(Event.SignShown.class::isInstance)
+                .map(Event.SignShown.class::cast).findFirst().orElseThrow();
+        assertEquals(Encounter.BAT, sign.encounter());
+        var throughStop = new EventLog();
+        events.subList(0, events.indexOf(sign) + 2).forEach(throughStop::append);
+        var stopped = throughStop.state().travel().orElseThrow();
+        assertEquals(sign.cell(), stopped.walk().at());
+        assertTrue(stopped.walk().route().isEmpty());
+        var meeting = events.stream().filter(Event.ReactionRolled.class::isInstance)
+                .map(Event.ReactionRolled.class::cast).findFirst().orElseThrow();
+        assertEquals(Encounter.Reaction.FRIENDLY, meeting.reaction());
+    }
+
+    /** Models a slow provider that can keep sending tokens even after cancellation. */
+    private static final class HeldProse implements DmClient {
+        final java.util.function.Predicate<List<ChatMessage>> hold;
+        final CountDownLatch started = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final CountDownLatch finished = new CountDownLatch(1);
+        final AtomicBoolean timedOut = new AtomicBoolean();
+
+        HeldProse(java.util.function.Predicate<List<ChatMessage>> hold) {
+            this.hold = hold;
+        }
+
+        @Override public String modelId() { return "slow-road"; }
+        @Override public long ping() { return 0; }
+        @Override public TurnResult streamTurn(List<ChatMessage> chat, JsonNode tools, DmListener sink) {
+            if (!hold.test(chat) || started.getCount() == 0) {
+                sink.onTextDelta("Inside the mine.");
+                return new TurnResult("Inside the mine.", List.of());
+            }
+            if (chat.getLast().content().contains("restores your strength")) {
+                sink.onTextDelta("The ground is churned. ");
+            }
+            started.countDown();
+            try {
+                while (release.getCount() > 0) {
+                    try {
+                        if (!release.await(4, TimeUnit.SECONDS)) {
+                            timedOut.set(true);
+                            break;
+                        }
+                    } catch (InterruptedException ignored) { }
+                }
+                sink.onTextDelta("Late on the road. ");
+                return new TurnResult("Late on the road.", List.of());
+            } finally {
+                finished.countDown();
+            }
+        }
+    }
+
+    @Test void aNewWatchOvertakesAnUnfinishedStreamWithoutWaitingForItsLastSentence() throws Exception {
+        var slow = new HeldProse(chat -> chat.getLast().content().contains("restores your strength"));
+        connect(new ScriptedDiceRoller(6), slow);
+        frames.clear();
+        try {
+            send("travel", "action", "camp");
+            assertTrue(slow.started.await(2, TimeUnit.SECONDS));
+            assertInstanceOf(ServerMessage.Woodland.class, frames.remove());
+            assertInstanceOf(ServerMessage.Journey.class, frames.remove()); // the first quiet watch
+            var first = assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
+            assertEquals("The ground is churned.", first.segment().text().strip());
+            assertEquals(1, slow.finished.getCount());
+            send("travel", "action", "camp");
+            var older = assertInstanceOf(ServerMessage.Journey.class, frames.remove());
+            assertTrue(older.journalOnly());
+            assertTrue(older.segment().text().contains("restores your strength"));
+            assertInstanceOf(ServerMessage.Woodland.class, frames.remove());
+            var next = assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
+            assertFalse(next.journalOnly());
+            assertTrue(next.segment().text().contains("quietly"));
+            assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
+        } finally {
+            slow.release.countDown();
+        }
+        assertTrue(slow.finished.await(2, TimeUnit.SECONDS));
+        assertNull(frames.poll(150, TimeUnit.MILLISECONDS));
+    }
+
+    @Test void aDoorDuringTheOpeningCannotDeliverOldSpeechOrEndTheNewArrival() throws Exception {
+        var slow = new HeldProse(chat -> !chat.getFirst().content().contains("party's journey"));
+        connect(new ScriptedDiceRoller(6), slow);
+        follow("ORE_CARTS");
+        send("travel", "action", "enter", "place", "ABANDONED_MINE");
+        try {
+            assertTrue(slow.started.await(2, TimeUnit.SECONDS));
+            frames.clear();
+            var door = engine.room().exits().stream().filter(e -> !e.wayOut()).findFirst().orElseThrow();
+            send("enterExit", "exitId", door.id());
+            assertInstanceOf(ServerMessage.Scene.class, frames.remove());
+        } finally {
+            slow.release.countDown();
+        }
+        var arrival = assertInstanceOf(ServerMessage.Narration.class, frames.poll(2, TimeUnit.SECONDS));
+        assertEquals("Inside the mine.", arrival.segment().text());
+        assertInstanceOf(ServerMessage.NarrationEnd.class, frames.poll(2, TimeUnit.SECONDS));
+        assertNull(frames.poll(150, TimeUnit.MILLISECONDS));
+        assertTrue(engine.log().delveEvents().stream().noneMatch(e -> e instanceof Event.NarrationLogged n
+                && n.text().contains("Late on the road")));
+    }
+
+    @Test void theWarningAndANewRouteArriveWhileTheFirstWordIsStillPending() throws Exception {
+        var slow = new HeldProse(chat -> java.util.Arrays.stream(Encounter.values())
+                .anyMatch(encounter -> chat.getLast().content().contains(encounter.sign)));
+        connect(ExpeditionDemo.ambush(), slow);
+        int home = travel().walk().at();
+        try {
+            send("travel", "action", "follow", "place", "ORE_CARTS");
+            finishWalk();
+            assertTrue(slow.started.await(2, TimeUnit.SECONDS));
+            assertFalse(slow.timedOut.get(), "the socket waited for prose");
+            assertInstanceOf(ServerMessage.Woodland.class, frames.element());
+            var stop = picture();
+            assertEquals(2, stop.path("watches").asInt(), "seed 1 spends its first watch in safety");
+            assertFalse(stop.path("warning").asText().isBlank());
+            assertTrue(stop.at("/view/route").isEmpty());
+            assertEquals(travel().walk().at(), stop.at("/view/at").asInt());
+            send("travel", "action", "walk", "cell", String.valueOf(home));
+            assertFalse(picture().at("/view/route").isEmpty());
+            int next = travel().walk().route().getFirst();
+            send("travel", "action", "advance", "cell", String.valueOf(next));
+            assertEquals(next, picture().at("/view/at").asInt());
+            assertEquals(1, slow.finished.getCount());
+        } finally {
+            slow.release.countDown();
+        }
+        assertTrue(slow.finished.await(2, TimeUnit.SECONDS));
+        var words = assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
+        assertFalse(words.journalOnly());
+        assertEquals("Late on the road.", words.segment().text().strip());
+        assertTrue(frames.isEmpty(), "the road never hands off initiative");
+    }
+
+    @Test void enteringTheMineDoesNotWaitForRoadProseOrReceiveItsLateWords() throws Exception {
+        var slow = new HeldProse(chat -> chat.getLast().content().contains("Abandoned Mine"));
+        connect(new ScriptedDiceRoller(6), slow);
+        try {
+            follow("ORE_CARTS");
+            assertTrue(slow.started.await(2, TimeUnit.SECONDS));
+            assertFalse(slow.timedOut.get());
+            frames.clear();
+            send("travel", "action", "enter", "place", "ABANDONED_MINE");
+            var entry = assertInstanceOf(ServerMessage.Journey.class, frames.remove());
+            assertTrue(entry.journalOnly());
+            assertTrue(entry.segment().text().contains("Abandoned Mine"));
+            assertInstanceOf(ServerMessage.Scene.class, frames.remove());
+            var opening = assertInstanceOf(ServerMessage.Narration.class, frames.poll(2, TimeUnit.SECONDS));
+            assertEquals("Inside the mine.", opening.segment().text());
+            assertInstanceOf(ServerMessage.NarrationEnd.class, frames.poll(2, TimeUnit.SECONDS));
+        } finally {
+            slow.release.countDown();
+        }
+        assertTrue(slow.finished.await(2, TimeUnit.SECONDS));
+        assertNull(frames.poll(200, TimeUnit.MILLISECONDS), "no late words or second end of turn");
+        assertTrue(engine.log().delveEvents().stream().noneMatch(e -> e instanceof Event.NarrationLogged n
+                && n.text().contains("Late on the road")));
     }
 
     @Test void thePlayedJourneyThroughTheCampAndAbbeyReplaysToTheSameLedger() {

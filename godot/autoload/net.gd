@@ -13,6 +13,7 @@ signal hello(demo_mode: bool, voice: bool, dm: bool)
 signal scene(state: Dictionary)
 signal diffs(list: Array)
 signal narration(segment: Dictionary)
+signal journey(segment: Dictionary, journal_only: bool)
 signal narration_end()
 signal roll(result: Dictionary)
 signal save_group(results: Array)
@@ -135,6 +136,8 @@ func dispatch(message: Dictionary) -> void:
 			diffs.emit(message["diffs"])
 		"narration":
 			narration.emit(message["segment"])
+		"journey":
+			journey.emit(message["segment"], message["journalOnly"])
 		"narrationEnd":
 			narration_end.emit()
 		"roll":

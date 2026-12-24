@@ -166,7 +166,8 @@ public final class DmService {
      */
 
     /**
-     * One narration at a time, across every path that produces any.
+     * One narration at a time for turns that share the room's history and directives.
+     * The road has its own ordering in WsHandler and reads only the facts of one watch.
      *
      * <p>Two narrations in flight interleave their sentences into nonsense, and the transcript is
      * a single ordered list with nowhere to put a second voice. Who waits and who gives up is not
@@ -195,17 +196,14 @@ public final class DmService {
                 "Narrate the party's journey in the Drowned Vale in second person. One short sentence "
                 + "per fact. No dialogue. Add no discoveries, meetings, causes or outcomes."),
                 DmClient.ChatMessage.user(String.join("\n", facts)));
-        narrating.lock();
-        try {
-            var parser = new NarrationParser(Map.of(), null, sink);
-            proseClient.streamTurn(prompt, null, new DmClient.DmListener() {
-                @Override public void onTextDelta(String delta) { parser.accept(delta); }
-                @Override public void onError(Throwable error) { throw new IllegalStateException(error); }
-            });
-            parser.finish();
-        } finally {
-            narrating.unlock();
-        }
+        // No shared history, directives or tools. A superseded watch must never hold the
+        // next room's opening hostage while its provider is still winding down.
+        var parser = new NarrationParser(Map.of(), null, sink);
+        proseClient.streamTurn(prompt, null, new DmClient.DmListener() {
+            @Override public void onTextDelta(String delta) { parser.accept(delta); }
+            @Override public void onError(Throwable error) { throw new IllegalStateException(error); }
+        });
+        parser.finish();
     }
 
     public String modelId() {
@@ -453,6 +451,8 @@ public final class DmService {
     private void narrateRail(String stageDirection, TurnSink sink, int maxChars) {
         narrating.lock();
         try {
+            // A second door click can overtake an arrival waiting on the first room's voice.
+            if (sink.stale()) return;
             String directive = takePendingArrival();
             if (directive == null || directive.isBlank()) {
                 sink.complete();
@@ -763,11 +763,15 @@ public final class DmService {
     private Prose runProsePhase(String text, List<String> mechanics, TurnSink sink,
                                 boolean[] failed, boolean inferUnmarkedQuotes,
                                 String arrivalDirective, boolean checkRepeat, int maxChars) {
+        if (sink.stale()) {
+            failed[0] = true;
+            return new Prose("", -1);
+        }
         int at = session.get();
         var narrated = new StringBuilder();
         var seed = inferUnmarkedQuotes ? soleCreature() : null;
         var parser = new NarrationParser(liveSpeakers(), seed, segment -> {
-            if (session.get() != at) {
+            if (session.get() != at || sink.stale()) {
                 return;
             }
             narrated.append(segment.text());
@@ -860,11 +864,11 @@ public final class DmService {
         // No tools in this phase: narration only.
         proseClient.streamTurn(conversation, null, listener);
         parser.finish();
-        if (session.get() != at) {
+        if (session.get() != at || sink.stale()) {
             // Counted as a failure so no caller keeps it in the new history or reconciles the new
             // board against it.
             failed[0] = true;
-            log.info("dropped narration from a session that has since restarted");
+            log.info("dropped narration from a previous room or session");
         }
 
         long firstTokenMs = firstTokenAt[0] == 0 ? -1 : (firstTokenAt[0] - started) / 1_000_000;

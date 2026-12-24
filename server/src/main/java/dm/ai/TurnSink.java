@@ -10,6 +10,9 @@ import java.util.List;
 /** Everything one DM turn can push at the client. */
 public interface TurnSink {
 
+    /** The player has already crossed into a different room or restarted. */
+    default boolean stale() { return false; }
+
     void narration(NarrationSegment segment);
 
     void diffs(List<Diff> diffs);

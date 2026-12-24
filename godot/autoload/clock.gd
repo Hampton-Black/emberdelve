@@ -26,9 +26,10 @@ var _enabled := true
 ## frames: a RefCounted freed before the flush takes the drain's await with it.
 var _retiring: Array[VoiceBackend] = []
 
-## Each entry: { "line": Dictionary or null, "reveal": Callable, "hold_ms": int }
+## Lines can be skipped while their reveal stays in order. Marks and holds normally block walks.
 var _pending: Array[Dictionary] = []
 var _draining := false
+var _holding := false
 
 ## A combat move can outlast the server beat. Wait for the actual figure,
 ## including when dice, a reaction prompt or a second move already arrived.
@@ -54,6 +55,13 @@ func hold_for_motion(moving: Callable) -> void:
 
 func in_motion() -> bool:
 	return _motion.is_valid() and _motion.call()
+
+
+## An exploration walk may pass speech, including a queued end of paragraph.
+## A die in flight or a change to the board still owns the next reveal.
+func has_pending_effects() -> bool:
+	return _holding or in_motion() or _pending.any(func(step: Dictionary) -> bool:
+		return step.get("blocks_walk", step.line == null))
 
 
 func _ready() -> void:
@@ -111,20 +119,29 @@ func is_enabled() -> bool:
 
 ## Queue a line. [param reveal] runs when the voice reaches it.
 ## An empty line is a marker, not silence to sit through.
-func speak(line: Dictionary, reveal: Callable) -> void:
+func speak(line: Dictionary, reveal: Callable, journey := false, journal_only := false) -> void:
 	if String(line.get("text", "")).strip_edges().is_empty():
-		mark(reveal)
+		mark(reveal, false)
 		return
-	_pending.append({"line": line, "reveal": reveal, "hold_ms": 0})
+	_pending.append({"line": line, "reveal": reveal, "hold_ms": 0,
+		"journey": journey, "skip": journal_only})
 	_drain.call_deferred()
+
+
+## Leave the current sentence alone. Earlier road lines reach the journal in order, even
+## if there is a roll or a board change ahead of them that still needs to play.
+func skip_journey() -> void:
+	for step in _pending:
+		if step.get("journey", false):
+			step.skip = true
 
 
 ## Queue a callback with no speech, so it lands in sequence rather than ahead of the voice.
 ##
 ## Deliberately still queued when the voice is off. The queue is the ordering, not the audio:
 ## turning the narrator off must change how long things take, never what order they happen in.
-func mark(reveal: Callable) -> void:
-	_pending.append({"line": null, "reveal": reveal, "hold_ms": 0})
+func mark(reveal: Callable, blocks_walk := true) -> void:
+	_pending.append({"line": null, "reveal": reveal, "hold_ms": 0, "blocks_walk": blocks_walk})
 	_drain.call_deferred()
 
 
@@ -149,6 +166,7 @@ func hold(ms: int, reveal: Callable) -> void:
 func silence() -> void:
 	_generation += 1
 	_motion = Callable()
+	_holding = false
 	var dropped := _pending.duplicate()
 	_pending.clear()
 	_dropping = true
@@ -184,6 +202,11 @@ func _drain() -> void:
 
 	while not _pending.is_empty() and mine == _generation:
 		var utterance: Dictionary = _pending.pop_front()
+		if utterance.get("skip", false):
+			_dropping = true
+			utterance["reveal"].call()
+			_dropping = false
+			continue
 		utterance["reveal"].call()
 		if not _motion.is_null():
 			while mine == _generation and in_motion():
@@ -196,7 +219,7 @@ func _drain() -> void:
 		# Start the next line's synthesis before waiting on this one, so a remote voice spends
 		# its round trip during playback instead of in the gap after it. One ahead only.
 		for queued in _pending:
-			if queued["line"] != null:
+			if queued["line"] != null and not queued.get("skip", false):
 				_backend.prime(queued["line"])
 				break
 
@@ -208,8 +231,10 @@ func _drain() -> void:
 
 		if utterance["hold_ms"] > 0:
 			# `ignore_time_scale` last: a paused or slowed tree must not stall the dice gate.
+			_holding = true
 			await get_tree().create_timer(
 					utterance["hold_ms"] / 1000.0, true, false, true).timeout
+			_holding = false
 
 	_draining = false
 

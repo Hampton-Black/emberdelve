@@ -46,6 +46,11 @@ survey lines. Run `cd server && ./gradlew expedition` to play without model keys
 In a scripted Godot run the Rogue survived a camp attack, returned to the
 abbey and extracted with the reliquary. All 687 events matched on replay.
 
+The integration pass before Phase 5A starts with
+[walking during narration](notes/voice.md#on-the-road) from
+[Corwin's playtest](evidence/m6/phase-4-corwin.md). The route still stops
+at a sign. The next walking order can go through while the DM speaks.
+
 [Phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
 adds wetlands, exposed lakebed and reusable environment pieces to the Vale.
 [Phase 5B](specs/2026-12-16-m6-overworld-design.md#14-inhabitants-of-the-drowned-vale-2026-12-22)

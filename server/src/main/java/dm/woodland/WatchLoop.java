@@ -20,10 +20,16 @@ public final class WatchLoop {
         void narrate(List<String> facts, Consumer<NarrationSegment> sink);
     }
 
+    /** Facts available at this instant. A later step can change the party's entire surroundings. */
+    public record Observation(List<String> facts, boolean quiet) {
+        public Observation { facts = List.copyOf(facts); }
+    }
+
     private final GameEngine engine;
     private Iterator<RoomGenerator.Clearing> recordedClearings;
     private Narrator narrator;
     private Consumer<NarrationSegment> output = ignored -> {};
+    private Consumer<Observation> observations = observation -> narrate(observation, this::say);
 
     public WatchLoop(GameEngine engine) {
         this.engine = engine;
@@ -36,6 +42,11 @@ public final class WatchLoop {
 
     public void onNarration(Consumer<NarrationSegment> output) {
         this.output = output;
+    }
+
+    /** The socket collects these until it has sent the resulting position and any warning. */
+    public void onObservation(Consumer<Observation> observations) {
+        this.observations = observations;
     }
 
     public void start(Region region, int width) {
@@ -147,7 +158,7 @@ public final class WatchLoop {
             if (state().spent() / cost != before.spent() / cost) {
                 spend(request.actorId(), Activity.TRAVEL, true, seen);
             } else if (!seen.isEmpty()) {
-                narrate(seen);
+                observations.accept(new Observation(seen, false));
             }
         }
     }
@@ -186,7 +197,8 @@ public final class WatchLoop {
         switch (entry.camp()) {
             case NONE -> { }
             case FIRST_WATCH -> spend(entry.actorId(), Activity.CAMP, false, List.of());
-            case SECOND_WATCH -> narrate(List.of(finishCamp(entry.actorId(), t.hex(t.walk().at()))));
+            case SECOND_WATCH -> observations.accept(new Observation(
+                    List.of(finishCamp(entry.actorId(), t.hex(t.walk().at()))), false));
         }
     }
 
@@ -244,13 +256,13 @@ public final class WatchLoop {
         }
         if (camping && !check && hostile == null) facts.add(finishCamp(actor, hex));
         if (facts.isEmpty()) {
-            say(NarrationSegment.narrator(switch (activity) {
+            observations.accept(new Observation(List.of(switch (activity) {
                 case TRAVEL -> "A watch passes on the road.";
                 case DELVE -> "A watch has passed underground.";
                 case CAMP -> "The first watch in camp passes quietly.";
-            }));
+            }), true));
         } else {
-            narrate(facts);
+            observations.accept(new Observation(facts, false));
         }
         if (hostile != null) {
             var stage = !camping ? CampStage.NONE : check ? CampStage.FIRST_WATCH : CampStage.SECOND_WATCH;
@@ -293,8 +305,11 @@ public final class WatchLoop {
         output.accept(segment);
     }
 
-    private void narrate(List<String> facts) {
-        if (narrator == null) facts.forEach(this::announce);
-        else narrator.narrate(List.copyOf(facts), this::say);
+    public void narrate(Observation observation, Consumer<NarrationSegment> sink) {
+        if (observation.quiet() || narrator == null) {
+            observation.facts().forEach(text -> sink.accept(NarrationSegment.narrator(text)));
+        } else {
+            narrator.narrate(observation.facts(), sink);
+        }
     }
 }

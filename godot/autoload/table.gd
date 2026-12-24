@@ -52,6 +52,7 @@ func _region_title() -> void:
 
 func _region_over(report: Dictionary) -> void:
 	# Damage, the fall and the end of initiative all precede the report.
+	_waiting_for_scene = false
 	Clock.mark(func():
 		expedition = true
 		if not started:
@@ -67,7 +68,10 @@ func _woodland_message(data: Dictionary) -> void:
 		woodland_preview.emit(data)
 		return
 	if data.has("members"):
-		if not data.has("land") and not on_foot:
+		if data.get("newCue", false):
+			_finish_journey_cue()
+			data.erase("newCue")
+		if not data.has("land") and not on_foot and Clock.has_pending_effects():
 			# The last strike in a clearing still belongs to the dungeon viewport.
 			Clock.mark(_arrive_on_foot.bind(data))
 		else:
@@ -97,6 +101,7 @@ func _arrive_on_foot(data: Dictionary) -> void:
 		mode = "EXPLORATION"
 		combat_beat = null
 		_crossing = false
+		_waiting_for_scene = false
 		_held_combat = {}
 		stay()
 		world_changed.emit()
@@ -140,6 +145,9 @@ var _restarting := false
 ## narrator's last word (emberdelve-hwn). Holds `{"mode", "combat"}` while it waits, else `{}`.
 var _crossing := false
 var _held_combat: Dictionary = {}
+var _waiting_for_scene := false
+var _resolving := false
+var _scene_serial := 0
 
 
 ## Whether a crossing's fight is waiting for the narrator to finish the room. The board takes no
@@ -164,6 +172,7 @@ func _ready() -> void:
 	Net.scene.connect(_receive_scene)
 	Net.diffs.connect(apply_diffs)
 	Net.narration.connect(append_narration)
+	Net.journey.connect(_journey)
 	Net.narration_end.connect(end_narration)
 	Net.roll.connect(add_roll)
 	Net.save_group.connect(_on_save_group)
@@ -176,6 +185,7 @@ func _ready() -> void:
 
 
 func reset(continuing: bool = false) -> void:
+	_scene_serial += 1
 	_restarting = false
 	woodland = {}
 	expedition = false
@@ -190,12 +200,18 @@ func reset(continuing: bool = false) -> void:
 	reaction = {}
 	_pending_attack_id = ""
 	_crossing = false
+	_waiting_for_scene = false
+	_resolving = false
 	_held_combat = {}
 	_reset_talk()
 
 
 func _receive_scene(state: Dictionary) -> void:
-	if expedition and (on_foot or room().get("floorType") == "GRASS"):
+	# Capture the boundary on the wire even when an animated strike delays set_scene.
+	_scene_serial += 1
+	if on_foot:
+		_finish_journey_cue()
+	if expedition and (room().get("floorType") == "GRASS" or (on_foot and Clock.has_pending_effects())):
 		Clock.mark(set_scene.bind(state))
 	else:
 		set_scene(state)
@@ -204,10 +220,12 @@ func _receive_scene(state: Dictionary) -> void:
 ## Mode rides with the scene rather than being left to the diff that changed it: a client that
 ## connects mid-fight gets one message, and it has to be the whole truth.
 func set_scene(state: Dictionary) -> void:
+	_waiting_for_scene = false
 	var from_road := on_foot
 	if from_road:
 		on_foot = false
 		_crossing = true
+		awaiting_dm = true
 		site_reset.emit()
 	elif _restarting:
 		# Extraction opens the next site directly. A fresh session waits for a title click.
@@ -311,9 +329,13 @@ func exit_by_id(exit_id: String) -> Dictionary:
 ## the blow was struck is worse still. Both are the same bug: the world moving on a different
 ## clock from the voice describing it.
 ##
-## When nothing is queued this runs on the spot, which is every move and every reveal the player
-## makes for themselves — so click-to-move keeps its 100ms budget.
+## The one exception is a confirmed party walk on an already settled exploration board.
+## A typed move_entity arrives during resolution and stays in order with its turn.
 func apply_diffs(list: Array) -> void:
+	if list.size() == 1 and list[0].kind == "EntityMoved" and list[0].get("walk") is Dictionary \
+			and entity(list[0].entityId).get("isPlayerControlled", false) and can_walk():
+		_apply_now(list)
+		return
 	Clock.mark(func() -> void: _apply_now(list))
 
 
@@ -537,6 +559,15 @@ func actions_held() -> bool:
 	return awaiting_dm or Clock.in_motion()
 
 
+## Openings and click arrivals are prose only once the server has sent the scene.
+## A typed action can still move someone or start a fight in its reconcile pass.
+func can_walk() -> bool:
+	return mode == "EXPLORATION" and not on_foot and not scene.is_empty() \
+		and not _waiting_for_scene and not _resolving and not _restarting \
+		and not combat_held() and reaction.is_empty() and not scene.get("ending") is Dictionary \
+		and not Clock.has_pending_effects()
+
+
 func _reset_talk() -> void:
 	transcript = []
 	rolls = []
@@ -563,13 +594,23 @@ func set_started() -> void:
 	started_changed.emit()
 
 
+## A watch owns a paragraph, never the action bar or a combat hand-off.
+func _journey(segment: Dictionary, journal_only: bool) -> void:
+	append_narration(segment, true, journal_only)
+
+
+func _finish_journey_cue() -> void:
+	Clock.skip_journey()
+	Clock.mark(func(): _paragraph_open = false, false)
+
+
 ## Narration arrives a sentence at a time. Consecutive sentences from the same speaker extend
 ## the current paragraph, so the transcript reads as prose rather than as a list of fragments.
 ##
 ## The transcript update is the queue's callback rather than something that happens now: the
 ## voice paces the text, so the player reads at the speed the DM is talking instead of racing
 ## twenty seconds ahead of it.
-func append_narration(segment: Dictionary) -> void:
+func append_narration(segment: Dictionary, journey := false, journal_only := false) -> void:
 	Clock.speak(segment, func() -> void:
 		# The first word of narration is the tray's cue to leave.
 		if active_roll != null and dice_dismiss_at == null:
@@ -590,23 +631,33 @@ func append_narration(segment: Dictionary) -> void:
 			transcript.append({"kind": "prose", "speakerId": String(segment["speakerId"]),
 				"text": text})
 			_paragraph_open = true
-		awaiting_dm = true
+		if not journey:
+			awaiting_dm = true
 		transcript_changed.emit()
 		line_said.emit({"speakerId": String(segment["speakerId"]), "text": text,
 			"spoken": Clock.is_enabled() and not Clock.dropping(),
-			"dropped": Clock.dropping()}))
+			"dropped": Clock.dropping()}), journey, journal_only)
 
 
 ## Behind the queue: clearing this early would end the thinking indicator while lines were still
 ## appearing, and break the paragraph merging above.
 func end_narration() -> void:
-	Clock.mark(func() -> void:
-		awaiting_dm = false
-		_paragraph_open = false
-		_crossing = false
-		_release_held_combat()
-		transcript_changed.emit()
-		Net.spoken())
+	_resolving = false
+	Clock.mark(_finish_narration.bind(_scene_serial), false)
+
+
+func _finish_narration(serial: int) -> void:
+	# The party can enter a clearing while the exit watch is still being spoken.
+	# Only the clearing's own end can release that fight and send spoken.
+	if serial != _scene_serial or _waiting_for_scene:
+		return
+	awaiting_dm = false
+	_paragraph_open = false
+	_crossing = false
+	_release_held_combat()
+	transcript_changed.emit()
+	if not on_foot:
+		Net.spoken()
 
 
 ## The room has been said; now the fight. The same opening a fight started mid-room gets: the
@@ -630,6 +681,7 @@ func say_as_player(text: String) -> void:
 	Clock.silence()
 	_paragraph_open = false
 	transcript.append({"kind": "prose", "speakerId": "player", "text": text})
+	_resolving = true
 	awaiting_dm = true
 	transcript_changed.emit()
 	line_said.emit({"speakerId": "player", "text": text, "spoken": false, "dropped": false})
@@ -680,6 +732,7 @@ func _send_cross(exit_id: String) -> void:
 	_paragraph_open = false
 	awaiting_dm = true
 	_crossing = true
+	_waiting_for_scene = true
 	transcript_changed.emit()
 	Net.enter_exit(exit_id)
 
@@ -772,6 +825,8 @@ func set_error(message: String) -> void:
 	# An error is the one case worth cutting mid-word for.
 	Clock.silence_now()
 	error_message = message
+	_resolving = false
+	_waiting_for_scene = false
 	awaiting_dm = false
 	errored.emit(message)
 

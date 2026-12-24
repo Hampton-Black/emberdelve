@@ -216,6 +216,8 @@ func _layout_compass() -> void:
 			help.text = "Click to walk or inspect   ·   Shift-click to follow road   ·   Space to stop   ·   Alt for labels   ·   Right drag or Q / E to turn   ·   M for overview"
 			if _panorama:
 				help.text = "Click to mark   ·   Right drag to orbit   ·   Wheel to zoom   ·   M for overview   ·   F to return"
+		if not allow_rebuild and not _panorama:
+			help.text = "Click to walk or inspect   ·   Shift-click to follow   ·   Space to stop   ·   Alt for labels   ·   Q / E to turn   ·   M for overview   ·   L for journal"
 	var right := -160 if compass.always and not compass_button.visible else -24
 	controls.offset_left = right - controls.get_combined_minimum_size().x
 	controls.offset_right = right

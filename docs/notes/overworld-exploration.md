@@ -271,6 +271,13 @@ members, supplies, elapsed watches, deadline and available actions. The
 server answers route previews without changing the log. Movement, inspections,
 camp and entry all carry the acting party member's id.
 
+The [movement pass](voice.md#on-the-road) separates a walk from the time it
+takes to describe it. `WatchLoop` records the stop for a sign and collects
+the observations of that order. `WsHandler` sends the new view before the
+prose call. The next order can turn the party back while that call is still
+running. The newest watch or discovery gets the next spoken sentence.
+Press L to read earlier observations in the journal on foot or in a dungeon.
+
 Press M to plan on the landscape. Click a road on the survey for a preview,
 then follow it or close the map. On foot, click to walk or inspect, hold Alt
 for labels and press Space to stop. Camp while stationary. A sign pauses

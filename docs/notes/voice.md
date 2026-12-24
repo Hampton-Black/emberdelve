@@ -12,6 +12,17 @@ a spoken DM can do. A new turn silences whatever is left from the last one.
 `Clock.hold_for_motion` as a figure starts to move. The queue waits until that figure stops
 or leaves the scene, even with voice disabled. Exploration travel leaves the queue free.
 
+**Walking during speech** (`emberdelve-zlr`). The exploration bar still follows
+`Table.actions_held()`. Floor clicks and doors use `Table.can_walk()`. Once the
+server sends a quiet room the player can walk even before the DM's first word.
+`Table.apply_diffs` starts a confirmed party walk immediately. A typed turn can
+move a creature or start combat in reconcile, so its moves stay in sequence.
+The client waits for that turn's `NarrationEnd` on the wire and for
+`Clock.has_pending_effects()` to clear. A roll, queued board change, held fight
+or reaction still blocks exploration. A click crossing retires the previous
+room's `TurnSink` before the next scene. `Table` checks the scene that received
+each queued completion. Only the new arrival can release its fight.
+
 **The voice also paces the transcript.** The model streams a whole turn in about three seconds
 and the voice takes twenty to say it, so text appended on arrival has the player speed-reading
 ahead of the narrator. Each line is committed to the transcript by the queue, as it starts being
@@ -104,12 +115,22 @@ beat queues. See *Known, unfixed* below.
 In the [phase 2 watch loop](overworld-exploration.md#the-watch-loop-in-phase-2),
 `WatchLoop` supplies the words for quiet watches. `DmService.narrateJourney`
 receives the observations of an eventful watch and sends them to the prose
-model without tools or room history. It uses the same narration lock and
-`NarrationParser` with an empty speaker list. The server logs each segment
-after the event it describes. The keyless trial speaks the engine facts directly.
+model without tools or room history. It uses `NarrationParser` with an empty
+speaker list. The keyless trial speaks the engine facts directly.
 
-In the integrated client, `WsHandler.connect` sends those segments to the
-same narration queue as room prose. The Vale HUD has its own subtitles.
+`WsHandler.JourneyVoice` sends the walk and warning before starting the prose
+call. The road has its own worker so it cannot hold the room's narration lock.
+Each sentence streams as a `Journey` frame and enters the session log.
+No road sentence can release initiative. A hostile reaction opens the clearing
+and uses the usual room narration and `spoken` hand-off.
+
+A new watch or discovery retires the previous call. If the call is unfinished
+the server sends its remaining observations as journal entries in plain words.
+A partially narrated observation can repeat a fact here. The server discards
+late tokens and errors from the retired call. On `newCue` or entry to a board,
+`Clock.skip_journey` lets the current sentence finish and keeps the rest in the
+journal without speaking or subtitling them. Steps and previews leave the
+voice alone. The Vale HUD has its own subtitles.
 The final strike and lines already in the queue play before a return to the
 road. A typed `use_exit` that leaves a site ends that room's turn immediately.
 `TurnSink.leftSite` hands the destination back to the socket.
@@ -121,7 +142,7 @@ sends its scene and calls `openScene`. After the regional ending the player pick
 a fresh hero. A direct dungeon launch still opens the first delve on the title
 click (§2 step 2). In that mode `WsHandler.restartOn` opens the next site after
 extraction. It sends the scene before the opening. Godot's `Table` keeps the
-party in play and holds input until `NarrationEnd`.
+party in play and holds the action bar until the voice reaches `NarrationEnd`.
 A keyless server sends that message immediately. After `PARTY_LOST` a new session starts
 at the title.
 `DmService.openScene` runs the prose phase alone — there is nothing to adjudicate yet, so the

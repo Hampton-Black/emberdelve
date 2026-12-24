@@ -2,6 +2,7 @@ package dm;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dm.ai.DmService;
+import dm.ai.TurnSink;
 import dm.engine.CombatSink;
 import dm.engine.GameEngine;
 import dm.model.Difficulty;
@@ -20,21 +21,25 @@ import dm.model.Outcome;
 import dm.model.PartyMember;
 import dm.model.Skill;
 import dm.model.Mode;
+import dm.model.NarrationSegment;
 import dm.wire.Json;
 import dm.wire.ServerMessage;
 import dm.region.Region;
 import dm.woodland.Travel;
 import dm.woodland.Walk;
+import dm.woodland.WatchLoop.Observation;
 import io.javalin.websocket.WsConfig;
 import io.javalin.websocket.WsContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
@@ -82,6 +87,7 @@ public final class WsHandler {
      */
     private final dm.generate.SiteSource sites;
     private final Expedition expedition;
+    private final JourneyVoice journey = new JourneyVoice();
     private final SessionGuard guard = new SessionGuard();
 
     public WsHandler(GameEngine engine, DmService dm, boolean demoMode, boolean voice) {
@@ -112,6 +118,7 @@ public final class WsHandler {
         this.demoMode = demoMode;
         this.voice = voice;
         this.testOutbound = testOutbound;
+        if (expedition != null) engine.road().onObservation(journey::collect);
         if (testOutbound != null) {
             // Tests answer inside send(), before any wait starts, and speak nothing.
             this.reactionTimeoutMs = 0;
@@ -249,6 +256,7 @@ public final class WsHandler {
         });
 
         ws.onClose(ctx -> {
+            journey.disconnect(ctx);
             guard.release(ctx.sessionId());
             log.info("client disconnected: {}", ctx.sessionId());
         });
@@ -429,7 +437,7 @@ public final class WsHandler {
                 var item = Consumable.valueOf(message.path("item").asText("").toUpperCase());
                 sendDiffs(ctx, engine.useItem(message.path("actorId").asText(hero()), item));
                 if (dm != null) {
-                    turns.submit(() -> dm.narrateItem(item, turnSink(ctx)));
+                    submitTurn(ctx, sink -> dm.narrateItem(item, sink));
                 }
             }
 
@@ -448,7 +456,7 @@ public final class WsHandler {
                             + " studies their spellbook and recovers "
                             + DmService.slotWords(e.slots()) + ".").orElse("The party rests.");
                     if (dm != null) {
-                        turns.submit(() -> dm.narrateRest(beat, turnSink(ctx)));
+                        submitTurn(ctx, sink -> dm.narrateRest(beat, sink));
                     }
                 } catch (IllegalArgumentException e) {
                     send(ctx, new ServerMessage.Error(e.getMessage()));
@@ -466,7 +474,7 @@ public final class WsHandler {
                     try {
                         sendDiffs(ctx, engine.takeProp(id));
                         if (dm != null) {
-                            turns.submit(() -> dm.narrateTake(turnSink(ctx)));
+                            submitTurn(ctx, dm::narrateTake);
                         }
                     } catch (IllegalArgumentException e) {
                         send(ctx, new ServerMessage.Error(e.getMessage()));
@@ -558,7 +566,7 @@ public final class WsHandler {
             // Re-runs the opening past its once-per-session guard, for tuning it without a restart.
             case "debugOpen" -> {
                 if (dm != null) {
-                    turns.submit(() -> dm.openScene(turnSink(ctx), true));
+                    submitTurn(ctx, sink -> dm.openScene(sink, true));
                 }
             }
 
@@ -605,6 +613,7 @@ public final class WsHandler {
         var actor = message.path("actorId").asText();
         var place = message.path("place").asText("");
         if ("enter".equals(action)) {
+            journey.interrupt();
             resetNarrator();
             expedition.enter(engine, actor, Region.Place.valueOf(place));
             send(ctx, new ServerMessage.Scene(engine.scene()));
@@ -617,11 +626,7 @@ public final class WsHandler {
             } else if (engine.combat().isActive()) {
                 showDestination(ctx);
             } else {
-                send(ctx, new ServerMessage.Woodland(engine.road().picture(false, response)));
-                var after = engine.state().travel().orElseThrow();
-                if (t.watches() != after.watches() || !t.walk().found().equals(after.walk().found())) {
-                    send(ctx, new ServerMessage.NarrationEnd());
-                }
+                journey.onFoot(ctx, response);
             }
         }
         return true;
@@ -634,17 +639,142 @@ public final class WsHandler {
 
     /** The same hand-off follows an exit, a final player hit or an enemy turn, even mid-camp. */
     private void showDestination(WsContext ctx) {
+        journey.interrupt();
         resetNarrator();
         var travel = engine.state().travel().orElseThrow();
         if (travel.ending().isPresent()) {
             send(ctx, Expedition.report(engine));
         } else if (travel.outdoors()) {
-            send(ctx, new ServerMessage.Woodland(engine.road().picture(false, null)));
+            journey.onFoot(ctx, null);
         } else {
             send(ctx, new ServerMessage.Scene(engine.scene()));
+            if (journey.openFight(ctx)) return;
         }
         send(ctx, new ServerMessage.NarrationEnd());
         handOffAfterVoice(ctx);
+    }
+
+    /**
+     * Collect the facts of one order (possibly both watches of a camp). Publish the walk
+     * first. Only a fresh observation or a change of board overtakes the current words.
+     * The monitor covers publication and replacement, never a provider call.
+     */
+    private final class JourneyVoice {
+        private final List<Observation> collected = new ArrayList<>();
+        private record Cue(WsContext ctx, List<Observation> observations) {}
+        private Cue current;
+        private Future<?> writing;
+        private int covered;
+
+        synchronized void collect(Observation observation) {
+            collected.add(observation);
+        }
+
+        private Cue take(WsContext ctx) {
+            var cue = new Cue(ctx, List.copyOf(collected));
+            collected.clear();
+            return cue;
+        }
+
+        synchronized void onFoot(WsContext ctx, Object response) {
+            var picture = engine.road().picture(false, response);
+            if (collected.isEmpty()) {
+                send(ctx, new ServerMessage.Woodland(picture));
+                return;
+            }
+            interrupt();
+            picture.put("newCue", true);
+            send(ctx, new ServerMessage.Woodland(picture));
+            var cue = take(ctx);
+            current = cue;
+            covered = 0;
+            if (dm == null || cue.observations().stream().allMatch(Observation::quiet)) speak(cue);
+            else writing = turns.submit(() -> speak(cue));
+        }
+
+        private void speak(Cue cue) {
+            try {
+                for (var observation : cue.observations()) {
+                    if (Thread.currentThread().isInterrupted()) return;
+                    engine.road().narrate(observation, line -> {
+                        synchronized (this) {
+                            // A cancelled provider can keep delivering tokens.
+                            if (current == cue) publish(cue, line, false);
+                        }
+                    });
+                    synchronized (this) {
+                        if (current != cue) return;
+                        covered++;
+                    }
+                }
+                finish(cue, null);
+            } catch (RuntimeException failure) {
+                finish(cue, failure);
+            }
+        }
+
+        private synchronized void finish(Cue cue, RuntimeException failure) {
+            if (current != cue) return;
+            current = null;
+            writing = null;
+            if (failure != null) {
+                log.error("journey narration failed", failure);
+                send(cue.ctx(), new ServerMessage.Error("The DM stumbled: " + failure.getMessage()));
+            }
+        }
+
+        private void publish(Cue cue, NarrationSegment line, boolean journalOnly) {
+            engine.log().append(Event.narration(line.speakerId(), line.text()));
+            send(cue.ctx(), new ServerMessage.Journey(line, journalOnly));
+        }
+
+        synchronized void interrupt() {
+            if (current == null) return;
+            var old = current;
+            cancel();
+            // The narrator can combine several facts in a sentence. Preserve the whole
+            // unfinished observation rather than guessing which facts reached the player.
+            old.observations().stream().skip(covered).flatMap(o -> o.facts().stream())
+                    .forEach(text -> publish(old, NarrationSegment.narrator(text), true));
+        }
+
+        private void cancel() {
+            current = null;
+            if (writing != null) writing.cancel(true);
+            writing = null;
+        }
+
+        synchronized void disconnect(WsContext ctx) {
+            if (current != null && current.ctx().sessionId().equals(ctx.sessionId())) {
+                cancel();
+            }
+        }
+
+        /** A hostile reaction belongs to the clearing's opening and keeps the initiative gate. */
+        synchronized boolean openFight(WsContext ctx) {
+            if (collected.isEmpty()) return false;
+            var cue = take(ctx);
+            int at = generation.get();
+            var sink = turnSink(ctx);
+            Runnable opening = () -> {
+                try {
+                    for (var observation : cue.observations()) {
+                        engine.road().narrate(observation, line -> {
+                            if (at != generation.get()) return;
+                            engine.log().append(Event.narration(line.speakerId(), line.text()));
+                            sink.narration(line);
+                        });
+                    }
+                } catch (RuntimeException failure) {
+                    log.error("clearing narration failed", failure);
+                    sink.error(failure);
+                }
+                sink.complete();
+            };
+            if (dm == null) opening.run();
+            else turns.submit(opening);
+            return true;
+        }
     }
 
     private void enterExit(WsContext ctx, JsonNode message) {
@@ -663,19 +793,22 @@ public final class WsHandler {
             showDestination(ctx);
             return;
         }
+        // Doors stay live during arrival speech. An older completion must never
+        // acknowledge the new room's initiative or drain its arrival directive.
+        generation.incrementAndGet();
         deliver.accept(new ServerMessage.Scene(engine.scene()));
         if (engine.state().ending().isPresent()) {
             if (dm == null) {
                 deliver.accept(new ServerMessage.NarrationEnd());
             } else {
-                turns.submit(() -> dm.narrateClose(closeFacts(List.of()), turnSink(ctx)));
+                submitTurn(ctx, sink -> dm.narrateClose(closeFacts(List.of()), sink));
             }
             return;
         }
         if (dm != null) {
             dm.noteCrossing(fromName, engine.room().name(),
                     visitedBefore.contains(engine.room().roomId()));
-            turns.submit(() -> dm.narrateArrival(turnSink(ctx)));
+            submitTurn(ctx, dm::narrateArrival);
         } else {
             // The client holds exploration from the moment a door is clicked, on the assumption
             // that arrival prose is coming. With no key configured one never does, and without
@@ -827,8 +960,7 @@ public final class WsHandler {
 
     private void openScene(WsContext ctx) {
         if (dm != null) {
-            var sink = turnSink(ctx);
-            turns.submit(() -> dm.openScene(sink, false));
+            submitTurn(ctx, sink -> dm.openScene(sink, false));
         } else {
             // The client holds input until the opening ends, even on a keyless server.
             send(ctx, new ServerMessage.NarrationEnd());
@@ -856,13 +988,13 @@ public final class WsHandler {
             return;
         }
         if (engine.state().ending().isPresent()) {
-            turns.submit(() -> dm.narrateClose(closeFacts(facts), turnSink(ctx)));
+            submitTurn(ctx, sink -> dm.narrateClose(closeFacts(facts), sink));
             return;
         }
         if (facts.isEmpty()) {
             return;
         }
-        turns.submit(() -> dm.narrateCombat(facts, turnSink(ctx)));
+        submitTurn(ctx, sink -> dm.narrateCombat(facts, sink));
     }
 
     private List<String> closeFacts(List<String> facts) {
@@ -975,7 +1107,7 @@ public final class WsHandler {
         }
         String actorId = hero();
         // Recall, not a turn: emberdelve-5md.
-        turns.submit(() -> dm.narrateMarker(actorId, marker, turnSink(ctx)));
+        submitTurn(ctx, sink -> dm.narrateMarker(actorId, marker, sink));
     }
 
     /** The hero's id: the first of the party, whichever pregen was picked (M5 phase 3a). */
@@ -1014,22 +1146,27 @@ public final class WsHandler {
         }
 
         // Off the socket thread: this call streams for seconds.
-        turns.submit(() -> dm.handleFreeText(actorId, text, turnSink(ctx)));
+        submitTurn(ctx, sink -> dm.handleFreeText(actorId, text, sink));
     }
 
-    /**
-     * Bumped by every restart. A DM turn still running when DESCEND AGAIN lands belongs to the
-     * delve that ended, and nothing it says may reach the new one — not its narration, not its
-     * end marker, not its hand-off.
-     */
+    /** Capture the room before queuing the worker, even if it won't run until after a crossing. */
+    private void submitTurn(WsContext ctx, Consumer<TurnSink> turn) {
+        var sink = turnSink(ctx);
+        turns.submit(() -> {
+            if (!sink.stale()) turn.accept(sink);
+        });
+    }
+
+    /** Bumped by a restart or a click crossing. A typed crossing completes as part of its turn. */
     private final java.util.concurrent.atomic.AtomicInteger generation =
             new java.util.concurrent.atomic.AtomicInteger();
 
     /** Where a DM turn's narration, diffs and dice go. */
-    private dm.ai.TurnSink turnSink(WsContext ctx) {
+    private TurnSink turnSink(WsContext ctx) {
         int at = generation.get();
-        return new dm.ai.TurnSink() {
-            private boolean stale() {
+        return new TurnSink() {
+            @Override
+            public boolean stale() {
                 return generation.get() != at;
             }
 
