@@ -15,6 +15,7 @@ extends Node3D
 ## `_ready`, so it does nothing in the editor unless something asks it to.
 
 const Appearances := preload("res://world/appearances.gd")
+const WhiteMarks := preload("res://world/white_marks.gd")
 
 const TALL_HEIGHT := 0.9
 const FADE_SECONDS := 0.09
@@ -84,6 +85,8 @@ func configure(prop: Dictionary, _room_id: String) -> void:
 		child.free()
 	mesh.name = "Mesh"
 	add_child(mesh)
+	if prop.get("whiteMarks", false):
+		add_child(WhiteMarks.paint(true))
 	set_meta("mesh_path", path)
 
 

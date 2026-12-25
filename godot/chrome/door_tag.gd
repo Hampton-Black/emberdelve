@@ -67,6 +67,8 @@ static func words(exit: Dictionary) -> Dictionary:
 		where = UNSEEN
 	var facing := String(exit.get("direction", "")).to_upper()
 	var title := "%s DOOR" % facing if not facing.is_empty() else "DOOR"
+	if Table.prop(String(exit.get("id", ""))).get("whiteMarks", false):
+		title += " · WHITE STRIPES"
 	return {"title": title, "caption": "to %s · %s" % [where, CROSS]}
 
 

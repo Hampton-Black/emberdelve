@@ -217,6 +217,9 @@ public final class SiteDresser {
                 .append(siteDressing.premise()).append(' ')
                 .append(siteDressing.whyTheReliquary()).append("\n\n");
         sb.append("This room's job: ").append(roleLine(room.role(), Objective.of(site.rooms()).label)).append("\n\n");
+        WhiteMarks.in(site.rooms(), room).ifPresent(mark -> sb.append("Fixed detail on ")
+                .append(mark.propId()).append(". ").append(mark.description())
+                .append(" The engine describes the paint. Leave it and its meaning out of your prose and danger signs.\n\n"));
         sb.append("The room is ").append(room.width()).append(" by ").append(room.height())
                 .append(" squares. The floor is ")
                 .append(room.floorType().name().toLowerCase().replace('_', ' '))

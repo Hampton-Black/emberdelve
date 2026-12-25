@@ -65,6 +65,7 @@ const WALL_DOORWAY := "kaykit_dungeon/wall_doorway"
 
 const Appearances := preload("res://world/appearances.gd")
 const Clearing := preload("res://world/clearing.gd")
+const WhiteMarks := preload("res://world/white_marks.gd")
 
 ## All floor variants share the two-unit flag and its walking plane.
 ## The top of decoration (candles, stones) is not the top of the paving.
@@ -154,6 +155,13 @@ func build(view: Dictionary, current_room_id: String) -> void:
 	_build_rug(view, size, feature)
 	_build_walls(view, size, feature, party_is_here)
 	if level != Level.BLACK:
+		# The paving belongs to this side of the doorway, even as the door changes hands.
+		for prop in view.get("props", []):
+			if prop.get("whiteMarks", false) and prop.get("type") == "DOOR":
+				var marks := WhiteMarks.paint(false, party_is_here)
+				marks.position = _to_world(_room_id, int(prop.x), int(prop.y), size)
+				marks.rotation.y = deg_to_rad(float(prop.rotation))
+				$Floor.add_child(marks)
 		_build_wall_torches(size, view, level == Level.LIT)
 	if level == Level.BLACK:
 		_darken(self)

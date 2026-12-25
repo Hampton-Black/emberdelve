@@ -5,11 +5,18 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dm.ai.DmClient;
 import dm.content.ContentLoader;
 import dm.content.RoomDefinition;
+import dm.model.Direction;
+import dm.model.Objective;
+import dm.region.Region;
+import dm.region.RegionGenerator;
 import dm.wire.Json;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,6 +39,45 @@ class SiteDresserTest {
     static final SiteDressing SITE = new SiteDressing("The Drowned Chantry",
             "Monks sealed their abbot below the chapel. The river found him first.",
             "The reliquary holds the abbot's finger, and the monks never came back for it.");
+
+    @Test void followOnlyThePaintFromEverySurveyedEntranceToTheRealEquipmentChest() {
+        var generator = new RegionGenerator(CONTENT);
+        var directions = EnumSet.noneOf(Direction.class);
+        var lengths = new HashSet<Integer>();
+        var mine = new SiteDressing("Abandoned Mine", "The crew left their supplies here.", "");
+        for (int seed = 1; seed <= 60; seed++) {
+            var region = generator.generate(seed);
+            var rooms = region.site(Region.Place.ABANDONED_MINE).rooms();
+            var seen = new HashSet<String>();
+            var room = rooms.getFirst();
+            while (true) {
+                assertTrue(seen.add(room.roomId()), "no loops");
+                var mark = WhiteMarks.in(rooms, room).orElseThrow();
+                String prompt = SiteDresser.describeRoom(() -> rooms, room, mine);
+                assertTrue(prompt.contains("Fixed detail on " + mark.propId() + ". " + mark.description()));
+                assertFalse(prompt.contains("Nell"), "the dresser cannot explain the clue");
+                assertFalse(room.prop(mark.propId()).hidden());
+                if (mark.propId().equals(Objective.EQUIPMENT.id)) {
+                    assertTrue(room.prop(mark.propId()).actions().contains("take"));
+                    break;
+                }
+                var exit = room.exits().stream().filter(e -> e.id().equals(mark.propId())).findFirst().orElseThrow();
+                assertFalse(exit.wayOut());
+                directions.add(exit.direction());
+                assertTrue(mark.description().contains(exit.direction().lowerName()));
+                room = rooms.stream().filter(r -> r.roomId().equals(exit.toRoomId())).findFirst().orElseThrow();
+            }
+            lengths.add(seen.size() - 1);
+            for (var site : region.sites()) {
+                for (var other : site.rooms()) {
+                    if (site.place() == Region.Place.ABANDONED_MINE && seen.contains(other.roomId())) continue;
+                    assertTrue(WhiteMarks.in(site.rooms(), other).isEmpty());
+                }
+            }
+        }
+        assertEquals(Set.of(1, 2), lengths);
+        assertEquals(EnumSet.allOf(Direction.class), directions);
+    }
 
     /** A site with at least one door that has danger behind it. */
     static SiteGenerator.GeneratedSite siteWithSigns() {

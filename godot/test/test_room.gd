@@ -795,6 +795,29 @@ func test_a_neighbour_keeps_the_perimeter_that_overhangs_the_shared_run() -> voi
 		"nothing else of the crypt's perimeter is given up")
 
 
+func test_white_stripes_stay_on_the_marked_side_and_do_not_name_the_unseen_room() -> void:
+	var mine := _two_rooms("crypt", ["gallery"])
+	mine.rooms[0].props = [{"id": "door-north", "type": "DOOR", "x": 6, "y": 11,
+		"rotation": 180, "whiteMarks": true}]
+	var world := _world_with_scene(mine) as World
+	var marks := world.get_node("Room/Floor/WhiteMarks") as MeshInstance3D
+	var square := world.grid_to_world("crypt", 6, 11)
+	assert_eq(marks.position, square)
+	assert_eq(marks.mesh.get_surface_count(), 2)
+	assert_false(world.has_node("Neighbours/gallery/Floor/WhiteMarks"))
+	var tag: GDScript = load("res://chrome/door_tag.gd")
+	var text: Dictionary = tag.words(Table.exit_by_id("door-north"))
+	assert_eq(text.title, "NORTH DOOR · WHITE STRIPES")
+	assert_string_contains(text.caption, "somewhere unseen")
+
+	var next := _two_rooms("gallery")
+	next.rooms[0].props = mine.rooms[0].props
+	Table.set_scene(next)
+	assert_false(world.has_node("Room/Floor/WhiteMarks"))
+	assert_true(world.has_node("Neighbours/crypt/Floor/WhiteMarks"))
+	assert_eq(tag.words(Table.exit_by_id("door-south")).title, "SOUTH DOOR")
+
+
 func test_the_shared_plane_carries_one_set_of_stone_and_one_door() -> void:
 	# Two walls fighting for one depth showed in play as a door with two ring handles and then
 	# as noise across the seam. From either side the plane is drawn exactly once: the crypt owns

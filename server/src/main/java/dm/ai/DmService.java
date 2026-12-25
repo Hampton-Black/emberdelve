@@ -3,6 +3,7 @@ package dm.ai;
 import dm.content.RoomDefinition;
 import dm.engine.ClockTables;
 import dm.engine.GameEngine;
+import dm.generate.WhiteMarks;
 import dm.model.ClockId;
 import dm.model.Combatant;
 import dm.model.Consumable;
@@ -1104,6 +1105,7 @@ public final class DmService {
         appendFire(sb, room, state);
 
         sb.append("## What the player can see\n\n");
+        var paint = WhiteMarks.in(engine.rooms().all(), room);
         for (var prop : room.props()) {
             if (taken.contains(prop.id())) continue;
             if (!prop.hidden() || revealed.contains(prop.id())) {
@@ -1115,6 +1117,8 @@ public final class DmService {
                 if (prop.description() != null && !prop.description().isBlank()) {
                     sb.append(" — ").append(prop.description());
                 }
+                paint.filter(mark -> mark.propId().equals(prop.id()))
+                        .ifPresent(mark -> sb.append(" ").append(whiteMarks(state, mark)));
                 sb.append("\n");
             }
         }
@@ -1444,6 +1448,17 @@ public final class DmService {
         return names.size() == 1
                 ? "In second person, “you” means " + names.getFirst() + ", the only party member."
                 : "Use second person. The entire party is " + String.join(", ", names) + ".";
+    }
+
+    private static String whiteMarks(WorldState state, WhiteMarks mark) {
+        var informed = state.travel().filter(Travel::readNellsNote);
+        if (informed.isEmpty()) {
+            return mark.description() + " Describe only the paint. Its purpose and maker are unknown.";
+        }
+        boolean recovered = state.holdingObjective()
+                || informed.get().completed().contains(Region.Place.ABANDONED_MINE);
+        return mark.description() + " These match the marks in Nell’s note about the supplies."
+                + (recovered ? " You already recovered that cache." : "");
     }
 
     private static String objective(WorldState state) {

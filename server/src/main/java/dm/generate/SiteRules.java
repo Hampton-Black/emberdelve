@@ -178,8 +178,8 @@ public final class SiteRules {
     }
 
     /** The rooms from the entrance to {@code target}, both ends included, in a tree. */
-    private static List<String> pathTo(RoomDefinition entrance, String target,
-                                       Map<String, RoomDefinition> byId) {
+    static List<String> pathTo(RoomDefinition entrance, String target,
+                               Map<String, RoomDefinition> byId) {
         var parent = new LinkedHashMap<String, String>();
         parent.put(entrance.roomId(), null);
         var queue = new ArrayDeque<RoomDefinition>();

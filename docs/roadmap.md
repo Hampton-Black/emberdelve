@@ -59,8 +59,9 @@ after a detour. The DM names the door and [calls the final blow](notes/voice.md#
 before a clearing returns to the road.
 The [DM’s current view](notes/voice.md#who-and-what-is-here) now separates
 living opponents from bodies and tracks the solo hero, taken prizes and
-the contract through extraction. The next integrated playtest will check
-how those facts come through in narration.
+the contract through extraction. [Nell’s white marks](notes/room-interiors.md#white-marks-in-the-mine)
+lead from the mine entrance to the equipment chest on each layout. The next
+integrated playtest will check how those facts come through in narration.
 
 [Phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
 adds wetlands, exposed lakebed and reusable environment pieces to the Vale.

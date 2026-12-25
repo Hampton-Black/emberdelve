@@ -1,5 +1,7 @@
 package dm.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.List;
 
 /**
@@ -23,7 +25,9 @@ public record Prop(
         int rotation,
         boolean hidden,
         List<String> actions,
-        String appearance
+        String appearance,
+        /** Surface detail on a visible door or chest. Never a separate pick target. */
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean whiteMarks
 ) {
     public Prop {
         actions = actions == null ? List.of() : List.copyOf(actions);
@@ -39,7 +43,12 @@ public record Prop(
         this(id, type, x, y, rotation, hidden, actions, "");
     }
 
+    public Prop(String id, PropType type, int x, int y, int rotation, boolean hidden,
+                List<String> actions, String appearance) {
+        this(id, type, x, y, rotation, hidden, actions, appearance, false);
+    }
+
     public Prop revealed() {
-        return new Prop(id, type, x, y, rotation, false, actions, appearance);
+        return new Prop(id, type, x, y, rotation, false, actions, appearance, whiteMarks);
     }
 }

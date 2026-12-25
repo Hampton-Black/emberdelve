@@ -5,6 +5,7 @@ import dm.content.ContentLoader;
 import dm.content.Dressings;
 import dm.content.EntityDefinition;
 import dm.content.RoomDefinition;
+import dm.generate.WhiteMarks;
 import dm.model.LightingPreset;
 import dm.model.ClockId;
 import dm.model.Consumable;
@@ -958,11 +959,12 @@ public final class GameEngine {
     /** A room's props as the client may see them: hidden ones withheld unless revealed there. */
     private List<Prop> visiblePropsOf(RoomDefinition def, Set<String> revealed) {
         var taken = state().takenIn(def.roomId());
+        var marked = WhiteMarks.in(rooms.all(), def).map(WhiteMarks::propId).orElse("");
         return def.props().stream()
                 .filter(p -> !p.hidden() || revealed.contains(p.id()))
                 .filter(p -> !taken.contains(p.id()))
                 .map(p -> new Prop(p.id(), p.type(), p.x(), p.y(), p.rotation(), false, p.actions(),
-                        Appearances.orDefault(p.type(), p.appearance())))
+                        Appearances.orDefault(p.type(), p.appearance()), marked.equals(p.id())))
                 .toList();
     }
 

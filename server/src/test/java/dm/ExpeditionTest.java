@@ -8,6 +8,7 @@ import dm.engine.DiceRoller;
 import dm.engine.GameEngine;
 import dm.engine.Rooms;
 import dm.engine.ScriptedDiceRoller;
+import dm.model.Consumable;
 import dm.model.Diff;
 import dm.model.Event;
 import dm.model.Exit;
@@ -316,6 +317,43 @@ class ExpeditionTest {
         assertEquals(watches + 3, picture().path("watches").asInt());
         socket.connect(null);
         assertTrue(picture().has("land"), "a newly attached client needs the surface");
+    }
+
+    @Test void thePaintIsVisibleBeforeReadingAndTheNoteExplainsItEvenWithoutTakingTheBundle()
+            throws InterruptedException {
+        connect(new ScriptedDiceRoller(6));
+        follow("ORE_CARTS");
+        var prose = new ScriptedDmClient();
+        var dm = new DmService(new ScriptedDmClient(), prose, engine, content.prompt("dm-tools"),
+                content.prompt("dm"), content.prompt("dm-reconcile"));
+        // No dress calls. Inspecting only the mine entrance has left the note unread.
+        socket = new WsHandler(engine, dm, false, false, frames::add, null, game);
+        String first = mineEntrance(prose, false);
+        send("enterExit", "exitId", wayOut());
+        send("travel", "action", "walk", "place", "BUNDLE");
+        finishWalk();
+        send("travel", "action", "walk", "place", "MINE");
+        finishWalk();
+        assertEquals(2, engine.state().consumableCount(Consumable.POTION));
+        assertEquals(first, mineEntrance(prose, true));
+    }
+
+    private String mineEntrance(ScriptedDmClient prose, boolean read) throws InterruptedException {
+        assertEquals(read, travel().readNellsNote());
+        frames.clear();
+        send("travel", "action", "enter", "place", "ABANDONED_MINE");
+        var scene = assertInstanceOf(ServerMessage.Scene.class, frames.remove()).scene();
+        var marks = scene.rooms().stream().flatMap(r -> r.props().stream())
+                .filter(dm.model.Prop::whiteMarks).toList();
+        assertEquals(1, marks.size(), "the unvisited rooms carry no paint");
+        assertEquals(dm.model.PropType.DOOR, marks.getFirst().type());
+        assertTrue(marks.getFirst().actions().isEmpty());
+        heard();
+        String prompt = prose.conversations().getLast().getFirst().content();
+        assertTrue(prompt.contains("two white stripes"));
+        assertEquals(read, prompt.contains("Nell’s note"));
+        assertEquals(!read, prompt.contains("purpose and maker are unknown"));
+        return marks.getFirst().id();
     }
 
     @Test void aTypedExitAlsoStopsTheRoomTurnAndReturnsToTheSurvey() throws Exception {

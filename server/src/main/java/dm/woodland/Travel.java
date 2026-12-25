@@ -68,6 +68,11 @@ public record Travel(Walk.State walk, int watches, int origin, Optional<Event.Si
         return entry.map(Event.SiteChosen::place);
     }
 
+    /** Reading the note under the flap and taking the supplies are separate actions. */
+    public boolean readNellsNote() {
+        return walk.read().contains(Woodland.Place.BUNDLE);
+    }
+
     public boolean outdoors() {
         return entry.isEmpty() && clearing.isEmpty() && ending.isEmpty();
     }

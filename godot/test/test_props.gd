@@ -100,6 +100,26 @@ func test_a_reveal_instances_the_prop() -> void:
 	assert_eq(_props(world).get_child_count(), 5)
 
 
+func test_white_marks_belong_to_the_chest_and_leave_with_it() -> void:
+	var store := CRYPT.duplicate(true)
+	store.props = [
+		{"id": "equipment-cache", "type": "CONTAINER", "appearance": "chest",
+			"x": 6, "y": 7, "rotation": 90, "whiteMarks": true, "actions": ["take"]},
+		{"id": "chest", "type": "CONTAINER", "appearance": "chest", "x": 8, "y": 5},
+	]
+	Table.set_scene(SceneFixtures.scene(store))
+	var world := _world_tree() as World
+	var chest := _prop(world, "equipment-cache")
+	assert_true(chest.has_node("WhiteMarks"))
+	assert_false(_prop(world, "chest").has_node("WhiteMarks"))
+	world.rig.settle("EXPLORATION")
+	var centre := world._visual_aabb(chest).get_center()
+	assert_eq(world.pick_at(world.rig.unproject_position(centre)).target_id, "equipment-cache")
+	Table._apply_now([{"kind": "PropRemoved", "propId": "equipment-cache", "holdingObjective": true}])
+	assert_null(_prop(world, "equipment-cache"))
+	assert_false(world.has_node("Props/crypt/equipment-cache/WhiteMarks"))
+
+
 # The Fox Vigil, seed 159595563. A SIGIL shares the pickup square.
 func test_search_reveals_a_pickable_bag_on_the_sill_and_leaves_it_empty_on_return() -> void:
 	var study := CRYPT.duplicate(true)

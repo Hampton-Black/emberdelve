@@ -225,6 +225,12 @@ and a return visit preserves the items already taken. Ordinary alcove caches
 and the optional hoard count as loot. `EndingReport` subtracts recovered supplies
 when calculating what the party brought in.
 
+`Travel.readNellsNote` checks the inspection of the oilcloth bundle in
+`walk.read()`. The [white marks](room-interiors.md#white-marks-in-the-mine)
+are visible on every trip. Reading the note lets the DM explain where they
+lead even if the party leaves the outside share behind. The party can take
+the underground cache without reading the note.
+
 At watch 9 the falling water gives warning. At 11 the bell sounds once. The
 expedition continues. The next abbey entrance starts at ALERT 2, or ALERT 1 if
 the party brought out the prison ward. The other entrances start at ALERT 0.

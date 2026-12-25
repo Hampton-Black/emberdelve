@@ -13,6 +13,18 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Nell’s white marks (`emberdelve-4ny`).** In
+[Corwin’s expedition](evidence/m6/phase-4-corwin.md) the oilcloth note
+at 418 promised marks missing from all five mine rooms. Rendering that
+survey again shows stripes at the north door twice. At the
+[fork](evidence/m6/mine-white-marks.png) (508) west still leads towards
+the hoard. North leads to the [striped chest](evidence/m6/mine-equipment-cache.png)
+(726). `ContinuityTest` checks the chest at 713, its removal at 728 and
+the surviving paint back at the fork at 733. `SiteDresserTest` followed
+the paint on region seeds 1–60, covering all four directions and routes
+of one and two doors. `ExpeditionTest` enters before reading, then reads
+the note, leaves the bundle and returns. Live narration still needs a listen.
+
 **2026-12-24 · Narration continuity (`emberdelve-isc`, `emberdelve-43t`,
 `emberdelve-3w5`, `emberdelve-efb`).** `ContinuityTest` folds
 [Wren’s expedition](evidence/m6/phase-4-wren.md) up to the escape, the

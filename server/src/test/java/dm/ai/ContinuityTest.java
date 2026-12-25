@@ -14,6 +14,7 @@ import dm.model.RegionEnding;
 import dm.model.RollResult;
 import dm.region.Region;
 import dm.state.EventLog;
+import dm.wire.Json;
 import dm.woodland.WatchLoop;
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +80,41 @@ class ContinuityTest {
         assertFalse(context.toLowerCase().contains("wolf"));
         assertFalse(context.contains("## Room"));
         assertFalse(context.contains(engine.state().region().orElseThrow().lore().history()));
+    }
+
+    @Test void corwinsMineMarksNorthTwiceAndLeavesTheWestBranchAlone() {
+        // 418 is the oilcloth note. Use the original survey and dressings, including
+        // the return from the hoard. None of those old descriptions mentioned paint.
+        for (int line : List.of(486, 508, 525, 582, 705, 713, 728, 733)) {
+            var engine = through(CORWIN, line);
+            var marked = new ArrayList<String>();
+            for (var room : engine.scene().rooms()) {
+                for (var prop : room.props()) {
+                    if (Json.MAPPER.valueToTree(prop).path("whiteMarks").asBoolean()) {
+                        assertTrue(room.visited());
+                        if (room.roomId().equals(engine.state().roomId())) marked.add(prop.id());
+                    }
+                }
+            }
+            var expected = switch (line) {
+                case 486, 508, 705, 733 -> List.of("door-north");
+                case 713 -> List.of("equipment-cache");
+                default -> List.of();
+            };
+            assertEquals(expected, marked, "line " + line);
+            var service = dm(engine, new ScriptedDmClient());
+            for (var prose : List.of(true, false)) {
+                String room = service.worldState(prose);
+                assertEquals(!expected.isEmpty(), room.contains("two white stripes"), "line " + line);
+                if (!expected.isEmpty()) assertTrue(room.contains("Nell’s note"), "line " + line);
+                if (line == 508) {
+                    assertTrue(room.contains("north doorway"));
+                    assertTrue(room.contains("A sign of what is beyond"));
+                    assertFalse(room.contains("Cracked Coin Coffin"));
+                }
+                if (line == 733) assertTrue(room.contains("already recovered"));
+            }
+        }
     }
 
     @Test void avoidingTheTrailDuringCampDoesNotSendCorwinWalking() {

@@ -714,6 +714,14 @@ leaves the mine objective open. Keep this split across the first seeds
 and tune the quantities in play. Phase 1D can test the choice at the
 entrance before the party can go inside.
 
+**Settled white marks, 2026-12-24.** Two white stripes mark the paving
+inside each doorway to follow from the mine entrance to the equipment
+cache. The same stripes mark the chest lid. Anyone can follow them on
+their first visit. Until the party reads the oilcloth note, the DM can
+describe the paint and leaves its meaning open. Reading the note lets
+the DM connect the marks to Nell’s supplies even if the party leaves
+the outside bundle behind. The paint on the paving survives the pickup.
+
 **Later variation.** Let the expedition's circumstances determine where
 the crew stowed the equipment. Generate the traces they left behind from
 the same events, so the player can work out where to look on that seed.

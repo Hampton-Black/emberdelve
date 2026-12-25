@@ -17,6 +17,21 @@ checks reachability with `SpatialValidator`, exit access with `SiteGenerator.exi
 and the whole site with `SiteRules`. A fresh generation can differ from an older build at the
 same seed. Replay uses the recorded `SiteLaidOut`.
 
+## White marks in the mine
+
+`WhiteMarks.in` follows the unique path in the recorded `SiteLaidOut` from
+the entrance to `equipment-cache`. The stripes mark the next door towards
+the cache and, in the last room, the chest itself. The return side and the
+hoard branch get no paint. `SiteDresser` gets the fixed detail so its danger
+signs can stand alongside it. `DmService` supplies the same description
+even on an undressed site or a replay with an older dressing.
+
+`GameEngine.visiblePropsOf` sets `whiteMarks` on the visible door or chest.
+`white_marks.gd` draws two strokes on the paving or the lid without a pick
+volume. The door tag names the stripes and keeps the usual discovery text.
+The paving stays with its room when the door changes hands and dims on
+leaving. Taking the chest removes the paint on its lid with it.
+
 ## Hidden caches
 
 After composition, `SiteFurnisher.alcove` checks free perimeter squares one step
