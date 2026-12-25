@@ -8,12 +8,14 @@ import dm.engine.DiceRoller;
 import dm.engine.GameEngine;
 import dm.engine.Rooms;
 import dm.engine.ScriptedDiceRoller;
+import dm.generate.SiteDresser;
 import dm.model.Consumable;
 import dm.model.Diff;
 import dm.model.Event;
 import dm.model.Exit;
 import dm.model.RegionEnding;
 import dm.region.Encounter;
+import dm.region.Region;
 import dm.replay.ReplayRunner;
 import dm.state.EventLog;
 import dm.wire.Json;
@@ -36,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ExpeditionTest {
     private final ContentLoader content = new ContentLoader();
     private final LinkedBlockingQueue<ServerMessage> frames = new LinkedBlockingQueue<>();
-    private final Expedition game = new Expedition(new AtomicLong(1)::getAndIncrement, null, "none", "none");
+    private Expedition game = new Expedition(new AtomicLong(1)::getAndIncrement, null, "none", "none");
     private GameEngine engine;
     private WsHandler socket;
 
@@ -177,7 +179,9 @@ class ExpeditionTest {
         var log = new EventLog();
         events.subList(0, 415).forEach(log::append);
         engine = new GameEngine(content, log, dice);
-        socket = new WsHandler(engine, null, false, false, frames::add, null, game);
+        // Hold an enemy-first meeting at NarrationEnd until the client acknowledges the threat.
+        socket = new WsHandler(engine, null, false, false, frames::add, null, game)
+                .withLiveTimings(WsHandler.REACTION_TIMEOUT_MS, WsHandler.REACTION_SHOW_TIMEOUT_MS);
         for (int cell : List.of(97145, 96467, 97145, 96467)) {
             send("travel", "actorId", "wizard", "action", "walk", "cell", String.valueOf(cell));
             send("travel", "actorId", "wizard", "action", "advance", "cell", String.valueOf(cell));
@@ -442,6 +446,76 @@ class ExpeditionTest {
         assertFalse(camp.has("land"));
         assertEquals(2, camp.path("watches").asInt());
         assertEquals(1, engine.log().events().stream().filter(Event.PartySpawned.class::isInstance).count());
+    }
+
+    @Test void sightingStartsOnePassWhileThePartyKeepsWalkingAndReusesItOnReturn() throws Exception {
+        var calls = new AtomicLong();
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        game = new Expedition(() -> 1, (layout, premise) -> {
+            // The road can also afford a distant view of the abbey.
+            if (!premise.name().equals("Abandoned Mine")) return ExpeditionDemo.delayed(0).dress(layout, premise);
+            calls.incrementAndGet();
+            assertEquals(5, layout.rooms().size());
+            started.countDown();
+            try {
+                assertTrue(release.await(5, TimeUnit.SECONDS));
+            } catch (InterruptedException e) {
+                throw new AssertionError(e);
+            }
+            return ExpeditionDemo.delayed(0).dress(layout, premise);
+        }, "none", "none");
+        connect(new ScriptedDiceRoller(6));
+        assertEquals(2, picture().at("/land/chart/sites").size());
+        send("travel", "action", "followPreview", "place", "ORE_CARTS");
+        assertThrows(IllegalArgumentException.class, () -> send("travel", "action", "enter", "place", "ABANDONED_MINE"));
+        assertEquals(0, calls.get());
+        try {
+            send("travel", "action", "follow", "place", "ORE_CARTS");
+            finishWalk();
+            assertTrue(started.await(2, TimeUnit.SECONDS));
+            send("travel", "action", "walk", "place", "MINE");
+            finishWalk();
+            assertEquals("ABANDONED_MINE", picture().at("/entrance/id").asText());
+            assertThrows(IllegalArgumentException.class, () -> send("travel", "actorId", "wizard",
+                    "action", "enter", "place", "ABANDONED_MINE"));
+            assertTrue(engine.log().events().stream().noneMatch(e -> e instanceof Event.SiteChosen
+                    || e instanceof Event.SiteDressed || e instanceof Event.RoomDressed));
+        } finally {
+            release.countDown();
+        }
+        for (int visit = 0; visit < 2; visit++) {
+            send("travel", "action", "enter", "place", "ABANDONED_MINE");
+            assertEquals(Region.Place.ABANDONED_MINE, travel().inside().orElseThrow());
+            send("enterExit", "exitId", wayOut());
+        }
+        assertEquals(1, calls.get());
+        assertEquals(2, engine.log().events().stream().filter(Event.SiteDressed.class::isInstance).count());
+        // Even the same seed in a fresh expedition must have its own words.
+        frames.clear();
+        connect(new ScriptedDiceRoller(6));
+        follow("ORE_CARTS");
+        send("travel", "action", "enter", "place", "ABANDONED_MINE");
+        assertEquals(2, calls.get());
+    }
+
+    @Test void aFailedSightingIsReportedOnlyAtTheDoorAndAnExplicitRetryStartsFresh() {
+        var calls = new AtomicLong();
+        game = new Expedition(() -> 1, (layout, premise) -> {
+            if (premise.name().equals("Abandoned Mine") && calls.incrementAndGet() == 1)
+                throw new SiteDresser.DressFailed("missing room");
+            return ExpeditionDemo.delayed(0).dress(layout, premise);
+        }, "none", "none");
+        connect(new ScriptedDiceRoller(6));
+        follow("ORE_CARTS");
+        assertEquals("ABANDONED_MINE", picture().at("/entrance/id").asText());
+        assertThrows(SiteDresser.DressFailed.class,
+                () -> send("travel", "action", "enter", "place", "ABANDONED_MINE"));
+        assertTrue(travel().outdoors());
+        assertTrue(engine.log().events().stream().noneMatch(Event.SiteChosen.class::isInstance));
+        send("travel", "action", "enter", "place", "ABANDONED_MINE");
+        assertEquals(2, calls.get());
+        assertEquals("equipment cache", engine.scene().objectiveName());
     }
 
     @Test void optionalExitGoesBackToTheDoorWithoutSendingAnotherLandscapeOrADelveEnding() {

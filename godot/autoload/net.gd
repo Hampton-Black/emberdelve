@@ -15,6 +15,7 @@ signal diffs(list: Array)
 signal narration(segment: Dictionary, journal_only: bool)
 signal journey(segment: Dictionary, journal_only: bool)
 signal narration_end()
+signal crossing_requested(start_us: int, kind: String)
 signal roll(result: Dictionary)
 signal save_group(results: Array)
 signal reaction_result(prompt_id: String, result: Dictionary)
@@ -165,6 +166,12 @@ var outbound: Array[Dictionary] = []
 
 
 func send(message: Dictionary) -> void:
+	# A typed action only becomes a crossing if a destination actually comes back.
+	var kind := String(message.get("type", ""))
+	if kind in ["enterExit", "freeText"] or (kind == "travel" and message.get("action") == "enter"):
+		message = message.duplicate()
+		message.crossingId = Time.get_ticks_usec()
+		crossing_requested.emit(message.crossingId, "enter" if kind == "travel" else kind)
 	outbound.append(message)
 	if _socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
 		push_warning("[net] dropped message, socket not open: " + str(message))

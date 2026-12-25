@@ -777,6 +777,12 @@ in the generated rooms. A site with the beasts theme might have bats
 and rats but no wolves. Keep the rooms and occupant list hidden and
 respect the discovery rules for the Ancient Prison.
 
+**Room descriptions, 2026-12-24.** Start the room dress pass when the
+party first sees the entrance on the ground. Keep the words for that
+expedition, including a return visit. The starting survey alone cannot
+trigger the pass. Entering still requires the party at the identified
+entrance. Entry owns the site events and any late ALERT.
+
 **Settled investigation controls.** The player can click discovered
 evidence to investigate it or ask the DM about it in their own words.
 Both use what the party has observed. The player can describe what they

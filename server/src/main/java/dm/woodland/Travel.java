@@ -89,13 +89,17 @@ public record Travel(Walk.State walk, int watches, int origin, Optional<Event.Si
         })).orElseThrow().hex();
     }
 
-    /** A sighting from the crest is not an approach. The sealed door also needs identification. */
-    public boolean atEntrance(Region.Place place) {
-        var mark = switch (place) {
+    static Woodland.Place landmark(Region.Place place) {
+        return switch (place) {
             case DROWNED_ABBEY -> Woodland.Place.ABBEY;
             case ABANDONED_MINE -> Woodland.Place.MINE;
             case ANCIENT_PRISON -> Woodland.Place.DOOR;
         };
+    }
+
+    /** A sighting from the crest is not an approach. The sealed door also needs identification. */
+    public boolean atEntrance(Region.Place place) {
+        var mark = landmark(place);
         return outdoors() && walk.route().isEmpty() && walk.found().contains(mark)
                 && (mark != Woodland.Place.DOOR || walk.read().contains(mark))
                 && Trails.atWaypoint(walk.land(), walk.at(), walk.target(mark), walk.paths());

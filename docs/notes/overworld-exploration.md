@@ -303,6 +303,20 @@ the walk and leaves the party free to turn back. At a discovered entrance
 the server offers entry. The room layout is the one that supplied the
 entrance signs. With a DM, `SiteDresser` gets that layout and the Vale premise.
 
+`WatchLoop.reveal` tells `Expedition` when the abbey, mine or sealed
+doorway first comes into view. Each sighting starts one background pass
+for that site's five rooms. A label on the starting survey or a route
+preview cannot start it. The worker sees only the surveyed rooms and
+premise. The sealed doorway still needs inspection to identify it.
+
+`GameEngine.requireEntrance` validates the approach and actor before
+waiting for any unfinished work. Only entry records the choice and
+dressing, applies the current deadline and ward, and sends the board.
+Revisits reuse the same descriptions. A failed pass surfaces at the door
+and a second entry request can retry it. Returning to the title discards
+the preparations. Replay reads the recorded words. See the
+[crossing measurements](latency.md#dungeon-crossings).
+
 `travel_hud.gd` uses the [shared controls](../evidence/m6/phase-4.md#shared-travel-controls)
 in the expedition. The standalone walks keep their seed and size controls.
 The party ring and quiet bar read the members and supply counts from

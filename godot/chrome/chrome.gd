@@ -139,6 +139,7 @@ func _place_input() -> void:
 ## The viewport stays full size. The camera eases to this destination with the
 ## combat flip, so the same local pixel is used for projecting and picking.
 func _process(_delta: float) -> void:
+	_measure_control()
 	var world := %WorldView.get_node("SubViewport/World") as World
 	if world == null or world.rig == null:
 		return
@@ -150,6 +151,30 @@ func _process(_delta: float) -> void:
 		if bottom - top > 48.0:
 			free = Rect2(0, top - origin.y, free.size.x, bottom - top).grow(-14.0)
 	world.rig.usable_rect = free
+
+
+## Observe the first usable frame. A scene can already exist behind the fade, a
+## reaction can precede the hero's turn, and walking can precede the last sentence.
+func _measure_control() -> void:
+	var sample := Table.crossing_metrics
+	if sample == null or not sample.control.is_empty() or not sample.times.has("ready"):
+		return
+	if $Fade.visible or $Overlay/Title.visible or %JournalPanel.visible or %CheckOverlay.visible:
+		return
+	if $Overlay/Ending.visible:
+		sample.first_control("ending")
+	elif %ReactionPanel.visible:
+		sample.mark("reaction")
+	elif Table.on_foot:
+		if $RegionView.visible and $RegionView.can_process() and not $RegionView/SubViewport/Vale.pending:
+			sample.first_control("walk")
+	elif $Frame.visible and $Frame.can_process():
+		if Table.can_walk():
+			sample.first_control("walk")
+		elif Table.mode == "COMBAT" and not Table.actions_held() and Table.scene.get("combat") is Dictionary:
+			var active := Table.entity(String(Table.scene.combat.get("activeId", "")))
+			if active.get("isPlayerControlled", false):
+				sample.first_control("turn")
 
 
 func _modal() -> bool:

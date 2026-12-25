@@ -39,6 +39,7 @@ public final class WatchLoop {
     private Narrator narrator;
     private Consumer<NarrationSegment> output = ignored -> {};
     private Consumer<Observation> observations = observation -> narrate(observation, this::say);
+    private Consumer<Region.Place> sighting = ignored -> {};
 
     public WatchLoop(GameEngine engine) {
         this.engine = engine;
@@ -56,6 +57,11 @@ public final class WatchLoop {
     /** The socket collects these until it has sent the resulting position and any warning. */
     public void onObservation(Consumer<Observation> observations) {
         this.observations = observations;
+    }
+
+    /** Only the live socket prepares rooms. Replay and the route harness never call a model. */
+    public void onSighting(Consumer<Region.Place> sighting) {
+        this.sighting = sighting;
     }
 
     public void start(Region region, int width) {
@@ -188,10 +194,15 @@ public final class WatchLoop {
             var observations = fresh.stream().map(s.stories()::glimpse).toList();
             append(new Event.HexRevealed(Instant.now(), hex, observations));
         }
-        return fresh.stream().filter(p -> switch (p) {
-            case MINE, DOOR, ABBEY -> true;
-            default -> false;
-        }).map(p -> "In sight: " + s.label(p) + ".").toList();
+        var sights = new ArrayList<String>();
+        for (var mark : fresh) {
+            for (var place : Region.Place.values()) {
+                if (Travel.landmark(place) != mark) continue;
+                sighting.accept(place);
+                sights.add("In sight: " + s.label(mark) + ".");
+            }
+        }
+        return List.copyOf(sights);
     }
 
     public void leftOptionalSite(String actorId) {

@@ -25,6 +25,9 @@ func _ready() -> void:
 	add_theme_constant_override("separation", Palette.px(10))
 	_build()
 	visible = false
+	Table.scene_changed.connect(func() -> void:
+		if Table.combat_held():
+			_hide())
 	Table.transcript_changed.connect(_on_transcript)
 	Table.started_changed.connect(_on_transcript)
 	Table.roll_thrown.connect(func(_r) -> void: _answer())
@@ -60,7 +63,7 @@ static func shows(sent_at: int, now: int, answered: bool) -> bool:
 
 
 func _on_transcript() -> void:
-	if not Table.awaiting_dm or not Table.started:
+	if not Table.awaiting_dm or not Table.started or Table.combat_held():
 		_sent_at = -1
 		_answered = false
 		_hide()

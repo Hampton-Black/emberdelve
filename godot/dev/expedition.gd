@@ -40,6 +40,12 @@ func _settle() -> void:
 	await get_tree().process_frame
 	while Table.actions_held() or $Chrome/Fade.visible or (Table.on_foot and vale.pending):
 		await get_tree().process_frame
+	var sample := Table.crossing_metrics
+	if sample != null and not sample.destination.is_empty():
+		# Chrome observes control on the first frame after the fade has gone.
+		await get_tree().process_frame
+		_check(sample.times.has("ready") and not sample.control.is_empty(),
+				"Missing first control for " + sample.destination)
 	_check($Chrome/RegionView.visible == Table.on_foot and $Chrome/Frame.visible != Table.on_foot,
 			"Both worlds visible or wrong viewport")
 	_check(dungeon == $Chrome/Frame/Playfield/WorldView/SubViewport/World, "Recreated dungeon")

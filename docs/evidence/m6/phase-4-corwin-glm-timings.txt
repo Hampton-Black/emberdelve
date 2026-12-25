@@ -1,0 +1,341 @@
+Selected timings in original log order. Numbers on the left are source line numbers.
+Combat descriptions and running session summaries are omitted. TTS rows cover the night in camp.
+
+Wren · 20261224-233038-062422b4 · deepseek-v4-1-flash-1214-unrestricted
+
+server  40  OPENING  first token 1170ms  total 1532ms  395 chars
+server  44  COMBAT INTRO  76 chars  sentence
+server  50  COMBAT   first token 603ms  total 1023ms  197 chars
+server  56  COMBAT   first token 1142ms  total 1750ms  202 chars
+server  62  COMBAT   first token 969ms  total 1676ms  201 chars
+server  68  COMBAT   first token 1536ms  total 1981ms  177 chars
+server  79  turn: FIRST FEEDBACK 1295ms | tools 2507ms (1 calls, 0 rejected) | prose 2723ms first-token 1807ms | reconcile 1797ms (0 applied) | total 7027ms
+server  84  COMBAT INTRO  18 chars  roster
+server  86  turn: FIRST FEEDBACK 1617ms | tools 2837ms (2 calls, 0 rejected) | prose 1393ms first-token 988ms | reconcile 0ms (0 applied) | total 4230ms
+server  89  COMBAT   first token 604ms  total 748ms  129 chars
+server 115  COMBAT INTRO  80 chars  sentence
+server 121  COMBAT   first token 551ms  total 812ms  183 chars
+server 126  COMBAT   first token 618ms  total 934ms  199 chars
+server 135  turn: FIRST FEEDBACK 1110ms | tools 2461ms (1 calls, 0 rejected) | prose 3041ms first-token 2398ms | reconcile 1217ms (1 applied) | total 6719ms
+server 143  COMBAT INTRO  26 chars  roster
+server 149  COMBAT   first token 745ms  total 1016ms  206 chars
+server 157  COMBAT   first token 803ms  total 1299ms  255 chars
+server 173  COMBAT INTRO  18 chars  roster
+server 179  COMBAT   first token 1652ms  total 1855ms  205 chars
+server 186  COMBAT   first token 913ms  total 1606ms  285 chars
+server 194  COMBAT   first token 932ms  total 1269ms  199 chars
+client   9  [combat] depth held 5908 ms before initiative
+client  10  [combat] depth-2 held 7778 ms before initiative
+client  11  [combat] hoard held 3053 ms before initiative
+client  12  [combat] depth-2 held 4877 ms before initiative
+
+Corwin · 20261225-032354-b85d84e0 · glm-5-3-flash-uncensored
+
+server  44  DRESS place=ABANDONED_MINE seed=4231789746841 started
+server  48  DRESS place=ABANDONED_MINE seed=4231789746841 total_ms=6253
+server  69  CROSSING id=371974394 place=ABANDONED_MINE dress=ready lead_ms=92899 wait_ms=0
+server  70  CROSSING id=371974394 request=enter destination=entrance scene_sent_ms=21
+server  74  OPENING  first token 1293ms  total 1961ms  431 chars
+server  78  CROSSING id=432312029 request=enterExit destination=objective scene_sent_ms=6
+server  91  CROSSING id=481779968 request=enterExit destination=depth-2 scene_sent_ms=37
+server  93  COMBAT INTRO  20 chars  roster
+server  99  COMBAT   first token 1007ms  total 1228ms  225 chars
+server 106  COMBAT   first token 641ms  total 857ms  249 chars
+server 112  COMBAT   first token 540ms  total 778ms  238 chars
+server 118  COMBAT   first token 652ms  total 932ms  229 chars
+server 132  turn: FIRST FEEDBACK 1505ms | tools 6209ms (2 calls, 0 rejected) | prose 1209ms first-token 1119ms | reconcile 2191ms (1 applied) | total 9609ms
+server 136  CROSSING id=721468173 request=enterExit destination=objective scene_sent_ms=1
+server 141  CROSSING id=729799027 request=enterExit destination=entrance scene_sent_ms=5
+server 146  CROSSING id=755782872 request=enterExit destination=vale scene_sent_ms=4
+server 151  DRESS place=DROWNED_ABBEY seed=534384360 started
+server 155  DRESS place=DROWNED_ABBEY seed=534384360 total_ms=6444
+server 198  DRESS place=ANCIENT_PRISON seed=4231789746842 started
+server 204  DRESS place=ANCIENT_PRISON seed=4231789746842 total_ms=8113
+server 212  CROSSING id=1220301746 place=ANCIENT_PRISON dress=ready lead_ms=40675 wait_ms=0
+server 213  CROSSING id=1220301746 request=enter destination=entrance scene_sent_ms=2
+server 217  OPENING  first token 679ms  total 1129ms  497 chars
+server 226  turn: FIRST FEEDBACK 1123ms | tools 2056ms (1 calls, 0 rejected) | prose 1524ms first-token 817ms | reconcile 3153ms (0 applied) | total 6733ms
+server 235  CROSSING id=1316919119 request=enterExit destination=depth scene_sent_ms=28
+server 236  COMBAT INTRO  95 chars  sentence
+server 244  COMBAT   first token 806ms  total 1604ms  393 chars
+server 253  COMBAT   first token 12133ms  total 12523ms  318 chars
+server 263  CROSSING id=1425094097 request=enterExit destination=entrance scene_sent_ms=1
+server 268  CROSSING id=1442359691 request=enterExit destination=objective scene_sent_ms=2
+server 280  turn: FIRST FEEDBACK nonems | tools 1887ms (0 calls, 0 rejected) | prose 1107ms first-token 1030ms | reconcile 1111ms (0 applied) | total 4105ms
+server 285  CROSSING id=1512487761 request=enterExit destination=depth-2 scene_sent_ms=6
+server 288  COMBAT INTRO  21 chars  roster
+server 295  COMBAT   first token 1038ms  total 1309ms  272 chars
+server 301  COMBAT   first token 682ms  total 841ms  232 chars
+server 308  COMBAT   first token 788ms  total 960ms  229 chars
+server 315  COMBAT   first token 674ms  total 942ms  335 chars
+server 323  turn: FIRST FEEDBACK 2131ms | tools 4043ms (2 calls, 0 rejected) | prose 840ms first-token 705ms | reconcile 1812ms (0 applied) | total 6695ms
+server 327  CROSSING id=1657679968 request=enterExit destination=objective scene_sent_ms=1
+server 332  CROSSING id=1677606645 request=enterExit destination=hoard scene_sent_ms=10
+server 335  COMBAT INTRO  26 chars  roster
+server 341  COMBAT   first token 715ms  total 949ms  283 chars
+server 348  COMBAT   first token 819ms  total 1005ms  202 chars
+server 356  COMBAT   first token 690ms  total 1026ms  378 chars
+server 364  turn: FIRST FEEDBACK 1355ms | tools 2822ms (1 calls, 0 rejected) | prose 763ms first-token 728ms | reconcile 1000ms (0 applied) | total 4585ms
+server 370  CROSSING id=1860005662 request=enterExit destination=objective scene_sent_ms=4
+server 372  COMBAT INTRO  18 chars  roster
+server 378  COMBAT   first token 713ms  total 917ms  215 chars
+server 383  COMBAT   first token 848ms  total 1049ms  217 chars
+server 388  CROSSING id=1908025206 request=enterExit destination=depth-2 scene_sent_ms=3
+server 391  COMBAT INTRO  18 chars  roster
+server 397  COMBAT   first token 759ms  total 977ms  269 chars
+server 404  COMBAT   first token 842ms  total 1289ms  365 chars
+server 412  CROSSING id=1969359453 request=enterExit destination=objective scene_sent_ms=5
+server 414  COMBAT INTRO  18 chars  roster
+server 420  COMBAT   first token 832ms  total 1153ms  267 chars
+server 425  COMBAT   first token 642ms  total 816ms  289 chars
+server 428  CROSSING id=2058209959 request=enterExit destination=entrance scene_sent_ms=1
+server 433  CROSSING id=2092701297 request=enterExit destination=vale scene_sent_ms=2
+server 435  TTS      307ms  72350 bytes  narrator  <- 76 chars
+server 436  TTS      279ms  60647 bytes  narrator  <- 68 chars
+server 437  TTS      291ms  71514 bytes  narrator  <- 77 chars
+server 438  TTS      300ms  53959 bytes  narrator  <- 58 chars
+server 439  TTS      261ms  51452 bytes  narrator  <- 56 chars
+server 440  TTS      259ms  50198 bytes  narrator  <- 50 chars
+server 441  TTS      294ms  47272 bytes  narrator  <- 52 chars
+server 442  TTS      224ms  27210 bytes  narrator  <- 34 chars
+server 443  TTS      273ms  49362 bytes  narrator  <- 50 chars
+server 444  TTS      426ms  89486 bytes  narrator  <- 88 chars
+server 445  TTS      3367ms  2175938 bytes  narrator  <- 1534 chars
+server 464  CROSSING id=2429317675 place=DROWNED_ABBEY dress=ready lead_ms=1569358 wait_ms=0
+server 465  CROSSING id=2429317675 request=enter destination=entrance scene_sent_ms=1
+server 469  OPENING  first token 17944ms  total 18171ms  388 chars
+server 479  CROSSING id=2494569420 request=enterExit destination=passage scene_sent_ms=12
+server 480  COMBAT INTRO  93 chars  sentence
+server 487  COMBAT   first token 551ms  total 720ms  278 chars
+server 491  CROSSING id=2547018510 request=enterExit destination=depth scene_sent_ms=3
+server 492  COMBAT INTRO  83 chars  sentence
+server 500  COMBAT   first token 1379ms  total 1857ms  295 chars
+server 507  COMBAT   first token 1801ms  total 1912ms  242 chars
+server 516  COMBAT   first token 897ms  total 1404ms  334 chars
+server 524  turn: FIRST FEEDBACK nonems | tools 1838ms (0 calls, 0 rejected) | prose 1414ms first-token 1281ms | reconcile 3314ms (0 applied) | total 6566ms
+server 532  turn: FIRST FEEDBACK nonems | tools 1751ms (0 calls, 0 rejected) | prose 1437ms first-token 915ms | reconcile 1623ms (0 applied) | total 4811ms
+server 535  CROSSING id=2715354156 request=enterExit destination=passage scene_sent_ms=3
+server 538  COMBAT INTRO  18 chars  roster
+server 544  COMBAT   first token 465ms  total 630ms  221 chars
+server 553  COMBAT   first token 1368ms  total 1658ms  316 chars
+server 568  turn: FIRST FEEDBACK 1216ms | tools 2362ms (1 calls, 0 rejected) | prose 1442ms first-token 1163ms | reconcile 886ms (0 applied) | total 4690ms
+server 569  CROSSING id=2855108137 request=enterExit destination=objective scene_sent_ms=0
+server 588  turn: FIRST FEEDBACK 1110ms | tools 2411ms (1 calls, 0 rejected) | prose 1014ms first-token 720ms | reconcile 2898ms (2 applied) | total 6323ms
+server 598  CROSSING id=2979730539 request=enterExit destination=passage scene_sent_ms=0
+server 603  CROSSING id=2994725410 request=enterExit destination=entrance scene_sent_ms=1
+server 608  CROSSING id=3017893275 request=enterExit destination=ending scene_sent_ms=3
+client   9  [crossing] id=371974394 request=enter destination=entrance received_ms=24.4
+client  10  [crossing] id=371974394 request=enter destination=entrance ready_ms=137.6
+client  11  [crossing] id=371974394 request=enter destination=entrance control_walk_ms=407.0
+client  12  [crossing] id=371974394 request=enter destination=entrance first_narration_ms=1678.0
+client  13  [crossing] id=371974394 request=enter destination=entrance first_subtitle_ms=1678.1
+client  14  [crossing] id=371974394 request=enter destination=entrance narration_end_ms=1987.0
+client  15  [crossing] id=371974394 request=enter destination=entrance playback_end_1_ms=14334.4
+client  16  [crossing] id=371974394 request=enter destination=entrance playback_end_2_ms=24646.1
+client  17  [crossing] id=371974394 request=enter destination=entrance playback_end_3_ms=29256.4
+client  18  [crossing] id=432312029 request=enterExit destination=objective received_ms=11.9
+client  19  [crossing] id=432312029 request=enterExit destination=objective ready_ms=81.5
+client  20  [crossing] id=432312029 request=enterExit destination=objective control_walk_ms=87.9
+client  21  [crossing] id=432312029 request=enterExit destination=objective first_narration_ms=1071.4
+client  22  [crossing] id=432312029 request=enterExit destination=objective first_subtitle_ms=1071.5
+client  23  [crossing] id=432312029 request=enterExit destination=objective narration_end_ms=1290.8
+client  24  [crossing] id=432312029 request=enterExit destination=objective playback_end_1_ms=12887.0
+client  25  [crossing] id=432312029 request=enterExit destination=objective playback_end_2_ms=20944.7
+client  26  [crossing] id=432312029 request=enterExit destination=objective playback_end_3_ms=23821.1
+client  27  [crossing] id=481779968 request=enterExit destination=depth-2 received_ms=41.8
+client  28  [crossing] id=481779968 request=enterExit destination=depth-2 ready_ms=106.7
+client  29  [crossing] id=481779968 request=enterExit destination=depth-2 first_narration_ms=950.4
+client  30  [crossing] id=481779968 request=enterExit destination=depth-2 narration_end_ms=950.5
+client  31  [crossing] id=481779968 request=enterExit destination=depth-2 first_subtitle_ms=950.7
+client  32  [crossing] id=481779968 request=enterExit destination=depth-2 playback_end_1_ms=2417.6
+client  33  [crossing] id=481779968 request=enterExit destination=depth-2 initiative_ms=2417.7
+client  34  [combat] depth-2 held 2375 ms before initiative
+client  35  [crossing] id=481779968 request=enterExit destination=depth-2 control_turn_ms=21241.7
+client  36  [crossing] id=721468173 request=enterExit destination=objective received_ms=5.1
+client  37  [crossing] id=721468173 request=enterExit destination=objective ready_ms=64.9
+client  38  [crossing] id=721468173 request=enterExit destination=objective control_walk_ms=70.3
+client  39  [crossing] id=721468173 request=enterExit destination=objective first_narration_ms=944.6
+client  40  [crossing] id=721468173 request=enterExit destination=objective narration_end_ms=1046.7
+client  41  [crossing] id=721468173 request=enterExit destination=objective first_subtitle_ms=1864.2
+client  42  [crossing] id=729799027 request=enterExit destination=entrance received_ms=11.0
+client  43  [crossing] id=729799027 request=enterExit destination=entrance ready_ms=72.0
+client  44  [crossing] id=729799027 request=enterExit destination=entrance control_walk_ms=77.4
+client  45  [crossing] id=721468173 request=enterExit destination=objective playback_end_1_ms=9534.2
+client  46  [crossing] id=729799027 request=enterExit destination=entrance first_narration_ms=1724.9
+client  47  [crossing] id=729799027 request=enterExit destination=entrance first_subtitle_ms=1725.4
+client  48  [crossing] id=729799027 request=enterExit destination=entrance narration_end_ms=1809.5
+client  49  [crossing] id=729799027 request=enterExit destination=entrance playback_end_1_ms=15453.2
+client  50  [crossing] id=729799027 request=enterExit destination=entrance playback_end_2_ms=19112.6
+client  51  [crossing] id=755782872 request=enterExit destination=vale received_ms=5.5
+client  52  [crossing] id=755782872 request=enterExit destination=vale ready_ms=7.7
+client  53  [crossing] id=755782872 request=enterExit destination=vale first_narration_ms=7.8
+client  54  [crossing] id=755782872 request=enterExit destination=vale first_subtitle_ms=8.0
+client  55  [crossing] id=755782872 request=enterExit destination=vale control_walk_ms=406.5
+client  56  [crossing] id=755782872 request=enterExit destination=vale playback_end_1_ms=2114.0
+client  57  [crossing] id=1220301746 request=enter destination=entrance received_ms=6.9
+client  58  [crossing] id=1220301746 request=enter destination=entrance ready_ms=86.1
+client  59  [crossing] id=1220301746 request=enter destination=entrance control_walk_ms=405.8
+client  60  [crossing] id=1220301746 request=enter destination=entrance first_narration_ms=872.5
+client  61  [crossing] id=1220301746 request=enter destination=entrance first_subtitle_ms=872.7
+client  62  [crossing] id=1220301746 request=enter destination=entrance narration_end_ms=1134.3
+client  63  [crossing] id=1220301746 request=enter destination=entrance playback_end_1_ms=13831.3
+client  64  [crossing] id=1220301746 request=enter destination=entrance playback_end_2_ms=23028.2
+client  65  [crossing] id=1220301746 request=enter destination=entrance playback_end_3_ms=31724.0
+client  66  [crossing] id=1316919119 request=enterExit destination=depth received_ms=34.7
+client  67  [crossing] id=1316919119 request=enterExit destination=depth ready_ms=83.4
+client  68  [crossing] id=1316919119 request=enterExit destination=depth first_narration_ms=979.3
+client  69  [crossing] id=1316919119 request=enterExit destination=depth first_subtitle_ms=979.5
+client  70  [crossing] id=1316919119 request=enterExit destination=depth narration_end_ms=1198.9
+client  71  [crossing] id=1316919119 request=enterExit destination=depth playback_end_1_ms=7207.5
+client  72  [crossing] id=1316919119 request=enterExit destination=depth initiative_ms=7209.7
+client  73  [combat] depth held 7174 ms before initiative
+client  74  [crossing] id=1316919119 request=enterExit destination=depth control_turn_ms=7222.8
+client  75  [crossing] id=1425094097 request=enterExit destination=entrance received_ms=4.3
+client  76  [crossing] id=1425094097 request=enterExit destination=entrance ready_ms=65.6
+client  77  [crossing] id=1425094097 request=enterExit destination=entrance control_walk_ms=71.1
+client  78  [crossing] id=1425094097 request=enterExit destination=entrance first_narration_ms=726.1
+client  79  [crossing] id=1425094097 request=enterExit destination=entrance narration_end_ms=799.3
+client  80  [crossing] id=1425094097 request=enterExit destination=entrance first_subtitle_ms=1658.0
+client  81  [crossing] id=1425094097 request=enterExit destination=entrance playback_end_1_ms=13328.3
+client  82  [crossing] id=1425094097 request=enterExit destination=entrance playback_end_2_ms=16858.8
+client  83  [crossing] id=1442359691 request=enterExit destination=objective received_ms=5.5
+client  84  [crossing] id=1442359691 request=enterExit destination=objective ready_ms=91.5
+client  85  [crossing] id=1442359691 request=enterExit destination=objective control_walk_ms=99.9
+client  86  [crossing] id=1442359691 request=enterExit destination=objective first_narration_ms=938.4
+client  87  [crossing] id=1442359691 request=enterExit destination=objective first_subtitle_ms=938.8
+client  88  [crossing] id=1442359691 request=enterExit destination=objective narration_end_ms=1168.4
+client  89  [crossing] id=1442359691 request=enterExit destination=objective playback_end_1_ms=10753.2
+client  90  [crossing] id=1442359691 request=enterExit destination=objective playback_end_2_ms=17223.9
+client  91  [crossing] id=1442359691 request=enterExit destination=objective playback_end_3_ms=24148.7
+client  92  [crossing] id=1512487761 request=enterExit destination=depth-2 received_ms=11.3
+client  93  [crossing] id=1512487761 request=enterExit destination=depth-2 ready_ms=89.2
+client  94  [crossing] id=1512487761 request=enterExit destination=depth-2 first_narration_ms=1859.7
+client  95  [crossing] id=1512487761 request=enterExit destination=depth-2 narration_end_ms=1859.8
+client  96  [crossing] id=1512487761 request=enterExit destination=depth-2 first_subtitle_ms=1860.4
+client  97  [crossing] id=1512487761 request=enterExit destination=depth-2 playback_end_1_ms=3512.5
+client  98  [crossing] id=1512487761 request=enterExit destination=depth-2 initiative_ms=3512.5
+client  99  [combat] depth-2 held 3501 ms before initiative
+client 100  [crossing] id=1512487761 request=enterExit destination=depth-2 control_turn_ms=25656.5
+client 101  [crossing] id=1657679968 request=enterExit destination=objective received_ms=5.4
+client 102  [crossing] id=1657679968 request=enterExit destination=objective ready_ms=91.8
+client 103  [crossing] id=1657679968 request=enterExit destination=objective control_walk_ms=99.3
+client 104  [crossing] id=1657679968 request=enterExit destination=objective first_narration_ms=798.6
+client 105  [crossing] id=1657679968 request=enterExit destination=objective first_subtitle_ms=798.8
+client 106  [crossing] id=1657679968 request=enterExit destination=objective narration_end_ms=806.3
+client 107  [crossing] id=1657679968 request=enterExit destination=objective playback_end_1_ms=10322.8
+client 108  [crossing] id=1657679968 request=enterExit destination=objective playback_end_2_ms=16465.9
+client 109  [crossing] id=1677606645 request=enterExit destination=hoard received_ms=17.4
+client 110  [crossing] id=1677606645 request=enterExit destination=hoard ready_ms=114.1
+client 111  [crossing] id=1677606645 request=enterExit destination=hoard first_narration_ms=1090.9
+client 112  [crossing] id=1677606645 request=enterExit destination=hoard narration_end_ms=1091.0
+client 113  [crossing] id=1677606645 request=enterExit destination=hoard first_subtitle_ms=1094.4
+client 114  [crossing] id=1677606645 request=enterExit destination=hoard playback_end_1_ms=2846.8
+client 115  [crossing] id=1677606645 request=enterExit destination=hoard initiative_ms=2846.9
+client 116  [combat] hoard held 2829 ms before initiative
+client 117  [crossing] id=1677606645 request=enterExit destination=hoard control_turn_ms=2860.3
+client 118  [crossing] id=1860005662 request=enterExit destination=objective received_ms=12.0
+client 119  [crossing] id=1860005662 request=enterExit destination=objective ready_ms=112.3
+client 120  [crossing] id=1860005662 request=enterExit destination=objective first_narration_ms=1270.3
+client 121  [crossing] id=1860005662 request=enterExit destination=objective narration_end_ms=1270.3
+client 122  [crossing] id=1860005662 request=enterExit destination=objective first_subtitle_ms=3041.4
+client 123  [crossing] id=1860005662 request=enterExit destination=objective playback_end_1_ms=4415.9
+client 124  [crossing] id=1860005662 request=enterExit destination=objective initiative_ms=4416.0
+client 125  [combat] objective held 4403 ms before initiative
+client 126  [crossing] id=1860005662 request=enterExit destination=objective control_turn_ms=20560.9
+client 127  [crossing] id=1908025206 request=enterExit destination=depth-2 received_ms=5.3
+client 128  [crossing] id=1908025206 request=enterExit destination=depth-2 ready_ms=112.7
+client 129  [crossing] id=1908025206 request=enterExit destination=depth-2 first_narration_ms=2518.6
+client 130  [crossing] id=1908025206 request=enterExit destination=depth-2 narration_end_ms=2518.6
+client 131  [crossing] id=1908025206 request=enterExit destination=depth-2 first_subtitle_ms=2521.0
+client 132  [crossing] id=1908025206 request=enterExit destination=depth-2 playback_end_1_ms=3883.4
+client 133  [crossing] id=1908025206 request=enterExit destination=depth-2 initiative_ms=3883.6
+client 134  [combat] depth-2 held 3878 ms before initiative
+client 135  [crossing] id=1908025206 request=enterExit destination=depth-2 control_turn_ms=27316.2
+client 136  [crossing] id=1969359453 request=enterExit destination=objective received_ms=8.0
+client 137  [crossing] id=1969359453 request=enterExit destination=objective ready_ms=108.4
+client 138  [crossing] id=1969359453 request=enterExit destination=objective first_narration_ms=1000.3
+client 139  [crossing] id=1969359453 request=enterExit destination=objective narration_end_ms=1000.4
+client 140  [crossing] id=1969359453 request=enterExit destination=objective first_subtitle_ms=1920.5
+client 141  [crossing] id=1969359453 request=enterExit destination=objective playback_end_1_ms=3188.3
+client 142  [crossing] id=1969359453 request=enterExit destination=objective initiative_ms=3188.3
+client 143  [combat] objective held 3180 ms before initiative
+client 144  [crossing] id=1969359453 request=enterExit destination=objective control_turn_ms=3204.9
+client 145  [crossing] id=2058209959 request=enterExit destination=entrance received_ms=4.8
+client 146  [crossing] id=2058209959 request=enterExit destination=entrance ready_ms=83.5
+client 147  [crossing] id=2058209959 request=enterExit destination=entrance control_walk_ms=90.5
+client 148  [crossing] id=2058209959 request=enterExit destination=entrance first_narration_ms=11141.3
+client 149  [crossing] id=2058209959 request=enterExit destination=entrance first_subtitle_ms=11142.0
+client 150  [crossing] id=2058209959 request=enterExit destination=entrance narration_end_ms=11351.9
+client 151  [crossing] id=2058209959 request=enterExit destination=entrance playback_end_1_ms=18775.0
+client 152  [crossing] id=2058209959 request=enterExit destination=entrance playback_end_2_ms=30607.0
+client 153  [crossing] id=2092701297 request=enterExit destination=vale received_ms=5.1
+client 154  [crossing] id=2092701297 request=enterExit destination=vale ready_ms=8.3
+client 155  [crossing] id=2092701297 request=enterExit destination=vale first_narration_ms=8.4
+client 156  [crossing] id=2092701297 request=enterExit destination=vale first_subtitle_ms=8.6
+client 157  [crossing] id=2092701297 request=enterExit destination=vale control_walk_ms=404.1
+client 158  [crossing] id=2092701297 request=enterExit destination=vale playback_end_1_ms=1961.2
+client 159  [crossing] id=2429317675 request=enter destination=entrance received_ms=6.2
+client 160  [crossing] id=2429317675 request=enter destination=entrance ready_ms=61.9
+client 161  [crossing] id=2429317675 request=enter destination=entrance control_walk_ms=405.3
+client 162  [crossing] id=2429317675 request=enter destination=entrance first_narration_ms=17995.1
+client 163  [crossing] id=2429317675 request=enter destination=entrance first_subtitle_ms=17996.4
+client 164  [crossing] id=2429317675 request=enter destination=entrance narration_end_ms=18177.0
+client 165  [crossing] id=2429317675 request=enter destination=entrance playback_end_1_ms=25938.0
+client 166  [crossing] id=2429317675 request=enter destination=entrance playback_end_2_ms=39204.9
+client 167  [crossing] id=2429317675 request=enter destination=entrance playback_end_3_ms=43851.3
+client 168  [crossing] id=2494569420 request=enterExit destination=passage received_ms=17.1
+client 169  [crossing] id=2494569420 request=enterExit destination=passage ready_ms=105.5
+client 170  [crossing] id=2494569420 request=enterExit destination=passage first_narration_ms=598.1
+client 171  [crossing] id=2494569420 request=enterExit destination=passage first_subtitle_ms=598.2
+client 172  [crossing] id=2494569420 request=enterExit destination=passage narration_end_ms=684.3
+client 173  [crossing] id=2494569420 request=enterExit destination=passage playback_end_1_ms=6614.6
+client 174  [crossing] id=2494569420 request=enterExit destination=passage initiative_ms=6617.2
+client 175  [combat] passage held 6600 ms before initiative
+client 176  [crossing] id=2494569420 request=enterExit destination=passage control_turn_ms=6635.8
+client 177  [crossing] id=2547018510 request=enterExit destination=depth received_ms=4.5
+client 178  [crossing] id=2547018510 request=enterExit destination=depth ready_ms=71.2
+client 179  [crossing] id=2547018510 request=enterExit destination=depth first_narration_ms=641.6
+client 180  [crossing] id=2547018510 request=enterExit destination=depth first_subtitle_ms=641.9
+client 181  [crossing] id=2547018510 request=enterExit destination=depth narration_end_ms=724.7
+client 182  [crossing] id=2547018510 request=enterExit destination=depth playback_end_1_ms=5898.9
+client 183  [crossing] id=2547018510 request=enterExit destination=depth initiative_ms=5901.3
+client 184  [combat] depth held 5896 ms before initiative
+client 185  [crossing] id=2547018510 request=enterExit destination=depth control_turn_ms=28721.5
+client 186  [crossing] id=2715354156 request=enterExit destination=passage received_ms=5.2
+client 187  [crossing] id=2715354156 request=enterExit destination=passage ready_ms=94.6
+client 188  [crossing] id=2715354156 request=enterExit destination=passage first_narration_ms=653.0
+client 189  [crossing] id=2715354156 request=enterExit destination=passage narration_end_ms=653.0
+client 190  [crossing] id=2715354156 request=enterExit destination=passage first_subtitle_ms=656.1
+client 191  [crossing] id=2715354156 request=enterExit destination=passage playback_end_1_ms=2076.5
+client 192  [crossing] id=2715354156 request=enterExit destination=passage initiative_ms=2076.6
+client 193  [combat] passage held 2071 ms before initiative
+client 194  [crossing] id=2715354156 request=enterExit destination=passage control_turn_ms=20599.4
+client 195  [crossing] id=2855108137 request=enterExit destination=objective received_ms=2.6
+client 196  [crossing] id=2855108137 request=enterExit destination=objective ready_ms=84.1
+client 197  [crossing] id=2855108137 request=enterExit destination=objective control_walk_ms=90.8
+client 198  [crossing] id=2855108137 request=enterExit destination=objective first_narration_ms=1093.0
+client 199  [crossing] id=2855108137 request=enterExit destination=objective first_subtitle_ms=1093.1
+client 200  [crossing] id=2855108137 request=enterExit destination=objective narration_end_ms=1573.2
+client 201  [crossing] id=2855108137 request=enterExit destination=objective playback_end_1_ms=6547.4
+client 202  [crossing] id=2855108137 request=enterExit destination=objective playback_end_2_ms=16113.3
+client 203  [crossing] id=2855108137 request=enterExit destination=objective playback_end_3_ms=22618.8
+client 204  [crossing] id=2979730539 request=enterExit destination=passage received_ms=4.7
+client 205  [crossing] id=2979730539 request=enterExit destination=passage ready_ms=99.5
+client 206  [crossing] id=2979730539 request=enterExit destination=passage control_walk_ms=104.5
+client 207  [crossing] id=2979730539 request=enterExit destination=passage first_narration_ms=737.1
+client 208  [crossing] id=2979730539 request=enterExit destination=passage first_subtitle_ms=737.3
+client 209  [crossing] id=2979730539 request=enterExit destination=passage narration_end_ms=791.6
+client 210  [crossing] id=2979730539 request=enterExit destination=passage playback_end_1_ms=8687.2
+client 211  [crossing] id=2979730539 request=enterExit destination=passage playback_end_2_ms=14340.5
+client 212  [crossing] id=2994725410 request=enterExit destination=entrance received_ms=4.4
+client 213  [crossing] id=2994725410 request=enterExit destination=entrance ready_ms=53.2
+client 214  [crossing] id=2994725410 request=enterExit destination=entrance control_walk_ms=57.7
+client 215  [crossing] id=2994725410 request=enterExit destination=entrance first_narration_ms=957.4
+client 216  [crossing] id=2994725410 request=enterExit destination=entrance first_subtitle_ms=957.8
+client 217  [crossing] id=2994725410 request=enterExit destination=entrance narration_end_ms=1003.8
+client 218  [crossing] id=2994725410 request=enterExit destination=entrance playback_end_1_ms=17252.8
+client 219  [crossing] id=2994725410 request=enterExit destination=entrance playback_end_2_ms=19197.9
+client 220  [crossing] id=3017893275 request=enterExit destination=ending received_ms=4.3
+client 221  [crossing] id=3017893275 request=enterExit destination=ending narration_end_ms=4.4
+client 222  [crossing] id=3017893275 request=enterExit destination=ending ready_ms=4926.1
+client 223  [crossing] id=3017893275 request=enterExit destination=ending control_ending_ms=4935.8

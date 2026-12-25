@@ -15,6 +15,11 @@ var _floor: TextureRect
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
+	var initiative: Label = $Column/Initiative
+	initiative.add_theme_font_override("font", ChromeFonts.label(Palette.px(13), 0.20))
+	initiative.add_theme_font_size_override("font_size", Palette.px(13))
+	initiative.add_theme_color_override("font_color", Palette.ACTIVE)
+	initiative.add_theme_color_override("font_shadow_color", Palette.SHADOW)
 	var prompt := get_node_or_null("Column/InputRow/Prompt") as Label
 	if prompt != null:
 		prompt.text = PROMPT
@@ -63,8 +68,10 @@ static func dressed() -> bool:
 
 func _refresh() -> void:
 	visible = dressed()
+	$Column/Initiative.visible = Table.combat_held()
 	# The clearing has no exploration turn between the last blow and the road.
-	var can_prompt := not Table.scene.get("ending") is Dictionary and not Table.in_clearing()
+	var can_prompt := not Table.combat_held() and not Table.scene.get("ending") is Dictionary \
+			and not Table.in_clearing()
 	$Column/InputRow.visible = can_prompt
 	var held := Table.awaiting_dm and Table.started and can_prompt
 	if _floor != null:

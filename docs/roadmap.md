@@ -64,8 +64,13 @@ lead from the mine entrance to the equipment chest on each layout. The DM
 [opens the expedition and reads new clues](notes/voice.md#the-commission-and-inspections)
 while the party is free to move. The [travel view](evidence/m6/phase-4.md#shared-travel-controls)
 shares the party ring, quiet bar, journal and subtitles with the dungeon.
-The next integrated playtest will check the travel controls, the pacing
-of the readings and how those facts come through in narration.
+The Vale now starts preparing room descriptions at first sight. The
+[crossing measurements](notes/latency.md#dungeon-crossings) separate
+time waiting at the door, building the room, hearing the DM and regaining control.
+[Corwin’s three-site expedition](evidence/m6/phase-4-corwin-glm.md)
+reached all three objectives and confirmed pursuit and extraction.
+Walking opened within 407 ms of each entry click. After camp the
+narrator read out planning text (`emberdelve-26g`).
 
 [Phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
 adds wetlands, exposed lakebed and reusable environment pieces to the Vale.

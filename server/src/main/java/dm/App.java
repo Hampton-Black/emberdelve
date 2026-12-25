@@ -85,8 +85,9 @@ public final class App {
             // The first PartySpawned is the hero picked at the title.
             engine = new GameEngine(content, eventLog, dice);
             var random = new SecureRandom();
+            var rooms = dresser(config, content);
             expedition = new Expedition(() -> random.nextLong(1, 1_000_000_000L),
-                    dresser(config, content), tools, prose);
+                    rooms == null ? null : rooms::dress, tools, prose);
         } else {
             sites = siteSource(cli, config, content, eventLog);
             var first = firstSite(sites, cli);

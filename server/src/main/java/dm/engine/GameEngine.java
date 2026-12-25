@@ -498,13 +498,21 @@ public final class GameEngine {
         log.append(new Event.ModeEntered(Instant.now(), Mode.EXPLORATION));
     }
 
+    /** Check before waiting for room descriptions and again when the party crosses. */
+    public void requireEntrance(String actorId, Region.Place place) {
+        var travel = state().travel().orElseThrow();
+        if (!travel.atEntrance(place) || !travel.walk().party().contains(new dm.model.PartyMember(actorId))
+                || !state().find(actorId).orElseThrow().isAlive()) {
+            throw new IllegalArgumentException("The party cannot enter this site here.");
+        }
+    }
+
     /** Only the discovered entrance underfoot can start a regional delve. */
     public void enterFromRoad(String actorId, Region.Place place, Site site) {
+        requireEntrance(actorId, place);
         var travel = state().travel().orElseThrow();
         var surveyed = state().region().orElseThrow().site(place);
-        if (!travel.atEntrance(place) || !travel.walk().party().contains(new dm.model.PartyMember(actorId))
-                || !state().find(actorId).orElseThrow().isAlive()
-                || surveyed.seed() != site.rooms().seed()) {
+        if (surveyed.seed() != site.rooms().seed()) {
             throw new IllegalArgumentException("The party cannot enter this site here.");
         }
         useSite(site);

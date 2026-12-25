@@ -13,6 +13,32 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Corwin’s three-site expedition (`emberdelve-m6o.30`).**
+Hampton [won with all three objectives](evidence/m6/phase-4-corwin-glm.md).
+The [recorded session](evidence/m6/20261225-032354-b85d84e0.jsonl)
+matched all 2,840 compared events on replay. Every entrance had its
+descriptions ready. Walking took 405–407 ms from the click. Following
+Snikkit through the south door restarted combat in 1.09 ms (2217–2223).
+The narrator recognised his body after the kill (2250), kept Corwin
+alone and confirmed the contract only after extraction (3190–3193).
+
+GLM Flash’s median combat reply took 1.005 s against DeepSeek’s
+1.284 s. One kill took 12.523 s. The abbey opening took 17.944 s to
+first token while Corwin was already free to move. After the long rest,
+1,672 characters of planning text went to the journal and voice
+(2320–2322, `emberdelve-26g`). The mine supplies and the narrated
+contents of Varr’s pouch also need a check against the actual pickups
+(`emberdelve-tmy`). A return description broke off at 3189
+(`emberdelve-ft9`).
+
+**2026-12-24 · First sight to first step (`emberdelve-77c`, `emberdelve-b7q`).**
+Across [Corwin](evidence/m6/phase-4-corwin.md), [Isolde](evidence/m6/phase-4-isolde.md)
+and [Wren](evidence/m6/phase-4-wren.md), the five entrances came into view
+31–125 seconds before their last inspection. Wren also saw an abbey she
+never entered. The [scripted comparison](notes/latency.md#dungeon-crossings)
+used a 1.5 s room pass. Starting it at first sight brought the first
+abbey click to walking from 1.95 s to 0.41 s. Corwin’s live check is above.
+
 **2026-12-24 · Shared travel controls (`emberdelve-yya`).**
 After [Corwin’s expedition](evidence/m6/phase-4-corwin.md), Hampton asked
 for familiar controls on the road. In the [scripted comparison](evidence/m6/phase-4.md#shared-travel-controls)

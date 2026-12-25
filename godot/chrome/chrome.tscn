@@ -232,6 +232,13 @@ layout_mode = 2
 mouse_filter = 2
 script = ExtResource("19_considering")
 
+[node name="Initiative" type="Label" parent="Frame/Veil/Column"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+text = "INITIATIVE PENDING"
+horizontal_alignment = 1
+
 [node name="LeaveConfirm" type="Control" parent="Frame/Veil/Column"]
 unique_name_in_owner = true
 visible = false

@@ -40,6 +40,18 @@ signal world_changed()
 var woodland: Dictionary = {}
 var expedition := false
 var on_foot := false
+const CrossingMetrics := preload("res://autoload/crossing_metrics.gd")
+var crossing_metrics: CrossingMetrics
+
+
+func _destination(where: String, has_cue := true) -> void:
+	if crossing_metrics == null:
+		return
+	if not crossing_metrics.destination.is_empty():
+		# A subsequent unsolicited board (e.g. victory in the clearing) has no door click.
+		crossing_metrics = null
+		return
+	crossing_metrics.received(where, has_cue)
 
 
 func _region_title() -> void:
@@ -51,6 +63,7 @@ func _region_title() -> void:
 
 
 func _region_over(report: Dictionary) -> void:
+	_destination("ending", false)
 	# Damage, the fall and the end of initiative all precede the report.
 	_waiting_for_scene = false
 	Clock.mark(func():
@@ -60,7 +73,9 @@ func _region_over(report: Dictionary) -> void:
 			started_changed.emit()
 		scene.ending = report
 		_dismiss_leave_confirm()
-		scene_changed.emit())
+		scene_changed.emit()
+		if crossing_metrics != null:
+			crossing_metrics.mark("ready"))
 
 
 func _woodland_message(data: Dictionary) -> void:
@@ -68,6 +83,10 @@ func _woodland_message(data: Dictionary) -> void:
 		woodland_preview.emit(data)
 		return
 	if data.has("members"):
+		if not on_foot:
+			_destination("vale", data.get("newCue", false))
+		elif crossing_metrics != null and data.get("newCue", false):
+			crossing_metrics.listening = false
 		if data.get("newCue", false):
 			_finish_journey_cue()
 			data.erase("newCue")
@@ -108,6 +127,8 @@ func _arrive_on_foot(data: Dictionary) -> void:
 		world_changed.emit()
 		scene_changed.emit()
 	woodland_changed.emit(rebuilt)
+	if crossing and crossing_metrics != null:
+		crossing_metrics.mark("ready")
 
 var connected := false
 var demo_mode := false
@@ -163,6 +184,8 @@ func expect_restart() -> void:
 
 
 func _ready() -> void:
+	Net.crossing_requested.connect(func(start_us: int, kind: String) -> void:
+		crossing_metrics = CrossingMetrics.new(start_us, kind))
 	Net.woodland.connect(_woodland_message)
 	Net.region_title.connect(_region_title)
 	Net.region_over.connect(_region_over)
@@ -183,10 +206,13 @@ func _ready() -> void:
 	Net.footprints.connect(_on_footprints)
 	Net.reaction_prompt.connect(_on_reaction_prompt)
 	Net.connected.connect(func() -> void: connected = true)
-	Net.disconnected.connect(func(_reason: String) -> void: connected = false)
+	Net.disconnected.connect(func(_reason: String) -> void:
+		crossing_metrics = null
+		connected = false)
 
 
 func reset(continuing: bool = false) -> void:
+	crossing_metrics = null
 	_scene_serial += 1
 	_restarting = false
 	woodland = {}
@@ -225,6 +251,7 @@ func _leave_clearing(arrive: Callable) -> void:
 
 
 func _receive_scene(state: Dictionary) -> void:
+	_destination(String(state.get("roomId", "room")))
 	# Capture the boundary on the wire even when an animated strike delays set_scene.
 	_scene_serial += 1
 	if on_foot:
@@ -272,6 +299,8 @@ func set_scene(state: Dictionary) -> void:
 		world_changed.emit()
 	scene_changed.emit()
 	mode_changed.emit(mode)
+	if crossing_metrics != null:
+		crossing_metrics.mark("ready")
 
 
 func entity(id: String) -> Dictionary:
@@ -635,6 +664,11 @@ func _finish_journey_cue() -> void:
 ## voice paces the text, so the player reads at the speed the DM is talking instead of racing
 ## twenty seconds ahead of it.
 func append_narration(segment: Dictionary, journey := false, journal_only := false) -> void:
+	var sample := crossing_metrics
+	if sample != null and sample.listening and not journal_only and journey == (sample.destination == "vale"):
+		sample.mark("first_narration")
+	else:
+		sample = null
 	Clock.speak(segment, func() -> void:
 		# The first word of narration is the tray's cue to leave.
 		if active_roll != null and dice_dismiss_at == null:
@@ -657,6 +691,8 @@ func append_narration(segment: Dictionary, journey := false, journal_only := fal
 			_paragraph_open = true
 		if not journey:
 			awaiting_dm = true
+		if sample != null and not Clock.dropping():
+			sample.revealed(Clock.is_enabled())
 		transcript_changed.emit()
 		line_said.emit({"speakerId": String(segment["speakerId"]), "text": text,
 			"spoken": Clock.is_enabled() and not Clock.dropping(),
@@ -666,6 +702,13 @@ func append_narration(segment: Dictionary, journey := false, journal_only := fal
 ## Behind the queue: clearing this early would end the thinking indicator while lines were still
 ## appearing, and break the paragraph merging above.
 func end_narration() -> void:
+	if crossing_metrics != null:
+		# A road watch streams independently. Its NarrationEnd only closes the dungeon turn.
+		if crossing_metrics.destination.is_empty() and crossing_metrics.request == "freeText":
+			crossing_metrics = null
+		elif crossing_metrics.destination != "vale":
+			crossing_metrics.listening = false
+			crossing_metrics.mark("narration_end")
 	_resolving = false
 	Clock.mark(_finish_narration.bind(_scene_serial), false)
 
@@ -693,6 +736,8 @@ func _release_held_combat() -> void:
 	_held_combat = {}
 	if held["combat"] == null or String(held["mode"]) != "COMBAT":
 		return
+	if crossing_metrics != null:
+		crossing_metrics.mark("initiative")
 	print("[combat] %s held %d ms before initiative" % [
 			scene.get("roomId", ""), Time.get_ticks_msec() - int(held.held_since_ms)])
 	scene["combat"] = held["combat"]
@@ -848,6 +893,7 @@ func dismiss_dice() -> void:
 
 ## Errors bypass the queue: a stuck turn must never be hidden behind a die or a sentence.
 func set_error(message: String) -> void:
+	crossing_metrics = null
 	# An error is the one case worth cutting mid-word for.
 	Clock.silence_now()
 	error_message = message

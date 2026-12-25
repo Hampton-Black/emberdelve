@@ -121,7 +121,10 @@ public final class WsHandler {
         this.demoMode = demoMode;
         this.voice = voice;
         this.testOutbound = testOutbound;
-        if (expedition != null) engine.road().onObservation(journey::collect);
+        if (expedition != null) {
+            engine.road().onObservation(journey::collect);
+            engine.road().onSighting(place -> expedition.sighted(engine.state().region().orElseThrow(), place));
+        }
         if (testOutbound != null) {
             // Tests answer inside send(), before any wait starts, and speak nothing.
             this.reactionTimeoutMs = 0;
@@ -318,7 +321,7 @@ public final class WsHandler {
         }
 
         switch (type) {
-            case "freeText" -> freeText(ctx,
+            case "freeText" -> freeText(ctx, new Crossing(message),
                     message.path("actorId").asText(),
                     message.path("text").asText());
 
@@ -582,6 +585,20 @@ public final class WsHandler {
         }
     }
 
+    /** The id links the logs. Each process measures elapsed time on its own monotonic clock. */
+    private record Crossing(long id, String request, long started) {
+        Crossing(JsonNode message) {
+            this(message.path("crossingId").asLong(),
+                    "travel".equals(message.path("type").asText()) ? "enter" : message.path("type").asText(),
+                    System.nanoTime());
+        }
+
+        void sent(String destination) {
+            log.info("CROSSING id={} request={} destination={} scene_sent_ms={}", id, request, destination,
+                    (System.nanoTime() - started) / 1_000_000);
+        }
+    }
+
     /** Only a live board may reach the dungeon dispatcher. A finished delve can still be outdoors. */
     private boolean regional(WsContext ctx, JsonNode message, String type) {
         var current = engine.state().travel();
@@ -590,7 +607,7 @@ public final class WsHandler {
         if (current.isEmpty()) {
             if (!"begin".equals(type)) throw new IllegalArgumentException("Choose a hero first.");
             expedition.begin(engine, message.path("pregen").asText(""));
-            journey.onFoot(ctx, true, null);
+            journey.onFoot(ctx, true, null, null);
             return true;
         }
         var t = current.get();
@@ -598,6 +615,7 @@ public final class WsHandler {
             if (!"restart".equals(type)) throw new IllegalArgumentException("The expedition is over.");
             resetNarrator();
             engine.returnToTitle();
+            expedition.clear();
             send(ctx, new ServerMessage.RegionTitle());
             return true;
         }
@@ -613,10 +631,12 @@ public final class WsHandler {
         var actor = message.path("actorId").asText();
         var place = message.path("place").asText("");
         if ("enter".equals(action)) {
+            var crossing = new Crossing(message);
             journey.interrupt();
             resetNarrator();
-            expedition.enter(engine, actor, Region.Place.valueOf(place));
+            expedition.enter(engine, actor, Region.Place.valueOf(place), crossing.id());
             send(ctx, new ServerMessage.Scene(engine.scene()));
+            crossing.sent(engine.room().roomId());
             openScene(ctx);
         } else {
             var response = engine.road().act(new Walk.Request(action, actor, message.path("cell").asInt(-1),
@@ -626,7 +646,7 @@ public final class WsHandler {
             } else if (engine.combat().isActive()) {
                 showDestination(ctx);
             } else {
-                journey.onFoot(ctx, false, response);
+                journey.onFoot(ctx, false, response, null);
             }
         }
         return true;
@@ -639,14 +659,19 @@ public final class WsHandler {
 
     /** The same hand-off follows an exit, a final player hit or an enemy turn, even mid-camp. */
     private void showDestination(WsContext ctx) {
+        showDestination(ctx, null);
+    }
+
+    private void showDestination(WsContext ctx, Crossing crossing) {
         journey.interrupt();
         resetNarrator();
         var travel = engine.state().travel().orElseThrow();
         if (travel.ending().isPresent()) {
             send(ctx, Expedition.report(engine));
+            if (crossing != null) crossing.sent("ending");
         } else if (travel.outdoors()) {
-            journey.onFoot(ctx, false, null);
-        } else if (journey.openFight(ctx)) return;
+            journey.onFoot(ctx, false, null, crossing);
+        } else if (journey.openFight(ctx, crossing)) return;
         send(ctx, new ServerMessage.NarrationEnd());
         handOffAfterVoice(ctx);
     }
@@ -673,13 +698,14 @@ public final class WsHandler {
             return cue;
         }
 
-        synchronized void onFoot(WsContext ctx, boolean departure, Object response) {
+        synchronized void onFoot(WsContext ctx, boolean departure, Object response, Crossing crossing) {
             var picture = engine.road().picture(departure, response);
             if (!collected.isEmpty()) {
                 interrupt();
                 picture.put("newCue", true);
             }
             send(ctx, new ServerMessage.Woodland(picture));
+            if (crossing != null) crossing.sent("vale");
             // Release the title click before queuing the reading. Travel never waits on speech.
             if (departure) send(ctx, new ServerMessage.NarrationEnd());
             if (collected.isEmpty()) return;
@@ -749,7 +775,7 @@ public final class WsHandler {
         }
 
         /** A hostile reaction belongs to the clearing's opening and keeps the initiative gate. */
-        synchronized boolean openFight(WsContext ctx) {
+        synchronized boolean openFight(WsContext ctx, Crossing crossing) {
             // An inspection can spend the watch that starts a fight. Save the card before
             // the board changes, even if the threat narration stalls or fails.
             for (var observation : collected) {
@@ -759,9 +785,10 @@ public final class WsHandler {
             }
             collected.removeIf(o -> o.delivery() == Delivery.READING);
             send(ctx, new ServerMessage.Scene(engine.scene()));
+            if (crossing != null) crossing.sent("clearing");
             if (collected.isEmpty()) return false;
             var cue = take(ctx);
-            var sink = turnSink(ctx);
+            var sink = turnSink(ctx, null);
             var intro = new CombatIntroduction(engine.state(), (line, journalOnly) -> {
                 if (sink.stale()) return;
                 engine.log().append(Event.narration(line.speakerId(), line.text()));
@@ -795,17 +822,19 @@ public final class WsHandler {
     }
 
     private void enterExit(JsonNode message, Consumer<ServerMessage> deliver, WsContext ctx) {
+        var crossing = new Crossing(message);
         String fromName = engine.room().name();
         var visitedBefore = Set.copyOf(engine.state().visitedRoomIds());
         engine.crossExit(message.path("exitId").asText(""));
         if (expedition != null && engine.state().travel().flatMap(Travel::inside).isEmpty()) {
-            showDestination(ctx);
+            showDestination(ctx, crossing);
             return;
         }
         // Doors stay live during arrival speech. An older completion must never
         // acknowledge the new room's initiative or drain its arrival directive.
         generation.incrementAndGet();
         deliver.accept(new ServerMessage.Scene(engine.scene()));
+        crossing.sent(engine.room().roomId());
         if (engine.state().ending().isPresent()) {
             if (dm == null) {
                 deliver.accept(new ServerMessage.NarrationEnd());
@@ -1173,7 +1202,7 @@ public final class WsHandler {
         }
     }
 
-    private void freeText(WsContext ctx, String actorId, String text) {
+    private void freeText(WsContext ctx, Crossing crossing, String actorId, String text) {
         if (dm == null) {
             send(ctx, new ServerMessage.Error(
                     "No DM configured. Set VENICE_API_KEY in .env and restart the server."));
@@ -1190,12 +1219,16 @@ public final class WsHandler {
         }
 
         // Off the socket thread: this call streams for seconds.
-        submitTurn(ctx, sink -> dm.handleFreeText(actorId, text, sink));
+        submitTurn(ctx, crossing, sink -> dm.handleFreeText(actorId, text, sink));
     }
 
     /** Capture the room before queuing the worker, even if it won't run until after a crossing. */
     private void submitTurn(WsContext ctx, Consumer<TurnSink> turn) {
-        var sink = turnSink(ctx);
+        submitTurn(ctx, null, turn);
+    }
+
+    private void submitTurn(WsContext ctx, Crossing crossing, Consumer<TurnSink> turn) {
+        var sink = turnSink(ctx, crossing);
         turns.submit(() -> {
             if (!sink.stale()) turn.accept(sink);
         });
@@ -1206,7 +1239,7 @@ public final class WsHandler {
             new java.util.concurrent.atomic.AtomicInteger();
 
     /** Where a DM turn's narration, diffs and dice go. */
-    private TurnSink turnSink(WsContext ctx) {
+    private TurnSink turnSink(WsContext ctx, Crossing crossing) {
         int at = generation.get();
         return new TurnSink() {
             @Override
@@ -1249,6 +1282,7 @@ public final class WsHandler {
                     return;
                 }
                 send(ctx, new ServerMessage.Scene(scene));
+                if (crossing != null) crossing.sent(scene.roomId());
             }
 
             @Override
@@ -1264,7 +1298,7 @@ public final class WsHandler {
 
             @Override
             public void leftSite() {
-                if (!stale()) showDestination(ctx);
+                if (!stale()) showDestination(ctx, crossing);
             }
 
             @Override

@@ -16,6 +16,86 @@ a regression stays visible, and do not propose latency work on the DM path unpro
 | Click-to-move → token starts moving | < 100ms | no model in this path. T10 |
 | Full enemy round resolved and narrated | < 4s | **measured ~3s** — 1.5s to resolve, 1.3–1.6s to narrate |
 
+## Dungeon crossings
+
+On 2026-12-24 the three live Vale logs gave us a lower bound on how
+long a room pass could run before an entry request. Measure from the
+first `HexRevealed` observation of the entrance to the last inspection
+of that entrance before `SiteChosen`. The old logs have no click time.
+
+| Expedition | Site | Sighting → inspection (log lines) | Lead |
+|---|---|---|---:|
+| [Corwin](../evidence/m6/20261224-203643-17ed2e34.jsonl) | Mine | 371 → 480 | 124.94 s |
+| Corwin | Abbey | 2033 → 2092 | 122.11 s |
+| [Isolde](../evidence/m6/20261224-223250-48376849.jsonl) | Sealed doorway | 584 → 622 | 75.57 s |
+| Isolde | Abbey | 1079 → 1142 | 31.34 s |
+| [Wren](../evidence/m6/20261224-233038-062422b4.jsonl) | Mine | 508 → 590 | 43.43 s |
+
+The median lead was 75.57 s. Wren also saw the abbey at line 69 and
+never entered it. Preparing all six sightings would have spent one
+five-room pass on a skipped site, plus any retries.
+
+### Controlled comparison
+
+From `server/`, run the [Godot exercise](../evidence/m6/phase-4.md#the-recorded-journey)
+with a fixed delay in place of the five parallel calls. The first command
+starts at the door. The other two start at first sight.
+
+```sh
+./gradlew expedition --args='--exercise --dress-ms=1500 --at-door'
+./gradlew expedition --args='--exercise --dress-ms=1500'
+./gradlew expedition --args='--exercise --dress-ms=16000'
+```
+
+One run each on seed 1, windowed at 1920 × 1080 with the exercise's
+screenshots enabled and voice off. All three replayed 689 events
+identically. Times below are milliseconds from the **first abbey entry
+request**, except lead (work before the request) and wait (time blocked
+on the pass). The client and server each measure from their own request
+boundary. The scene is ready when the client finishes installing it.
+Walking also waits for the fade.
+
+| Start and delay | Lead | Wait | Server sent | Client received | Ready | Can walk |
+|---|---:|---:|---:|---:|---:|---:|
+| Door, 1.5 s | 0 | 1509 | 1514 | 1516 | 1675 | 1949 |
+| Sighting, 1.5 s | 12638 | 0 | 5 | 13 | 168 | 407 |
+| Sighting, 16 s | 12605 | 3402 | 3407 | 3416 | 3571 | 3840 |
+
+In the second run, returning to the Vale took 417 ms to control and
+revisiting the abbey took 420 ms with zero dress wait. The two interior
+doors took 97 and 105 ms. This exercise measures overlap with travel.
+
+### Live comparison
+
+[Corwin’s three-site expedition](../evidence/m6/phase-4-corwin-glm.md#entering-the-three-dungeons)
+recorded 6.253 s, 8.113 s and 6.444 s of room dressing. Each pass finished
+before entry. Click to walking took 405–407 ms. At the abbey the prose
+model took 17.944 s to start and Corwin moved during the wait.
+
+### Reading a live crossing
+
+Match the client's `[crossing]` and server's `CROSSING` by `id`. The
+client generates it when it sends `travel` with `enter`, `enterExit` or
+`freeText`. Only a reply that changes the board produces a crossing.
+`DRESS` records the place, seed and total duration. At entry
+`dress=ready`, `running`, `cold`, `failed` or `off` describes the pass at
+the door. `scene_sent_ms` includes the wait. The id is only for joining
+logs. The event log and replay need no timing fields.
+
+`received_ms` and `ready_ms` bracket the client handoff. `first_narration_ms`
+is the first incoming line for speech, `first_subtitle_ms` its reveal
+and `playback_end_N_ms` the voice backend finishing sentence N. Muted
+lines report `silent_ms`. `narration_end_ms` is the server's end marker
+and can precede playback. A watch on exit can arrive after that marker.
+An exit without a cue has no speech stamps.
+
+`control_walk_ms`, `control_turn_ms` and `control_ending_ms` mark the
+first usable frame for walking, the hero's turn or the ledger. An incoming
+fight shows **Initiative pending** in place of the text prompt until
+`initiative_ms`. A reaction offered before the hero's turn gets its own
+`reaction_ms`. The existing `spoken` and `reactionShown` messages still
+govern the handoff and reaction window.
+
 ## Why these are not the numbers in `docs/milestones/m0-build-plan.md`
 
 The plan's targets — first token < 800ms, first spoken word < 1.5s — come from a text-chat mental
