@@ -490,6 +490,15 @@ alone still gets ordinary exploration prose. The same speech rule applies
 in a clearing. Preserve the existing wait for the voice and start any
 timed reaction only when the player sees it.
 
+**Pursuit, 2026-12-24 (M5 §8 and Q8).** Hampton chose to restart combat on
+entering a room with a living enemy that fled, even after a detour. Keep
+that creature’s identity, position and remaining HP. Release any first-visit
+occupants and resolve entry clocks as usual. Roll initiative once for the
+room. A wary occupant alone still allows conversation. The party must finish
+its current fight before it can follow. A withdrawal in the same room is
+different from an escape through a door. Make that difference audible and
+let the last blow land before a clearing gives way to the road or camp.
+
 The abbey starts two ALERT segments higher once WATCH fills. Bringing the ward
 out of the Ancient Prison cancels one of those two segments. Keep the occupants
 that left the entrance signs. Compare any additional hostiles in play before

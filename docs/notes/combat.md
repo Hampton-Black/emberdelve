@@ -20,6 +20,20 @@ exits. `GameEngine.onFightStart` skips the dungeon ALERT tick. On victory,
 `CombatEngine.settle` closes combat before `WatchLoop.wonFight` resumes the road
 or the interrupted night. On death only the region ends.
 
+**Pursuit** (M6 §11, `emberdelve-c2p`). `Fled` moves the enemy to another
+room and raises ALERT. The party still has to finish the fight before it can
+follow. On a live crossing, `GameEngine.fugitiveHere` checks the current
+site’s flight events against the living creatures in the destination.
+Detours do not clear hostility. Death ends it and the next site starts
+with its own cast, even where ids repeat. A wary occupant alone still
+allows conversation.
+
+First-visit occupants arrive as usual. If an entry clock starts combat,
+that initiative order already includes the fugitive. Otherwise a living
+escapee starts one fight with the same HP and position. Replay follows
+the recorded `CombatStarted` events so a log from before the fix still
+reproduces its original decisions. See [retreat cues](voice.md#retreats-and-clearing-victories).
+
 **Since M5 phase 2** (spec §16b, beads `m5c.9`–`m5c.15`): saving throws name their ability (schema
 7) and go through one path, `CombatEngine.savingThrow`. A stat block may carry `onHit` effects,
 read by a small interpreter (`Effect`: apply a condition, or make a save that branches), and

@@ -108,6 +108,7 @@ Reasoning, disqualifications and the numbers: `docs/notes/models.md`.
 | Occupants | One theme a generated site (`Theme`, M5): undead (skeletons, zombies), goblins (goblins, a hobgoblin for two slots) or beasts (one kind a room: wolves, giant bats, giant rats), within the skeleton budget. The hoard's brute is the skeleton golem. Ghoul, ooze, spider, ogre and owlbear are debug bar only |
 | Region | From M6 phase 1: a generated hex region per session, 37 hexes (the start and three rings), three generated sites (two known at the start, one found on the road), a safe start hex with no services, `RegionRules` checked on every one. Hardcoded lore names one required site; the `WATCH` clock is its deadline (M6 spec §3) |
 | Road fight | From M6 phase 3: a one-room outdoor clearing from the room generator, KayKit ground and a solid edge that never reads as an exit |
+| Pursuit | Entering a room with a living enemy that fled starts combat even after a detour. Wary occupants alone do not trigger it (M6 §11) |
 | Party | `List<PartyMember>` containing one member |
 | Fighter | Level 3 Champion (M5 phase 3a): AC 17, HP 28, speed 30ft, STR 16 (+3), proficiency +2; +5 to hit and 1d8+3 slashing are derived from the stat block |
 | Rogue | Level 3 Thief, picked on the title screen: AC 14, HP 24, speed 30ft, DEX 16 (+3); +5 to hit and 1d6+3 piercing, finesse. Features arrive with `m5c.17` |

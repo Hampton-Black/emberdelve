@@ -993,8 +993,19 @@ public final class GameEngine {
      * waiting.
      */
     public List<Diff> crossExit(String exitId, boolean releaseOccupants) {
-        return crossExit(exitId, firstArrival -> diffs ->
-                releaseOccupants && firstArrival && spawnAuthoredOccupants(diffs));
+        return crossExit(exitId, firstArrival -> diffs -> {
+            if (!releaseOccupants) return false;
+            boolean hostile = firstArrival && spawnAuthoredOccupants(diffs);
+            return hostile || fugitiveHere();
+        });
+    }
+
+    /** A previous fight follows the escapee, even on a detour. Ids can recur in the next site. */
+    private boolean fugitiveHere() {
+        var here = state();
+        return log.delveEvents().stream().anyMatch(event -> event instanceof Event.Fled fled
+                && here.find(fled.entityId()).filter(Entity::isAlive)
+                        .filter(e -> e.roomId().equals(here.roomId())).isPresent());
     }
 
     /**

@@ -202,6 +202,78 @@ class StanceTest {
         var foe = find(engine, "skeleton");
         assertEquals(hero.roomId(), foe.roomId());
         assertTrue(hero.distanceTo(foe) > 0);
+        assertTrue(engine.combat().isActive(), "the fugitive alone starts a fight on first entry");
+    }
+
+    @Test void pursuitStartsOneFightWithTheSameWoundedCreatureAndReplays(@TempDir Path dir) {
+        var writer = SessionWriter.open(dir);
+        var log = new EventLog(writer);
+        log.append(new Event.SessionStarted(Instant.now(), Event.SCHEMA_VERSION, 0L, "none", "none"));
+        var engine = fightWith(log, "skeleton", 6, 6, 20, 20, 1, 14, 1, 20, 20, 1);
+        engine.combat().attack("fighter", "skeleton", new CombatSink.Buffer());
+        theirTurn(engine, Stance.FLEE);
+        var fugitive = find(engine, "skeleton");
+        assertTrue(fugitive.hp() > 0 && fugitive.hp() < fugitive.maxHp());
+        engine.crossExit("door-north");
+        assertEquals(fugitive, find(engine, "skeleton"));
+        assertTrue(engine.combat().isActive());
+        assertEquals(2, log.events().stream().filter(Event.CombatStarted.class::isInstance).count());
+        writer.close();
+        var result = ReplayRunner.replay(writer.path());
+        assertTrue(result.matched(), result::firstDivergence);
+    }
+
+    @Test void aWaryOccupantIsStillWaryOnReturn() {
+        var content = new ContentLoader();
+        var engine = new GameEngine(content, new EventLog(), new ScriptedDiceRoller(10),
+                Rooms.authored(content, "chapel", "undercroft"));
+        engine.start();
+        engine.crossExit("door-north");
+        assertTrue(engine.state().entitiesHere().stream().anyMatch(e -> !e.isPlayerControlled()));
+        engine.crossExit("door-south");
+        engine.crossExit("door-north");
+        assertFalse(engine.combat().isActive());
+    }
+
+    @Test void followBothOfSnikkitsEscapesAndTheTwoOtherRecordedSurvivors() {
+        // Replaying preserves the original decisions. Try the live crossing at the same instant.
+        var corwin = Path.of("../docs/evidence/m6/20261224-203643-17ed2e34.jsonl");
+        follow(corwin, 567, 582, 3); // Brakk and an ALERT patrol also join.
+        follow(corwin, 607, 698, 1);
+        var isolde = Path.of("../docs/evidence/m6/20261224-223250-48376849.jsonl");
+        follow(isolde, 793, 830, 1);
+        follow(isolde, 793, 854, 1); // A detour into the objective room changes nothing.
+        var wren = Path.of("../docs/evidence/m6/20261224-233038-062422b4.jsonl");
+        var replay = ReplayRunner.replay(wren);
+        assertTrue(replay.matched(), replay::firstDivergence);
+        follow(wren, 635, 667, 1);
+        follow(wren, 635, 888, 0); // Pock died in the entrance in the original run.
+    }
+
+    private static void follow(Path session, int flight, int crossing, int enemies) {
+        var events = EventLog.load(session).events();
+        var fled = assertInstanceOf(Event.Fled.class, events.get(flight - 1));
+        var move = assertInstanceOf(Event.PartyMoved.class, events.get(crossing - 1));
+        var log = new EventLog();
+        events.subList(0, crossing - 1).forEach(log::append);
+        var layout = assertInstanceOf(Event.SiteLaidOut.class, log.delveEvents().getFirst());
+        var engine = new GameEngine(new ContentLoader(), log, new ScriptedDiceRoller(10),
+                Rooms.site(layout.seed(), layout.rooms()),
+                new ScriptedClockDraw(dm.model.ConsequenceId.PATROL_ARRIVES));
+        var foe = find(engine, fled.entityId());
+        assertEquals(move.toRoomId(), foe.roomId());
+        engine.crossExit(move.throughExitId());
+        assertEquals(foe, find(engine, fled.entityId()));
+        if (enemies == 0) {
+            assertFalse(foe.isAlive());
+            assertFalse(engine.combat().isActive());
+            return;
+        }
+        assertEquals(1, log.events().stream().skip(crossing - 1)
+                .filter(Event.CombatStarted.class::isInstance).count(), foe.name());
+        var order = engine.combat().view().order();
+        assertEquals(enemies, order.stream().filter(c -> !c.isPlayerControlled()).count());
+        assertEquals(1, order.stream().filter(c -> c.entityId().equals(foe.id())).count());
     }
 
     @Test
