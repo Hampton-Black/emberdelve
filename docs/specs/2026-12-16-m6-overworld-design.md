@@ -701,6 +701,18 @@ recover spare torches and healing potions for the journey to the abbey.
 Both reasons for the detour hold across seeds. The message establishes
 where the crew agreed to meet. Whether Nell made it back remains open.
 
+**Settled opening and clue readings, 2026-12-24.** At the start of a new
+expedition the DM gives a short written introduction to the Vale and the
+commission, then reads Nell’s message. The party can walk as soon as the
+map appears. Keep the commission readable and the hidden history out of
+the opening. Reconnecting or leaving a site keeps the current expedition.
+
+Read each new clue in the DM’s voice when the party finishes inspecting it.
+Use the words on the card, including any connection the party can now make.
+Previews and repeat inspections stay quiet. A newer cue can take over at
+the next sentence. Keep the full text in the journal. If the inspection
+starts a fight, speak the threat and save the clue in the journal.
+
 **Settled first placement.** Leave a small share of the expedition's
 equipment at the camp outside the Abandoned Mine. The party can take it
 and head for the abbey without entering the mine. Evidence at the camp

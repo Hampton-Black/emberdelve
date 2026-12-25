@@ -69,7 +69,7 @@ class ContinuityTest {
         var prose = new ScriptedDmClient("You find tracks.");
         dm(engine, prose);
         var sign = engine.state().travel().orElseThrow().warning().orElseThrow().encounter().sign;
-        var observation = new WatchLoop.Observation(WatchLoop.Activity.TRAVEL, List.of(sign), false);
+        var observation = new WatchLoop.Observation(WatchLoop.Activity.TRAVEL, List.of(sign), WatchLoop.Delivery.NARRATE);
         engine.road().narrate(observation, ignored -> {});
         var prompt = prose.conversations().getFirst();
         assertEquals(2, prompt.size());

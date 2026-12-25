@@ -90,6 +90,67 @@ class ExpeditionTest {
         }
     }
 
+    private List<String> journeyLines() {
+        return frames.stream().filter(ServerMessage.Journey.class::isInstance)
+                .map(ServerMessage.Journey.class::cast).map(line -> {
+                    assertFalse(line.journalOnly());
+                    assertTrue(line.segment().isNarrator());
+                    return line.segment().text();
+                }).toList();
+    }
+
+    @Test void theCommissionIsReadOnceAfterTheMapAndThePlayerHasControl() {
+        var prose = new ScriptedDmClient();
+        connect(new ScriptedDiceRoller(6), prose);
+        var opening = assertInstanceOf(ServerMessage.Woodland.class, frames.remove());
+        assertInstanceOf(ServerMessage.NarrationEnd.class, frames.remove());
+        var lines = journeyLines();
+        String text = String.join(" ", lines);
+        assertTrue(text.contains("Drowned Vale") && text.contains("Drowned Abbey"));
+        assertTrue(text.contains("reliquary") && text.contains("missing crew"));
+        assertTrue(text.contains("Nell"));
+        String note = Json.MAPPER.valueToTree(opening).at("/data/view/note").asText();
+        String message = note.substring(note.indexOf('“'), note.indexOf('”') + 1);
+        assertTrue(text.endsWith(message));
+        assertEquals("I’ve left the spare torches and healing draughts there.”", lines.getLast());
+        assertFalse(text.matches("(?is).*(prison|miners|voices|white marks|forty-three).*"));
+        assertTrue(prose.conversations().isEmpty());
+        assertEquals(lines, engine.log().events().stream().filter(Event.NarrationLogged.class::isInstance)
+                .map(Event.NarrationLogged.class::cast).map(Event.NarrationLogged::text).toList());
+        assertEquals(0, travel().walk().spent());
+        frames.clear();
+        socket.connect(null);
+        assertTrue(journeyLines().isEmpty(), "reattaching to a walk is not a departure");
+        assertTrue(picture().at("/view/note").asText().contains(message));
+    }
+
+    @Test void readCorwinsFirstInspectionsExactlyAsSeenIncludingMatchesButNeverHisRereads() {
+        var events = EventLog.load(Path.of("../docs/evidence/m6/20261224-203643-17ed2e34.jsonl")).events();
+        // Order lines, including both a click from beside the clue and the last step of a walk.
+        for (int line : List.of(343, 390, 405, 416, 422, 462, 475, 478, 864, 1245,
+                1270, 1281, 1302, 1487, 1496, 2055, 2079, 2090)) {
+            var log = new EventLog();
+            events.subList(0, line - 1).forEach(log::append);
+            engine = new GameEngine(content, log, new ScriptedDiceRoller(6));
+            socket = new WsHandler(engine, null, false, false, frames::add, null, game);
+            var request = assertInstanceOf(Event.TravelOrdered.class, events.get(line - 1)).request();
+            send("travel", "actorId", request.actorId(), "action", request.action(),
+                    "place", request.place(), "cell", String.valueOf(request.cell()));
+            assertInstanceOf(ServerMessage.Woodland.class, frames.element());
+            var lines = journeyLines();
+            var card = picture();
+            String note = card.at("/view/note").asText();
+            assertFalse(note.isBlank(), "line " + line);
+            // The bundle, mine and paper on the post are revisits. The bell stones currently
+            // have the exact same inscription as the fork just read.
+            boolean fresh = !List.of(422, 478, 864, 1281).contains(line);
+            assertEquals(fresh, card.path("newCue").asBoolean(), "line " + line);
+            assertEquals(fresh ? note : "", String.join(" ", lines), "line " + line);
+            if (line == 416) assertEquals("Follow the white marks.”", lines.getLast());
+            if (line == 1496) assertTrue(note.contains("three signatures"));
+        }
+    }
+
     @Test void corwinsFirstWarningStopsTheRouteBeforeTheFriendlyMeeting() {
         var file = Path.of("../docs/evidence/m6/20261224-203643-17ed2e34.jsonl");
         var replay = ReplayRunner.replay(file);
@@ -107,6 +168,52 @@ class ExpeditionTest {
         var meeting = events.stream().filter(Event.ReactionRolled.class::isInstance)
                 .map(Event.ReactionRolled.class::cast).findFirst().orElseThrow();
         assertEquals(Encounter.Reaction.FRIENDLY, meeting.reaction());
+    }
+
+    /** Walk back and forth by the bundle until reading it will spend the second watch.
+     * Corwin has already seen the bat sign. Roll the meeting on this inspection. */
+    private void inspectAtTheMeeting(DiceRoller dice) {
+        var events = EventLog.load(Path.of("../docs/evidence/m6/20261224-203643-17ed2e34.jsonl")).events();
+        var log = new EventLog();
+        events.subList(0, 415).forEach(log::append);
+        engine = new GameEngine(content, log, dice);
+        socket = new WsHandler(engine, null, false, false, frames::add, null, game);
+        for (int cell : List.of(97145, 96467, 97145, 96467)) {
+            send("travel", "actorId", "wizard", "action", "walk", "cell", String.valueOf(cell));
+            send("travel", "actorId", "wizard", "action", "advance", "cell", String.valueOf(cell));
+        }
+        assertEquals(380, travel().walk().spent());
+        frames.clear();
+        send("travel", "actorId", "wizard", "action", "walk", "place", "BUNDLE");
+        assertEquals(2, travel().watches());
+        assertTrue(travel().readNellsNote());
+    }
+
+    @Test void aMeetingAndANewWarningShareTheStepWithTheWholeNote() {
+        inspectAtTheMeeting(new ScriptedDiceRoller(6, 5, 1));
+        assertInstanceOf(ServerMessage.Woodland.class, frames.element());
+        var lines = journeyLines();
+        var card = picture();
+        assertFalse(card.path("warning").asText().isBlank());
+        assertTrue(lines.getFirst().contains("greets you without hostility"));
+        assertEquals(card.path("warning").asText(), lines.get(1));
+        assertEquals(card.at("/view/note").asText(), String.join(" ", lines.subList(2, lines.size())));
+    }
+
+    @Test void whenAnInspectionOpensAFightTheNoteGoesToTheJournalAndOnlyTheThreatIsSpoken() {
+        inspectAtTheMeeting(new ScriptedDiceRoller(1, 1, 6, 18, 2));
+        assertTrue(engine.combat().isActive());
+        assertTrue(frames.stream().anyMatch(ServerMessage.Scene.class::isInstance));
+        var journal = frames.stream().filter(ServerMessage.Journey.class::isInstance)
+                .map(ServerMessage.Journey.class::cast).toList();
+        assertTrue(journal.stream().allMatch(ServerMessage.Journey::journalOnly));
+        assertEquals("Follow the white marks.”", journal.getLast().segment().text());
+        assertInstanceOf(ServerMessage.Scene.class, List.copyOf(frames).get(journal.size()));
+        assertEquals(List.of("A giant bat moves to attack."),
+                frames.stream().filter(ServerMessage.Narration.class::isInstance)
+                        .map(ServerMessage.Narration.class::cast).filter(line -> !line.journalOnly())
+                        .map(line -> line.segment().text()).toList());
+        assertInstanceOf(ServerMessage.NarrationEnd.class, List.copyOf(frames).getLast());
     }
 
     /** Models a slow provider that can keep sending tokens even after cancellation. */
@@ -239,7 +346,13 @@ class ExpeditionTest {
         var slow = new HeldProse(chat -> chat.getLast().content().contains("Abandoned Mine"));
         connect(new ScriptedDiceRoller(6), slow);
         try {
-            follow("ORE_CARTS");
+            // Walk to the approach without inspecting it. A reading would already have
+            // overtaken the sighting before we could test the crossing itself.
+            send("travel", "action", "follow", "place", "ORE_CARTS");
+            finishWalk();
+            int mine = picture().at("/view/markers/MINE").intValue();
+            send("travel", "action", "walk", "cell", Integer.toString(mine));
+            finishWalk();
             assertTrue(slow.started.await(2, TimeUnit.SECONDS));
             assertFalse(slow.timedOut.get());
             frames.clear();
@@ -258,6 +371,40 @@ class ExpeditionTest {
         assertNull(frames.poll(200, TimeUnit.MILLISECONDS), "no late words or second end of turn");
         assertTrue(engine.log().delveEvents().stream().noneMatch(e -> e instanceof Event.NarrationLogged n
                 && n.text().contains("Late on the road")));
+    }
+
+    @Test void inspectingTheMineOvertakesItsSightingAndTheSameClueStaysQuietOnReturn() throws Exception {
+        var slow = new HeldProse(chat -> chat.getLast().content().contains("Abandoned Mine"));
+        connect(new ScriptedDiceRoller(6), slow);
+        try {
+            send("travel", "action", "follow", "place", "ORE_CARTS");
+            finishWalk();
+            assertTrue(slow.started.await(2, TimeUnit.SECONDS));
+            frames.clear();
+            send("travel", "action", "preview", "place", "MINE");
+            assertTrue(journeyLines().isEmpty());
+            assertEquals("Inspect · Abandoned Mine", picture().path("label").asText());
+            send("travel", "action", "walk", "place", "MINE");
+            finishWalk();
+            var sighting = assertInstanceOf(ServerMessage.Journey.class, frames.remove());
+            assertTrue(sighting.journalOnly());
+            assertTrue(sighting.segment().text().contains("Abandoned Mine"));
+            assertInstanceOf(ServerMessage.Woodland.class, frames.element());
+            var sentences = journeyLines();
+            String note = picture().at("/view/note").asText();
+            assertTrue(note.startsWith("White stripes"));
+            assertEquals(note, String.join(" ", sentences));
+            assertEquals(1, slow.finished.getCount());
+            int spent = travel().walk().spent();
+            send("travel", "action", "walk", "place", "MINE");
+            assertEquals(spent, travel().walk().spent());
+            assertTrue(journeyLines().isEmpty());
+            assertEquals(note, picture().at("/view/note").asText());
+        } finally {
+            slow.release.countDown();
+        }
+        assertTrue(slow.finished.await(2, TimeUnit.SECONDS));
+        assertNull(frames.poll(150, TimeUnit.MILLISECONDS));
     }
 
     @Test void thePlayedJourneyThroughTheCampAndAbbeyReplaysToTheSameLedger() {
@@ -569,6 +716,7 @@ class ExpeditionTest {
         send("restart");
         assertInstanceOf(ServerMessage.RegionTitle.class, frames.remove());
         send("begin", "pregen", "cleric");
+        assertEquals(1, journeyLines().stream().filter(line -> line.contains("Nell")).count());
         var fresh = picture();
         assertEquals(2, fresh.at("/land/seed").asInt());
         assertEquals("cleric", fresh.at("/members/0/kind").asText());

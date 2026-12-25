@@ -20,9 +20,18 @@ public final class WatchLoop {
         void narrate(Observation observation, Consumer<NarrationSegment> sink);
     }
 
+    public enum Delivery { NARRATE, QUIET_WATCH, READING }
+
     /** Facts available at this instant. A later step can change the party's entire surroundings. */
-    public record Observation(Activity activity, List<String> facts, boolean quiet) {
+    public record Observation(Activity activity, List<String> facts, Delivery delivery) {
         public Observation { facts = List.copyOf(facts); }
+
+        public boolean needsProse() { return delivery == Delivery.NARRATE; }
+
+        /** Authored text, one sentence per queue entry so a newer cue can take over. */
+        static Observation reading(String text) {
+            return new Observation(Activity.TRAVEL, List.of(text.split("(?<=[.!?]”?)\\s+")), Delivery.READING);
+        }
     }
 
     private final GameEngine engine;
@@ -64,6 +73,7 @@ public final class WatchLoop {
         append(new Event.RegionLaidOut(Instant.now(), region));
         engine.startOnRoad();
         startRecorded(new Started(versionOf(land), land, engine.state().party()));
+        observations.accept(Observation.reading(Walk.opening()));
     }
 
     /** Replay uses the recorded field, without running either generator. */
@@ -126,7 +136,12 @@ public final class WatchLoop {
             if (travel().outdoors()) spend(actor, Activity.CAMP, false, List.of());
             return order.view("Camp", "");
         }
-        return order.act(request);
+        var response = order.act(request);
+        if (response instanceof View view && view.firstReading(t.walk())) {
+            // Read the finished card, including connections with evidence already seen.
+            observations.accept(Observation.reading(view.note()));
+        }
+        return response;
     }
 
     /** A preview, refusal or stale client advance never reaches emit, so it leaves no input either. */
@@ -158,7 +173,7 @@ public final class WatchLoop {
             if (state().spent() / cost != before.spent() / cost) {
                 spend(request.actorId(), Activity.TRAVEL, true, seen);
             } else if (!seen.isEmpty()) {
-                observations.accept(new Observation(Activity.TRAVEL, seen, false));
+                observations.accept(new Observation(Activity.TRAVEL, seen, Delivery.NARRATE));
             }
         }
     }
@@ -198,7 +213,7 @@ public final class WatchLoop {
             case NONE -> { }
             case FIRST_WATCH -> spend(entry.actorId(), Activity.CAMP, false, List.of());
             case SECOND_WATCH -> observations.accept(new Observation(Activity.CAMP,
-                    List.of(finishCamp(entry.actorId(), t.hex(t.walk().at()))), false));
+                    List.of(finishCamp(entry.actorId(), t.hex(t.walk().at()))), Delivery.NARRATE));
         }
     }
 
@@ -260,9 +275,9 @@ public final class WatchLoop {
                 case TRAVEL -> "A watch passes on the road.";
                 case DELVE -> "A watch has passed underground.";
                 case CAMP -> "The first watch in camp passes quietly.";
-            }), true));
+            }), Delivery.QUIET_WATCH));
         } else {
-            observations.accept(new Observation(activity, facts, false));
+            observations.accept(new Observation(activity, facts, Delivery.NARRATE));
         }
         if (hostile != null) {
             var stage = !camping ? CampStage.NONE : check ? CampStage.FIRST_WATCH : CampStage.SECOND_WATCH;
@@ -306,7 +321,7 @@ public final class WatchLoop {
     }
 
     public void narrate(Observation observation, Consumer<NarrationSegment> sink) {
-        if (observation.quiet() || narrator == null) {
+        if (!observation.needsProse() || narrator == null) {
             observation.facts().forEach(text -> sink.accept(NarrationSegment.narrator(text)));
         } else {
             narrator.narrate(observation, sink);

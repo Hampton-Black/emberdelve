@@ -45,6 +45,77 @@ func _words(texts: Array, journal_only := false) -> void:
 			"segment":{"speakerId":"narrator", "text":text}})
 
 
+func _reading(full: bool, title: String, lines: Array) -> void:
+	var card := _road(full)
+	card.data.newCue = true
+	card.data.view.cue = title
+	card.data.view.note = " ".join(lines)
+	Net.dispatch(card)
+	if full:
+		Net.dispatch({"type":"narrationEnd"})
+	_words(lines)
+
+
+func test_readings_leave_the_road_open_and_a_new_inspection_waits_one_sentence() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Clock.set_enabled(true)
+	var chrome := preload("res://chrome/chrome.tscn").instantiate()
+	add_child_autofree(chrome)
+	Net.dispatch({"type":"regionTitle"})
+	Table.set_started()
+	var start := ["You’ve been hired to recover the reliquary from the Drowned Abbey.",
+		"Bring news of the missing crew if you can."]
+	_reading(true, "The order’s commission", start)
+	await wait_process_frames(3)
+	var vale := chrome.get_node("RegionView/SubViewport/Vale")
+	assert_eq(voice.spoken, [start[0]])
+	assert_false(Table.actions_held())
+	assert_eq(vale.hud.text.text, " ".join(start))
+	vale.hud.inspect.emit("BUNDLE")
+	assert_eq(Net.outbound.back().action, "walk")
+	assert_eq(Net.outbound.back().place, "BUNDLE")
+	var note := ["“The rest is below.", "Follow the white marks.”"]
+	_reading(false, "Oilcloth bundle", note)
+	assert_eq(vale.hud.text.text, " ".join(note), "the whole note is legible immediately")
+	assert_eq(voice.spoken, [start[0]])
+	voice.release()
+	await wait_process_frames(3)
+	assert_eq(voice.spoken, [start[0], note[0]])
+	assert_eq(Table.transcript.front().text, " ".join(start))
+	vale._send("walk", 37)
+	assert_eq(Net.outbound.back().cell, 37)
+	var step := _road(false)
+	step.data.view.at = 37
+	Net.dispatch(step)
+	assert_eq(Table.woodland.view.at, 37)
+	voice.release()
+	await wait_process_frames(3)
+	assert_eq(voice.spoken, [start[0], note[0], note[1]])
+	assert_eq(Table.transcript.back().text, " ".join(note))
+	voice.release()
+	await wait_process_frames(2)
+	assert_false(Net.outbound.any(func(msg): return msg.type == "spoken"))
+
+
+func test_readings_keep_the_card_and_journal_with_voice_off() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Clock.set_enabled(false)
+	Net.dispatch({"type":"regionTitle"})
+	Table.set_started()
+	_reading(true, "The order’s commission", ["The old road.", "A note from Nell."])
+	await wait_process_frames(2)
+	assert_false(Table.actions_held())
+	_reading(false, "Split slate", ["Second bell.", "Pell called for help."])
+	await wait_process_frames(2)
+	assert_eq(Table.woodland.view.note, "Second bell. Pell called for help.")
+	assert_eq(Table.transcript.map(func(line): return line.text),
+		["The old road. A note from Nell.", "Second bell. Pell called for help."])
+	assert_true(voice.spoken.is_empty() and voice.primed.is_empty())
+	assert_true(Net.outbound.is_empty())
+
+
 func test_the_sign_and_walk_arrive_under_speech_and_only_the_latest_cue_follows() -> void:
 	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
 	Clock.use_backend(voice)

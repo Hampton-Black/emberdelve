@@ -29,6 +29,7 @@ import dm.wire.ServerMessage;
 import dm.region.Region;
 import dm.woodland.Travel;
 import dm.woodland.Walk;
+import dm.woodland.WatchLoop.Delivery;
 import dm.woodland.WatchLoop.Observation;
 import io.javalin.websocket.WsConfig;
 import io.javalin.websocket.WsContext;
@@ -589,8 +590,7 @@ public final class WsHandler {
         if (current.isEmpty()) {
             if (!"begin".equals(type)) throw new IllegalArgumentException("Choose a hero first.");
             expedition.begin(engine, message.path("pregen").asText(""));
-            send(ctx, new ServerMessage.Woodland(engine.road().picture(true, null)));
-            send(ctx, new ServerMessage.NarrationEnd());
+            journey.onFoot(ctx, true, null);
             return true;
         }
         var t = current.get();
@@ -626,7 +626,7 @@ public final class WsHandler {
             } else if (engine.combat().isActive()) {
                 showDestination(ctx);
             } else {
-                journey.onFoot(ctx, response);
+                journey.onFoot(ctx, false, response);
             }
         }
         return true;
@@ -645,11 +645,8 @@ public final class WsHandler {
         if (travel.ending().isPresent()) {
             send(ctx, Expedition.report(engine));
         } else if (travel.outdoors()) {
-            journey.onFoot(ctx, null);
-        } else {
-            send(ctx, new ServerMessage.Scene(engine.scene()));
-            if (journey.openFight(ctx)) return;
-        }
+            journey.onFoot(ctx, false, null);
+        } else if (journey.openFight(ctx)) return;
         send(ctx, new ServerMessage.NarrationEnd());
         handOffAfterVoice(ctx);
     }
@@ -676,19 +673,20 @@ public final class WsHandler {
             return cue;
         }
 
-        synchronized void onFoot(WsContext ctx, Object response) {
-            var picture = engine.road().picture(false, response);
-            if (collected.isEmpty()) {
-                send(ctx, new ServerMessage.Woodland(picture));
-                return;
+        synchronized void onFoot(WsContext ctx, boolean departure, Object response) {
+            var picture = engine.road().picture(departure, response);
+            if (!collected.isEmpty()) {
+                interrupt();
+                picture.put("newCue", true);
             }
-            interrupt();
-            picture.put("newCue", true);
             send(ctx, new ServerMessage.Woodland(picture));
+            // Release the title click before queuing the reading. Travel never waits on speech.
+            if (departure) send(ctx, new ServerMessage.NarrationEnd());
+            if (collected.isEmpty()) return;
             var cue = take(ctx);
             current = cue;
             covered = 0;
-            if (dm == null || cue.observations().stream().allMatch(Observation::quiet)) speak(cue);
+            if (dm == null || cue.observations().stream().noneMatch(Observation::needsProse)) speak(cue);
             else writing = turns.submit(() -> speak(cue));
         }
 
@@ -699,7 +697,7 @@ public final class WsHandler {
                     engine.road().narrate(observation, line -> {
                         synchronized (this) {
                             // A cancelled provider can keep delivering tokens.
-                            if (current == cue) publish(cue, line, false);
+                            if (current == cue) publish(cue.ctx(), line, false);
                         }
                     });
                     synchronized (this) {
@@ -723,9 +721,9 @@ public final class WsHandler {
             }
         }
 
-        private void publish(Cue cue, NarrationSegment line, boolean journalOnly) {
+        private void publish(WsContext ctx, NarrationSegment line, boolean journalOnly) {
             engine.log().append(Event.narration(line.speakerId(), line.text()));
-            send(cue.ctx(), new ServerMessage.Journey(line, journalOnly));
+            send(ctx, new ServerMessage.Journey(line, journalOnly));
         }
 
         synchronized void interrupt() {
@@ -735,7 +733,7 @@ public final class WsHandler {
             // The narrator can combine several facts in a sentence. Preserve the whole
             // unfinished observation rather than guessing which facts reached the player.
             old.observations().stream().skip(covered).flatMap(o -> o.facts().stream())
-                    .forEach(text -> publish(old, NarrationSegment.narrator(text), true));
+                    .forEach(text -> publish(old.ctx(), NarrationSegment.narrator(text), true));
         }
 
         private void cancel() {
@@ -752,6 +750,15 @@ public final class WsHandler {
 
         /** A hostile reaction belongs to the clearing's opening and keeps the initiative gate. */
         synchronized boolean openFight(WsContext ctx) {
+            // An inspection can spend the watch that starts a fight. Save the card before
+            // the board changes, even if the threat narration stalls or fails.
+            for (var observation : collected) {
+                if (observation.delivery() == Delivery.READING) {
+                    engine.road().narrate(observation, line -> publish(ctx, line, true));
+                }
+            }
+            collected.removeIf(o -> o.delivery() == Delivery.READING);
+            send(ctx, new ServerMessage.Scene(engine.scene()));
             if (collected.isEmpty()) return false;
             var cue = take(ctx);
             var sink = turnSink(ctx);

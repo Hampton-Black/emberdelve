@@ -13,6 +13,23 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · The commission and inspections (`emberdelve-s3j`, `emberdelve-foh`).**
+[Corwin’s first expedition](evidence/m6/phase-4-corwin.md) began with a
+silent card. `ExpeditionTest` repeated his 18 inspection orders from the
+recorded positions. Fourteen new readings matched their cards. The three
+revisits and the second copy of the branch directions stayed quiet
+(`emberdelve-m6o.23`). In two branches from line 415, four extra steps put
+the bat meeting on the bundle inspection. A friendly bat and a new sign
+preceded the reading. A hostile bat left the note in the journal and had
+the only spoken line before initiative.
+
+`test_expedition.gd` held a sentence open while the player inspected and
+walked. With voice off, the same test file caught a request to prepare
+speech. The queue now skips that request. The keyless Godot expedition
+checked the commission, Nell’s message and the abbey card in the journal.
+All 687 compared events matched on replay. The [readings](notes/voice.md#the-commission-and-inspections)
+still need a listen in play.
+
 **2026-12-24 · Nell’s white marks (`emberdelve-4ny`).** In
 [Corwin’s expedition](evidence/m6/phase-4-corwin.md) the oilcloth note
 at 418 promised marks missing from all five mine rooms. Rendering that

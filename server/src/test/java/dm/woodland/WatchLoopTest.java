@@ -80,7 +80,10 @@ class WatchLoopTest {
                     .map(Event.NarrationLogged.class::cast).map(Event.NarrationLogged::text).toList();
             assertTrue(prose.stream().anyMatch(line -> line.contains("knocks")));
             assertTrue(prose.getLast().contains("contract is fulfilled"));
-            assertFalse(String.join(" ", prose).matches("(?is).*(miners|forty-three|flood|crew|Nell|prison).*"));
+            String opening = Walk.opening();
+            String journey = String.join(" ", prose);
+            assertTrue(journey.startsWith(opening));
+            assertFalse(journey.substring(opening.length()).matches("(?is).*(miners|forty-three|flood|crew|Nell|prison).*"));
             replay(r, writer.path());
         }
     }

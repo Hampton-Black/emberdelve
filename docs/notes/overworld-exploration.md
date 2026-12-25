@@ -201,7 +201,11 @@ the recorded field, layouts, orders and dice. A preview or stale advance writes 
 
 `HexRevealed` records a new hex and each group of observations as they come into view.
 Small discoveries appear in the walking view. A site sighting can be narrated
-mid-watch. `WatchLoop.Observation` keeps the activity with the facts of that
+mid-watch. The [opening and first inspections](voice.md#the-commission-and-inspections)
+use the written commission and the party’s own evidence. The bell stones and
+crossroads currently share an inscription. The DM reads it at the first of
+the two the party inspects. Both cards remain available.
+`WatchLoop.Observation` keeps the activity with the facts of that
 moment. `DmService.narrateJourney` adds the party identity and tells the prose
 model whether this is travel, camp or a return above ground. There are no
 tools, hidden premises or dialogue on this pass.

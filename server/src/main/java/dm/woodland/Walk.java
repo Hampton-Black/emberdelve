@@ -163,7 +163,15 @@ public abstract class Walk {
                 int waypoint, boolean waypointNearby, int reachedWaypoint, Map<Place,String> labels,
                 Set<Place> nearby, boolean atCrest, boolean following, int steps,Set<Integer> passage,
                 int[] explored,Map<Place,ValeStories.Front> fronts,Map<Place,ValeStories.Trace> traces,
-                Map<Place,Double> headings,boolean canTake,Supplies supplies) {}
+                Map<Place,Double> headings,boolean canTake,Supplies supplies) {
+        /** Only an accepted Inspected adds to read, sometimes on the last step of a long walk. */
+        boolean firstReading(State before) {
+            if (note.isBlank() || read.equals(before.read())) return false;
+            // The crossroads and the carved bells currently share the same inscription.
+            if (before.stories() == null || !note.equals(before.stories().branch())) return true;
+            return !before.read().contains(FORK) && !before.read().contains(BELLS);
+        }
+    }
 
     // Send the explored surface as sorted, half-open runs, including water either side of a ford.
     private static int[] runs(BitSet cells) {
@@ -357,10 +365,19 @@ public abstract class Walk {
         return commission(state());
     }
 
+    private static final String COMMISSION = "You’ve been hired to recover the reliquary from the Drowned Abbey. "
+            + "Bring news of the missing crew if you can.";
+    private static final String NELL = "“If we become separated, we’ll regroup at the old mine. "
+            + "I’ve left the spare torches and healing draughts there.”";
+
+    static String opening() {
+        return "The old road winds down into the Drowned Vale. "
+                + "The order’s first expedition has gone silent. "
+                + COMMISSION + " One of them, Nell, left this note. " + NELL;
+    }
+
     static Map<String,Object> commission(State state) {
-        return initial(state, "The order’s commission",
-                "Recover the reliquary at the Drowned Abbey. Bring news of the missing crew if you can.\n\n"
-                +"“If we become separated, we’ll regroup at the old mine. I’ve left the spare torches and healing draughts there.”\n— Nell");
+        return initial(state, "The order’s commission", COMMISSION + "\n\n" + NELL + "\n— Nell");
     }
 
     static Map<String,Object> initial(State state, String regionCue, String regionNote) {

@@ -111,6 +111,9 @@ func _run() -> void:
 			"The journal covers the discovery line")
 	_check(journal.transcript().get_parsed_text().contains(Table.woodland.warning),
 			"The journal lost the sign")
+	var opening: String = journal.transcript().get_parsed_text()
+	_check(opening.count("we’ll regroup at the old mine") == 1 and opening.contains("reliquary"),
+			"The journal needs one commission and Nell’s message")
 	await _capture("journal")
 	await _key(KEY_L)
 	_check(not journal.visible, "L did not close the journal")
@@ -152,6 +155,8 @@ func _run() -> void:
 	vale._pick_landmark("ABBEY")
 	await _finish_walk()
 	_check(vale.hud.enter_button.visible, "No entrance on approach")
+	_check(vale.hud.text.text.contains("I can hear Nell") and Table.transcript.back().text == vale.hud.text.text,
+			"The journal should match the abbey inspection card")
 	await _capture("door")
 	for trip in 2:
 		_step = "entering the abbey"

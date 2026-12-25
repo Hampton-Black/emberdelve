@@ -27,7 +27,9 @@ each queued completion. Only the new arrival can release its fight.
 and the voice takes twenty to say it, so text appended on arrival has the player speed-reading
 ahead of the narrator. Each line is committed to the transcript by the queue, as it starts being
 spoken — measured within 1ms of the utterance. No words-per-minute constant to tune, and it stays
-correct if the voice changes. With voice off, lines reveal on arrival, which is right for reading.
+correct if the voice changes. With voice off, lines reveal on arrival.
+`Clock._drain` skips both `prime` and `speak` in that case. A call to
+`HttpVoice.prime` alone starts a speech request.
 
 Dropped lines are still revealed. Interrupting stops the *speech*, not the *record* — text that
 vanished from the transcript because nobody got round to saying it would be a bug.
@@ -200,7 +202,7 @@ Each sentence streams as a `Journey` frame and enters the session log.
 No road sentence can release initiative. A hostile reaction opens the clearing
 and uses the usual room narration and `spoken` hand-off.
 
-A new watch or discovery retires the previous call. If the call is unfinished
+A new watch, discovery or reading retires the previous call. If the call is unfinished
 the server sends its remaining observations as journal entries in plain words.
 A partially narrated observation can repeat a fact here. The server discards
 late tokens and errors from the retired call. On `newCue` or entry to a board,
@@ -210,6 +212,25 @@ voice alone. The Vale HUD has its own subtitles.
 The final strike and lines already in the queue play before a return to the
 road. A typed `use_exit` that leaves a site ends that room's turn immediately.
 `TurnSink.leftSite` hands the destination back to the socket.
+
+### The commission and inspections
+
+`WatchLoop.start` sends `Walk.opening()` once on a fresh expedition.
+The opening and the card share the commission and Nell’s message.
+`JourneyVoice.onFoot` sends the landscape and `NarrationEnd` for the
+title click before the first `Journey` line. The hero can move while
+the voice prepares the first sentence. Reconnecting just sends the view.
+
+`Walk.View.firstReading` compares the read set before the order with the
+one on the final card. This covers a click within reach and the last step
+of an approach. `Delivery.READING` splits that card into sentences, including
+closing quotation marks. The narrator reads them directly. Both the order
+and the inspection keep their wording even without a prose model.
+
+If the inspection spends a watch, the server sends the view with the
+warning immediately. The watch’s narration precedes the reading.
+On a hostile reaction `JourneyVoice.openFight` sends the reading to the
+journal before the clearing scene. Only combat narration can hold initiative.
 
 ## The opening
 
