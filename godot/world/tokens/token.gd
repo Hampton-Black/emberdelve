@@ -48,7 +48,7 @@ const MODELS := {
 		"tint": Color(0.55, 0.62, 0.78),
 	},
 	# The casters' free fallback, the tinted Knight: warm white for the cleric, violet for the
-	# wizard. KayKit's Mage and Cleric are in OPTIONAL_MODELS.
+	# wizard. Corwin and KayKit's Cleric are in OPTIONAL_MODELS.
 	"cleric": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
 		"height": PARTY_HEIGHT,
@@ -180,11 +180,19 @@ const WEAPONS := {
 ## plain clone. Resolve optional resources at runtime, including exported packs.
 const PREMIUM := "res://premium/runtime/characters/"
 const CHAMPION := "res://premium/runtime/studies/champion_fighter_v2/Champion_grip.glb"
+const CORWIN := "res://premium/runtime/studies/wizard_evoker_v1/Corwin.glb"
+## The custom heroes: the skinned mesh with GripRight and GripLeft shapes, the world scale of the
+## weapon in its closed palm, and the share of the wall offset _pose_weapon keeps at impact. The
+## butt of the wizard's staff swings back past the elbow, into the wall without it.
+const GRIP_HEROES := {
+	CHAMPION: {"body": "Champion", "weapon": 0.35, "wall": 0.0},
+	CORWIN: {"body": "Corwin", "weapon": 0.375, "wall": 0.2},
+}
 const CHAMPION_SHADER := preload("res://world/tokens/champion.gdshader")
 const OPTIONAL_MODELS := {
 	"fighter": {"path": CHAMPION, "height": PARTY_HEIGHT},
 	"rogue": {"path": PREMIUM + "kaykit_adventurers/Rogue.glb", "height": PARTY_HEIGHT},
-	"wizard": {"path": PREMIUM + "kaykit_adventurers/Mage.glb", "height": PARTY_HEIGHT},
+	"wizard": {"path": CORWIN, "height": PARTY_HEIGHT},
 	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": PARTY_HEIGHT},
 	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.9375},
 	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.375},
@@ -227,7 +235,8 @@ var _height := PARTY_HEIGHT
 var _flight_lift := 0.0
 var _strike_distance := 0.0
 var _torch_attach: BoneAttachment3D
-var _champion_body: MeshInstance3D
+var _grip_body: MeshInstance3D
+var _wall_share := 0.0
 var _torch_out := false
 var _carries_light := false
 var _carried_light: OmniLight3D
@@ -421,7 +430,7 @@ func _pose_weapon(figure: Node3D, world: World, large: bool) -> void:
 	else:
 		# Keep the guard offset until the raised weapon swings forward.
 		var extend := smoothstep(0.17, IMPACT_SECONDS, t) * (1.0 - smoothstep(IMPACT_SECONDS, 0.32, t))
-		figure.position *= 1.0 - extend
+		figure.position *= 1.0 - extend * (1.0 - _wall_share)
 		figure.position.z += weight * clampf(_strike_distance - 0.59, 0.0, 0.77)
 		figure.rotation.y = weight * deg_to_rad(23.0)
 
@@ -590,10 +599,10 @@ func _play(clip: String, rate := 1.0) -> void:
 		return
 	if _current == clip:
 		return
-	if _champion_body:
-		var skel := _champion_body.get_parent()
-		_champion_body.set("blend_shapes/GripRight", float(clip != "die" and skel.has_node("Weapon/Mesh")))
-		_champion_body.set("blend_shapes/GripLeft", float(clip != "die" and skel.has_node("CarriedTorch/Mesh")))
+	if _grip_body:
+		var skel := _grip_body.get_parent()
+		_grip_body.set("blend_shapes/GripRight", float(clip != "die" and skel.has_node("Weapon/Mesh")))
+		_grip_body.set("blend_shapes/GripLeft", float(clip != "die" and skel.has_node("CarriedTorch/Mesh")))
 	_player.play(clip, CROSSFADE_SECONDS, rate)
 	_current = clip
 
@@ -660,8 +669,9 @@ func _mount_figure(kind: String) -> void:
 		return
 	figure.add_child(model)
 	_fit(model, _height)
-	if spec.path == CHAMPION:
-		_champion_body = model.find_child("Champion", true, false) as MeshInstance3D
+	if GRIP_HEROES.has(spec.path):
+		_wall_share = GRIP_HEROES[spec.path].wall
+		_grip_body = model.find_child(GRIP_HEROES[spec.path].body, true, false) as MeshInstance3D
 	_self_lit(model)
 	if spec.has("tint"):
 		_tint(model, spec["tint"])
@@ -828,7 +838,7 @@ func _self_lit(root: Node) -> void:
 			var src := mesh.get_active_material(i)
 			if not (src is BaseMaterial3D):
 				continue
-			if mesh == _champion_body and not _hostile and src.albedo_texture:
+			if mesh == _grip_body and not _hostile and src.albedo_texture:
 				var champion := ShaderMaterial.new()
 				champion.shader = CHAMPION_SHADER
 				champion.set_shader_parameter("paint", src.albedo_texture)
@@ -884,7 +894,7 @@ func sync_carried_torch(party_light: String) -> void:
 	# Dungeon kit is a 4-unit module; the Knight is already height-fitted. A handheld
 	# stick, not a wall sconce.
 	mesh_root.scale = Vector3.ONE * 0.35
-	if _champion_body:
+	if _grip_body:
 		var skel := _torch_attach.get_parent() as Skeleton3D
 		var slot := skel.get_bone_global_rest(skel.find_bone("handslot.l"))
 		mesh_root.position = slot.affine_inverse() * Vector3(0.835, 1.055, 0.01)
@@ -948,11 +958,11 @@ static func mount_weapon(model: Node3D, kind: String) -> BoneAttachment3D:
 	attach.bone_name = "handslot.r"
 	skel.add_child(attach)
 	mesh_root.name = "Mesh"
-	if kind == "fighter":
-		# Fit the axe to the champion's closed palm at its in-game height.
+	if GRIP_HEROES.has(model.scene_file_path):
+		# Fit the weapon to the hero's closed palm at its in-game height.
 		var slot := skel.get_bone_global_rest(skel.find_bone("handslot.r"))
 		mesh_root.position = slot.affine_inverse() * Vector3(-0.835, 1.049, 0.01)
-		mesh_root.scale = Vector3.ONE * (0.35 / model.scale.x)
+		mesh_root.scale = Vector3.ONE * (GRIP_HEROES[model.scene_file_path].weapon / model.scale.x)
 	elif kind == "hobgoblin":
 		# Tip the wide axe head up around the grip so the chop clears the floor.
 		mesh_root.rotate_z(deg_to_rad(14.0))

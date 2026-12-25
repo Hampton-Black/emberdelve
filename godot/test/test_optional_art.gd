@@ -22,25 +22,30 @@ func test_optional_figures_use_the_available_kit() -> void:
 		assert_eq(ResourceLoader.exists(Token.WEAPONS[kind]), full, kind)
 
 
-func test_fighter_equips_slim_champion_or_falls_back_to_knight() -> void:
+func test_custom_heroes_grip_their_gear_or_fall_back_to_the_knight() -> void:
+	_check_grips("fighter", "/champion_fighter_v2/Champion_grip.glb", "Champion")
+	_check_grips("wizard", "/wizard_evoker_v1/Corwin.glb", "Corwin")
+
+
+func _check_grips(kind: String, file: String, body: String) -> void:
 	var token := preload("res://world/tokens/token.tscn").instantiate() as Token
 	add_child_autofree(token)
-	token.configure({"id": "fighter", "kind": "fighter", "isPlayerControlled": true, "hp": 28, "maxHp": 28})
+	token.configure({"id": kind, "kind": kind, "isPlayerControlled": true, "hp": 28, "maxHp": 28})
 	var model := token.get_node("Pivot/Figure").get_child(0)
-	if not ResourceLoader.exists(Token.CHAMPION):
-		assert_eq(model.scene_file_path, Token.MODELS.fighter.path)
+	if not ResourceLoader.exists(Token.OPTIONAL_MODELS[kind].path):
+		assert_eq(model.scene_file_path, Token.MODELS[kind].path)
 		return
-	assert_true(model.scene_file_path.ends_with("/champion_fighter_v2/Champion_grip.glb"))
-	var gloves := model.find_child("Champion", true, false) as MeshInstance3D
-	assert_not_null(gloves)
-	if gloves == null:
+	assert_true(model.scene_file_path.ends_with(file), kind)
+	var hands := model.find_child(body, true, false) as MeshInstance3D
+	assert_not_null(hands)
+	if hands == null:
 		return
 	assert_not_null(model.find_child("Weapon", true, false))
 	assert_not_null(model.find_child("CarriedTorch", true, false))
 	for clip in ["idle", "attack-melee-right", "die", "idle"]:
 		token._play(clip)
 		for grip in ["GripRight", "GripLeft"]:
-			assert_eq(gloves.get_blend_shape_value(gloves.find_blend_shape_by_name(grip)), float(clip != "die"))
+			assert_eq(hands.get_blend_shape_value(hands.find_blend_shape_by_name(grip)), float(clip != "die"))
 
 
 func test_every_lineup_slot_has_a_body_and_motion() -> void:
