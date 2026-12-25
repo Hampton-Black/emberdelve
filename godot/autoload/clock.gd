@@ -218,10 +218,11 @@ func _drain() -> void:
 
 		# Start the next line's synthesis before waiting on this one, so a remote voice spends
 		# its round trip during playback instead of in the gap after it. One ahead only.
-		for queued in _pending:
-			if queued["line"] != null and not queued.get("skip", false):
-				_backend.prime(queued["line"])
-				break
+		if _enabled:
+			for queued in _pending:
+				if queued["line"] != null and not queued.get("skip", false):
+					_backend.prime(queued["line"])
+					break
 
 		# `_enabled` decides whether it is spoken, never whether it is queued.
 		if utterance["line"] != null and _enabled:

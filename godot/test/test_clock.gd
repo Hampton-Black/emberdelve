@@ -136,6 +136,7 @@ func test_with_the_voice_off_lines_still_queue_and_still_reveal() -> void:
 	await wait_frames(4)
 	assert_eq(notes, ["one", "two", "three"])
 	assert_eq(voice.spoken, [], "nothing is said with the narrator off")
+	assert_eq(voice.primed, [], "preparing the next line would still request speech")
 
 
 func test_holds_are_honoured_with_the_voice_off() -> void:
