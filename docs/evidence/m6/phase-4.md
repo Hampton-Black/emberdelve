@@ -36,6 +36,13 @@ watch and returned to the same square at watch 5. The log contains one
 
 ![Wren faces the wolf before recovering](expedition-camp.png)
 
+**Retreat follow-up, 2026-12-24.** The same exercise now checks the death
+and caption before the return to camp. On a fresh run with speech off,
+Godot measured 1,994 ms from observing zero HP to `Table.on_foot`. The
+capture below is 0.8 s into that interval. All 687 compared events replayed.
+
+![The shot kills Greyfang before the party returns to camp](expedition-victory.png)
+
 Wren resumed the pilgrim road and inspected the abbey. The clock read
 7.18 of 11 at the entrance. Leaving empty-handed returned Wren to the same
 door. On the second visit she took the reliquary, heard three knocks and

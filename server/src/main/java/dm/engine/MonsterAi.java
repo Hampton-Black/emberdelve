@@ -152,7 +152,8 @@ final class MonsterAi {
             if (!self.isAlive() || !combat.isActive()) {
                 return;
             }
-            sink.beat(BeatRenderer.renderWithdraw(combat.state(), self.id(), foe.id()));
+            sink.retreat(self.id(), Stance.FALL_BACK,
+                    BeatRenderer.renderWithdraw(combat.state(), self.id(), foe.id()));
             beat.run();
         }
         if (combat.actionAvailable() && combat.rangedTargets(self).contains(foe.id())) {

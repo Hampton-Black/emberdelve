@@ -63,9 +63,10 @@ static func dressed() -> bool:
 
 func _refresh() -> void:
 	visible = dressed()
-	var ending := Table.scene.get("ending") is Dictionary
-	$Column/InputRow.visible = not ending
-	var held := Table.awaiting_dm and Table.started and not ending
+	# The clearing has no exploration turn between the last blow and the road.
+	var can_prompt := not Table.scene.get("ending") is Dictionary and not Table.in_clearing()
+	$Column/InputRow.visible = can_prompt
+	var held := Table.awaiting_dm and Table.started and can_prompt
 	if _floor != null:
 		_floor.visible = held
 	var prompt := get_node_or_null("Column/InputRow/Prompt") as Label

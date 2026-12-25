@@ -71,8 +71,9 @@ func _woodland_message(data: Dictionary) -> void:
 		if data.get("newCue", false):
 			_finish_journey_cue()
 			data.erase("newCue")
-		if not data.has("land") and not on_foot and Clock.has_pending_effects():
-			# The last strike in a clearing still belongs to the dungeon viewport.
+		if not data.has("land") and in_clearing():
+			_leave_clearing(_arrive_on_foot.bind(data))
+		elif not data.has("land") and not on_foot and Clock.has_pending_effects():
 			Clock.mark(_arrive_on_foot.bind(data))
 		else:
 			_arrive_on_foot(data)
@@ -207,12 +208,30 @@ func reset(continuing: bool = false) -> void:
 	_reset_talk()
 
 
+const SILENT_VICTORY_MS := 2000
+
+
+func in_clearing() -> bool:
+	return room().get("floorType") == "GRASS"
+
+
+## The last die, death and short verdict belong to the old board. Even when the
+## voice is already speaking and no more diffs are pending, queue the crossing.
+## With the voice off, give the player a moment to read the line.
+func _leave_clearing(arrive: Callable) -> void:
+	if not Clock.is_enabled():
+		Clock.hold(SILENT_VICTORY_MS, func() -> void: pass)
+	Clock.mark(arrive)
+
+
 func _receive_scene(state: Dictionary) -> void:
 	# Capture the boundary on the wire even when an animated strike delays set_scene.
 	_scene_serial += 1
 	if on_foot:
 		_finish_journey_cue()
-	if expedition and (room().get("floorType") == "GRASS" or (on_foot and Clock.has_pending_effects())):
+	if expedition and in_clearing():
+		_leave_clearing(set_scene.bind(state))
+	elif expedition and on_foot and Clock.has_pending_effects():
 		Clock.mark(set_scene.bind(state))
 	else:
 		set_scene(state)
@@ -232,9 +251,12 @@ func set_scene(state: Dictionary) -> void:
 		# Extraction opens the next site directly. A fresh session waits for a title click.
 		reset(int(state.get("delveNumber", 1)) > 1)
 		site_reset.emit()
-	elif mode != "COMBAT" and room().get("floorType") == "GRASS":
+	elif mode != "COMBAT" and in_clearing():
 		# Two fights during one camp can open consecutive boards called "clearing".
 		# A finished board's tokens and dimensions belong only to that fight.
+		_crossing = true
+		awaiting_dm = true
+		_paragraph_open = false
 		site_reset.emit()
 	var arriving_combat = state.get("combat", null)
 	if _crossing and arriving_combat != null and (mode != "COMBAT" or combat_held()):
@@ -564,7 +586,7 @@ func actions_held() -> bool:
 ## Openings and click arrivals are prose only once the server has sent the scene.
 ## A typed action can still move someone or start a fight in its reconcile pass.
 func can_walk() -> bool:
-	return mode == "EXPLORATION" and not on_foot and not scene.is_empty() \
+	return mode == "EXPLORATION" and not on_foot and not scene.is_empty() and not in_clearing() \
 		and not _waiting_for_scene and not _resolving and not _restarting \
 		and not combat_held() and reaction.is_empty() and not scene.get("ending") is Dictionary \
 		and not Clock.has_pending_effects()

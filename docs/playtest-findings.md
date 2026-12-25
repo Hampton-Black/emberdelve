@@ -13,6 +13,21 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Pursuit and retreats (`emberdelve-c2p`, `emberdelve-b6r`).**
+`StanceTest` tries the live crossing at the recorded positions of
+[Snikkit](evidence/m6/phase-4-corwin.md) (582, 698),
+[Skreel](evidence/m6/phase-4-isolde.md) (830, 854) and
+[Pock](evidence/m6/phase-4-wren.md) (667, 888). Each living escapee joins
+one initiative roll, including when ALERT brings a patrol. Pock’s body
+at 888 starts no fight. The original recordings still replay as played.
+
+`ExpeditionTest` resumes the checks from the positions before Corwin’s
+turns at 562 and 1649. The narrator names the west door Snikkit used.
+Greyfang falls back, then the graze from Fire Bolt kills the wolf before
+the road returns. The [scripted camp fight](evidence/m6/expedition-victory.png)
+checks the caption and the return with speech off. A held test voice checks
+the order of the final line, board change and next introduction.
+
 **2026-12-24 · Wren tests short combat introductions (`emberdelve-m6o.29`).**
 Hampton [played the mine](evidence/m6/phase-4-wren.md) and reported that
 combat started much faster. In four fights where an enemy went first, the

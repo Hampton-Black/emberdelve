@@ -255,6 +255,11 @@ which can itself bring a second fight. `SECOND_WATCH` finishes the night.
 Only one `Camped` event grants recovery after the last victory. Defeat emits
 `RegionEnded.LOST` with no recovery. A clearing never starts or ends a delve.
 
+The [last blow](voice.md#retreats-and-clearing-victories) stays on the
+clearing board through the short verdict. The server sends the next watch
+or the return to the road in the usual order. No exploration turn opens
+between the fight and that return.
+
 ## The integrated journey in phase 4
 
 In a normal launch (`cd server && ./gradlew run`), choose a hero to start on

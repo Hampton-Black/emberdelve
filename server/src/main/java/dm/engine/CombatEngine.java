@@ -31,6 +31,7 @@ import dm.model.ShoveMode;
 import dm.model.Spell;
 import dm.model.SpellOption;
 import dm.model.Square;
+import dm.model.Stance;
 import dm.model.TurnAction;
 import dm.state.CombatRecord;
 import dm.state.EventLog;
@@ -163,9 +164,9 @@ public final class CombatEngine {
                         effect.holderId(), effect.kind()));
             }
         }
-        sink.beat(BeatRenderer.renderFlee(state(), actorId));
         fleeHook.fled(actorId, exit, sink);
         sink.diffs(List.of(new Diff.EntityRemoved(actorId)));
+        sink.retreat(actorId, Stance.FLEE, BeatRenderer.renderFlee(state(), actorId, exit.direction()));
         // If the fight continues, runAutomaticTurns publishes the next actor after
         // advancing. The fugitive no longer has a turn to show in this room.
         settle(sink);
@@ -618,10 +619,14 @@ public final class CombatEngine {
             return false;
         }
         boolean players = livingEntities().stream().anyMatch(Entity::isPlayerControlled);
-        if (state().travel().flatMap(t -> t.clearing()).isPresent()) {
+        var clearing = state().travel().flatMap(t -> t.clearing());
+        if (clearing.isPresent()) {
             if (!players) log.append(new Event.RegionEnded(Instant.now(), dm.model.RegionEnding.LOST));
             end(sink);
-            if (players) onClearingWon.run();
+            if (players) {
+                sink.clearingWon(BeatRenderer.clearingVictory(clearing.get().clearing().opponent(), thisTurn()));
+                onClearingWon.run();
+            }
             return true;
         }
         if (!players) {

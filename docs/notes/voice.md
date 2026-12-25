@@ -140,6 +140,24 @@ incoming fight in `Table.set_scene` to releasing it for initiative. That
 interval includes any earlier speech still playing and excludes the
 initiative animation.
 
+### Retreats and clearing victories
+
+The DM gives a short factual line for a withdrawal, a flight through a door
+or the final blow in a clearing (`emberdelve-b6r`). `WsHandler.Beats` sends
+these lines straight to the journal and voice queue. They need no prose call.
+The usual dramatic blows and first-round attacks still get combat prose.
+
+`MonsterAi` reports a withdrawal after a real move away. Continuing the
+same stance and ordinary skirmishing get no extra line. A creature trying
+to flee a clearing can only fall back. In a dungeon, `CombatEngine.flee`
+names the actual door once the creature has crossed it.
+
+On victory, `BeatRenderer.clearingVictory` uses the killing event, including
+a spell that grazed for lethal damage. `Table` keeps the clearing visible
+through the last spoken line or for two seconds with speech off. A second
+fight in the same camp waits for its own introduction. See the
+[camp exercise](../evidence/m6/phase-4.md#the-recorded-journey).
+
 ## On the road
 
 In the [phase 2 watch loop](overworld-exploration.md#the-watch-loop-in-phase-2),

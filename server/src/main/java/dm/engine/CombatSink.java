@@ -2,6 +2,7 @@ package dm.engine;
 
 import dm.model.Diff;
 import dm.model.RollResult;
+import dm.model.Stance;
 
 import java.util.List;
 
@@ -32,6 +33,15 @@ public interface CombatSink {
      * be doing the other's job. Default no-op: most callers only want the diffs.
      */
     default void beat(String fact) {
+    }
+
+    /** An actual withdrawal or door crossing. Ordinary skirmishing is still a regular beat. */
+    default void retreat(String actorId, Stance action, String fact) {
+        beat(fact);
+    }
+
+    /** Between closing initiative and returning to the road, while the fallen opponent is here. */
+    default void clearingWon(String fact) {
     }
 
     /**

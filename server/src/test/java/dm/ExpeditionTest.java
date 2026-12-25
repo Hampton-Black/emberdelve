@@ -6,6 +6,7 @@ import dm.ai.DmService;
 import dm.content.ContentLoader;
 import dm.engine.DiceRoller;
 import dm.engine.GameEngine;
+import dm.engine.Rooms;
 import dm.engine.ScriptedDiceRoller;
 import dm.model.Diff;
 import dm.model.Event;
@@ -370,13 +371,102 @@ class ExpeditionTest {
 
     @Test void aHostileNightOpensOneBoardAndReturnsSurvivorsToTheSameStep() {
         var sign = campAtSign();
-        send("shoot", "targetId", engine.combat().view().rangedTargets().getFirst());
+        var target = engine.combat().view().rangedTargets().getFirst();
+        var foe = engine.state().find(target).orElseThrow();
+        send("shoot", "targetId", target);
         assertTrue(travel().outdoors());
+        assertLastBlow("Your shot kills " + foe.name() + ".");
         var dawn = picture();
         assertFalse(dawn.has("land"));
         assertEquals(sign.at("/view/at").asInt(), dawn.at("/view/at").asInt());
         assertEquals(sign.path("watches").asInt() + 2, dawn.path("watches").asInt());
         assertEquals(1, engine.log().events().stream().filter(Event.Camped.class::isInstance).count());
+    }
+
+    private void assertLastBlow(String line) {
+        var order = List.copyOf(frames);
+        var cue = new ServerMessage.Narration(dm.model.NarrationSegment.narrator(line));
+        var board = order.stream().filter(ServerMessage.Woodland.class::isInstance).findFirst().orElseThrow();
+        assertEquals(List.of(cue), order.stream().filter(ServerMessage.Narration.class::isInstance).toList());
+        assertTrue(order.indexOf(cue) < order.indexOf(board));
+        assertTrue(order.subList(0, order.indexOf(cue)).stream()
+                .anyMatch(m -> m instanceof ServerMessage.Diffs d && d.diffs().stream()
+                        .anyMatch(diff -> diff instanceof Diff.StatChanged s && s.to() == 0)));
+        assertTrue(engine.log().events().stream().anyMatch(e -> e instanceof Event.NarrationLogged n
+                && n.text().equals(line)));
+    }
+
+    /** Branch at the recorded enemy turn with the same board, HP and prior stances. */
+    private void corwinsTurn(int through, String enemy, String stance) {
+        var file = Path.of("../docs/evidence/m6/20261224-203643-17ed2e34.jsonl");
+        var log = new EventLog();
+        EventLog.load(file).events().subList(0, through).forEach(log::append);
+        var rooms = log.state().travel().orElseThrow().clearing()
+                .map(c -> Rooms.of(c.clearing().room())).orElseGet(() -> {
+                    var site = (Event.SiteLaidOut) log.delveEvents().getFirst();
+                    return Rooms.site(site.seed(), site.rooms());
+                });
+        engine = new GameEngine(content, log, new ScriptedDiceRoller(4, 9), rooms);
+        var tools = new DmClient() {
+            public String modelId() { return "script"; }
+            public long ping() { return 0; }
+            public TurnResult streamTurn(List<ChatMessage> chat, JsonNode schema, DmListener listener) {
+                String args = """
+                        {"stances":[{"monster":"%s","stance":"%s","protect":"none"}]}
+                        """.formatted(enemy, stance);
+                return new TurnResult("", List.of(new ToolCall("1", "set_stances", args)));
+            }
+        };
+        var dm = new DmService(tools, new ScriptedDmClient(), engine, content.prompt("dm-tools"),
+                content.prompt("dm"), content.prompt("dm-reconcile"));
+        dm.stances(content.prompt("dm-stance"));
+        socket = new WsHandler(engine, dm, false, false, frames::add, null, game);
+        send("spoken");
+    }
+
+    private List<String> heard() throws InterruptedException {
+        var lines = new java.util.ArrayList<String>();
+        while (true) {
+            var frame = frames.poll(3, TimeUnit.SECONDS);
+            assertNotNull(frame, "a short cue must finish its paragraph");
+            if (frame instanceof ServerMessage.NarrationEnd) return lines;
+            if (frame instanceof ServerMessage.Narration n && !n.journalOnly()) lines.add(n.segment().text());
+        }
+    }
+
+    @Test void theNarratorNamesTheDoorWhenSnikkitsFlightEndsTheFight() throws Exception {
+        corwinsTurn(562, "goblin", "flee");
+        assertEquals(List.of("Snikkit flees through the west door."), heard());
+        assertFalse(engine.combat().isActive());
+        assertEquals("hoard", engine.state().find("goblin").orElseThrow().roomId());
+    }
+
+    @Test void greyfangFallsBackAndDiesFromTheGrazeBeforeTheRoadReturns() throws Exception {
+        corwinsTurn(1649, "wolf", "fall_back");
+        assertEquals(List.of("Greyfang falls back from you."), heard());
+        assertTrue(engine.combat().isPlayerTurn());
+        send("cast", "actorId", "wizard", "spell", "FIRE_BOLT", "targetId", "wolf");
+        assertLastBlow("A graze from your Fire Bolt kills Greyfang.");
+        assertTrue(travel().outdoors());
+    }
+
+    @Test void noDoorMeansWithdrawalAndTheNextBackstepStaysQuiet() throws Exception {
+        corwinsTurn(1649, "wolf", "flee");
+        assertEquals(List.of("Greyfang falls back from you."), heard());
+        var wolf = engine.state().find("wolf").orElseThrow();
+        send("moveTo", "actorId", "wizard", "x", "3", "y", "5");
+        send("endTurn", "actorId", "wizard");
+        while (true) {
+            var frame = frames.poll(3, TimeUnit.SECONDS);
+            assertNotNull(frame);
+            assertFalse(frame instanceof ServerMessage.Narration);
+            if (frame instanceof ServerMessage.Diffs d && d.diffs().stream().anyMatch(diff ->
+                    diff instanceof Diff.CombatChanged c && c.combat() != null
+                            && c.combat().round() == 4 && c.combat().activeId().equals("wizard"))) break;
+        }
+        assertNotEquals(wolf, engine.state().find("wolf").orElseThrow());
+        assertNull(frames.poll(150, TimeUnit.MILLISECONDS));
+        assertTrue(travel().clearing().isPresent());
     }
 
     @Test void anEnemyKillingThePartyInCampReportsLossWithoutShowingDawn() throws Exception {

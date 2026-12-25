@@ -1,11 +1,13 @@
 package dm.ai;
 
+import dm.model.Direction;
 import dm.model.EffectKind;
-
 import dm.model.Entity;
 import dm.model.Event;
 import dm.model.Outcome;
 import dm.state.WorldState;
+
+import java.util.List;
 
 /**
  * Turns a combat fact into the sentence the narrator is handed.
@@ -357,8 +359,29 @@ public final class BeatRenderer {
     }
 
     /** A monster leaving the fight through a door. */
-    public static String renderFlee(WorldState state, String actorId) {
-        return nameOf(state, actorId) + " breaks and flees through the door.";
+    public static String renderFlee(WorldState state, String actorId, Direction direction) {
+        return nameOf(state, actorId) + " flees through the " + direction.lowerName() + " door.";
+    }
+
+    /** The board goes away after this line. A missed attack roll can still be the killing blow. */
+    public static String clearingVictory(Entity foe, List<Event> turn) {
+        for (var event : turn.reversed()) {
+            switch (event) {
+                case Event.AttackResolved a when a.killed() && foe.id().equals(a.targetId()) -> {
+                    return (a.ranged() ? "Your shot" : "Your blow") + " kills " + foe.name() + ".";
+                }
+                case Event.SpellCast c when c.killed() && foe.id().equals(c.targetId()) -> {
+                    String hit = c.hits() == 0 ? "A graze from your " : "Your ";
+                    return hit + c.spell().label() + " kills " + foe.name() + ".";
+                }
+                case Event.AreaSpellCast c when c.hits().stream()
+                        .anyMatch(h -> h.killed() && foe.id().equals(h.targetId())) -> {
+                    return "Your " + c.spell().label() + " kills " + foe.name() + ".";
+                }
+                default -> { }
+            }
+        }
+        return foe.name() + " falls dead in the clearing.";
     }
 
     /** A monster stepping back out of reach, or to where its bow is best. */

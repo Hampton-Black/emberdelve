@@ -133,6 +133,84 @@ func test_an_old_end_of_turn_cannot_release_a_new_fight() -> void:
 	await wait_seconds(Table.CEREMONY_MS / 1000.0 + 0.2)
 
 
+func _clearing(enemy: String) -> Dictionary:
+	return Fixtures.scene({"roomId":"clearing", "name":"Clearing", "width":12, "height":12,
+		"mode":"COMBAT", "combat":{"activeId":"rogue", "order":[]}, "floorType":"GRASS",
+		"entities":[HERO, {"id":enemy, "hp":4, "isPlayerControlled":false}]})
+
+
+func _last_blow() -> void:
+	Net.dispatch(_road(true))
+	Net.dispatch({"type":"scene", "scene":_clearing("wolf")})
+	Net.dispatch({"type":"narrationEnd"})
+	await wait_seconds(Table.CEREMONY_MS / 1000.0 + 0.2)
+	assert_eq(Table.mode, "COMBAT")
+	Net.outbound.clear()
+	Net.dispatch({"type":"diffs", "diffs":[
+		{"kind":"StatChanged", "stat":"hp", "entityId":"wolf", "from":4, "to":0},
+		{"kind":"ModeChanged", "mode":"EXPLORATION"}, {"kind":"CombatChanged", "combat":null}]})
+	Net.dispatch({"type":"narration", "segment":{
+		"speakerId":"narrator", "text":"A graze from your Fire Bolt kills Greyfang."}})
+
+
+func test_the_last_blow_stays_on_the_board_until_the_voice_finishes() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Clock.set_enabled(true)
+	await _last_blow()
+	await wait_process_frames(3) # The board update can arrive after the voice starts.
+	Net.dispatch(_road(false))
+	Net.dispatch({"type":"narrationEnd"})
+	await wait_process_frames(2)
+	assert_false(Table.on_foot)
+	assert_false(Table.can_walk())
+	assert_eq(Table.entity("wolf").get("hp", -1), 0)
+	assert_eq(voice.spoken, ["A graze from your Fire Bolt kills Greyfang."])
+	voice.release()
+	await wait_process_frames(3)
+	assert_true(Table.on_foot)
+	assert_true(Net.outbound.is_empty())
+
+
+func test_a_silent_clearing_has_a_moment_for_the_death_and_the_caption() -> void:
+	Clock.set_enabled(false)
+	await _last_blow()
+	Net.dispatch(_road(false))
+	Net.dispatch({"type":"narrationEnd"})
+	await wait_process_frames(3)
+	assert_false(Table.on_foot)
+	assert_eq(Table.entity("wolf").get("hp", -1), 0)
+	assert_string_contains(Table.transcript.back().text, "kills Greyfang")
+	await wait_seconds(Table.SILENT_VICTORY_MS / 1000.0 + 0.2)
+	assert_true(Table.on_foot)
+	assert_true(Net.outbound.is_empty())
+
+
+func test_a_second_camp_fight_waits_for_the_kill_and_its_own_opening() -> void:
+	var voice = preload("res://test/test_clock.gd").HeldVoice.new()
+	Clock.use_backend(voice)
+	Clock.set_enabled(true)
+	await _last_blow()
+	var next := _clearing("bat")
+	next.combat.activeId = "bat"
+	Net.dispatch({"type":"scene", "scene":next})
+	Net.dispatch({"type":"narration", "segment":{"speakerId":"narrator", "text":"A bat dives."}})
+	Net.dispatch({"type":"narrationEnd"})
+	await wait_process_frames(3)
+	assert_eq(Table.entity("wolf").get("hp", -1), 0)
+	assert_eq(voice.spoken.size(), 1)
+	voice.release()
+	await wait_process_frames(3)
+	assert_true(Table.combat_held())
+	assert_true(Table.entity("wolf").is_empty())
+	assert_true(Net.outbound.is_empty())
+	voice.release()
+	await wait_process_frames(3)
+	assert_eq(Table.mode, "COMBAT")
+	assert_eq(Net.outbound.map(func(message): return message.type), ["spoken"])
+	await wait_seconds(Table.CEREMONY_MS / 1000.0 + 0.2)
+
+
 func test_chrome_and_crossings_keep_both_worlds_and_the_survey_alive() -> void:
 	var chrome := preload("res://chrome/chrome.tscn").instantiate()
 	add_child_autofree(chrome)

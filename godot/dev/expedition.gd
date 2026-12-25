@@ -127,9 +127,21 @@ func _run() -> void:
 	_step = "shooting the ambusher"
 	var combat: Dictionary = Table.scene.combat
 	_check(combat.activeId == "rogue" and not combat.rangedTargets.is_empty(), "No shot")
-	Net.shoot(combat.activeId, combat.rangedTargets[0])
+	var foe: String = combat.rangedTargets[0]
+	var verdict := "Your shot kills %s." % Table.entity(foe).name
+	Net.shoot(combat.activeId, foe)
+	while not Table.on_foot and Table.entity(foe).get("hp", 0) > 0:
+		await get_tree().process_frame
+	_check(not Table.on_foot and $Chrome/Frame.visible, "Lost the clearing before the last blow")
+	var fell := Time.get_ticks_msec()
+	await get_tree().create_timer(0.8).timeout
+	_check(not Table.on_foot and Table.transcript.back().text.contains(verdict),
+			"The last shot needs its verdict before returning to camp")
+	_check(not $Chrome.get_node("%InputRow").is_visible_in_tree(), "A clearing offered exploration")
+	await _capture("victory")
 	while not Table.on_foot:
 		await get_tree().process_frame
+	print("Clearing visible after last blow: ", Time.get_ticks_msec() - fell, " ms")
 	await _settle()
 	_check(Table.woodland.view.at == cell and Table.woodland.watches == watch + 2,
 			"The camp changed the position or spent another night")

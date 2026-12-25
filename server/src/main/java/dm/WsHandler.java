@@ -21,6 +21,7 @@ import dm.model.Marker;
 import dm.model.Outcome;
 import dm.model.PartyMember;
 import dm.model.Skill;
+import dm.model.Stance;
 import dm.model.Mode;
 import dm.model.NarrationSegment;
 import dm.wire.Json;
@@ -929,16 +930,18 @@ public final class WsHandler {
             }
 
             if (theirs.changedBoard()) return;
+            theirs.reportRetreats();
             // The enemy's whole turn as one call — move and swing together, never one call
             // each. The client is still animating it, which is the cover the prose model
             // needs, exactly as the dice cover an exploration turn.
             //
-            // Its first turn is always narrated: that is where the creature gets a voice and a
-            // shape, and it is the half of T11 that actually lands. After that, only the beats
+            // The short retreat line covers a first turn spent getting away. If anyone
+            // attacked, the usual first-turn narration still runs. After that, only the beats
             // worth stopping for. Narrating every turn meant 226 characters of prose for a
             // swing that missed, every time — six straight misses became six paragraphs about
             // nothing happening, and a narrator filling silence is worse than the silence.
-            if (round == 1 || theirs.dramatic || theirs.ended) {
+            if (theirs.dramatic || theirs.ended
+                    || (round == 1 && (theirs.retreats.isEmpty() || theirs.attacked))) {
                 narrate(ctx, theirs.facts);
             }
         });
@@ -1025,7 +1028,10 @@ public final class WsHandler {
 
         private final WsContext ctx;
         private final Optional<Event.ClearingEntered> clearing = engine.state().travel().flatMap(Travel::clearing);
+        private final Optional<dm.state.CombatRecord> before = engine.state().combat();
         private final List<String> facts = new java.util.ArrayList<>();
+        private final List<String> retreats = new ArrayList<>();
+        private boolean attacked;
         private boolean dramatic;
         private String promptId;
 
@@ -1054,6 +1060,7 @@ public final class WsHandler {
 
         @Override
         public void roll(dm.model.RollResult result) {
+            if (result.request().purpose() == RollPurpose.ATTACK) attacked = true;
             if (result.outcome() == Outcome.CRIT || result.outcome() == Outcome.CRIT_FAIL) {
                 dramatic = true;
             }
@@ -1077,6 +1084,35 @@ public final class WsHandler {
         @Override
         public void beat(String fact) {
             facts.add(fact);
+        }
+
+        @Override
+        public void retreat(String actorId, Stance action, String fact) {
+            // FLEE without a usable door plays as FALL_BACK. Only announce a change
+            // after a real move. Crossing a door always matters, even on a later turn.
+            if (action == Stance.FALL_BACK && before.isPresent()
+                    && before.get().stanceOf(actorId) == engine.combat().stanceOf(actorId)) return;
+            retreats.add(fact);
+        }
+
+        void reportRetreats() {
+            if (retreats.isEmpty()) return;
+            retreats.forEach(this::say);
+            send(ctx, new ServerMessage.NarrationEnd());
+        }
+
+        @Override
+        public void clearingWon(String fact) {
+            // showDestination will close the paragraph. The next scene must follow this
+            // line on the wire even when a second fight opens during the same camp.
+            say(fact);
+            if (expedition == null) send(ctx, new ServerMessage.NarrationEnd());
+        }
+
+        private void say(String fact) {
+            var line = NarrationSegment.narrator(fact);
+            engine.log().append(Event.narration(line.speakerId(), fact));
+            send(ctx, new ServerMessage.Narration(line));
         }
 
         @Override
