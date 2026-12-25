@@ -56,6 +56,37 @@ selection. The next hero, a Fighter, set out in region 2 at watch zero.
 
 ![The completed contract and expedition ledger](expedition-ending.png)
 
+## Shared travel controls
+
+2026-12-24 · `emberdelve-yya` · Same seed, Rogue and route as above.
+
+The [original survey](expedition-survey.png) grouped the clock, hero and
+supplies on the left. In the new view the party stays on the left, WATCH
+stays in the centre and the quiet bar shows supplies and the journal on
+the right. Both surveys priced the pilgrim road at 298 steps and 3.10
+watches. M keeps the landscape, the drawn course and the camera.
+
+![Wren checks the pilgrim road after two watches in camp](travel-survey.png)
+
+At watch 3 the exercise clicked the book. The journal held the commission,
+Nell’s message and the sign. The warning and the way to avoid the meeting
+remained above the panel. Keep this one journal and the current subtitle.
+The full transcript can stay closed while choosing a path.
+
+![The sign, journal and subtitle together on the road](travel-journal.png)
+
+At the [original abbey entrance](expedition-abbey.png) the entry action sat
+between the supplies and the inspection. The travel bar now offers entry
+beside Camp. The clue stays below the party ring. The eighth segment shows
+the part of a watch already spent at 7.18 of 11.
+
+![The abbey inspection and travel actions](travel-door.png)
+
+The Godot exercise sent window clicks for Camp, Survey, Journal and entry,
+closed the journal with L and crossed the abbey door twice in each direction.
+The 1920×1080 and 1280×800 runs both reached extraction and replayed all 687
+events. These captures are from the larger window. Speech was off.
+
 ## Checks
 
 From `server/`, run

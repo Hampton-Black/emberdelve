@@ -5,6 +5,8 @@ const INK := Color("102022")
 const BRASS := Color("dfbd80")
 const Waypoint := preload("res://dev/woodland/waypoint.gd")
 var always := true
+## The expedition's watch occupies the centre even when the dial is only on cue.
+var corner_only := false
 var north := Vector2.UP
 var bearing := Vector2.ZERO
 var _until := 0
@@ -20,7 +22,7 @@ func frame(yaw: float, party: Vector3, target: Vector3, on_map: bool) -> void:
 		return
 
 	var width := get_viewport_rect().size.x
-	position = Vector2(width - 88 if always else width * 0.5, 88)
+	position = Vector2(width - 88 if always or corner_only else width * 0.5, 88)
 	# The top of the fixed overview is -Z. Rotate both bearings with the walking camera.
 	north = Vector2.UP.rotated(yaw)
 	bearing = Vector2.ZERO

@@ -13,6 +13,13 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Shared travel controls (`emberdelve-yya`).**
+After [Corwin’s expedition](evidence/m6/phase-4-corwin.md), Hampton asked
+for familiar controls on the road. In the [scripted comparison](evidence/m6/phase-4.md#shared-travel-controls)
+Wren opened the dungeon’s journal at the paw prints. The sign, subtitle
+and travel actions stayed visible. Both window sizes reached extraction.
+The next live playtest will check how the layout reads while walking.
+
 **2026-12-24 · The commission and inspections (`emberdelve-s3j`, `emberdelve-foh`).**
 [Corwin’s first expedition](evidence/m6/phase-4-corwin.md) began with a
 silent card. `ExpeditionTest` repeated his 18 inspection orders from the

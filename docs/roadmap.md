@@ -62,8 +62,10 @@ living opponents from bodies and tracks the solo hero, taken prizes and
 the contract through extraction. [Nell’s white marks](notes/room-interiors.md#white-marks-in-the-mine)
 lead from the mine entrance to the equipment chest on each layout. The DM
 [opens the expedition and reads new clues](notes/voice.md#the-commission-and-inspections)
-while the party is free to move. The next integrated playtest will check
-the pacing of the readings and how those facts come through in narration.
+while the party is free to move. The [travel view](evidence/m6/phase-4.md#shared-travel-controls)
+shares the party ring, quiet bar, journal and subtitles with the dungeon.
+The next integrated playtest will check the travel controls, the pacing
+of the readings and how those facts come through in narration.
 
 [Phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
 adds wetlands, exposed lakebed and reusable environment pieces to the Vale.

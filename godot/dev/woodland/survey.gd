@@ -60,6 +60,9 @@ func setup(hud) -> void:
 	_panel.position = Vector2(26,142)
 	_panel.custom_minimum_size.x = 390
 	var panel_style: StyleBoxFlat = _ui._style(Color("142626fa"),Color("967e57"))
+	if Table.expedition:
+		_panel.position = Vector2(38, 158)
+		panel_style = _ui._style(Palette.fade(Palette.LEATHER, 0.96), Palette.DIM_GOLD)
 	panel_style.set_content_margin_all(24)
 	_panel.add_theme_stylebox_override("panel",panel_style)
 	var col := VBoxContainer.new()

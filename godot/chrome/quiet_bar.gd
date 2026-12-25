@@ -10,7 +10,8 @@ extends PanelContainer
 ##
 ## The potion stays here with its count (emberdelve-8kf: no second inventory UI). In combat it
 ## is the bonus action on the action bar, so here it is disabled. Inspect, Inventory and Map
-## have no feature behind them yet and ship hidden (§6.1).
+## have no feature behind them yet and ship hidden (§6.1). Travel has a separate survey action,
+## read-only supplies and its own Camp action. Space must still stop the walk after a click.
 
 signal rotate_requested(steps: int)
 signal journal_requested()
@@ -38,6 +39,7 @@ const NONE_LEFT := "None left"
 const NO_TORCH_NEEDED := "Your light does not need a torch yet"
 const CHOOSING_DOOR := "Answer the door first"
 
+var travelling := false
 var _buttons := {}
 var _badges := {}
 var _hovered := false
@@ -50,6 +52,11 @@ func _ready() -> void:
 	mouse_entered.connect(func() -> void: _set_hovered(true))
 	mouse_exited.connect(func() -> void: _set_hovered(get_global_rect().has_point(
 		get_global_mouse_position())))
+	if travelling:
+		Table.woodland_changed.connect(_travel_counts.unbind(1))
+		_travel_counts()
+		_set_hovered(false)
+		return
 	Table.scene_changed.connect(_refresh)
 	Table.started_changed.connect(_refresh)
 	Table.combat_changed.connect(_refresh)
@@ -81,9 +88,15 @@ func _build() -> void:
 
 	for verb in ["Inspect", "Potion", "Torch", "Inventory", "Journal", "Map", "Rest"]:
 		row.add_child(_circle(verb))
-	_buttons["Potion"].pressed.connect(func() -> void: _use("potion"))
-	_buttons["Torch"].pressed.connect(func() -> void: _use("torch"))
-	_buttons["Rest"].pressed.connect(_rest_pressed)
+	if travelling:
+		_buttons["Rest"].hide()
+		for verb in ["Potion", "Torch"]:
+			_buttons[verb].disabled = true
+			_buttons[verb].add_theme_color_override("icon_disabled_color", Palette.QUIET)
+	else:
+		_buttons["Potion"].pressed.connect(func() -> void: _use("potion"))
+		_buttons["Torch"].pressed.connect(func() -> void: _use("torch"))
+		_buttons["Rest"].pressed.connect(_rest_pressed)
 	_buttons["Journal"].pressed.connect(func() -> void: journal_requested.emit())
 	_buttons["Journal"].tooltip_text = "Journal (L)"
 	_buttons["Inspect"].tooltip_text = "Inspect"
@@ -126,7 +139,7 @@ func _circle(verb: String) -> Button:
 	btn.icon = ICONS[verb]
 	btn.expand_icon = true
 	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	btn.focus_mode = Control.FOCUS_ALL
+	btn.focus_mode = Control.FOCUS_NONE if travelling else Control.FOCUS_ALL
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.custom_minimum_size = Vector2(side, side)
 	btn.add_theme_constant_override("icon_max_width", Palette.px(20))
@@ -158,8 +171,9 @@ func _circle(verb: String) -> Button:
 		var badge := Label.new()
 		badge.name = "Count"
 		badge.mouse_filter = MOUSE_FILTER_IGNORE
-		badge.add_theme_font_override("font", ChromeFonts.label(Palette.px(10), 0.0))
-		badge.add_theme_font_size_override("font_size", Palette.px(10))
+		var count_size := Palette.px(14 if travelling else 10)
+		badge.add_theme_font_override("font", ChromeFonts.label(count_size, 0.0))
+		badge.add_theme_font_size_override("font_size", count_size)
 		badge.add_theme_color_override("font_color", Palette.ACTIVE)
 		badge.add_theme_color_override("font_shadow_color", Palette.SHADOW)
 		badge.set_anchors_preset(PRESET_BOTTOM_RIGHT)
@@ -191,7 +205,22 @@ func _set_hovered(on: bool) -> void:
 	for b in _buttons.values():
 		focused = focused or (b as Control).has_focus()
 	_hovered = on or focused
-	modulate.a = 1.0 if _hovered else REST_OPACITY
+	modulate.a = 1.0 if _hovered else (0.9 if travelling else REST_OPACITY)
+
+
+func _travel_counts() -> void:
+	_badges["Potion"].text = str(int(Table.woodland.get("potions", 0)))
+	_badges["Torch"].text = str(int(Table.woodland.get("torches", 0)))
+	_buttons["Potion"].tooltip_text = "Potions carried · " + _badges["Potion"].text
+	_buttons["Torch"].tooltip_text = "Torches carried · " + _badges["Torch"].text
+
+
+func show_camera(show_turns: bool) -> void:
+	# The Vale has a working compass beside the bar.
+	$Row/Compass.visible = show_turns and not travelling
+	for item in ["Divider", "RotateLeft", "RotateRight"]:
+		$Row.get_node(item).visible = show_turns
+	reset_size()
 
 
 func _refresh() -> void:

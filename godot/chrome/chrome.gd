@@ -84,7 +84,13 @@ func _switch_world() -> void:
 	if not $RegionView/SubViewport.has_node("Vale"):
 		var vale := preload("res://dev/woodland/woodland.tscn").instantiate()
 		vale.name = "Vale"
-		vale.hud.allow_rebuild = false
+		var travel := preload("res://chrome/travel_hud.gd").new()
+		travel.camp.connect(vale.camp)
+		travel.enter_site.connect(vale.enter_site)
+		travel.quiet.journal_requested.connect(%JournalPanel.toggle)
+		travel.quiet.rotate_requested.connect(vale.turn)
+		travel.add_child(%Scrims.duplicate())
+		vale.hud = travel
 		$RegionView/SubViewport.add_child(vale)
 	if _fade:
 		_fade.kill()

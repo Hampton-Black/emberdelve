@@ -39,13 +39,14 @@ world processes input. `Table.world_changed` starts a 0.16 s fade to black,
 switches viewports, then fades back in over 0.24 s. `site_reset` clears the
 previous board's room ids and framing when the next board arrives.
 
-On foot, M switches the Vale camera between perspective and an orthographic
+On foot, Survey or M switches the Vale camera between perspective and an orthographic
 survey of the same landscape. `survey.gd` handles framing, pan and zoom.
 The player can see how a surveyed route follows the road. Both world nodes
 and the survey survive a crossing or a chrome redraw. The client tests in
-`test_expedition.gd` check their identity.
-The journal sits in the shared `Overlay`. L opens it in either world.
-Crossing closes the panel and keeps its transcript.
+`test_expedition.gd` check their identity. The quiet bar’s arrows and Q/E
+both call `woodland.gd:turn` on foot. The survey faces north, so it hides
+the arrows. The journal sits in the shared `Overlay`. The book or L opens
+it in either world. Crossing closes the panel and keeps its transcript.
 
 ## Area spells
 

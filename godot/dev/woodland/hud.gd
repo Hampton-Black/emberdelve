@@ -7,20 +7,15 @@ signal stop
 signal overview
 signal inspect(place: String)
 signal take_bundle
-signal enter_site
-signal camp
 signal point_at(place: String)
 
 const GOLD := Color("efc589")
 const INK := Color("152225f5")
-var seed_input := LineEdit.new()
-var sizes := OptionButton.new()
+var seed_input: LineEdit
+var sizes: OptionButton
 var watch := Label.new()
-var stock := Label.new()
+var stock: Label
 var take_button := Button.new()
-var enter_button: Button
-var camp_button: Button
-var warning: Label
 var title := Label.new()
 var text := Label.new()
 var cue := Label.new()
@@ -36,7 +31,7 @@ var allow_rebuild := true
 var help := Label.new()
 var pins := {}
 var head := Label.new()
-var switch_button := Button.new()
+var switch_button: Button
 var vista_button := Button.new()
 var _vale := false
 var _regional := false
@@ -92,6 +87,45 @@ func _ready() -> void:
 	party_pin.add_theme_constant_override("outline_size",6)
 	party_pin.add_theme_color_override("font_outline_color",INK)
 	party_pin.hide()
+	_build_controls()
+	add_child(_button(vista_button,"Take in the view   ·   F",take_view.emit))
+	vista_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	vista_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	vista_button.offset_top = 96
+	vista_button.hide()
+	add_child(message)
+	message.add_theme_stylebox_override("panel",_style(INK))
+	message.position = Vector2(25,139)
+	message.custom_minimum_size.x = 460
+	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := VBoxContainer.new()
+	message.add_child(box)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_label(title,23,ChromeFonts.ui(700),GOLD))
+	box.add_child(_label(text,24,ChromeFonts.voice(),Color("f9edda")))
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size.x = 430
+	box.add_child(_button(take_button,"Take torch and potion",take_bundle.emit))
+	take_button.hide()
+	message.hide()
+	add_child(_label(cue,29,ChromeFonts.narration(),Color.WHITE))
+	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cue.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cue.offset_left = 310
+	cue.offset_right = -310
+	cue.offset_top = 160
+	add_child(compass)
+	set_overview(false)
+
+
+## The standalone walks show their seed and size. TravelHud supplies the live controls.
+func _build_controls() -> void:
+	seed_input = LineEdit.new()
+	sizes = OptionButton.new()
+	stock = Label.new()
+	switch_button = Button.new()
 	var top := PanelContainer.new()
 	add_child(top)
 	top.add_theme_stylebox_override("panel",_style(INK))
@@ -133,57 +167,10 @@ func _ready() -> void:
 	controls.add_child(_button(compass_button,"",toggle_compass))
 	controls.add_child(_button(overview_button,"Overview",overview.emit))
 	controls.add_child(_button(Button.new(),"Stop",stop.emit))
-	if not allow_rebuild:
-		enter_button = Button.new()
-		camp_button = Button.new()
-		warning = Label.new()
-		controls.add_child(_button(camp_button, "Camp  ·  2 watches", camp.emit))
-		camp_button.tooltip_text = "Rest for the night. An attack can interrupt your rest."
-		camp_button.hide()
-		chapter.add_child(_label(warning, 19, ChromeFonts.ui(700), Color("ffba8c")))
-		warning.hide()
-		chapter.add_child(_button(enter_button, "Enter", enter_site.emit))
-		enter_button.hide()
-		var subtitles := preload("res://chrome/subtitles.gd").new()
-		add_child(subtitles)
-		subtitles.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		subtitles.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		subtitles.offset_left = -470
-		subtitles.offset_right = 470
-		subtitles.offset_top = -126
-		subtitles.offset_bottom = -126
 	add_child(_button(switch_button,"",switch_walk.emit))
 	switch_button.hide()
 	switch_button.position = Vector2(25,114)
 	switch_button.tooltip_text = "Start the other walk with the same seed. This resets the current walk."
-	add_child(_button(vista_button,"Take in the view   ·   F",take_view.emit))
-	vista_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	vista_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	vista_button.offset_top = 96
-	vista_button.hide()
-	add_child(message)
-	message.add_theme_stylebox_override("panel",_style(INK))
-	message.position = Vector2(25,139)
-	message.custom_minimum_size.x = 460
-	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := VBoxContainer.new()
-	message.add_child(box)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_label(title,23,ChromeFonts.ui(700),GOLD))
-	box.add_child(_label(text,24,ChromeFonts.voice(),Color("f9edda")))
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size.x = 430
-	box.add_child(_button(take_button,"Take torch and potion",take_bundle.emit))
-	take_button.hide()
-	message.hide()
-	add_child(_label(cue,29,ChromeFonts.narration(),Color.WHITE))
-	cue.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cue.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	cue.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cue.offset_left = 310
-	cue.offset_right = -310
-	cue.offset_top = 160
 	var base := PanelContainer.new()
 	add_child(base)
 	base.add_theme_stylebox_override("panel",_style(INK))
@@ -197,8 +184,6 @@ func _ready() -> void:
 	bottom.add_child(_label(hint,23,ChromeFonts.ui(700),GOLD))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bottom.add_child(_label(help,20,ChromeFonts.ui(500),Color("e2decb")))
-	add_child(compass)
-	set_overview(false)
 
 
 func toggle_compass() -> void:
@@ -216,26 +201,23 @@ func _layout_compass() -> void:
 			help.text = "Click to walk or inspect   ·   Shift-click to follow road   ·   Space to stop   ·   Alt for labels   ·   Right drag or Q / E to turn   ·   M for overview"
 			if _panorama:
 				help.text = "Click to mark   ·   Right drag to orbit   ·   Wheel to zoom   ·   M for overview   ·   F to return"
-		if not allow_rebuild and not _panorama:
-			help.text = "Click to walk or inspect   ·   Shift-click to follow   ·   Space to stop   ·   Alt for labels   ·   Q / E to turn   ·   M for overview   ·   L for journal"
 	var right := -160 if compass.always and not compass_button.visible else -24
 	controls.offset_left = right - controls.get_combined_minimum_size().x
 	controls.offset_right = right
+	overview_button.text = "Follow" if _on_map else "Overview"
+	if _on_map:
+		help.text = "Click to mark   ·   Right click to clear   ·   C to switch compass   ·   M to return"
+		if _regional:
+			help.text = "Click to mark   ·   Right click to clear   ·   Wheel to zoom   ·   Drag to pan   ·   M to return"
 
 
 func set_overview(on_map: bool) -> void:
 	_on_map = on_map
-	if Table.woodland.has("members"):
-		_show_expedition(Table.woodland)
-	overview_button.text = "Follow" if on_map else "Overview"
+	cue.visible = not on_map and not _panorama
+	hint.text = ""
 	compass_button.visible = on_map
 	_layout_compass()
-	hint.text = ""
-	if on_map:
-		help.text = "Click to mark   ·   Right click to clear   ·   C to switch compass   ·   M to return"
-		if _regional:
-			help.text = "Click to mark   ·   Right click to clear   ·   Wheel to zoom   ·   Drag to pan   ·   M to return"
-	else:
+	if not on_map:
 		compass.reveal()
 
 
@@ -266,30 +248,11 @@ func show_note(heading: String, body: String,offer := false) -> void:
 	message.show()
 
 
-func _show_expedition(data: Dictionary) -> void:
-	var adventurer: Dictionary = data.members[0]
-	watch.text = "WATCH  %.2f / %d" % [data.watches + data.fraction, data.deadline]
-	watch.text += "    ·    Bell sounded" if data.watches >= data.deadline else "    ·    Before the bell"
-	stock.show()
-	stock.text = "%s    %d/%d HP    ·    %d potions    ·    %d torches" % [
-		adventurer.name, adventurer.hp, adventurer.maxHp, data.potions, data.torches]
-	warning.visible = not _on_map and not data.warning.is_empty()
-	warning.text = data.warning + "\nTurn back to avoid the meeting."
-	camp_button.visible = not _on_map
-	camp_button.disabled = not data.canCamp
-	enter_button.visible = not _on_map and not data.entrance.is_empty()
-	if enter_button.visible:
-		enter_button.text = ("Revisit " if data.entrance.completed else "Enter ") + data.entrance.name
-	_layout_compass()
-
-
-func update_view(rebuilt: bool) -> void:
+func _refresh_controls(rebuilt: bool) -> void:
 	var data: Dictionary = Table.woodland
 	var view: Dictionary = data.view
 	var scale_width := int(data.land["size"])
 	if rebuilt:
-		_vale = data.land.has("stretch")
-		_regional = data.land.has("chart")
 		switch_button.visible = _vale and not _regional
 		if _vale:
 			var ridge: bool = data.land.stretch == "RIDGE"
@@ -302,12 +265,6 @@ func update_view(rebuilt: bool) -> void:
 			set_overview(_on_map)
 		seed_input.text = str(int(data.land.seed))
 		sizes.selected = sizes.get_item_index(scale_width)
-		for b in pins.values():
-			b.queue_free()
-		pins.clear()
-		_captions.clear()
-		_noticed.clear()
-		cue.text = ""
 	watch.text = "Seed %d    /    %d squares    ·    %.2f watches" % [
 		data.land.seed,scale_width,data.get("stationaryWatches",0) + view.spent/(2.0*scale_width)]
 	if _vale:
@@ -315,11 +272,23 @@ func update_view(rebuilt: bool) -> void:
 	stock.visible = view.get("supplies")!=null
 	if stock.visible:
 		stock.text = "Packed    ·    %d torch    ·    %d healing potion" % [view.supplies.torches,view.supplies.potions]
-	if data.has("members"):
-		_show_expedition(data)
-		message.position.y = 148 + (55 if warning.visible else 0) + (52 if enter_button.visible else 0)
-	elif _regional:
+	if _regional:
 		message.position.y = 148 if stock.visible else 128
+
+
+func update_view(rebuilt: bool) -> void:
+	var data: Dictionary = Table.woodland
+	var view: Dictionary = data.view
+	if rebuilt:
+		_vale = data.land.has("stretch")
+		_regional = data.land.has("chart")
+		for b in pins.values():
+			b.queue_free()
+		pins.clear()
+		_captions.clear()
+		_noticed.clear()
+		cue.text = ""
+	_refresh_controls(rebuilt)
 	if not view.get("canTake",false):
 		take_button.hide()
 	if _on_map and _regional:
@@ -327,7 +296,7 @@ func update_view(rebuilt: bool) -> void:
 	elif not view.note.is_empty():
 		cue.text = ""
 		show_note(view.cue,view.note,view.canTake and view.cue==view.labels.get("BUNDLE"))
-	elif not view.cue.is_empty() and (not _vale or view.cue not in view.labels.values()):
+	elif cue.visible and not view.cue.is_empty() and (not _vale or view.cue not in view.labels.values()):
 		cue.text = view.cue
 		_expiry = Time.get_ticks_msec()+3500
 	for p in view.markers:

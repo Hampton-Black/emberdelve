@@ -4,7 +4,12 @@ extends Node3D
 const Terrain := preload("res://dev/woodland/landscape.gd")
 const Hud := preload("res://dev/woodland/hud.gd")
 const FIGURE := preload("res://world/tokens/token.tscn")
-var hud := Hud.new()
+## Chrome supplies the expedition controls. Standalone walks keep their seed controls.
+var hud: Hud:
+	get:
+		if hud == null:
+			hud = Hud.new()
+		return hud
 var sheet := preload("res://dev/woodland/survey.gd").new()
 var terrain: Terrain
 var camera := Camera3D.new()
@@ -16,6 +21,7 @@ var distance := 16.0
 var overview := false
 var orbiting := false
 var hovered := -1
+var _pointing := false
 var marker := ""
 var serial := 0
 var pending := false
@@ -72,8 +78,6 @@ func _ready() -> void:
 	hud.take_view.connect(_panorama)
 	hud.inspect.connect(_pick_landmark)
 	hud.take_bundle.connect(func(): _send("takeBundle"))
-	hud.enter_site.connect(func(): _send("enter", -1, Table.woodland.entrance.id))
-	hud.camp.connect(func(): _send("camp"))
 	hud.point_at.connect(_point_at)
 	Net.error.connect(func(e):
 		pending = false
@@ -83,6 +87,7 @@ func _ready() -> void:
 	Net.disconnected.connect(func(e): hud.show_note("Disconnected",e))
 	Table.woodland_changed.connect(_update)
 	Table.woodland_preview.connect(_preview)
+	Table.world_changed.connect(func(): _pointing = false)
 	_make_dots()
 	if hud.allow_rebuild and "--exercise" in OS.get_cmdline_user_args():
 		if "--region" in OS.get_cmdline_user_args():
@@ -146,6 +151,14 @@ func _stop() -> void:
 	_send("stop")
 
 
+func camp() -> void:
+	_send("camp")
+
+
+func enter_site() -> void:
+	_send("enter", -1, Table.woodland.entrance.id)
+
+
 func _point_at(place: String) -> void:
 	if terrain and Table.woodland.land.has("stretch"):
 		terrain.highlight(marker,false)
@@ -168,6 +181,13 @@ func _take_control() -> void:
 	if _framing:
 		_framing.kill()
 		_framing = null
+
+
+func turn(steps: int) -> void:
+	if overview:
+		return
+	_take_control()
+	yaw = roundf((yaw - PI / 4) / (PI / 2)) * PI / 2 + PI / 4 + steps * PI / 2
 
 
 func _ease_to(framing: Vector3, seconds: float) -> void:
@@ -224,7 +244,6 @@ func _toggle_map() -> void:
 		terrain.show_survey(overview)
 		sheet.open_sheet(overview)
 		hud.message.hide()
-		hud.cue.visible = not overview and not panorama
 	if panorama and not overview:
 		hud.set_panorama(true)
 	serial += 1
@@ -391,6 +410,9 @@ func _preview(data: Dictionary) -> void:
 func _physics_process(_delta: float) -> void:
 	if not terrain or overview or panorama or orbiting or pending or Table.woodland.is_empty():
 		return
+	# A fresh viewport has a default mouse position, even on a keyboard-only start.
+	if Table.expedition and not _pointing:
+		return
 	var cell := -1
 	if not get_viewport().gui_get_hovered_control():
 		var mouse := get_viewport().get_mouse_position()
@@ -436,6 +458,8 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_pointing = true
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
 		orbiting = false
 
@@ -450,7 +474,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT:
-				hud.seed_input.release_focus()
+				if hud.seed_input:
+					hud.seed_input.release_focus()
 				var building := _building(event.position)
 				if not building.is_empty():
 					_pick_landmark(building)
@@ -485,8 +510,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE, KEY_ESCAPE:
 				_stop()
 			KEY_Q, KEY_E:
-				_take_control()
-				yaw = roundf((yaw-PI/4)/(PI/2))*PI/2 + PI/4 + (PI/2 if event.keycode==KEY_E else -PI/2)
+				turn(1 if event.keycode == KEY_E else -1)
 			KEY_F:
 				_panorama()
 			KEY_C:

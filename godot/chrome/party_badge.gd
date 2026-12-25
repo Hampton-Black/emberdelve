@@ -7,10 +7,9 @@ extends VBoxContainer
 ##   turn, the name and class, an HP bar with the numbers printed on it, and the armour class in a
 ##   small shield.
 ##
-## Either way the party's empty places are stacked below as dashed rings, because the party is a
-## list (invariant #2) and the empty frames are the feature. Reads Table and holds no facts
-## (invariant #3). The armour class is the server's, through Table.ac_of: Shield and corrosion
-## move it.
+## In the Vale the ring keeps its numbers beside it. The space below belongs to the clue card.
+## In rooms the party's empty places stack below as dashed rings. Table supplies the member in
+## both worlds and the current armour class in a fight.
 
 ## The party has three places; the delve fills one (spec §6.2).
 const PLACES := 3
@@ -20,6 +19,7 @@ const CLASSES := {"fighter": "Fighter", "rogue": "Rogue", "cleric": "Cleric", "w
 ## The plate's width at the 1920 base (236 at 1600).
 const PLATE_WIDTH := 283
 
+var travelling := false
 var _framed := false
 
 
@@ -35,12 +35,17 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", Palette.px(14))
 	_build()
-	Table.scene_changed.connect(_refresh)
-	Table.combat_changed.connect(_refresh)
+	if travelling:
+		Table.woodland_changed.connect(_refresh.unbind(1))
+	else:
+		Table.scene_changed.connect(_refresh)
+		Table.combat_changed.connect(_refresh)
 	dress(false)
 
 
 func _party() -> Array:
+	if travelling:
+		return Table.woodland.get("members", [])
 	var out: Array = []
 	for e in Table.scene.get("entities", []):
 		if bool(e.get("isPlayerControlled", false)):
@@ -98,6 +103,9 @@ func _build() -> void:
 	name_l.uppercase = true
 	name_l.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(name_l)
+	if travelling:
+		col.add_child(_label("TravelStats", ChromeFonts.ui(700), Palette.px(17), Palette.LIGHT_INK))
+		return
 	head.add_child(_label("Class", ChromeFonts.ui(), Palette.px(11), Palette.MUTED))
 
 	var stats := HBoxContainer.new()
@@ -155,9 +163,9 @@ func dress(framed: bool) -> void:
 	var ring: PartyRing = $Plate/Member/Portrait
 	ring.portrait = framed
 	ring.custom_minimum_size = Vector2.ONE * Palette.px(46 if framed else 60)
-	$Plate/Member/Col/Head/Class.visible = framed
-	# The veil ring is the name only; the numbers come with the fight (§5.4).
-	$Plate/Member/Col/Stats.visible = framed
+	if not travelling:
+		$Plate/Member/Col/Head/Class.visible = framed
+		$Plate/Member/Col/Stats.visible = framed
 	_refresh()
 
 
@@ -176,12 +184,16 @@ func _refresh() -> void:
 	$Plate/Member/Col/Head/Name.text = who
 	$Plate/Member/Col/Head/Name.add_theme_color_override("font_color",
 		Palette.ACTIVE if _framed else Palette.LABEL)
-	$Plate/Member/Col/Head/Class.text = class_of(String(member.get("kind", "")))
+	var role := class_of(String(member.get("kind", "")))
 	var hp := int(member.get("hp", 0))
 	var max_hp := int(member.get("maxHp", 1))
 	var ring: PartyRing = $Plate/Member/Portrait
 	ring.letter = who.substr(0, 1).to_upper()
 	ring.fraction = hp_fraction(hp, max_hp)
+	if travelling:
+		$Plate/Member/Col/TravelStats.text = "%s   ·   %d/%d HP   ·   AC %d" % [role, hp, max_hp, member.ac]
+		return
+	$Plate/Member/Col/Head/Class.text = role
 	var beat = Table.combat_beat
 	ring.lit = beat != null and String(beat["view"].get("activeId", "")) == id
 	$Plate/Member/Col/Stats/HpBack/Hp.text = "%d/%d" % [hp, max_hp]

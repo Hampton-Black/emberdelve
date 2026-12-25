@@ -293,14 +293,25 @@ takes to describe it. `WatchLoop` records the stop for a sign and collects
 the observations of that order. `WsHandler` sends the new view before the
 prose call. The next order can turn the party back while that call is still
 running. The newest watch or discovery gets the next spoken sentence.
-Press L to read earlier observations in the journal on foot or in a dungeon.
+Open the book or press L to read earlier observations in the same journal
+on foot or in a dungeon.
 
-Press M to plan on the landscape. Click a road on the survey for a preview,
+Choose Survey or press M to plan on the landscape. Click a road for a preview,
 then follow it or close the map. On foot, click to walk or inspect, hold Alt
 for labels and press Space to stop. Camp while stationary. A sign pauses
 the walk and leaves the party free to turn back. At a discovered entrance
 the server offers entry. The room layout is the one that supplied the
 entrance signs. With a DM, `SiteDresser` gets that layout and the Vale premise.
+
+`travel_hud.gd` uses the [shared controls](../evidence/m6/phase-4.md#shared-travel-controls)
+in the expedition. The standalone walks keep their seed and size controls.
+The party ring and quiet bar read the members and supply counts from
+`Table.woodland`. The counts are read-only on the road. Each segment of
+WATCH fills as the party spends a watch. The number keeps counting after
+the bell. A sign holds the space below WATCH until the server clears it.
+Clues appear below the party. The current subtitle sits above the route
+preview and travel bar. Hover previews start with the first mouse movement
+after a crossing.
 
 `Table.woodland` holds the survey while `Table.scene` presents the active board.
 `Table.world_changed` switches the two [viewports](camera.md#the-vale).
@@ -400,7 +411,8 @@ obstacle. The compass gives no distance, destination name or route.
 
 After [comparing the two settings](../evidence/m6/woodland.md#comparing-the-compass),
 Hampton chose the persistent upper-right compass. The woodland study keeps
-the centred, fading version available with C for comparison.
+the centred, fading version available with C for comparison. In the expedition,
+C switches between persistent and fading in the same corner, clear of WATCH.
 
 In the study, `Journey.View.waypointNearby` means the party can see the
 marked square and it is within six steps, counting a diagonal as one.

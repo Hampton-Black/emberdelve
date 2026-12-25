@@ -58,6 +58,18 @@ func _key(code: Key) -> void:
 		await get_tree().process_frame
 
 
+## Send the click through the full window, including the region's SubViewportContainer.
+func _click_travel(control: Button) -> void:
+	_check(control.is_visible_in_tree() and not control.disabled, "Unavailable: " + control.text)
+	for down in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = control.get_global_rect().get_center()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		get_viewport().push_input(click, true)
+		await get_tree().process_frame
+
+
 func _cross(destination: String) -> void:
 	_step = "crossing to " + destination
 	for door in Table.room().exits:
@@ -86,12 +98,18 @@ func _run() -> void:
 	await _settle()
 	_check(Table.woodland.members[0].kind == "rogue", "Wrong hero")
 	terrain = vale.terrain
+	_check(vale.hud.quiet.count_text("Potion") == str(int(Table.woodland.potions)), "Potion count")
+	_check(vale.hud.quiet.count_text("Torch") == str(int(Table.woodland.torches)), "Torch count")
 	await _capture("start")
 	_step = "camping at the safe start"
-	vale.hud.camp_button.pressed.emit()
+	await _click_travel(vale.hud.camp_button)
 	await _settle()
 	_check(Table.woodland.watches == 2, "Camp did not spend two watches")
 	_step = "opening the survey"
+	await _click_travel(vale.hud.overview_button)
+	_check(vale.sheet.visible, "Survey button did not open the survey")
+	await _key(KEY_M)
+	_check(not vale.sheet.visible, "M did not close the survey")
 	await _key(KEY_M)
 	_check(vale.sheet.visible, "M did not open the survey")
 	vale.sheet.buttons.PILGRIMAGE.pressed.emit()
@@ -101,14 +119,20 @@ func _run() -> void:
 	await _capture("survey")
 	_step = "walking the pilgrim road"
 	vale.sheet.go.pressed.emit()
+	while vale.pending:
+		await get_tree().process_frame
+	_check(not vale.hud.stop_button.disabled and vale.hud.camp_button.disabled,
+			"The moving party should be able to stop before camping")
+	await _capture("walking")
 	await _finish_walk()
 	_check(vale.hud.warning.visible, "No sign ahead of the meeting")
 	_step = "reading the warning on the road"
-	await _key(KEY_L)
+	await _capture("sign")
+	await _click_travel(vale.hud.quiet.button("Journal"))
 	var journal := $Chrome.get_node("%JournalPanel")
-	_check(journal.is_visible_in_tree(), "L did not open the journal in the Vale")
-	_check(journal.position.y > vale.hud.cue.get_global_rect().end.y,
-			"The journal covers the discovery line")
+	_check(journal.is_visible_in_tree(), "The book did not open the journal in the Vale")
+	_check(journal.position.y > vale.hud.warning.get_global_rect().end.y,
+			"The journal covers the sign")
 	_check(journal.transcript().get_parsed_text().contains(Table.woodland.warning),
 			"The journal lost the sign")
 	var opening: String = journal.transcript().get_parsed_text()
@@ -160,7 +184,7 @@ func _run() -> void:
 	await _capture("door")
 	for trip in 2:
 		_step = "entering the abbey"
-		vale.hud.enter_button.pressed.emit()
+		await _click_travel(vale.hud.enter_button)
 		while Table.on_foot:
 			await get_tree().process_frame
 		await _settle()
