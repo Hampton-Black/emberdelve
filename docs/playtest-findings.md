@@ -26,7 +26,11 @@ GLM Flash’s median combat reply took 1.005 s against DeepSeek’s
 1.284 s. One kill took 12.523 s. The abbey opening took 17.944 s to
 first token while Corwin was already free to move. After the long rest,
 1,672 characters of planning text went to the journal and voice
-(2320–2322, `emberdelve-26g`). The mine supplies and the narrated
+(2320–2322, `emberdelve-26g`). Replaying the camp order at 2305 with the
+recorded replies now gives the bell and the written recovery line.
+`ExpeditionTest` also feeds the planning text into the
+[road narration check](notes/voice.md#on-the-road) on its own and after
+valid sentences. The mine supplies and the narrated
 contents of Varr’s pouch also need a check against the actual pickups
 (`emberdelve-tmy`). A return description broke off at 3189
 (`emberdelve-ft9`).

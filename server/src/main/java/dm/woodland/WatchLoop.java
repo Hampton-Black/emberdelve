@@ -20,7 +20,7 @@ public final class WatchLoop {
         void narrate(Observation observation, Consumer<NarrationSegment> sink);
     }
 
-    public enum Delivery { NARRATE, QUIET_WATCH, READING }
+    public enum Delivery { NARRATE, WATCH_LINE, READING }
 
     /** Facts available at this instant. A later step can change the party's entire surroundings. */
     public record Observation(Activity activity, List<String> facts, Delivery delivery) {
@@ -223,14 +223,17 @@ public final class WatchLoop {
         switch (entry.camp()) {
             case NONE -> { }
             case FIRST_WATCH -> spend(entry.actorId(), Activity.CAMP, false, List.of());
-            case SECOND_WATCH -> observations.accept(new Observation(Activity.CAMP,
-                    List.of(finishCamp(entry.actorId(), t.hex(t.walk().at()))), Delivery.NARRATE));
+            case SECOND_WATCH -> finishCamp(entry.actorId(), t.hex(t.walk().at()), List.of());
         }
     }
 
-    private String finishCamp(String actor, Hex hex) {
+    /** A meeting or the bell can share dawn. Only the events need a description.
+     * Recovery is always the same line, including after surviving a night attack. */
+    private void finishCamp(String actor, Hex hex, List<String> facts) {
         append(new Event.Camped(Instant.now(), actor, hex));
-        return "Your night in camp restores your strength.";
+        if (!facts.isEmpty()) observations.accept(new Observation(Activity.CAMP, facts, Delivery.NARRATE));
+        observations.accept(new Observation(Activity.CAMP,
+                List.of("Your night in camp restores your strength."), Delivery.WATCH_LINE));
     }
 
     private void spend(String actor, Activity activity, boolean check, List<String> sights) {
@@ -280,13 +283,16 @@ public final class WatchLoop {
         if (pause && (!t.walk().route().isEmpty() || t.walk().inspect() != null)) {
             append(new Event.OnFoot(Instant.now(), new Departed(actor, List.of(), null, false)));
         }
-        if (camping && !check && hostile == null) facts.add(finishCamp(actor, hex));
+        if (camping && !check && hostile == null) {
+            finishCamp(actor, hex, facts);
+            return;
+        }
         if (facts.isEmpty()) {
             observations.accept(new Observation(activity, List.of(switch (activity) {
                 case TRAVEL -> "A watch passes on the road.";
                 case DELVE -> "A watch has passed underground.";
                 case CAMP -> "The first watch in camp passes quietly.";
-            }), Delivery.QUIET_WATCH));
+            }), Delivery.WATCH_LINE));
         } else {
             observations.accept(new Observation(activity, facts, Delivery.NARRATE));
         }

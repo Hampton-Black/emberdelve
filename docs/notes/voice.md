@@ -190,11 +190,26 @@ fight in the same camp waits for its own introduction. See the
 ## On the road
 
 In the [phase 2 watch loop](overworld-exploration.md#the-watch-loop-in-phase-2),
-`WatchLoop` supplies the words for quiet watches. `DmService.narrateJourney`
-receives the observations of an eventful watch with the activity at the
-time. It sends the party identity, setting and observed facts to the prose
-model without tools or room history. It uses `NarrationParser` with an empty
-speaker list. The keyless trial speaks the engine facts directly.
+`WatchLoop` supplies the words for quiet watches and recovery at dawn.
+`finishCamp` records `Camped` once the party has survived the night.
+It keeps any meeting or bell ahead of the written recovery line. The
+same line follows a win in the second watch. A quiet camp needs no model.
+
+`DmService.narrateJourney` sends the party identity, setting and observed
+facts of an eventful watch to the prose model without tools or room history.
+`NarrationParser` has an empty speaker list. `JourneyNarration` checks
+each sentence before the server records it or sends it for speech.
+It allows one complete sentence per fact in order, up to 160 characters
+each, the same length as a quiet room return. It skips filler until it
+sees the public words for the next fact, such as *paw* for a sign.
+An oversized line, fragment or recognised aside ends selection. Any
+remaining facts use the engine’s original words. This also covers a reply
+that ends early. Extra sentences never enter the journal. The check is
+lexical and cannot verify every detail a model might add.
+
+The [camp incident](../evidence/m6/phase-4-corwin-glm.md#what-happened-after-camp)
+has a regression in `ExpeditionTest`. The opening and inspection readings
+bypass selection. The keyless trial always speaks the engine facts directly.
 
 `WsHandler.JourneyVoice` sends the walk and warning before starting the prose
 call. The road has its own worker so it cannot hold the room's narration lock.
@@ -202,9 +217,9 @@ Each sentence streams as a `Journey` frame and enters the session log.
 No road sentence can release initiative. A hostile reaction opens the clearing
 and uses the usual room narration and `spoken` hand-off.
 
-A new watch, discovery or reading retires the previous call. If the call is unfinished
-the server sends its remaining observations as journal entries in plain words.
-A partially narrated observation can repeat a fact here. The server discards
+A new watch, discovery or reading retires the previous call. The server counts
+the facts already delivered and sends only the remainder to the journal
+in plain words. The server discards
 late tokens and errors from the retired call. On `newCue` or entry to a board,
 `Clock.skip_journey` lets the current sentence finish and keeps the rest in the
 journal without speaking or subtitling them. Steps and previews leave the

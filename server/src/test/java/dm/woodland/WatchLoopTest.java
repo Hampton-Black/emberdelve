@@ -305,14 +305,24 @@ class WatchLoopTest {
                     r.leave();
                     assertTrue(r.travel().warning().isPresent());
                 }
+                var written = new ArrayList<String>();
+                r.engine.road().narrateWith((observation, sink) -> {
+                    // A provider can describe a warning or threat, never decide when dawn comes.
+                    assertFalse(String.join(" ", observation.facts()).contains("restores your strength"));
+                    observation.facts().forEach(fact -> sink.accept(NarrationSegment.narrator(fact)));
+                });
+                r.engine.road().onNarration(line -> written.add(line.text()));
                 int before = r.travel().watches();
                 r.camp();
                 assertTrue(r.engine.combat().isActive());
                 assertEquals(LightingPreset.MOONLIT, r.engine.room().lighting());
                 assertEquals(before + (priorWarning ? 1 : 2), r.travel().watches());
                 assertTrue(r.log.events().stream().noneMatch(Event.Camped.class::isInstance));
+                assertFalse(written.contains("Your night in camp restores your strength."));
                 r.fight();
                 assertTrue(r.travel().outdoors());
+                assertEquals("Your night in camp restores your strength.", written.getLast());
+                assertEquals(1, Collections.frequency(written, written.getLast()));
                 assertEquals(before + 2, r.travel().watches());
                 assertEquals(priorWarning ? 2 : 1, r.log.events().stream().filter(Event.ClearingLeft.class::isInstance).count());
                 assertEquals(1, r.log.events().stream().filter(Event.Camped.class::isInstance).count());
@@ -364,8 +374,9 @@ class WatchLoopTest {
             @Override public long ping() { throw new AssertionError(); }
         }, r.engine, "", "", "");
         r.camp();
-        assertEquals(1, prompts.size());
-        assertEquals("The first watch in camp passes quietly.", heard.getFirst().text());
+        assertTrue(prompts.isEmpty());
+        assertEquals(List.of("The first watch in camp passes quietly.", "Your night in camp restores your strength."),
+                heard.stream().map(NarrationSegment::text).toList());
         r.mine();
         assertTrue(prompts.stream().anyMatch(s -> s.contains("Abandoned Mine")));
         assertFalse(String.join(" ", prompts).matches("(?is).*(miners|prison|sluices|Nell|ward).*"));

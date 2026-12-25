@@ -123,7 +123,7 @@ class ContinuityTest {
         dm(engine, prose);
         var camp = assertInstanceOf(Event.TravelOrdered.class, CORWIN.get(821));
         engine.road().act(camp.request());
-        assertEquals(2, prose.conversations().size());
+        assertEquals(1, prose.conversations().size(), "recovery is read directly");
         for (var chat : prose.conversations()) {
             assertTrue(chat.getFirst().content().contains("staying in camp"));
             assertFalse(chat.getLast().content().contains("You leave the trail"));

@@ -69,8 +69,9 @@ The Vale now starts preparing room descriptions at first sight. The
 time waiting at the door, building the room, hearing the DM and regaining control.
 [Corwin’s three-site expedition](evidence/m6/phase-4-corwin-glm.md)
 reached all three objectives and confirmed pursuit and extraction.
-Walking opened within 407 ms of each entry click. After camp the
-narrator read out planning text (`emberdelve-26g`).
+Walking opened within 407 ms of each entry click. The
+[camp follow-up](notes/voice.md#on-the-road) gives recovery a written
+line and checks road narration before it reaches the journal or voice.
 
 [Phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
 adds wetlands, exposed lakebed and reusable environment pieces to the Vale.

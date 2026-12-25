@@ -723,12 +723,13 @@ public final class WsHandler {
                     engine.road().narrate(observation, line -> {
                         synchronized (this) {
                             // A cancelled provider can keep delivering tokens.
-                            if (current == cue) publish(cue.ctx(), line, false);
+                            if (current != cue) return;
+                            publish(cue.ctx(), line, false);
+                            covered++;
                         }
                     });
                     synchronized (this) {
                         if (current != cue) return;
-                        covered++;
                     }
                 }
                 finish(cue, null);
@@ -756,9 +757,9 @@ public final class WsHandler {
             if (current == null) return;
             var old = current;
             cancel();
-            // The narrator can combine several facts in a sentence. Preserve the whole
-            // unfinished observation rather than guessing which facts reached the player.
-            old.observations().stream().skip(covered).flatMap(o -> o.facts().stream())
+            // Every spoken segment covers one fact, including written readings. A
+            // replacement can arrive while the provider is still finishing its reply.
+            old.observations().stream().flatMap(o -> o.facts().stream()).skip(covered)
                     .forEach(text -> publish(old.ctx(), NarrationSegment.narrator(text), true));
         }
 

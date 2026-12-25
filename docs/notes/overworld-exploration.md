@@ -209,8 +209,9 @@ the two the party inspects. Both cards remain available.
 moment. `DmService.narrateJourney` adds the party identity and tells the prose
 model whether this is travel, camp or a return above ground. There are no
 tools, hidden premises or dialogue on this pass.
-The engine writes a line for a quiet watch. Without a model the log contains
-the facts in plain words.
+The engine writes the quiet watch and the recovery line at dawn.
+[Road narration](voice.md#on-the-road) keeps one short description per fact,
+using the original words when a description is missing or unusable.
 
 On unsafe ground a 1 on 1d6 produces a sign. Grass and woods give wolf tracks,
 the hills and mountains a bat roost, and the shore and river goblin prints. The

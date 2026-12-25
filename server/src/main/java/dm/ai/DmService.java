@@ -221,12 +221,14 @@ public final class DmService {
                 DmClient.ChatMessage.user(String.join("\n", observation.facts())));
         // No shared history, directives or tools. A superseded watch must never hold the
         // next room's opening hostage while its provider is still winding down.
-        var parser = new NarrationParser(Map.of(), null, sink);
+        var lines = new JourneyNarration(observation.facts(), sink);
+        var parser = new NarrationParser(Map.of(), null, lines);
         proseClient.streamTurn(prompt, null, new DmClient.DmListener() {
             @Override public void onTextDelta(String delta) { parser.accept(delta); }
             @Override public void onError(Throwable error) { throw new IllegalStateException(error); }
         });
         parser.finish();
+        lines.finish();
     }
 
     public String modelId() {

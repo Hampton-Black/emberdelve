@@ -21,9 +21,11 @@ import dm.state.EventLog;
 import dm.wire.Json;
 import dm.wire.ServerMessage;
 import dm.woodland.Travel;
+import dm.woodland.WatchLoop;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -220,6 +222,78 @@ class ExpeditionTest {
         assertInstanceOf(ServerMessage.NarrationEnd.class, List.copyOf(frames).getLast());
     }
 
+    private static final Path CORWIN = Path.of("../docs/evidence/m6/20261225-032354-b85d84e0.jsonl");
+    private static final String RECOVERY = "Your night in camp restores your strength.";
+
+    private static String narration(List<Event> events, int first, int last) {
+        return events.subList(first - 1, last).stream().filter(Event.NarrationLogged.class::isInstance)
+                .map(Event.NarrationLogged.class::cast)
+                .map(Event.NarrationLogged::text).collect(java.util.stream.Collectors.joining());
+    }
+
+    @Test void corwinsBellAndRecoveryReachTheJournalAndVoiceWithoutTheCampDump() throws Exception {
+        var replay = ReplayRunner.replay(CORWIN);
+        assertTrue(replay.matched(), replay::firstDivergence);
+        var events = EventLog.load(CORWIN).events();
+        var log = new EventLog();
+        events.subList(0, 2304).forEach(log::append);
+        engine = new GameEngine(content, log, new ScriptedDiceRoller(3));
+        var prose = new ScriptedDmClient(narration(events, 2312, 2317), narration(events, 2318, 2322));
+        var dm = new DmService(new ScriptedDmClient(), prose, engine, "", "", "");
+        socket = new WsHandler(engine, dm, false, false, frames::add, null, game);
+        var camp = assertInstanceOf(Event.TravelOrdered.class, events.get(2304)).request();
+        send("travel", "actorId", camp.actorId(), "action", camp.action());
+        assertInstanceOf(ServerMessage.Woodland.class, frames.remove());
+        var heard = new ArrayList<String>();
+        while (!heard.contains(RECOVERY)) {
+            var message = assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
+            assertFalse(message.journalOnly());
+            heard.add(message.segment().text());
+        }
+        assertEquals("The abbey bell rings across the Vale. The watch inside is roused. " + RECOVERY,
+                String.join(" ", heard));
+        assertEquals(1, prose.conversations().size(), "only the bell needs a description");
+        assertEquals(1, log.events().stream().filter(Event.Camped.class::isInstance).count());
+        assertEquals(heard, log.events().stream().skip(2304).filter(Event.NarrationLogged.class::isInstance)
+                .map(Event.NarrationLogged.class::cast).map(Event.NarrationLogged::text).toList());
+        assertTrue(frames.isEmpty());
+    }
+
+    @Test void aBadRoadReplyFallsBackToTheObservedFactsEvenWhenTheProviderSendsOneChunk() {
+        var events = EventLog.load(CORWIN).events();
+        var sign = Encounter.WOLF.sign;
+        var sight = "In sight: Drowned Abbey.";
+        var prose = new ScriptedDmClient(narration(events, 2320, 2322), narration(events, 2322, 2322),
+                narration(events, 1348, 1348), "Fresh paw prints mark the bank. " + narration(events, 2320, 2322),
+                "Fresh paw prints mark the bank. You see the abbey uphill. " + narration(events, 2320, 2322));
+        connect(new ScriptedDiceRoller(6), prose);
+        var heard = new ArrayList<String>();
+        var warning = new WatchLoop.Observation(WatchLoop.Activity.TRAVEL, List.of(sign), WatchLoop.Delivery.NARRATE);
+        var both = new WatchLoop.Observation(WatchLoop.Activity.TRAVEL, List.of(sign, sight), WatchLoop.Delivery.NARRATE);
+        for (var cue : List.of(both, warning, warning, both, both)) {
+            engine.road().narrate(cue, segment -> heard.add(segment.text()));
+        }
+        assertEquals(List.of(sign, sight, sign, sign, "Fresh paw prints mark the bank.", sight,
+                "Fresh paw prints mark the bank.", "You see the abbey uphill."), heard);
+    }
+
+    @Test void corwinsSightingsKeepTheDescriptionAndSkipTheIdentityAndStageDirections() {
+        var events = EventLog.load(CORWIN).events();
+        var prose = new ScriptedDmClient(narration(events, 559, 560), narration(events, 1348, 1352),
+                narration(events, 1947, 1951), narration(events, 1627, 1634),
+                "We need to mention the paw prints.", "Fresh paw prints " + "go on ".repeat(30) + "forever.");
+        connect(new ScriptedDiceRoller(6), prose);
+        var heard = new ArrayList<String>();
+        var sign = Encounter.WOLF.sign;
+        for (String fact : List.of("In sight: Abandoned Mine.", "In sight: Drowned Abbey.",
+                "In sight: Sealed doorway.", sign, sign, sign)) {
+            var cue = new WatchLoop.Observation(WatchLoop.Activity.TRAVEL, List.of(fact), WatchLoop.Delivery.NARRATE);
+            engine.road().narrate(cue, line -> heard.add(line.text()));
+        }
+        assertEquals(List.of("Ahead of you stands an abandoned mine.", "The Drowned Abbey stands within your sight.",
+                "A sealed doorway stands within your sight.", "Fresh paw prints cross the path ahead.", sign, sign), heard);
+    }
+
     /** Models a slow provider that can keep sending tokens even after cancellation. */
     private static final class HeldProse implements DmClient {
         final java.util.function.Predicate<List<ChatMessage>> hold;
@@ -239,8 +313,9 @@ class ExpeditionTest {
                 sink.onTextDelta("Inside the mine.");
                 return new TurnResult("Inside the mine.", List.of());
             }
-            if (chat.getLast().content().contains("restores your strength")) {
-                sink.onTextDelta("The ground is churned. ");
+            if (chat.getLast().content().contains("abbey bell")) {
+                sink.onTextDelta("Wet stone gleams as the abbey ");
+                sink.onTextDelta("bell stirs. ");
             }
             started.countDown();
             try {
@@ -261,26 +336,28 @@ class ExpeditionTest {
     }
 
     @Test void aNewWatchOvertakesAnUnfinishedStreamWithoutWaitingForItsLastSentence() throws Exception {
-        var slow = new HeldProse(chat -> chat.getLast().content().contains("restores your strength"));
+        var slow = new HeldProse(chat -> chat.getLast().content().contains("abbey bell"));
         connect(new ScriptedDiceRoller(6), slow);
+        // At the safe start, watch nine reveals wet stone and stirs the bell.
+        for (int i = 0; i < 4; i++) send("travel", "action", "camp");
         frames.clear();
         try {
             send("travel", "action", "camp");
             assertTrue(slow.started.await(2, TimeUnit.SECONDS));
             assertInstanceOf(ServerMessage.Woodland.class, frames.remove());
-            assertInstanceOf(ServerMessage.Journey.class, frames.remove()); // the first quiet watch
             var first = assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
-            assertEquals("The ground is churned.", first.segment().text().strip());
+            assertEquals("Wet stone gleams as the abbey bell stirs.", first.segment().text());
             assertEquals(1, slow.finished.getCount());
             send("travel", "action", "camp");
             var older = assertInstanceOf(ServerMessage.Journey.class, frames.remove());
             assertTrue(older.journalOnly());
-            assertTrue(older.segment().text().contains("restores your strength"));
+            assertEquals(RECOVERY, older.segment().text(), "only the unspoken recovery goes to the journal");
             assertInstanceOf(ServerMessage.Woodland.class, frames.remove());
             var next = assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
             assertFalse(next.journalOnly());
-            assertTrue(next.segment().text().contains("quietly"));
-            assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
+            assertTrue(next.segment().text().contains("watch inside is roused"), "watch eleven rings the bell");
+            var dawn = assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
+            assertEquals(RECOVERY, dawn.segment().text());
         } finally {
             slow.release.countDown();
         }
@@ -342,7 +419,8 @@ class ExpeditionTest {
         assertTrue(slow.finished.await(2, TimeUnit.SECONDS));
         var words = assertInstanceOf(ServerMessage.Journey.class, frames.poll(2, TimeUnit.SECONDS));
         assertFalse(words.journalOnly());
-        assertEquals("Late on the road.", words.segment().text().strip());
+        assertEquals(travel().warning().orElseThrow().encounter().sign, words.segment().text(),
+                "a generic late reply cannot replace the sign");
         assertTrue(frames.isEmpty(), "the road never hands off initiative");
     }
 
