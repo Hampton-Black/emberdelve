@@ -133,10 +133,7 @@ public final class NarrationParser {
             }
 
             emit(buffer.substring(0, open));
-            speaker = resolve(buffer.substring(open + OPEN.length(), close).strip());
-            if (!NarrationSegment.NARRATOR.equals(speaker)) {
-                lastCreature = speaker;
-            }
+            markSpeaker(buffer.substring(open + OPEN.length(), close).strip());
             insideQuote = false;
             buffer.delete(0, close + CLOSE.length());
         }
@@ -303,12 +300,15 @@ public final class NarrationParser {
         return c == '"' || c == '\u201c' || c == '\u201d';
     }
 
-    /** The model can write any string between the brackets; only live entities are honoured. */
-    private String resolve(String candidate) {
-        String normalized = candidate.toLowerCase();
+    /** An explicit unknown name must never borrow the last speaker's voice. */
+    private void markSpeaker(String candidate) {
+        String normalized = candidate.toLowerCase(java.util.Locale.ROOT);
         if (NarrationSegment.NARRATOR.equals(normalized)) {
-            return normalized;
+            // An ordinary return to narration still permits a later unmarked reply (ADR-0015).
+            speaker = NarrationSegment.NARRATOR;
+            return;
         }
-        return knownSpeakers.getOrDefault(normalized, NarrationSegment.NARRATOR);
+        lastCreature = knownSpeakers.get(normalized);
+        speaker = lastCreature == null ? NarrationSegment.NARRATOR : lastCreature;
     }
 }

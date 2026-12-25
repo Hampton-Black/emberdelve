@@ -201,8 +201,10 @@ the recorded field, layouts, orders and dice. A preview or stale advance writes 
 
 `HexRevealed` records a new hex and each group of observations as they come into view.
 Small discoveries appear in the walking view. A site sighting can be narrated
-mid-watch. `DmService.narrateJourney` takes only the facts of the moment through
-the prose slot. There are no tools, hidden premises or dialogue on this pass.
+mid-watch. `WatchLoop.Observation` keeps the activity with the facts of that
+moment. `DmService.narrateJourney` adds the party identity and tells the prose
+model whether this is travel, camp or a return above ground. There are no
+tools, hidden premises or dialogue on this pass.
 The engine writes a line for a quiet watch. Without a model the log contains
 the facts in plain words.
 

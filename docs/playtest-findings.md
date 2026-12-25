@@ -13,6 +13,35 @@ shows them (`server/sessions/…`, copied into `docs/evidence/` if it is worth k
 
 ## M6 Drowned Vale
 
+**2026-12-24 · Narration continuity (`emberdelve-isc`, `emberdelve-43t`,
+`emberdelve-3w5`, `emberdelve-efb`).** `ContinuityTest` folds
+[Wren’s expedition](evidence/m6/phase-4-wren.md) up to the escape, the
+pickup, Rizzle’s fight and the return to the cache. Pock is dead at the
+pickup. Rizzle is the sole opponent beside Tatter’s body. The closed chest
+and the original description of untouched stores are gone on return.
+`ProjectionTest` also covers the authored chapel.
+
+In [Corwin’s expedition](evidence/m6/phase-4-corwin.md) the first watch
+in camp supplied “You leave the trail behind” to the narrator (822–831).
+The cue now says the party camps clear of the trail. The watch and the
+sign at 1399 identify Corwin as the only traveller. At 2233 the narrator
+gets an open contract, including through the next search. The test checks
+both death inside and the recorded extraction at 2259.
+
+The comparison counted solo rests in `docs/evidence` and `server/sessions`
+once per session filename. It looked for the hero’s name in narration
+between `Rested` and the next action. GLM named the hero in 3 of 14 rests
+across 10 sessions. Opus did so in 0 of 8 across 6. Naming alone does not prove
+a perspective slip. Two of the three followed Arcane Recovery, whose cue
+named the wizard separately. `ExpeditionTest` repeats the rest at 678 in
+Corwin’s Vale session and checks the second-person cue for the recovered
+level 2 slot. [ADR-0008](adr/0008-model-picks-come-from-played-sessions.md)
+estimated Opus at about $2 per hour of play. These logs have no comparable
+GLM billing data. The model choice is unchanged.
+The [new cues](notes/voice.md#who-and-what-is-here)
+and speaker assignments have automated coverage. Fresh prose and journal
+wording still need a played check.
+
 **2026-12-24 · Pursuit and retreats (`emberdelve-c2p`, `emberdelve-b6r`).**
 `StanceTest` tries the live crossing at the recorded positions of
 [Snikkit](evidence/m6/phase-4-corwin.md) (582, 698),

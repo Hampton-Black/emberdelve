@@ -42,6 +42,7 @@ class RegionGeneratorTest {
         var brief = r.lore().brief();
         assertTrue(brief.contains("Nell") && brief.contains("Abandoned Mine") && brief.contains("torches")
                 && brief.contains("healing potions") && brief.contains("reliquary"));
+        assertTrue(brief.contains("when you leave the abbey alive with it"), brief);
         assertFalse(brief.contains("miners") || brief.contains("prison") || brief.contains("sluices"));
     }
 

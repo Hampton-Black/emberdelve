@@ -35,7 +35,7 @@ public final class CombatIntroduction implements Consumer<NarrationSegment> {
         var foes = state.combat().orElseThrow().order().stream()
                 .filter(c -> !c.isPlayerControlled())
                 .map(c -> state.find(c.entityId()).orElseThrow())
-                .filter(Entity::isAlive).toList();
+                .filter(Entity::isAlive).filter(e -> e.roomId().equals(state.roomId())).toList();
         var terms = new ArrayList<String>();
         var counts = new LinkedHashMap<String, Integer>();
         for (var foe : foes) {

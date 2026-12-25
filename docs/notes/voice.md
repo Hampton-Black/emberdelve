@@ -67,6 +67,33 @@ machine without those voices. On macOS: **Daniel** narrates, **Ralph** is the sk
 - **Narration costs about 20 characters per second of speech.** 400 characters is ~20 seconds the
   player sits through before acting. This is the real ceiling on turn length, not the token budget.
 
+## Who and what is here
+
+`DmService.partyIdentity` reads the party list for the room and the road.
+With one member, “you” is that hero. The rest and Arcane Recovery cues use
+the same second person. The six-turn window still carries earlier dialogue.
+The current projection takes precedence when the scene has changed.
+
+`Entities present` lists living occupants in this room. `The fight` names and
+counts living opponents. `Dead` gives positions for bodies here and names
+alone for earlier kills elsewhere in this site. An escapee can speak again
+in the room it reached. Only a living creature here can supply the inferred
+voice of an unmarked combat quotation. A marker for an absent or dead
+speaker falls back to the narrator and clears that guess. The special
+arrival voice for `[[skeleton]]` is available before its first spawn.
+
+After a take, `worldState` omits the room's original overview and sensory
+paragraphs. Either can still place the prize on the floor. It reports what
+was taken here, the remaining props, current fires and ways out. A return
+to a completed optional site records its prize as already recovered.
+The abbey contract stays open while the hero carries the reliquary inside.
+Only `RegionEnded(WON)` confirms fulfilment.
+
+These are inputs to the DM. The parser controls speaker attribution.
+It cannot check every claim in free prose. `ContinuityTest` checks the
+inputs and voice choices against [Wren](../evidence/m6/phase-4-wren.md)
+and [Corwin](../evidence/m6/phase-4-corwin.md).
+
 ## Combat narration
 
 The DM does not go quiet when a fight starts, which was the loudest thing wrong with T10 — a
@@ -162,7 +189,8 @@ fight in the same camp waits for its own introduction. See the
 
 In the [phase 2 watch loop](overworld-exploration.md#the-watch-loop-in-phase-2),
 `WatchLoop` supplies the words for quiet watches. `DmService.narrateJourney`
-receives the observations of an eventful watch and sends them to the prose
+receives the observations of an eventful watch with the activity at the
+time. It sends the party identity, setting and observed facts to the prose
 model without tools or room history. It uses `NarrationParser` with an empty
 speaker list. The keyless trial speaks the engine facts directly.
 

@@ -453,10 +453,8 @@ public final class WsHandler {
                     var recovered = engine.log().events().subList(before, engine.log().events().size())
                             .stream().filter(Event.SlotsRecovered.class::isInstance)
                             .map(Event.SlotsRecovered.class::cast).findFirst();
-                    String beat = recovered.map(e -> "The party rests. "
-                            + engine.state().find(e.actorId()).map(Entity::name).orElse("The wizard")
-                            + " studies their spellbook and recovers "
-                            + DmService.slotWords(e.slots()) + ".").orElse("The party rests.");
+                    String beat = recovered.map(e -> "You rest, study your spellbook and recover "
+                            + DmService.slotWords(e.slots()) + ".").orElse("You rest.");
                     if (dm != null) {
                         submitTurn(ctx, sink -> dm.narrateRest(beat, sink));
                     }

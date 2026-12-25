@@ -6,6 +6,8 @@ import dm.engine.GameEngine;
 import dm.model.ClockId;
 import dm.model.Combatant;
 import dm.model.Consumable;
+import dm.model.Ending;
+import dm.model.Entity;
 import dm.model.Event;
 import dm.model.Marker;
 import dm.model.NarrationSegment;
@@ -13,8 +15,11 @@ import dm.model.Outcome;
 import dm.model.PartyLight;
 import dm.model.PartyMember;
 import dm.model.Phase;
+import dm.region.Region;
 import dm.state.EventLog;
 import dm.state.WorldState;
+import dm.woodland.Travel;
+import dm.woodland.WatchLoop.Observation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -90,9 +95,8 @@ public final class DmService {
      * narrator rebuilds the room from its dressing as though it had never been here — which is
      * the fault `## Established` warns against, in a room the transcript has entirely forgotten.
      */
-    static final String ARRIVAL_RETURN = "The party has come back into a room they have been "
-            + "here before. They know this place. Do not describe it again from scratch — say "
-            + "what has changed, or what they came back for, in a sentence or two.";
+    static final String ARRIVAL_RETURN = "You have been here before. Do not describe the room "
+            + "again from scratch. Say what has changed or what you came back for.";
 
     /**
      * And on passing back through a room where nothing has changed: no fight, no arrival, no
@@ -100,9 +104,8 @@ public final class DmService {
      * on every such crossing, over twenty seconds each, against ARRIVAL_RETURN's "a sentence or
      * two". The prompt asks for one sentence and the cap holds it there.
      */
-    static final String ARRIVAL_QUIET = "The party passes back through a room they know, and "
-            + "nothing in it has changed. One short sentence: what they pass on the way through. "
-            + "Nothing else.";
+    static final String ARRIVAL_QUIET = "You pass back through a familiar room. "
+            + "Describe one thing still here as you pass.";
 
     /** Combat keeps extra sentences in the journal. Only ordinary returns cut the stream. */
     private enum Register {
@@ -203,12 +206,18 @@ public final class DmService {
         engine.road().narrateWith(this::narrateJourney);
     }
 
-    /** The road has no tool pass. Give the narrator only the facts of this observation or watch. */
-    private void narrateJourney(List<String> facts, Consumer<NarrationSegment> sink) {
+    /** The road needs the roster, but never the dungeon, its history or the rest of the map. */
+    private void narrateJourney(Observation observation, Consumer<NarrationSegment> sink) {
+        String setting = switch (observation.activity()) {
+            case TRAVEL -> "You are on the road.";
+            case CAMP -> "You are staying in camp.";
+            case DELVE -> "You just came back above ground.";
+        };
         var prompt = List.of(DmClient.ChatMessage.system(
-                "Narrate the party's journey in the Drowned Vale in second person. One short sentence "
-                + "per fact. No dialogue. Add no discoveries, meetings, causes or outcomes."),
-                DmClient.ChatMessage.user(String.join("\n", facts)));
+                "Narrate the party's journey in the Drowned Vale. " + partyIdentity(engine.state())
+                + " " + setting + " One short sentence per fact. No dialogue. "
+                + "Add no people, movement, discoveries, meetings, causes or outcomes."),
+                DmClient.ChatMessage.user(String.join("\n", observation.facts())));
         // No shared history, directives or tools. A superseded watch must never hold the
         // next room's opening hostage while its provider is still winding down.
         var parser = new NarrationParser(Map.of(), null, sink);
@@ -414,7 +423,7 @@ public final class DmService {
      * giving up — the player asked for the pause. Spec §8d.
      */
     public void narrateRest(TurnSink sink) {
-        narrateRest("The party rests.", sink);
+        narrateRest("You rest.", sink);
     }
 
     /** A rest whose beat says what else came back with it, such as Arcane Recovery's slots. */
@@ -445,7 +454,7 @@ public final class DmService {
 
     /** Narrates a clicked take. The engine has already latched what was taken. emberdelve-kac. */
     public void narrateTake(TurnSink sink) {
-        narrateRail("The party takes it.", sink);
+        narrateRail("You take it.", sink);
     }
 
     /**
@@ -455,7 +464,7 @@ public final class DmService {
      * <p>{@link #noteCrossing} already appended the threshold marker; only the reply is kept.
      */
     public void narrateArrival(TurnSink sink) {
-        narrateRail("The party crosses the threshold.", sink, arrivalRegister);
+        narrateRail("You cross the threshold.", sink, arrivalRegister);
     }
 
     private void narrateRail(String stageDirection, TurnSink sink) {
@@ -1068,11 +1077,13 @@ public final class DmService {
      */
     String worldState(boolean forProse) {
         RoomDefinition room = engine.room();
-        var revealed = engine.state().revealedHere();
+        var state = engine.state();
+        var revealed = state.revealedHere();
+        var taken = state.takenHere();
         var sb = new StringBuilder();
 
         sb.append("# Current state\n\n");
-        engine.state().region().ifPresent(r -> sb.append(r.lore().brief()).append("\n\n"));
+        state.region().ifPresent(r -> sb.append(r.lore().brief()).append("\n\n"));
         engine.siteDressing().ifPresent(site -> sb.append(theSite(site)));
         sb.append("## Room: ").append(room.name()).append("\n\n");
         // Not hasVisited: the fold marks a room visited the moment the party walks in, so that
@@ -1081,12 +1092,20 @@ public final class DmService {
         if (enteredBefore(room.roomId())) {
             sb.append("The party has been in this room before.\n\n");
         }
-        sb.append(room.dmNotes().overview()).append("\n\n");
-        sb.append(room.dmNotes().sensory()).append("\n\n");
-        appendFire(sb, room, engine.state());
+        // The dresser saw the untouched room. Either paragraph can still put a taken chest
+        // on the floor. Once something leaves, describe what remains from the prop list.
+        if (taken.isEmpty()) {
+            sb.append(room.dmNotes().overview()).append("\n\n");
+            sb.append(room.dmNotes().sensory()).append("\n\n");
+        } else {
+            sb.append("Already taken from this room: ")
+                    .append(taken.stream().sorted().collect(Collectors.joining(", "))).append(".\n\n");
+        }
+        appendFire(sb, room, state);
 
         sb.append("## What the player can see\n\n");
         for (var prop : room.props()) {
+            if (taken.contains(prop.id())) continue;
             if (!prop.hidden() || revealed.contains(prop.id())) {
                 sb.append("- `").append(prop.id()).append("` at (")
                         .append(prop.x()).append(",").append(prop.y()).append(")");
@@ -1101,6 +1120,7 @@ public final class DmService {
         }
 
         var hidden = room.props().stream()
+                .filter(p -> !taken.contains(p.id()))
                 .filter(p -> p.hidden() && !revealed.contains(p.id()))
                 .filter(p -> !room.isHeld(p))
                 .toList();
@@ -1116,6 +1136,7 @@ public final class DmService {
                 sb.append(" Once revealed: ").append(prop.description());
                 // Found with the alcove, so told with it: never a secret of its own (M1 §7f).
                 for (var held : room.heldIn(prop.id())) {
+                    if (taken.contains(held.id())) continue;
                     sb.append(" In it, `").append(held.id()).append("`, which can be taken");
                     if (held.description() != null && !held.description().isBlank()) {
                         sb.append(": ").append(held.description());
@@ -1133,7 +1154,7 @@ public final class DmService {
         var occupantOut = room.props().stream()
                 .map(dm.content.RoomDefinition.PropDefinition::contains)
                 .filter(kind -> kind != null && !kind.isBlank())
-                .anyMatch(kind -> engine.state().entities().values().stream()
+                .anyMatch(kind -> state.entities().values().stream()
                         .anyMatch(e -> kind.equals(e.kind())));
         var sarcophagusNote = occupantOut
                 ? room.dmNotes().theSarcophagusOpened()
@@ -1175,22 +1196,18 @@ public final class DmService {
             appendNote(sb, doorNote);
         }
 
-        sb.append(theParty(engine.state()));
+        sb.append(theParty(state));
 
         sb.append("## Entities present\n\n");
-        var partyIds = engine.state().party().stream()
+        var partyIds = state.party().stream()
                 .map(PartyMember::entityId)
                 .collect(Collectors.toSet());
-        boolean anyoneElse = false;
-        for (var entity : engine.state().entitiesHere()) {
-            if (partyIds.contains(entity.id())) {
-                continue;
-            }
-            anyoneElse = true;
+        var occupants = state.entitiesHere().stream().filter(Entity::isAlive)
+                .filter(e -> !partyIds.contains(e.id())).toList();
+        for (var entity : occupants) {
             sb.append("- `").append(entity.id()).append("` — ").append(entity.name())
                     .append(", at (").append(entity.x()).append(",").append(entity.y())
-                    .append(")").append(entity.isAlive() ? "" : " [dead]")
-                    .append(conditionTags(engine.state(), entity.id()))
+                    .append(")").append(conditionTags(state, entity.id()))
                     // What they look like and what they are holding. Props have carried their
                     // description here from the start and creatures never did, so the narrator
                     // was writing fights between two entities it knew nothing about beyond a
@@ -1201,16 +1218,23 @@ public final class DmService {
                     .append(". ").append(engine.content().entity(entity.kind()).description())
                     .append("\n");
         }
-        if (!anyoneElse) {
+        if (occupants.isEmpty()) {
             sb.append("None.\n");
         }
+        appendDead(sb, state);
 
         var combat = engine.combat();
         if (combat.isActive()) {
             var view = combat.view();
+            var order = view.order().stream()
+                    .filter(c -> state.find(c.entityId()).filter(Entity::isAlive).isPresent())
+                    .toList();
+            var foes = order.stream().filter(c -> !c.isPlayerControlled()).map(Combatant::name).toList();
             sb.append("\n## The fight\n\n");
+            sb.append("Living opponents (").append(foes.size()).append("): ")
+                    .append(String.join(", ", foes)).append(".\n");
             sb.append("Round ").append(view.round()).append(". Initiative order: ")
-                    .append(view.order().stream().map(Combatant::name)
+                    .append(order.stream().map(Combatant::name)
                             .collect(Collectors.joining(", ")))
                     .append(".\n");
             sb.append("It is `").append(view.activeId()).append("`'s turn.\n");
@@ -1226,7 +1250,7 @@ public final class DmService {
         // consecutiveFailedChecks stays on the fold. It does not reach the prompt: a count
         // nothing reads is ffi.1, and ## Momentum was the two-failure coin flip (emberdelve-vy7).
 
-        sb.append(established(engine.state()));
+        sb.append(established(state));
 
         sb.append(waysOut(room, liveSigns(room)));
 
@@ -1367,8 +1391,8 @@ public final class DmService {
         }
         var sb = new StringBuilder();
         sb.append("\n## Established\n\n");
-        sb.append("Things you have already told the player are true in this room. They are "
-                + "true. Do not contradict them and do not re-introduce them as new.\n\n");
+        sb.append("Facts from earlier visits and turns. Keep them consistent with the current "
+                + "state above. Do not re-introduce them as new.\n\n");
         for (var fact : facts) {
             sb.append("- ").append(fact.text()).append("\n");
         }
@@ -1379,10 +1403,26 @@ public final class DmService {
         return sb.toString();
     }
 
-    /**
-     * Session-scoped party state. Always present, never conditional — its absence would read as
-     * "no pressure" on the turn a clock starts running. Spec §8b.
-     */
+    /** Bodies stay visible. A name still in the transcript can also belong to an earlier kill. */
+    private static void appendDead(StringBuilder sb, WorldState state) {
+        var dead = state.entities().values().stream()
+                .filter(e -> !e.isPlayerControlled() && !e.isAlive()).toList();
+        if (dead.isEmpty()) return;
+        sb.append("\n## Dead — cannot act or speak\n\n");
+        var elsewhere = new ArrayList<String>();
+        for (var e : dead) {
+            if (state.roomId().equals(e.roomId())) {
+                sb.append("- ").append(e.name()).append(" (").append(e.kind())
+                        .append("), body at (").append(e.x()).append(",").append(e.y()).append(")\n");
+            } else {
+                elsewhere.add(e.name());
+            }
+        }
+        if (!elsewhere.isEmpty()) {
+            sb.append("Dead elsewhere: ").append(String.join(", ", elsewhere)).append(".\n");
+        }
+    }
+
     /**
      * The conditions on a creature in a fight, as " [paralyzed, prone]", so the narrator knows
      * what the engine has done and has no reason to invent a condition it has not (M5 spec §6).
@@ -1398,26 +1438,61 @@ public final class DmService {
         return words.isEmpty() ? "" : " [" + String.join(", ", words) + "]";
     }
 
+    private static String partyIdentity(WorldState state) {
+        var names = state.party().stream().map(PartyMember::entityId)
+                .map(id -> state.find(id).map(Entity::name).orElse(id)).toList();
+        return names.size() == 1
+                ? "In second person, “you” means " + names.getFirst() + ", the only party member."
+                : "Use second person. The entire party is " + String.join(", ", names) + ".";
+    }
+
+    private static String objective(WorldState state) {
+        var site = state.travel().flatMap(Travel::inside);
+        if (state.holdingObjective()) {
+            return site.map(p -> "held (" + p.objective.label + ")").orElse("held");
+        }
+        return state.travel().flatMap(t -> t.inside().filter(t.completed()::contains))
+                .map(p -> "already recovered (" + p.objective.label + ")").orElse("not yet found");
+    }
+
+    /** The objective belongs to this site. Only RegionEnded can settle the order's contract. */
+    private static String contract(WorldState state, Travel travel) {
+        if (travel.ending().isPresent()) {
+            return switch (travel.ending().get()) {
+                case WON -> "Contract fulfilled. You brought the reliquary out of the abbey.";
+                case LOST -> "Contract failed. The party died before bringing the reliquary out.";
+            };
+        }
+        if (state.ending().orElse(null) == Ending.PARTY_LOST) {
+            return "The party died before completing the contract.";
+        }
+        if (travel.inside().orElse(null) == Region.Place.DROWNED_ABBEY && state.holdingObjective()) {
+            return "Contract open. You carry the reliquary inside the abbey. "
+                    + "You must get out alive with it.";
+        }
+        return "Contract open. Bring the reliquary out of the Drowned Abbey.";
+    }
+
+    /** Session-scoped party state, including both clocks even when neither has moved. M4 §8b. */
     static String theParty(WorldState state) {
         var sb = new StringBuilder();
         sb.append("\n## The party\n\n");
-        sb.append("Session state. It followed them in here and it will follow them out.\n\n");
+        sb.append(partyIdentity(state)).append("\n\n");
         for (var member : state.party()) {
             var entity = state.find(member.entityId()).orElse(null);
             if (entity == null) {
                 continue;
             }
             sb.append("- `").append(entity.id()).append("` — ").append(entity.name())
-                    .append(", ").append(BeatRenderer.condition(entity))
+                    .append(", ").append(entity.isAlive() ? BeatRenderer.condition(entity) : "dead")
                     .append(", at (").append(entity.x()).append(",").append(entity.y())
                     .append(")").append(conditionTags(state, entity.id())).append("\n");
         }
         if (state.loot() > 0) {
             sb.append("- loot carried across delves: ").append(state.loot()).append("\n");
         }
-        sb.append("- objective: ")
-                .append(state.holdingObjective() ? "held" : "not yet found")
-                .append("\n");
+        sb.append("- objective: ").append(objective(state)).append("\n");
+        state.travel().ifPresent(t -> sb.append("- ").append(contract(state, t)).append("\n"));
         sb.append("- torch: ")
                 .append(PartyLight.of(state.clock(ClockId.LIGHT).filled())
                         .name().toLowerCase(Locale.ROOT))
@@ -1526,9 +1601,9 @@ public final class DmService {
      * where the inference is safe when it is safe at all.
      */
     private String soleCreature() {
-        var creatures = engine.state().entities().values().stream()
+        var creatures = engine.state().entitiesHere().stream()
                 .filter(e -> !e.isPlayerControlled() && e.isAlive())
-                .map(e -> e.id().toLowerCase())
+                .map(e -> e.id().toLowerCase(Locale.ROOT))
                 .toList();
         return creatures.size() == 1 ? creatures.getFirst() : null;
     }
@@ -1693,6 +1768,8 @@ public final class DmService {
      * Ids win a collision, so a creature cannot be renamed into somebody else's voice.
      */
     private Map<String, String> liveSpeakers() {
+        var state = engine.state();
+        var here = state.entitiesHere().stream().filter(Entity::isAlive).toList();
         var speakers = new java.util.HashMap<String, String>();
         // Creatures that can arrive this turn, not only ones already standing here. A creature's
         // best line is the one it arrives on — and on that turn it does not exist yet, because
@@ -1700,13 +1777,13 @@ public final class DmService {
         // [[skeleton]], the line was falling back to the narrator every time. Still a closed set:
         // exactly what spawn_entity can produce, which is what the model was offered.
         for (var kind : ToolSchema.SPAWNABLE_KINDS) {
-            speakers.put(kind.toLowerCase(), kind.toLowerCase());
+            if (state.find(kind).isEmpty()) speakers.put(kind, kind);
         }
-        for (var entity : engine.state().entities().values()) {
-            speakers.putIfAbsent(entity.name().toLowerCase(), entity.id().toLowerCase());
+        for (var entity : here) {
+            speakers.putIfAbsent(entity.name().toLowerCase(Locale.ROOT), entity.id().toLowerCase(Locale.ROOT));
         }
-        for (var entity : engine.state().entities().values()) {
-            speakers.put(entity.id().toLowerCase(), entity.id().toLowerCase());
+        for (var entity : here) {
+            speakers.put(entity.id().toLowerCase(Locale.ROOT), entity.id().toLowerCase(Locale.ROOT));
         }
         return speakers;
     }

@@ -17,11 +17,11 @@ import static dm.woodland.Walk.*;
 public final class WatchLoop {
     @FunctionalInterface
     public interface Narrator {
-        void narrate(List<String> facts, Consumer<NarrationSegment> sink);
+        void narrate(Observation observation, Consumer<NarrationSegment> sink);
     }
 
     /** Facts available at this instant. A later step can change the party's entire surroundings. */
-    public record Observation(List<String> facts, boolean quiet) {
+    public record Observation(Activity activity, List<String> facts, boolean quiet) {
         public Observation { facts = List.copyOf(facts); }
     }
 
@@ -158,7 +158,7 @@ public final class WatchLoop {
             if (state().spent() / cost != before.spent() / cost) {
                 spend(request.actorId(), Activity.TRAVEL, true, seen);
             } else if (!seen.isEmpty()) {
-                observations.accept(new Observation(seen, false));
+                observations.accept(new Observation(Activity.TRAVEL, seen, false));
             }
         }
     }
@@ -197,7 +197,7 @@ public final class WatchLoop {
         switch (entry.camp()) {
             case NONE -> { }
             case FIRST_WATCH -> spend(entry.actorId(), Activity.CAMP, false, List.of());
-            case SECOND_WATCH -> observations.accept(new Observation(
+            case SECOND_WATCH -> observations.accept(new Observation(Activity.CAMP,
                     List.of(finishCamp(entry.actorId(), t.hex(t.walk().at()))), false));
         }
     }
@@ -225,7 +225,7 @@ public final class WatchLoop {
             var sign = t.warning().get();
             if (hex.equals(Hex.START) || turnedAway(t.walk(), sign)) {
                 append(new Event.EncounterAvoided(Instant.now(), sign.encounter()));
-                facts.add("You leave the trail behind.");
+                facts.add(camping ? "You camp clear of the trail." : "You leave the trail behind.");
             } else {
                 var dice = engine.dice().roll(RollRequest.reaction(actor));
                 var reaction = Encounter.Reaction.of(dice.total());
@@ -256,13 +256,13 @@ public final class WatchLoop {
         }
         if (camping && !check && hostile == null) facts.add(finishCamp(actor, hex));
         if (facts.isEmpty()) {
-            observations.accept(new Observation(List.of(switch (activity) {
+            observations.accept(new Observation(activity, List.of(switch (activity) {
                 case TRAVEL -> "A watch passes on the road.";
                 case DELVE -> "A watch has passed underground.";
                 case CAMP -> "The first watch in camp passes quietly.";
             }), true));
         } else {
-            observations.accept(new Observation(facts, false));
+            observations.accept(new Observation(activity, facts, false));
         }
         if (hostile != null) {
             var stage = !camping ? CampStage.NONE : check ? CampStage.FIRST_WATCH : CampStage.SECOND_WATCH;
@@ -309,7 +309,7 @@ public final class WatchLoop {
         if (observation.quiet() || narrator == null) {
             observation.facts().forEach(text -> sink.accept(NarrationSegment.narrator(text)));
         } else {
-            narrator.narrate(observation.facts(), sink);
+            narrator.narrate(observation, sink);
         }
     }
 }

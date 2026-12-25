@@ -71,15 +71,13 @@ public final class ClockTables {
 
     /** Room-scoped clause when the party takes something, carrying what it is. */
     public static String taken(String description, boolean objective) {
-        return "The party has just taken this: " + description
-                + (objective ? " It is what they came for." : "")
-                + " A sentence — it is in hand now.";
+        return (objective ? "You just picked up the site's objective. " : "You just picked this up. ")
+                + description + " One sentence about the pickup.";
     }
 
     /** Room-scoped clause when the party rests. Spec §8d. */
     public static final String REST =
-            "The party has stopped to rest and catch their breath. A sentence or two — what "
-                    + "the pause costs in this room, not a description from scratch.";
+            "You stop to catch your breath. Say what the pause costs in this room in a sentence or two.";
 
     /**
      * {@code LIGHT_OUT} as the narrator hears it. The last-torch sentence is supply, not a

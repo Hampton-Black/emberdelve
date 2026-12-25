@@ -60,7 +60,7 @@ class QuietReturnTest {
         var again = narrated(outbound);
 
         var directive = prose.conversations().getLast().getLast().content();
-        if (directive.contains("nothing in it has changed")) {
+        if (directive.contains("You pass back through a familiar room")) {
             assertTrue(directive.contains("One sentence."), directive);
             assertEquals("You come back into the crypt, the sarcophagus squat and grey under "
                     + "its carved lid.", again.strip());

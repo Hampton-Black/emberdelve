@@ -76,7 +76,7 @@ class ProjectionTest {
                 dm.model.RollRequest.damage("skeleton", "1d6", 2), List.of(damage), damage + 2,
                 Outcome.HIT);
         log.append(new Event.AttackResolved(T, "skeleton", "fighter",
-                attackRoll, java.util.Optional.of(damageRoll), damage, true, false));
+                attackRoll, java.util.Optional.of(damageRoll), damage, true, hp == 0));
     }
 
     @Test
@@ -99,7 +99,7 @@ class ProjectionTest {
                 "## Grid"), heads);
 
         var partyBlock = section(text, "## The party");
-        assertTrue(partyBlock.contains("Session state. It followed them in here and it will follow them out."));
+        assertTrue(partyBlock.contains("“you” means Roderick, the only party member"));
         assertTrue(partyBlock.contains("- `fighter` — Roderick, barely marked, at (6,1)"));
         assertFalse(partyBlock.contains("hp"), partyBlock);
         assertTrue(partyBlock.contains("- objective: not yet found"));
@@ -152,6 +152,9 @@ class ProjectionTest {
                         List.of(18), 22, Outcome.HIT),
                 java.util.Optional.empty(), 4, true, false));
         assertTrue(beat.contains(band), beat);
+
+        damageFighterTo(log, engine, 0);
+        assertTrue(section(projection(engine), "## The party").contains("Roderick, dead"));
     }
 
     @Test
@@ -217,6 +220,25 @@ class ProjectionTest {
         assertTrue(movedAt > afterSensory && movedAt < visible, text);
         assertFalse(text.contains(lit), text);
         assertTrue(engine.state().lightingIn("crypt").isPresent());
+    }
+
+    @Test
+    void returningToTheChapelDoesNotPutTheReliquaryBackBeforeTheShrine() {
+        var engine = new GameEngine(CONTENT, new EventLog(), new ScriptedDiceRoller(10),
+                Rooms.authored(CONTENT, "chapel", "gallery"));
+        engine.start();
+        assertTrue(projection(engine).contains("a small reliquary before it"));
+        engine.takeProp("reliquary");
+        engine.crossExit("door-south");
+        engine.crossExit("door-north");
+        String room = dm(engine).worldState(true);
+        assertTrue(room.contains("objective: held"));
+        assertFalse(room.contains("Contract open"));
+        assertFalse(room.contains("a small reliquary before it"));
+        assertFalse(room.contains("set before the shrine"));
+        assertTrue(section(room, "What the player can see").contains("`shrine`"));
+        assertFalse(section(room, "What the player can see").contains("`reliquary`"));
+        assertTrue(section(room, "Hidden").contains("`niche`"));
     }
 
     @Test

@@ -57,6 +57,10 @@ enemy-first crossings to 6.44 s in [Wren’s four](evidence/m6/phase-4-wren.md).
 Following a [living escapee](notes/combat.md) starts combat again, even
 after a detour. The DM names the door and [calls the final blow](notes/voice.md#retreats-and-clearing-victories)
 before a clearing returns to the road.
+The [DM’s current view](notes/voice.md#who-and-what-is-here) now separates
+living opponents from bodies and tracks the solo hero, taken prizes and
+the contract through extraction. The next integrated playtest will check
+how those facts come through in narration.
 
 [Phase 5A](specs/2026-12-16-m6-overworld-design.md#15-a-wetter-vale-2026-12-24)
 adds wetlands, exposed lakebed and reusable environment pieces to the Vale.

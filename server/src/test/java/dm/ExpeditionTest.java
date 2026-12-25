@@ -396,8 +396,8 @@ class ExpeditionTest {
                 && n.text().equals(line)));
     }
 
-    /** Branch at the recorded enemy turn with the same board, HP and prior stances. */
-    private void corwinsTurn(int through, String enemy, String stance) {
+    /** Branch at a recorded turn with the same board, HP, spell slots and prior stances. */
+    private void loadCorwinThrough(int through) {
         var file = Path.of("../docs/evidence/m6/20261224-203643-17ed2e34.jsonl");
         var log = new EventLog();
         EventLog.load(file).events().subList(0, through).forEach(log::append);
@@ -407,6 +407,24 @@ class ExpeditionTest {
                     return Rooms.site(site.seed(), site.rooms());
                 });
         engine = new GameEngine(content, log, new ScriptedDiceRoller(4, 9), rooms);
+    }
+
+    @Test void arcaneRecoveryAddressesCorwinAsThePlayer() throws InterruptedException {
+        loadCorwinThrough(677);
+        var prose = new ScriptedDmClient("You study your spellbook.");
+        var dm = new DmService(new ScriptedDmClient(), prose, engine, content.prompt("dm-tools"),
+                content.prompt("dm"), content.prompt("dm-reconcile"));
+        socket = new WsHandler(engine, dm, false, false, frames::add, null, game);
+        send("rest", "actorId", "wizard");
+        assertEquals(List.of("You study your spellbook."), heard());
+        var chat = prose.conversations().getFirst();
+        assertTrue(chat.getFirst().content().contains("“you” means Corwin, the only party member"));
+        assertTrue(chat.stream().anyMatch(m -> m.content().contains(
+                "You rest, study your spellbook and recover a level 2 spell slot.")));
+    }
+
+    private void corwinsTurn(int through, String enemy, String stance) {
+        loadCorwinThrough(through);
         var tools = new DmClient() {
             public String modelId() { return "script"; }
             public long ping() { return 0; }
