@@ -4,8 +4,9 @@ Moved out of `AGENTS.md` on 2026-12-14. Read before changing a figure, a kit or 
 
 The public figures live in `godot/world/kits/characters/` and `godot/dev/`.
 `Token.model_spec` selects from `MODELS` and `OPTIONAL_MODELS` in `godot/world/tokens/token.gd`.
-The full build uses the Champion fighter, Corwin the wizard and the Skeleton Golem. A public
-checkout uses the Knight, a tinted Knight and a larger Skeleton Warrior for those roles.
+The full build uses the Champion fighter, Corwin the wizard, Isolde the cleric and the Skeleton
+Golem. A public checkout uses the Knight, two tinted Knights and a larger Skeleton Warrior for
+those roles.
 
 Three things that are not obvious and cost an hour each if forgotten:
 
@@ -44,9 +45,11 @@ opens during travel, `World` completes the position correction with a short slid
 
 `Token.GRIP_HEROES` lists the custom heroes, whose hands close on what they hold.
 `Token.mount_weapon` fits their weapon to the closed palm: the Champion's axe at a world
-scale of 0.35, Corwin's staff at 0.375. Beside a wall Corwin keeps 20% of his wall offset at
-impact. Without it the butt of the staff entered the wall by 0.022 units; with it the
-closest approach is 0.014, measured per frame over the strike.
+scale of 0.35, Corwin's staff at 0.375, Isolde's mace at 0.35. Each hero names its own palms,
+because Isolde's hands are smaller and close nearer the wrist. At 0.375 a spike of her mace
+touched the wall in the guard pose; at 0.35 the closest approach is 0.0095. Beside a wall
+Corwin keeps 20% of his wall offset at impact. Without it the butt of the staff entered the
+wall by 0.022 units; with it the closest approach is 0.014, measured per frame over the strike.
 The hobgoblin's axe tilts up 14° at the grip so the lower edge clears the floor during
 the chop. `test_optional_art.gd` checks the equipped mesh vertices through each attack
 in the full build. See the [melee captures and measurements](../evidence/m55-figure-scale.md#melee-at-the-adopted-scale).

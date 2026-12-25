@@ -48,7 +48,7 @@ const MODELS := {
 		"tint": Color(0.55, 0.62, 0.78),
 	},
 	# The casters' free fallback, the tinted Knight: warm white for the cleric, violet for the
-	# wizard. Corwin and KayKit's Cleric are in OPTIONAL_MODELS.
+	# wizard. Isolde and Corwin are in OPTIONAL_MODELS.
 	"cleric": {
 		"path": "res://world/kits/characters/kaykit_adventurers/Knight.glb",
 		"height": PARTY_HEIGHT,
@@ -181,19 +181,25 @@ const WEAPONS := {
 const PREMIUM := "res://premium/runtime/characters/"
 const CHAMPION := "res://premium/runtime/studies/champion_fighter_v2/Champion_grip.glb"
 const CORWIN := "res://premium/runtime/studies/wizard_evoker_v1/Corwin.glb"
-## The custom heroes: the skinned mesh with GripRight and GripLeft shapes, the world scale of the
-## weapon in its closed palm, and the share of the wall offset _pose_weapon keeps at impact. The
-## butt of the wizard's staff swings back past the elbow, into the wall without it.
+const ISOLDE := "res://premium/runtime/studies/cleric_life_v1/Isolde.glb"
+## Centres of the closed palms in the rest pose, right then left. Isolde's hands are smaller, so
+## hers sit nearer the wrist.
+const PALMS: Array[Vector3] = [Vector3(-0.835, 1.049, 0.01), Vector3(0.835, 1.055, 0.01)]
+const SMALL_PALMS: Array[Vector3] = [Vector3(-0.798, 1.063, 0.009), Vector3(0.798, 1.068, 0.009)]
+## The custom heroes: the skinned mesh with GripRight and GripLeft shapes, its palms, the world
+## scale of the weapon in the right one, and the share of the wall offset _pose_weapon keeps at
+## impact. The butt of the wizard's staff swings back past the elbow, into the wall without it.
 const GRIP_HEROES := {
-	CHAMPION: {"body": "Champion", "weapon": 0.35, "wall": 0.0},
-	CORWIN: {"body": "Corwin", "weapon": 0.375, "wall": 0.2},
+	CHAMPION: {"body": "Champion", "palms": PALMS, "weapon": 0.35, "wall": 0.0},
+	CORWIN: {"body": "Corwin", "palms": PALMS, "weapon": 0.375, "wall": 0.2},
+	ISOLDE: {"body": "Isolde", "palms": SMALL_PALMS, "weapon": 0.35, "wall": 0.0},
 }
 const CHAMPION_SHADER := preload("res://world/tokens/champion.gdshader")
 const OPTIONAL_MODELS := {
 	"fighter": {"path": CHAMPION, "height": PARTY_HEIGHT},
 	"rogue": {"path": PREMIUM + "kaykit_adventurers/Rogue.glb", "height": PARTY_HEIGHT},
 	"wizard": {"path": CORWIN, "height": PARTY_HEIGHT},
-	"cleric": {"path": PREMIUM + "kaykit_cleric/Cleric.glb", "height": PARTY_HEIGHT},
+	"cleric": {"path": ISOLDE, "height": PARTY_HEIGHT},
 	"hobgoblin": {"path": PREMIUM + "kaykit_orc_raider/OrcRaider.glb", "height": 0.9375},
 	"ogre": {"path": PREMIUM + "kaykit_orc_brute/OrcBrute.glb", "height": 1.375},
 	"brute": {"path": PREMIUM + "kaykit_skeletons/Skeleton_Golem.glb", "height": GOLEM_HEIGHT},
@@ -236,6 +242,7 @@ var _flight_lift := 0.0
 var _strike_distance := 0.0
 var _torch_attach: BoneAttachment3D
 var _grip_body: MeshInstance3D
+var _torch_palm := Vector3.ZERO
 var _wall_share := 0.0
 var _torch_out := false
 var _carries_light := false
@@ -671,6 +678,7 @@ func _mount_figure(kind: String) -> void:
 	_fit(model, _height)
 	if GRIP_HEROES.has(spec.path):
 		_wall_share = GRIP_HEROES[spec.path].wall
+		_torch_palm = GRIP_HEROES[spec.path].palms[1]
 		_grip_body = model.find_child(GRIP_HEROES[spec.path].body, true, false) as MeshInstance3D
 	_self_lit(model)
 	if spec.has("tint"):
@@ -897,7 +905,7 @@ func sync_carried_torch(party_light: String) -> void:
 	if _grip_body:
 		var skel := _torch_attach.get_parent() as Skeleton3D
 		var slot := skel.get_bone_global_rest(skel.find_bone("handslot.l"))
-		mesh_root.position = slot.affine_inverse() * Vector3(0.835, 1.055, 0.01)
+		mesh_root.position = slot.affine_inverse() * _torch_palm
 	_torch_attach.add_child(mesh_root)
 	_mark_party_layer(_torch_attach)
 
@@ -961,8 +969,9 @@ static func mount_weapon(model: Node3D, kind: String) -> BoneAttachment3D:
 	if GRIP_HEROES.has(model.scene_file_path):
 		# Fit the weapon to the hero's closed palm at its in-game height.
 		var slot := skel.get_bone_global_rest(skel.find_bone("handslot.r"))
-		mesh_root.position = slot.affine_inverse() * Vector3(-0.835, 1.049, 0.01)
-		mesh_root.scale = Vector3.ONE * (GRIP_HEROES[model.scene_file_path].weapon / model.scale.x)
+		var grip: Dictionary = GRIP_HEROES[model.scene_file_path]
+		mesh_root.position = slot.affine_inverse() * grip.palms[0]
+		mesh_root.scale = Vector3.ONE * (grip.weapon / model.scale.x)
 	elif kind == "hobgoblin":
 		# Tip the wide axe head up around the grip so the chop clears the floor.
 		mesh_root.rotate_z(deg_to_rad(14.0))

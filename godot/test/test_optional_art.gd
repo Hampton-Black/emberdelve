@@ -25,6 +25,7 @@ func test_optional_figures_use_the_available_kit() -> void:
 func test_custom_heroes_grip_their_gear_or_fall_back_to_the_knight() -> void:
 	_check_grips("fighter", "/champion_fighter_v2/Champion_grip.glb", "Champion")
 	_check_grips("wizard", "/wizard_evoker_v1/Corwin.glb", "Corwin")
+	_check_grips("cleric", "/cleric_life_v1/Isolde.glb", "Isolde")
 
 
 func _check_grips(kind: String, file: String, body: String) -> void:
@@ -42,6 +43,13 @@ func _check_grips(kind: String, file: String, body: String) -> void:
 		return
 	assert_not_null(model.find_child("Weapon", true, false))
 	assert_not_null(model.find_child("CarriedTorch", true, false))
+	# Each hand closes around the palm its props are fitted to.
+	var skel := hands.get_parent() as Skeleton3D
+	for side in [["r", "Weapon/Mesh", 0], ["l", "CarriedTorch/Mesh", 1]]:
+		var slot := skel.get_bone_global_rest(skel.find_bone("handslot." + side[0]))
+		var held := slot * (skel.get_node(side[1]) as Node3D).position
+		var palm: Vector3 = Token.GRIP_HEROES[model.scene_file_path].palms[side[2]]
+		assert_lt(held.distance_to(palm), 0.001, kind + " " + side[1])
 	for clip in ["idle", "attack-melee-right", "die", "idle"]:
 		token._play(clip)
 		for grip in ["GripRight", "GripLeft"]:
